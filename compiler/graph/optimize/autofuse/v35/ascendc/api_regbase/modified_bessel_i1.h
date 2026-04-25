@@ -47,6 +47,22 @@ constexpr float I1_B[25] = {
     +7.78576235018280120474e-01,
 };
 
+template <typename T>
+__simd_callee__ inline void ModifiedBesselI1FactorSmallCompute(AscendC::Reg::RegTensor<T>& absXReg, AscendC::Reg::RegTensor<T>& srcReg,
+                                                    AscendC::Reg::RegTensor<T>& smallDstReg, AscendC::Reg::MaskReg& branchMask) {
+    AscendC::Reg::RegTensor<T> factorReg;
+    
+}
+
+template <typename T>
+__simd_callee__ inline void ModifiedBesselI1FactorBigCompute(AscendC::Reg::RegTensor<T>& absXReg, AscendC::Reg::RegTensor<T>& bigDstReg,
+                                                    AscendC::Reg::MaskReg& branchMask) {
+    AscendC::Reg::RegTensor<T> factorReg;
+    AscendC::Reg::Exp(factorReg, absXReg, branchMask);
+    AscendC::Reg::Mul(bigDstReg, bigDstReg, factorReg, branchMask);
+    AscendC::Reg::Sqrt(factorReg, absXReg, branchMask);
+    AscendC::Reg::Div(bigDstReg, bigDstReg, factorReg, branchMask);
+}
 
 
 template <typename T>

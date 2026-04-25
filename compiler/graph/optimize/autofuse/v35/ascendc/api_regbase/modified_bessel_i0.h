@@ -65,17 +65,17 @@ __simd_callee__ inline void ModifiedBesselI0FactorBigCompute(AscendC::Reg::RegTe
     AscendC::Reg::Div(bigDstReg, bigDstReg, factorReg, branchMask);
 }
 
-template <typename T, uint32_t currentIteration, uint32_t endIteration, uint32_t sliceNum, const float* factorList>
+template <typename T, uint32_t currentIteration, uint32_t endIteration, uint32_t sliceNum>
 __simd_callee__ inline void ModifiedBesselI0SmallSliceCompute(AscendC::Reg::RegTensor<T>& absXReg, AscendC::Reg::RegTensor<T>& smallDstReg,
                                                     AscendC::Reg::MaskReg& branchMask, __ubuf__ T* dst, __ubuf__ T* tmpBuf, uint32_t offSet, uint32_t tensorLen) {
     AscendC::Reg::RegTensor<T> pReg, qReg, xFactorReg, constReg, iterReg;
-    ModifiedBesselImportData<T, sliceNum, factorList>(pReg, qReg, constReg, branchMask, dst, tmpBuf, offSet, tensorLen);
+    ModifiedBesselImportData<T, sliceNum, I0_A>(pReg, qReg, constReg, branchMask, dst, tmpBuf, offSet, tensorLen);
 
     // x_factor = |x|/2 - 2
     AscendC::Reg::Muls(xFactorReg, absXReg, (T)0.5, branchMask);
     AscendC::Reg::Adds(xFactorReg, xFactorReg, (T)(-2.0), branchMask);
 
-    mainIter<T, currentIteration, endIteration, factorList>(pReg, qReg, constReg, xFactorReg, iterReg, branchMask);
+    mainIter<T, currentIteration, endIteration, I0_A>(pReg, qReg, constReg, xFactorReg, iterReg, branchMask);
     if constexpr (sliceNum == 1) {
         // result_small *= exp(|x|)
         AscendC::Reg::Sub(smallDstReg, constReg, pReg, branchMask);
@@ -86,18 +86,18 @@ __simd_callee__ inline void ModifiedBesselI0SmallSliceCompute(AscendC::Reg::RegT
     }
 }
 
-template <typename T, uint32_t currentIteration, uint32_t endIteration, uint32_t sliceNum, const float* factorList>
+template <typename T, uint32_t currentIteration, uint32_t endIteration, uint32_t sliceNum>
 __simd_callee__ inline void ModifiedBesselI0BigSliceCompute(AscendC::Reg::RegTensor<T>& absXReg, AscendC::Reg::RegTensor<T>& bigDstReg,
                                                     AscendC::Reg::MaskReg& branchMask, __ubuf__ T* dst,  __ubuf__ T* tmpBuf, uint32_t offSet, uint32_t tensorLen) {
     AscendC::Reg::RegTensor<T> pReg, qReg, xFactorReg, constReg, iterReg;
-    ModifiedBesselImportData<T, sliceNum, factorList>(pReg, qReg, constReg, branchMask, dst, tmpBuf, offSet, tensorLen);
+    ModifiedBesselImportData<T, sliceNum, I0_B>(pReg, qReg, constReg, branchMask, dst, tmpBuf, offSet, tensorLen);
 
     // x_factor = 32/|x| - 2
     AscendC::Reg::Duplicate(xFactorReg, (T)32.0, branchMask);
     AscendC::Reg::Div(xFactorReg, xFactorReg, absXReg, branchMask);
     AscendC::Reg::Adds(xFactorReg, xFactorReg, (T)(-2.0), branchMask);
 
-    mainIter<T, currentIteration, endIteration, factorList>(pReg, qReg, constReg, xFactorReg, iterReg, branchMask);
+    mainIter<T, currentIteration, endIteration, I0_B>(pReg, qReg, constReg, xFactorReg, iterReg, branchMask);
     if constexpr (sliceNum == 1) {
         // result_small *= exp(|x|)
         AscendC::Reg::Sub(bigDstReg, constReg, pReg, branchMask);
@@ -125,11 +125,11 @@ __simd_vf__ inline void ModifiedBesselI0ImplVF(__ubuf__ T* dst, __ubuf__ T* src,
 
         // ===== Small branch: |x| <= 8.0 =====
         AscendC::Reg::Compares<T, CMPMODE::LE>(branchMask, absXReg, (T)8.0, mask);
-        ModifiedBesselI0SmallSliceCompute<T, 1, 14, 0, I0_A>(absXReg, smallDstReg, branchMask, dst, tmpBuf, i * vlSize, tensorLen);   
+        ModifiedBesselI0SmallSliceCompute<T, 1, 14, 0>(absXReg, smallDstReg, branchMask, dst, tmpBuf, i * vlSize, tensorLen);   
 
         // ===== Large branch: |x| > 8.0 =====
         AscendC::Reg::Compares<T, CMPMODE::GT>(branchMask, absXReg, (T)8.0, mask);
-        ModifiedBesselI0BigSliceCompute<T, 1, 12, 0, I0_B>(absXReg, bigDstReg, branchMask, dst, tmpBuf, i * vlSize, tensorLen);   
+        ModifiedBesselI0BigSliceCompute<T, 1, 12, 0>(absXReg, bigDstReg, branchMask, dst, tmpBuf, i * vlSize, tensorLen);   
     }
 
     for (uint16_t i = 0U; i < repeatTime; ++i) {
@@ -139,11 +139,11 @@ __simd_vf__ inline void ModifiedBesselI0ImplVF(__ubuf__ T* dst, __ubuf__ T* src,
 
         // ===== Small branch: |x| <= 8.0 =====
         AscendC::Reg::Compares<T, CMPMODE::LE>(branchMask, absXReg, (T)8.0, mask);
-        ModifiedBesselI0SmallSliceCompute<T, 15, 29, 1, I0_A>(absXReg, smallDstReg, branchMask, dst, tmpBuf, i * vlSize, tensorLen);   
+        ModifiedBesselI0SmallSliceCompute<T, 15, 29, 1>(absXReg, smallDstReg, branchMask, dst, tmpBuf, i * vlSize, tensorLen);   
 
         // ===== Large branch: |x| > 8.0 =====
         AscendC::Reg::Compares<T, CMPMODE::GT>(branchMask, absXReg, (T)8.0, mask);
-        ModifiedBesselI0BigSliceCompute<T, 13, 24, 1, I0_B>(absXReg, bigDstReg, branchMask, dst, tmpBuf, i * vlSize, tensorLen);   
+        ModifiedBesselI0BigSliceCompute<T, 13, 24, 1>(absXReg, bigDstReg, branchMask, dst, tmpBuf, i * vlSize, tensorLen);   
 
         AscendC::Reg::Select(dstReg, bigDstReg, smallDstReg, branchMask);
 
