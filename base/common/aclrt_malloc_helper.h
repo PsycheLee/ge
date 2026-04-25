@@ -66,12 +66,7 @@ inline aclError HandleDevice(void **ptr, size_t size, uint16_t module_id, aclrtM
 
 // Handler for Task Scheduler memory
 inline aclError HandleTs(void **ptr, size_t size, uint16_t module_id, aclrtMemMallocPolicy) {
-  return AclrtMallocForTaskScheduler(ptr, size, ACL_MEM_TYPE_HIGH_BAND_WIDTH, module_id);
-}
-
-// Handler for SVM memory
-inline aclError HandleSvm(void **ptr, size_t size, uint16_t, aclrtMemMallocPolicy) {
-  return aclrtMemAllocManaged(ptr, size, ACL_RT_MEM_ATTACH_GLOBAL);
+  return AclrtMallocForTaskScheduler(ptr, size, ACL_MEM_MALLOC_HUGE_FIRST, module_id);
 }
 
 // Handler for Host memory
@@ -85,31 +80,30 @@ struct MemTypeInfo {
     aclError (*handler)(void**, size_t, uint16_t, aclrtMemMallocPolicy);
 };
 
+// Note: Duplicate values (e.g., RT_MEMORY_TS_4G == RT_MEMORY_TS) are handled by using the primary key.
+static const std::unordered_map<rtMemType_t, MemTypeInfo> kMemTypeMap = {
+    // TS types (0x40U)
+    {RT_MEMORY_TS, {ACL_MEM_TYPE_HIGH_BAND_WIDTH, HandleTs}},
+    // Host types
+    {RT_MEMORY_HOST, {ACL_MEM_TYPE_HIGH_BAND_WIDTH, HandleHost}},
+    // Device types (HBM/Default)
+    {RT_MEMORY_HBM, {ACL_MEM_TYPE_HIGH_BAND_WIDTH, HandleDevice}},
+    {RT_MEMORY_DEFAULT, {ACL_MEM_TYPE_HIGH_BAND_WIDTH, HandleDevice}},
+    {RT_MEMORY_RDMA_HBM, {ACL_MEM_TYPE_HIGH_BAND_WIDTH, HandleDevice}},
+    {RT_MEMORY_SPM, {ACL_MEM_TYPE_HIGH_BAND_WIDTH, HandleDevice}},
+    // Device types (P2P HBM)
+    {RT_MEMORY_P2P_HBM, {ACL_MEM_MALLOC_HUGE_FIRST_P2P, HandleDevice}},
+    // Device types (DDR)
+    {RT_MEMORY_DDR, {ACL_MEM_TYPE_LOW_BAND_WIDTH, HandleDevice}},
+    {RT_MEMORY_DDR_NC, {ACL_MEM_TYPE_LOW_BAND_WIDTH, HandleDevice}},
+    // Device types (P2P DDR)
+    {RT_MEMORY_P2P_DDR, {ACL_MEM_MALLOC_HUGE_FIRST_P2P, HandleDevice}},
+};
+
 // Helper inline function for aclrtMalloc with module ID
 // Uses hash map for efficient dispatch
 inline aclError AclrtMalloc(void **ptr, size_t size, rtMemType_t mem_type, uint16_t module_id) {
   *ptr = nullptr;
-  // Note: Duplicate values (e.g., RT_MEMORY_TS_4G == RT_MEMORY_TS) are handled by using the primary key.
-  static const std::unordered_map<rtMemType_t, MemTypeInfo> kMemTypeMap = {
-      // TS types (0x40U)
-      {RT_MEMORY_TS, {ACL_MEM_TYPE_HIGH_BAND_WIDTH, HandleTs}},
-      // SVM types (0x90U)
-      {RT_MEMORY_SVM, {ACL_MEM_TYPE_HIGH_BAND_WIDTH, HandleSvm}},
-      // Host types
-      {RT_MEMORY_HOST, {ACL_MEM_TYPE_HIGH_BAND_WIDTH, HandleHost}},
-      // Device types (HBM/Default)
-      {RT_MEMORY_HBM, {ACL_MEM_TYPE_HIGH_BAND_WIDTH, HandleDevice}},
-      {RT_MEMORY_DEFAULT, {ACL_MEM_TYPE_HIGH_BAND_WIDTH, HandleDevice}},
-      {RT_MEMORY_RDMA_HBM, {ACL_MEM_TYPE_HIGH_BAND_WIDTH, HandleDevice}},
-      {RT_MEMORY_SPM, {ACL_MEM_TYPE_HIGH_BAND_WIDTH, HandleDevice}},
-      // Device types (P2P HBM)
-      {RT_MEMORY_P2P_HBM, {ACL_MEM_MALLOC_HUGE_FIRST_P2P, HandleDevice}},
-      // Device types (DDR)
-      {RT_MEMORY_DDR, {ACL_MEM_TYPE_LOW_BAND_WIDTH, HandleDevice}},
-      {RT_MEMORY_DDR_NC, {ACL_MEM_TYPE_LOW_BAND_WIDTH, HandleDevice}},
-      // Device types (P2P DDR)
-      {RT_MEMORY_P2P_DDR, {ACL_MEM_MALLOC_HUGE_FIRST_P2P, HandleDevice}},
-  };
   auto it = kMemTypeMap.find(mem_type);
   if (it != kMemTypeMap.end()) {
     return it->second.handler(ptr, size, module_id, it->second.policy);
