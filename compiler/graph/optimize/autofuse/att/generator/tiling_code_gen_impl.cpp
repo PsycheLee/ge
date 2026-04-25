@@ -1338,7 +1338,7 @@ enum class PipeType : uint8_t {
 
  ge::Status TilingCodeGenImpl::GenGetTilingImpl() {
    GE_ASSERT_SUCCESS(GenGetTilingWithCaseId());
-   if (is_uniq_group_ && config_.is_inductor_scene) {
+   if (is_uniq_group_) {
      GE_ASSERT_SUCCESS(GenIsStaticShape());
      GE_ASSERT_SUCCESS(GenUniqGroupGetTilingWrappers());
    }

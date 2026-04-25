@@ -1877,7 +1877,6 @@ std::string TilingLib::GenPgoTilingFunc(const ascir::FusedScheduledResult& fused
 std::string TilingLib::GenPgoAutofuseTiling(const ascir::FusedScheduledResult &fused_schedule_result,
                                             codegen::PgoShapeStringStream &pgo_shape_dim,
                                             const std::string &tiling, bool is_inductor_scene) const {
-  (void)is_inductor_scene;
   std::stringstream ss;
   const auto &shape_def = pgo_shape_dim.shape_dim_def.str();
   const auto &shape_set = pgo_shape_dim.tiling_set_shape_dim.str();
@@ -1907,7 +1906,9 @@ std::string TilingLib::GenPgoAutofuseTiling(const ascir::FusedScheduledResult &f
     ss << "  using namespace optiling;" << std::endl;
   }
   ss << "  *workspaceSize = GetWorkspaceSize(*tiling);" << std::endl;
-  ss << "  *workspaceSize += 16 * 1024 * 1024;" << std::endl;
+  if (!is_inductor_scene) {
+    ss << "  *workspaceSize += 16 * 1024 * 1024;" << std::endl;
+  }
   ss << "  return 0;" << std::endl;
   ss << "}" << std::endl;
 
