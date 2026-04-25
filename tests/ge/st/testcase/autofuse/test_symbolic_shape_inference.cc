@@ -9594,8 +9594,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForFlashAttentionScore) {
   EXPECT_EQ(attention_out_attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({Symbol("s0"), Symbol("s1"), Symbol("s2")}));
 }
 
-TEST_F(SymbolicShapeInferenceST, InferSymbolicShapeForFusedInferAttentionScoreDifferentLayouts) {
-  // Test BSH_BNSD layout
+TEST_F(SymbolicShapeInferenceST, InferSymbolicShapeForFusedInferAttentionScore) {
   auto query = builder_->CreateInput(0, "query");
   auto key = builder_->CreateInput(1, "key");
   auto value = builder_->CreateInput(2, "value");
