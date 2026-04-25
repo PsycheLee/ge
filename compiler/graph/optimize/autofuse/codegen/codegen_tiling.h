@@ -89,6 +89,10 @@ const std::string kCubeTilingHeadInclude = "#include \"autofuse_cube_tiling_data
                       const std::string tiling, const std::string &core_num) const;
     std::string GenTilingFuncForInductor(const ::ascir::FusedScheduledResult& fused_schedule_result,
                                          const std::string func, const std::string tiling) const;
+    std::string GenGetTopnSolutionsFuncForInductor(const ::ascir::FusedScheduledResult &fused_schedule_result,
+                                                   const std::string &tiling) const;
+    std::string GenGetTilingDataReprFuncForInductor(const ::ascir::FusedScheduledResult &fused_schedule_result,
+                                                    const std::string &tiling) const;
     std::string GenPgoTilingFunc(const ::ascir::FusedScheduledResult& fused_schedule_result,
                                  const std::string& tiling,
                                  codegen::PgoShapeStringStream &pgo_shape_dim,
