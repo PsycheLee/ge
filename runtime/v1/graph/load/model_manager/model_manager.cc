@@ -44,7 +44,7 @@
 #include "graph/load/model_manager/kernel/kernel_register_info_builder.h"
 #include "common/kernel_handles_manager/aicpu_kernel_handles_manager.h"
 #include "acl/acl_rt.h"
-#include "runtime/v1/common/aclrt_malloc_helper.h"
+#include "common/aclrt_malloc_helper.h"
 
 namespace ge {
 namespace {
