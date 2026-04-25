@@ -4600,7 +4600,7 @@ void TestFusedInferAttentionScore(const std::vector<const char *> &query_shape,
   ASSERT_EQ(es::EsGraphBuilder::SetOutput(fused_attention.softmax_lse, 1), 0);
 
   // Build graph and get compute graph
-  auto graph = builder_->BuildAndReset();
+  auto graph = builder->BuildAndReset();
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
 
@@ -4648,8 +4648,34 @@ TEST_F(SymbolicShapeInferenceUT, InferSymbolicShapeForFusedInferAttentionScoreBS
                                expected_softmax_lse);
 }
 
+TEST_F(SymbolicShapeInferenceUT, InferSymbolicShapeForFusedInferAttentionScoreBSND) {
+  // Test BSND layout
+  // Input:
+  //   query/key shape = [batch, seq_len, num_heads, head_dim]
+  //   value shape = [batch, seq_len, num_heads, head_dim_v]
+  //   num_heads = 8
+  //   input_layout = "BSND"
+  // Expected output:
+  //   attention_out: [batch, seq_len, num_heads, head_dim_v]
+  //   softmax_lse: [batch, num_heads, seq_len, Symbol(1)]
+  int64_t num_heads = 8;
+  std::string input_layout = "BSND";
+
+  std::vector<const char *> query_shape = {"batch", "seq_len", "num_heads", "head_dim"};
+  std::vector<const char *> key_shape = {"batch", "seq_len", "num_heads", "head_dim"};
+  std::vector<const char *> value_shape = {"batch", "seq_len", "num_heads", "head_dim_v"};
+
+  auto expected_attention_out = gert::SymbolShape(
+      {ge::Symbol("batch"), ge::Symbol("seq_len"), ge::Symbol("num_heads"), ge::Symbol("head_dim_v")});
+  auto expected_softmax_lse = 
+      gert::SymbolShape({ge::Symbol("batch"), ge::Symbol("num_heads"), ge::Symbol("seq_len"), ge::Symbol(1)});
+
+  TestFusedInferAttentionScore(query_shape, key_shape, value_shape, num_heads, input_layout, expected_attention_out,
+                               expected_softmax_lse);
+}
+
 TEST_F(SymbolicShapeInferenceUT, InferSymbolicShapeForFusedInferAttentionScoreBNSD) {
-  // Test  BNSD layout
+  // Test BNSD layout
   // Input:
   //   query/key shape = [batch, num_heads, seq_len, head_dim]
   //   value shape = [batch, num_heads, seq_len, head_dim_v]
