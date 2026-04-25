@@ -697,8 +697,17 @@ ge::Status LlmFlowService::PullCache(int64_t cache_id,
   return ge::SUCCESS;
 }
 
+ge::Status LlmFlowService::SetSpmdDeviceIfNeeded() const {
+  if (is_spmd_ && !device_ids_.empty()) {
+    LLM_CHK_BOOL_RET_STATUS(aclrtSetDevice(device_ids_.front()) == ACL_ERROR_NONE, ge::FAILED,
+                           "Failed to set device, device id = %d", device_ids_.front());
+  }
+  return ge::SUCCESS;
+}
+
 ge::Status LlmFlowService::TransferCache(const llm::TransferCacheConfig &transfer_cache_config,
                                          const llm::TransferBlockConfig &transfer_block_config) const {
+  LLM_CHK_STATUS_RET_NOLOG(SetSpmdDeviceIfNeeded());
   uint64_t tensor_size = sizeof(TransferKvReqInfo) + transfer_block_config.src_blocks.size() * sizeof(uint64_t) +
                          transfer_block_config.dst_blocks.size() * sizeof(uint64_t);
   std::vector<uint8_t> tensor_data(tensor_size);
@@ -715,14 +724,13 @@ ge::Status LlmFlowService::TransferCache(const llm::TransferCacheConfig &transfe
   req_info->dst_batch_index = transfer_cache_config.dst_batch_index;
   req_info->dst_layer_index = transfer_cache_config.dst_layer_index;
   req_info->tensor_num_per_layer = transfer_cache_config.tensor_num_per_layer;
-  // already valid dst_addrs size before.
+  // already validate dst_addrs size before.
   if (transfer_cache_config.type == 0U) {
     req_info->dst_key_addr = transfer_cache_config.dst_addrs[0U];
     req_info->dst_value_addr = transfer_cache_config.dst_addrs[1U];
     req_info->tensor_num_per_layer = kDefaultCacheSizePerLayer;
     req_info->dst_cache_id = kDefaultDstCacheId;
   }
-  LLMLOGI("Transfer cache with tensor num per layer:%lu.", req_info->tensor_num_per_layer);
   for (uint32_t i = 0U; i < req_info->block_count; ++i) {
     req_info->block_indices[i] = transfer_block_config.dst_blocks[i];
   }
