@@ -62,6 +62,7 @@ __aicore__ inline void ModifiedBesselK1ImplVF(__ubuf__ T* dst, __ubuf__ T* src, 
     for (uint16_t i = 0U; i < repeatTime; ++i) {
         mask = AscendC::Reg::UpdateMask<T>(calCount);
         AscendC::Reg::LoadAlign(srcReg, src + i * vlSize);
+        AscendC::Reg::LoadAlign(i0Reg, dst + i * vlSize);
 
         // ===== 0 < x <= 2.0 branch =====
         AscendC::Reg::Compares<T, CMPMODE::GT>(branchMask, srcReg, (T)0.0, mask);
@@ -80,22 +81,6 @@ __aicore__ inline void ModifiedBesselK1ImplVF(__ubuf__ T* dst, __ubuf__ T* src, 
         AscendC::Reg::Sub(smallDstReg, constReg, pReg, branchMask);
         AscendC::Reg::Muls(smallDstReg, smallDstReg, (T)0.5, branchMask);
         AscendC::Reg::Div(smallDstReg, smallDstReg, srcReg, branchMask);
-        
-        // calculate modified_bessel_I0(x)
-        AscendC::Reg::Duplicate(pReg, (T)0.0, branchMask);
-        AscendC::Reg::Duplicate(qReg, (T)0.0, branchMask);
-        AscendC::Reg::Abs(absXReg, srcReg, branchMask);
-        AscendC::Reg::Muls(xFactorReg, absXReg, (T)0.5, branchMask);
-        AscendC::Reg::Adds(xFactorReg, xFactorReg, (T)(-2.0), branchMask);
-
-        AscendC::Reg::Duplicate(constReg, I1_A[0], branchMask);
-        mainIter<T, 29, 29, I1_A>(pReg, qReg, constReg, xFactorReg, branchMask);
-
-        AscendC::Reg::Exp(factorReg, absXReg, branchMask);
-        AscendC::Reg::Sub(i1Reg, constReg, pReg, branchMask);
-        AscendC::Reg::Muls(i1Reg, i1Reg, (T)0.5, branchMask);
-        AscendC::Reg::Mul(i1Reg, i1Reg, factorReg, branchMask);
-        AscendC::Reg::Mul(i1Reg, i1Reg, srcReg, branchMask);
 
         // get result
         AscendC::Reg::Muls(factorReg, srcReg, (T)0.5, branchMask);
@@ -145,6 +130,7 @@ __aicore__ inline void ModifiedBesselK1Extend(const LocalTensor<T> &dst, const L
                                            const LocalTensor<uint8_t>& sharedTmpBuffer,
                                            const uint32_t calCount) {
     static_assert(SupportType<T, float>(), "Current data type is  not supported on current device!");
+    ModifiedBesselI1Extend(dst, src, sharedTmpBuffer, calCount);
     VF_CALL<ModifiedBesselK1ImplVF<T>>((__ubuf__ T*)dst.GetPhyAddr(),
                                         (__ubuf__ T*)src.GetPhyAddr(),
                                         calCount);

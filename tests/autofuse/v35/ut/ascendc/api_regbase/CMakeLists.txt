@@ -28,8 +28,8 @@ add_library(test_regbase_ascendc OBJECT
     # ./test_xor.cpp
     # ./test_remainder.cpp
     # ./test_modified_bessel_i0.cpp
-    ./test_modified_bessel_i1.cpp
-    # ./test_modified_bessel_k0.cpp
+    # ./test_modified_bessel_i1.cpp
+    ./test_modified_bessel_k0.cpp
     # ./test_modified_bessel_k1.cpp
     # ./test_erfinv.cpp
     )
