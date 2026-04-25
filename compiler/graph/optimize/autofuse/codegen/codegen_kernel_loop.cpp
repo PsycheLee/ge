@@ -1517,7 +1517,7 @@ static void GenApiCallPreProcess(const CodegenApiParamPtr api_param, stringstrea
     return;
   }
   for (const auto &pre_process : api_param->api_pre_process) {
-    ss << pre_process << std::endl;
+    ss << pre_process;
   }
 }
 
@@ -1526,7 +1526,7 @@ static void GenApiCallPostProcess(const CodegenApiParamPtr api_param, stringstre
     return;
   }
   for (const auto &post_process : api_param->api_post_process) {
-    ss << post_process << std::endl;
+    ss << post_process;
   }
 }
 }
