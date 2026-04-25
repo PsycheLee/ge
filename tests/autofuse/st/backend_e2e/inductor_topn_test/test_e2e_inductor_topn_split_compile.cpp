@@ -44,7 +44,7 @@ using GenerateTopnSolutionsFn = int64_t (*)(int64_t, int64_t, int64_t,
                                             const std::vector<std::map<std::string, std::string>> &,
                                             int64_t, std::vector<AutofuseTilingData> &,
                                             std::vector<int64_t> &, std::vector<int64_t> &, ResLimit *);
-using GetTilingDataReprFn = const char *(*)(const AutofuseTilingData *);
+using GetTilingDataReprFn = std::string (*)(const AutofuseTilingData *);
 
 namespace {
 
@@ -196,9 +196,9 @@ TEST_F(TestBackendInductorTopnSplitCompile, SplitCompileChainWorks) {
   ASSERT_TRUE(host_handle) << "dlopen host failed: " << dlerror();
 
   auto gen_fn = reinterpret_cast<GenerateTopnSolutionsFn>(dlsym(host_handle.ptr, "GenerateTopnSolutions"));
-  auto repr_fn = reinterpret_cast<GetTilingDataReprFn>(dlsym(host_handle.ptr, "GetTilingDataReprC"));
+  auto repr_fn = reinterpret_cast<GetTilingDataReprFn>(dlsym(host_handle.ptr, "GetTilingDataRepr"));
   ASSERT_NE(gen_fn, nullptr) << "GenerateTopnSolutions not found";
-  ASSERT_NE(repr_fn, nullptr) << "GetTilingDataReprC not found";
+  ASSERT_NE(repr_fn, nullptr) << "GetTilingDataRepr not found";
 
   // 3. call GenerateTopnSolutions
   std::vector<AutofuseTilingData> tiling_datas;
@@ -213,8 +213,8 @@ TEST_F(TestBackendInductorTopnSplitCompile, SplitCompileChainWorks) {
   EXPECT_GT(block_dims[0], 0);
   EXPECT_GE(workspaces[0], 0);
 
-  // 4. call GetTilingDataReprC
-  const std::string tiling_repr(repr_fn(&tiling_datas[0]));
+  // 4. call GetTilingDataRepr
+  const std::string tiling_repr = repr_fn(&tiling_datas[0]);
   EXPECT_FALSE(tiling_repr.empty());
   EXPECT_NE(tiling_repr.find("AutofuseTilingData{"), std::string::npos);
 
