@@ -55,4 +55,15 @@ __simd_callee__ inline void ModifiedBesselExportData(AscendC::Reg::RegTensor<T>&
     AscendC::Reg::StoreAlign(tmpBuf + tensorLen + offSet, qReg, branchMask);
 }
 
+template <typename T>
+__simd_callee__ inline void ModifiedBesselKFactorBigCompute(AscendC::Reg::RegTensor<T>& srcReg,
+                                                    AscendC::Reg::RegTensor<T>& bigDstReg, AscendC::Reg::MaskReg& branchMask) {
+    AscendC::Reg::RegTensor<T> factorReg;
+    AscendC::Reg::Muls(factorReg, srcReg, (T)(-1), branchMask);
+    AscendC::Reg::Exp(factorReg, factorReg, branchMask);
+    AscendC::Reg::Mul(bigDstReg, bigDstReg, factorReg, branchMask);
+    AscendC::Reg::Sqrt(factorReg, srcReg, branchMask);
+    AscendC::Reg::Div(bigDstReg, bigDstReg, factorReg, branchMask);
+}
+
 #endif // __ASCENDC_API_REGBASE_MODIFIED_BESSEL_UTILS_H__

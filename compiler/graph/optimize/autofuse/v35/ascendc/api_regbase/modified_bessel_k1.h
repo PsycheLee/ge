@@ -94,13 +94,7 @@ __simd_callee__ inline void ModifiedBesselK1BigSliceCompute(AscendC::Reg::RegTen
         // result_big = exp(-x) * (0.5 * (b - p)) / sqrt(x)
         AscendC::Reg::Sub(bigDstReg, constReg, pReg, branchMask);
         AscendC::Reg::Muls(bigDstReg, bigDstReg, (T)0.5, branchMask);
-
-        AscendC::Reg::RegTensor<T> factorReg;
-        AscendC::Reg::Muls(factorReg, srcReg, (T)(-1), branchMask);
-        AscendC::Reg::Exp(factorReg, factorReg, branchMask);
-        AscendC::Reg::Mul(bigDstReg, bigDstReg, factorReg, branchMask);
-        AscendC::Reg::Sqrt(factorReg, srcReg, branchMask);
-        AscendC::Reg::Div(bigDstReg, bigDstReg, factorReg, branchMask);
+        ModifiedBesselKFactorBigCompute<T>(srcReg, bigDstReg, branchMask);
     } else {
         ModifiedBesselExportData<T>(pReg, qReg, constReg, branchMask, dst, tmpBuf, offSet, tensorLen);
     }
