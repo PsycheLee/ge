@@ -11,6 +11,7 @@
 #include "graph/load/model_manager/task_info/hccl/hccl_task_info.h"
 
 #include "common/checker.h"
+#include "common/aclrt_malloc_helper.h"
 #include "graph/ge_context.h"
 #include "graph/load/model_manager/davinci_model.h"
 #include "graph/load/model_manager/model_utils.h"
