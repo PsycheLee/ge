@@ -47,6 +47,8 @@ constexpr float I1_B[25] = {
     +7.78576235018280120474e-01,
 };
 
+
+
 template <typename T>
 __aicore__ inline void ModifiedBesselI1ImplVF(__ubuf__ T* dst, __ubuf__ T* src, uint32_t calCount) {
     uint32_t vlSize = static_cast<uint32_t>(GetVecLen() / sizeof(T));
@@ -119,8 +121,10 @@ __aicore__ inline void ModifiedBesselI1Extend(const LocalTensor<T> &dst, const L
                                            const LocalTensor<uint8_t>& sharedTmpBuffer,
                                            const uint32_t calCount) {
     static_assert(SupportType<T, float>(), "Current data type is  not supported on current device!");
+    auto tmpUB = sharedTmpBuffer.ReinterpretCast<T>();
     VF_CALL<ModifiedBesselI1ImplVF<T>>((__ubuf__ T*)dst.GetPhyAddr(),
                                         (__ubuf__ T*)src.GetPhyAddr(),
+                                        (__ubuf__ T*)tmpUB.GetPhyAddr(),
                                         calCount);
 }
 
