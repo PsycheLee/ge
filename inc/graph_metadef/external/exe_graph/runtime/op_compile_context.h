@@ -12,12 +12,23 @@
 #define CANN_GRAPH_ENGINE_OP_COMPILE_CONTEXT_H
 
 #include "exe_graph/runtime/extended_kernel_context.h"
+#include "exe_graph/runtime/storage_shape.h"
 #include "platform/platform_infos_def.h"
 
 namespace gert {
 
 class OpCompileContext : public ExtendedKernelContext {
  public:
+  const StorageShape *GetInputShape(size_t index) const {
+    const auto compute_node_info = GetComputeNodeInfo();
+    if (compute_node_info == nullptr) {
+      return nullptr;
+    }
+    if (index >= compute_node_info->GetInputsNum()) {
+      return nullptr;
+    }
+    return GetInputPointer<StorageShape>(index);
+  }
   ge::graphStatus GetOption(const ge::AscendString &option_key, ge::AscendString &option) const;
   ge::graphStatus GetPlatformInfos(fe::PlatFormInfos &platform_info, fe::OptionalInfos& optional_infos) const;
 };
