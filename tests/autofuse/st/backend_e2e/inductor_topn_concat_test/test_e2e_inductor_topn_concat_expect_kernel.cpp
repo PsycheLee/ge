@@ -33,39 +33,27 @@ extern "C" int64_t GenerateTopnSolutions(
                                           std::vector<int64_t> &workspaces,
                                           std::vector<int64_t> &block_dims, ResLimit *res_limit = nullptr);
 std::string GetTilingDataRepr(const AutofuseTilingData *tiling_data);
-extern "C" int64_t GetTilingKeyCount();
 
 class E2EBackendInductorTopnConcatCode : public testing::Test {
 };
 
-TEST_F(E2EBackendInductorTopnConcatCode, GenerateTopnSolutionsMultiGroupReturnsAlignedDistinctCandidates) {
+TEST_F(E2EBackendInductorTopnConcatCode, GenerateTopnSolutionsReturnsDefaultTop1) {
   ResLimit res_limit = {1, 48, 0, 192 * 1024, {0}};
   const std::vector<std::map<std::string, std::string>> input_configs;
   std::vector<AutofuseTilingData> tiling_datas;
   std::vector<int64_t> workspaces;
   std::vector<int64_t> block_dims;
 
-  EXPECT_GE(GetTilingKeyCount(), 1);
   constexpr int64_t topn = 5;
   EXPECT_EQ(GenerateTopnSolutions(input_configs, topn, tiling_datas, workspaces, block_dims, &res_limit), 0);
 
-  ASSERT_GE(tiling_datas.size(), 1U);
-  ASSERT_LE(static_cast<int64_t>(tiling_datas.size()), topn);
-  ASSERT_EQ(tiling_datas.size(), workspaces.size());
-  ASSERT_EQ(tiling_datas.size(), block_dims.size());
+  ASSERT_EQ(tiling_datas.size(), 1U);
+  ASSERT_EQ(workspaces.size(), 1U);
+  ASSERT_EQ(block_dims.size(), 1U);
 
-  const std::string default_repr = GetTilingDataRepr(&tiling_datas[0]);
-  EXPECT_FALSE(default_repr.empty());
-  EXPECT_NE(default_repr.find("AutofuseTilingData{"), std::string::npos);
+  const std::string repr = GetTilingDataRepr(&tiling_datas[0]);
+  EXPECT_FALSE(repr.empty());
+  EXPECT_NE(repr.find("AutofuseTilingData{"), std::string::npos);
   EXPECT_GT(block_dims[0], 0);
   EXPECT_GE(workspaces[0], 0);
-
-  for (size_t i = 1; i < tiling_datas.size(); ++i) {
-    const std::string repr = GetTilingDataRepr(&tiling_datas[i]);
-    EXPECT_FALSE(repr.empty());
-    EXPECT_NE(repr.find("AutofuseTilingData{"), std::string::npos);
-    EXPECT_NE(repr, default_repr);
-    EXPECT_GT(block_dims[i], 0);
-    EXPECT_GE(workspaces[i], 0);
-  }
 }

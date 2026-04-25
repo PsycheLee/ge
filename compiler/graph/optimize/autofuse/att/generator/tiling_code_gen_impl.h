@@ -136,8 +136,6 @@ class TilingCodeGenImpl {
   void GenGetMaxScoreIndex(const AscGraphNamepspaceMap &namespace_map);
 
   void GenScheduleResultGetTilingCalling(const std::string &index, const std::string &ident = "");
-  void GenScheduleResultGetTilingCalling(const std::string &index, const std::string &ident,
-                                          bool with_topn_collect, size_t asc_graph_id);
   ge::Status GenGetAllSchedulesResults(size_t asc_graph_id, const AscGraphNamepspaceMap &namespace_map);
   void GenPGOUpdateTilingInfo(const size_t asc_graph_id, const size_t impl_graph_id);
   ge::Status GenPGOGetScheduleResultPerGroup(const size_t asc_graph_id, const size_t impl_graph_id,
@@ -239,7 +237,6 @@ class TilingCodeGenImpl {
   // 在tiling data头文件中生成外部函数的定义
   virtual ge::Status GenExternFuncDef();
   ge::Status GenUniqGroupGetTilingWrappers();
-  ge::Status GenCollectDefaultCandidateSolution();
   // 生成宏函数与include信息
   virtual ge::Status GenMacroInclude();
   // 生成工具函数

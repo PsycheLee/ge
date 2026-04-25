@@ -78,8 +78,6 @@ const std::string kCubeTilingHeadInclude = "#include \"autofuse_cube_tiling_data
     std::string GetStubTilingHeaders(const ::ascir::FusedScheduledResult &fused_schedule_result) const;
     std::string GenGetAutoFuseTilingInput(bool is_inductor_scene) const;
     std::string GenGetResLimitStru(void) const;
-    std::string GenCollectCandidateSolutionsFuncForInductor(const ::ascir::FusedScheduledResult &fused_schedule_result,
-                                                            const std::string &tiling) const;
     std::string GenGetTopnSolutionsFuncForInductor(const ::ascir::FusedScheduledResult &fused_schedule_result,
                                                    const std::string &tiling) const;
     std::string GenGetTilingDataReprFuncForInductor(const ::ascir::FusedScheduledResult &fused_schedule_result,
