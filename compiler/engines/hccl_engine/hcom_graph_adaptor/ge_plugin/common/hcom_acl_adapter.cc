@@ -122,7 +122,7 @@ HcclResult hrtStreamGetMode(rtStream_t const stream, uint64_t *const stmMode) {
 
   s32 streamId = -1;
   rtError_t ret = aclrtStreamGetId(stream, &streamId);
-  HCCL_DEBUG("Call rtGetStreamId, return value[%d].", ret);
+  HCCL_DEBUG("Call aclrtStreamGetId, return value[%d].", ret);
 
   aclrtStreamAttrValue value;
   ret = aclrtGetStreamAttribute(stream, ACL_STREAM_ATTR_FAILURE_MODE, &value);
