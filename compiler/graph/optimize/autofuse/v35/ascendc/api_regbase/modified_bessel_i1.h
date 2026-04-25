@@ -48,6 +48,24 @@ constexpr float I1_B[25] = {
 };
 
 template <typename T>
+__simd_callee__ inline void ModifiedBesselI1FactorSmallCompute(AscendC::Reg::RegTensor<T>& absXReg, AscendC::Reg::RegTensor<T>& srcReg,
+                                                    AscendC::Reg::RegTensor<T>& smallDstReg, AscendC::Reg::MaskReg& branchMask) {
+    AscendC::Reg::RegTensor<T> factorReg;
+    
+}
+
+template <typename T>
+__simd_callee__ inline void ModifiedBesselI1FactorBigCompute(AscendC::Reg::RegTensor<T>& absXReg, AscendC::Reg::RegTensor<T>& bigDstReg,
+                                                    AscendC::Reg::MaskReg& branchMask) {
+    AscendC::Reg::RegTensor<T> factorReg;
+    AscendC::Reg::Exp(factorReg, absXReg, branchMask);
+    AscendC::Reg::Mul(bigDstReg, bigDstReg, factorReg, branchMask);
+    AscendC::Reg::Sqrt(factorReg, absXReg, branchMask);
+    AscendC::Reg::Div(bigDstReg, bigDstReg, factorReg, branchMask);
+}
+
+
+template <typename T>
 __aicore__ inline void ModifiedBesselI1ImplVF(__ubuf__ T* dst, __ubuf__ T* src, uint32_t calCount) {
     uint32_t vlSize = static_cast<uint32_t>(GetVecLen() / sizeof(T));
     uint16_t repeatTime = static_cast<uint16_t>(AscendC::CeilDivision(calCount, vlSize));
@@ -119,8 +137,10 @@ __aicore__ inline void ModifiedBesselI1Extend(const LocalTensor<T> &dst, const L
                                            const LocalTensor<uint8_t>& sharedTmpBuffer,
                                            const uint32_t calCount) {
     static_assert(SupportType<T, float>(), "Current data type is  not supported on current device!");
+    auto tmpUB = sharedTmpBuffer.ReinterpretCast<T>();
     VF_CALL<ModifiedBesselI1ImplVF<T>>((__ubuf__ T*)dst.GetPhyAddr(),
                                         (__ubuf__ T*)src.GetPhyAddr(),
+                                        (__ubuf__ T*)tmpUB.GetPhyAddr(),
                                         calCount);
 }
 
