@@ -12,6 +12,7 @@
 #include "graph/build/dag/dag_stream_allocator.h"
 #include "register/register_custom_pass.h"
 #include "graph/ge_context.h"
+#include "framework/common/debug/ge_log.h"
 
 namespace {
 // 负载均衡策略：轮询分配计算节点到 stream
@@ -55,7 +56,7 @@ REGISTER_CUSTOM_PASS("MiniDAGStreamPass")
 
         auto dag = minidag::DAGAdapter::FromGEGraph(graph);
         if (dag == nullptr) {
-            GE_LOGE("MiniDAGStreamPass failed: FromGEGraph returned nullptr");
+            GELOGE(ge::FAILED, "MiniDAGStreamPass failed: FromGEGraph returned nullptr");
             return ge::FAILED;
         }
 
