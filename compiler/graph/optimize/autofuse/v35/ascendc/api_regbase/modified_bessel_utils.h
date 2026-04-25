@@ -11,7 +11,7 @@
 #ifndef __ASCENDC_API_REGBASE_MODIFIED_BESSEL_UTILS_H__
 #define __ASCENDC_API_REGBASE_MODIFIED_BESSEL_UTILS_H__
 
-template<typename T, uint32_t iterationNum, uint32_t factorLen, const float* factorList>
+template<typename T, uint32_t currentIteration, uint32_t endIteration, const float* factorList>
 __simd_callee__ inline void mainIter(AscendC::Reg::RegTensor<T>& pReg, AscendC::Reg::RegTensor<T>& qReg, 
                                     AscendC::Reg::RegTensor<T>& constReg, AscendC::Reg::RegTensor<T>& xFactorReg,
                                     AscendC::Reg::RegTensor<T>& iterReg, AscendC::Reg::MaskReg& branchMask) {
@@ -19,9 +19,9 @@ __simd_callee__ inline void mainIter(AscendC::Reg::RegTensor<T>& pReg, AscendC::
     AscendC::Reg::Move(qReg, constReg, branchMask);
     AscendC::Reg::Mul(iterReg, xFactorReg, qReg, branchMask);
     AscendC::Reg::Sub(iterReg, iterReg, pReg, branchMask);
-    AscendC::Reg::Adds(constReg, iterReg, (T)factorList[factorLen - iterationNum + 1], branchMask);
-    if constexpr (iterationNum > 2) {
-        mainIter<T, iterationNum - 1, factorLen, factorList>(pReg, qReg, constReg, xFactorReg, iterReg, branchMask);
+    AscendC::Reg::Adds(constReg, iterReg, (T)factorList[currentIteration], branchMask);
+    if constexpr (currentIteration < endIteration) {
+        mainIter<T, currentIteration + 1, endIteration, factorList>(pReg, qReg, constReg, xFactorReg, iterReg, branchMask);
     }
 }
 

@@ -78,7 +78,7 @@ __simd_callee__ inline void ModifiedBesselI0SmallCompute1(AscendC::Reg::RegTenso
     AscendC::Reg::Muls(xFactorReg, absXReg, (T)0.5, branchMask);
     AscendC::Reg::Adds(xFactorReg, xFactorReg, (T)(-2.0), branchMask);
 
-    mainIter<T, 15, 15, I0_A>(pReg, qReg, constReg, xFactorReg, iterReg, branchMask);
+    mainIter<T, 1, 14, I0_A>(pReg, qReg, constReg, xFactorReg, iterReg, branchMask);
     AscendC::Reg::StoreAlign(dst + offSet, constReg, branchMask);
     AscendC::Reg::StoreAlign(tmpBuf + offSet, pReg, branchMask);
     AscendC::Reg::StoreAlign(tmpBuf + tensorLen + offSet, qReg, branchMask);
@@ -102,7 +102,7 @@ __simd_callee__ inline void ModifiedBesselI0SmallCompute2(AscendC::Reg::RegTenso
     AscendC::Reg::Muls(xFactorReg, absXReg, (T)0.5, branchMask);
     AscendC::Reg::Adds(xFactorReg, xFactorReg, (T)(-2.0), branchMask);
 
-    mainIter<T, 14, 30, I0_A>(pReg, qReg, constReg, xFactorReg, iterReg, branchMask);
+    mainIter<T, 15, 29, I0_A>(pReg, qReg, constReg, xFactorReg, iterReg, branchMask);
     
     // result_small *= exp(|x|)
     AscendC::Reg::Sub(smallDstReg, constReg, pReg, branchMask);
@@ -123,7 +123,7 @@ __simd_callee__ inline void ModifiedBesselI0BigCompute1(AscendC::Reg::RegTensor<
     AscendC::Reg::Div(xFactorReg, xFactorReg, absXReg, branchMask);
     AscendC::Reg::Adds(xFactorReg, xFactorReg, (T)(-2.0), branchMask);
 
-    mainIter<T, 12, 12, I0_B>(pReg, qReg, constReg, xFactorReg, iterReg, branchMask);
+    mainIter<T, 1, 12, I0_B>(pReg, qReg, constReg, xFactorReg, iterReg, branchMask);
     AscendC::Reg::StoreAlign(dst + offSet, constReg, branchMask);
     AscendC::Reg::StoreAlign(tmpBuf + offSet, pReg, branchMask);
     AscendC::Reg::StoreAlign(tmpBuf + tensorLen + offSet, qReg, branchMask);
@@ -147,7 +147,7 @@ __simd_callee__ inline void ModifiedBesselI0BigCompute2(AscendC::Reg::RegTensor<
     AscendC::Reg::Div(xFactorReg, xFactorReg, absXReg, branchMask);
     AscendC::Reg::Adds(xFactorReg, xFactorReg, (T)(-2.0), branchMask);
 
-    mainIter<T, 12, 25, I0_B>(pReg, qReg, constReg, xFactorReg, iterReg, branchMask);
+    mainIter<T, 13, 24, I0_B>(pReg, qReg, constReg, xFactorReg, iterReg, branchMask);
 
     // result_small *= exp(|x|) / sqrt(abs(x))
     AscendC::Reg::Sub(bigDstReg, constReg, pReg, branchMask);
