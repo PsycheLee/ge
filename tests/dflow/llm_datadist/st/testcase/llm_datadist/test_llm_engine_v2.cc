@@ -30,12 +30,184 @@ using ::testing::Mock;
 namespace ge {
 namespace {
 const std::string PNE_ID_NPU = "NPU";
+constexpr uint32_t kPromptTransferFuncIndex = 6U;
+constexpr uint64_t kBlockMemSize = 512U;
+constexpr uintptr_t kDstKeyAddr = 0x3000U;
+constexpr uintptr_t kDstValueAddr = 0x4000U;
+constexpr int64_t kDefaultDstCacheId = -1L;
+constexpr uint64_t kDefaultTensorNumPerLayer = 2U;
+
+struct CapturedTransferReq {
+  int64_t cache_id = -1L;
+  uint64_t src_batch_index = 0U;
+  uint64_t src_layer_index = 0U;
+  uint64_t dst_cluster_id = 0U;
+  uint64_t dst_key_addr = 0U;
+  uint64_t dst_value_addr = 0U;
+  uint64_t block_len = 0U;
+  uint32_t block_count = 0U;
+  uint32_t prompt_block_count = 0U;
+  int64_t dst_cache_id = -1L;
+  uint64_t dst_batch_index = 0U;
+  uint64_t dst_layer_index = 0U;
+  uint64_t tensor_num_per_layer = 0U;
+  std::vector<uint64_t> block_indices;
+};
+
 class GeApiStub1 : public ge::DefaultGeApiStub {
  public:
   std::unique_ptr<GeApi> NewSession(const map<ge::AscendString, ge::AscendString> &options) override {
     return llm::MakeUnique<llm::CacheEngineGeApi>();
   }
 };
+
+class TransferCacheGeApiStub : public llm::CacheEngineGeApi {
+ public:
+  static void ClearCapturedReqs() {
+    captured_reqs_.clear();
+  }
+
+  static const std::vector<CapturedTransferReq> &GetCapturedReqs() {
+    return captured_reqs_;
+  }
+
+  std::unique_ptr<llm::GeApi> NewSession(const map<ge::AscendString, ge::AscendString> &options) override {
+    return llm::MakeUnique<TransferCacheGeApiStub>();
+  }
+
+  ge::Status FeedDataFlowGraph(uint32_t graph_id,
+                               const std::vector<uint32_t> &indices,
+                               const std::vector<ge::Tensor> &inputs,
+                               const ge::DataFlowInfo &info,
+                               int32_t timeout) override {
+    if (!indices.empty() && indices.front() == kPromptTransferFuncIndex && !inputs.empty()) {
+      const auto *req_info = reinterpret_cast<const llm::TransferKvReqInfo *>(inputs.front().GetData());
+      CapturedTransferReq captured_req{};
+      captured_req.cache_id = req_info->cache_id;
+      captured_req.src_batch_index = req_info->src_batch_index;
+      captured_req.src_layer_index = req_info->src_layer_index;
+      captured_req.dst_cluster_id = req_info->dst_cluster_id;
+      captured_req.dst_key_addr = req_info->dst_key_addr;
+      captured_req.dst_value_addr = req_info->dst_value_addr;
+      captured_req.block_len = req_info->block_len;
+      captured_req.block_count = req_info->block_count;
+      captured_req.prompt_block_count = req_info->prompt_block_count;
+      captured_req.dst_cache_id = req_info->dst_cache_id;
+      captured_req.dst_batch_index = req_info->dst_batch_index;
+      captured_req.dst_layer_index = req_info->dst_layer_index;
+      captured_req.tensor_num_per_layer = req_info->tensor_num_per_layer;
+      const auto block_index_count = req_info->block_count + req_info->prompt_block_count;
+      captured_req.block_indices.assign(req_info->block_indices, req_info->block_indices + block_index_count);
+      captured_reqs_.emplace_back(std::move(captured_req));
+    }
+    return llm::CacheEngineGeApi::FeedDataFlowGraph(graph_id, indices, inputs, info, timeout);
+  }
+
+ private:
+  static std::vector<CapturedTransferReq> captured_reqs_;
+};
+
+std::vector<CapturedTransferReq> TransferCacheGeApiStub::captured_reqs_;
+
+llm::TransferBlockConfig BuildTransferBlockConfig() {
+  llm::TransferBlockConfig block_config{};
+  block_config.block_mem_size = kBlockMemSize;
+  block_config.src_blocks = {1U, 2U};
+  block_config.dst_blocks = {3U, 4U};
+  return block_config;
+}
+
+llm::TransferCacheConfig BuildDirectAddrConfig(int64_t src_cache_id) {
+  llm::TransferCacheConfig config{};
+  config.src_cache_id = src_cache_id;
+  config.batch_index = 1U;
+  config.layer_index = 2U;
+  config.dst_addrs = {kDstKeyAddr, kDstValueAddr};
+  config.cluster_id = 3U;
+  config.dst_cache_id = 4L;
+  config.dst_batch_index = 2U;
+  config.dst_layer_index = 3U;
+  config.type = 0U;
+  return config;
+}
+
+llm::TransferCacheConfig BuildCacheConfig(int64_t src_cache_id) {
+  llm::TransferCacheConfig config{};
+  config.src_cache_id = src_cache_id;
+  config.batch_index = 2U;
+  config.layer_index = 5U;
+  config.cluster_id = 6U;
+  config.dst_cache_id = 7L;
+  config.dst_batch_index = 3U;
+  config.dst_layer_index = 8U;
+  config.tensor_num_per_layer = 4U;
+  config.type = 1U;
+  return config;
+}
+
+void ExpectDirectAddrReq(const CapturedTransferReq &req,
+                         int64_t src_cache_id,
+                         const llm::TransferCacheConfig &config,
+                         const llm::TransferBlockConfig &block_config) {
+  EXPECT_EQ(req.cache_id, src_cache_id);
+  EXPECT_EQ(req.src_batch_index, config.batch_index);
+  EXPECT_EQ(req.src_layer_index, config.layer_index);
+  EXPECT_EQ(req.dst_cluster_id, config.cluster_id);
+  EXPECT_EQ(req.dst_key_addr, static_cast<uint64_t>(kDstKeyAddr));
+  EXPECT_EQ(req.dst_value_addr, static_cast<uint64_t>(kDstValueAddr));
+  EXPECT_EQ(req.block_len, kBlockMemSize);
+  EXPECT_EQ(req.block_count, static_cast<uint32_t>(block_config.dst_blocks.size()));
+  EXPECT_EQ(req.prompt_block_count, static_cast<uint32_t>(block_config.src_blocks.size()));
+  EXPECT_EQ(req.dst_cache_id, kDefaultDstCacheId);
+  EXPECT_EQ(req.dst_batch_index, config.dst_batch_index);
+  EXPECT_EQ(req.dst_layer_index, config.dst_layer_index);
+  EXPECT_EQ(req.tensor_num_per_layer, kDefaultTensorNumPerLayer);
+  EXPECT_EQ(req.block_indices, (std::vector<uint64_t>{3U, 4U, 1U, 2U}));
+}
+
+void ExpectCacheReq(const CapturedTransferReq &req, int64_t src_cache_id, const llm::TransferCacheConfig &config) {
+  EXPECT_EQ(req.cache_id, src_cache_id);
+  EXPECT_EQ(req.src_batch_index, config.batch_index);
+  EXPECT_EQ(req.src_layer_index, config.layer_index);
+  EXPECT_EQ(req.dst_cluster_id, config.cluster_id);
+  EXPECT_EQ(req.dst_key_addr, 0U);
+  EXPECT_EQ(req.dst_value_addr, 0U);
+  EXPECT_EQ(req.block_len, 0U);
+  EXPECT_EQ(req.block_count, 0U);
+  EXPECT_EQ(req.prompt_block_count, 0U);
+  EXPECT_EQ(req.dst_cache_id, config.dst_cache_id);
+  EXPECT_EQ(req.dst_batch_index, config.dst_batch_index);
+  EXPECT_EQ(req.dst_layer_index, config.dst_layer_index);
+  EXPECT_EQ(req.tensor_num_per_layer, config.tensor_num_per_layer);
+  EXPECT_TRUE(req.block_indices.empty());
+}
+
+void ExpectCapturedDirectAddrReqs(size_t expected_count,
+                                  int64_t src_cache_id,
+                                  const llm::TransferCacheConfig &config,
+                                  const llm::TransferBlockConfig &block_config) {
+  ASSERT_EQ(TransferCacheGeApiStub::GetCapturedReqs().size(), expected_count);
+  for (const auto &req : TransferCacheGeApiStub::GetCapturedReqs()) {
+    ExpectDirectAddrReq(req, src_cache_id, config, block_config);
+  }
+}
+
+void ExpectCapturedCacheReqs(size_t expected_count, int64_t src_cache_id, const llm::TransferCacheConfig &config) {
+  ASSERT_EQ(TransferCacheGeApiStub::GetCapturedReqs().size(), expected_count);
+  for (const auto &req : TransferCacheGeApiStub::GetCapturedReqs()) {
+    ExpectCacheReq(req, src_cache_id, config);
+  }
+}
+
+std::map<AscendString, AscendString> BuildSpmdPromptOptions() {
+  return {
+      {OPTION_EXEC_DEVICE_ID, "1"},
+      {OPTION_EXEC_RANK_ID, "1"},
+      {llm::LLM_OPTION_ROLE, "Prompt"},
+      {llm::LLM_OPTION_CLUSTER_INFO,
+       R"({"cluster_id":0,"logic_device_id":["0:0:0:0"],"listen_ip_info":[{"ip":176163329,"port":6000}]})"},
+  };
+}
 }  // namespace
 class LLMDataDistV2STest : public ::testing::Test {
  protected:
@@ -175,6 +347,35 @@ TEST_F(LLMDataDistV2STest, Decoder) {
   EXPECT_EQ(llm_engine.UnlinkClusters(clusters, rets, 1), ge::SUCCESS);
   unsetenv("HCCL_RDMA_TC");
   unsetenv("HCCL_RDMA_SL");
+}
+
+TEST_F(LLMDataDistV2STest, TransferCache) {
+  TransferCacheGeApiStub::ClearCapturedReqs();
+  llm::GeApi::instance_.reset(new TransferCacheGeApiStub());
+  llm::LLMDataDist llm_engine(0U);
+  ASSERT_EQ(llm_engine.LLMDataDistInitialize(BuildSpmdPromptOptions()), ge::SUCCESS);
+
+  llm::CacheDesc kv_desc{};
+  kv_desc.num_tensors = 80U;
+  kv_desc.data_type = ge::DT_FLOAT16;
+  kv_desc.shape = {4, 256};
+  llm::Cache src_cache;
+  ASSERT_EQ(llm_engine.AllocateCache(kv_desc, src_cache), ge::SUCCESS);
+  const auto device_count = src_cache.per_device_tensor_addrs.size();
+  ASSERT_EQ(device_count, 1U);
+
+  const auto direct_addr_config = BuildDirectAddrConfig(src_cache.cache_id);
+  const auto block_config = BuildTransferBlockConfig();
+  EXPECT_EQ(llm_engine.TransferCache(1U, direct_addr_config, block_config), ge::SUCCESS);
+  ExpectCapturedDirectAddrReqs(device_count, src_cache.cache_id, direct_addr_config, block_config);
+
+  TransferCacheGeApiStub::ClearCapturedReqs();
+  const auto cache_config = BuildCacheConfig(src_cache.cache_id);
+  EXPECT_EQ(llm_engine.TransferCache(2U, cache_config, {}), ge::SUCCESS);
+  ExpectCapturedCacheReqs(device_count, src_cache.cache_id, cache_config);
+
+  EXPECT_EQ(llm_engine.DeallocateCache(src_cache.cache_id), ge::SUCCESS);
+  llm::GeApi::instance_.reset(new llm::CacheEngineGeApi());
 }
 
 TEST_F(LLMDataDistV2STest, SafeFinalize) {
