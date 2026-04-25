@@ -33,6 +33,9 @@ class ExtractError(Exception):
 class ArgumentError(ExtractError):
     """Argument error."""
 
+class CompileError(ExtractError):
+    """Compile error."""
+
 
 class CompileError(ExtractError):
     """Compile error."""
@@ -75,6 +78,7 @@ def compile_host_only(args: argparse.Namespace, temp_dir):
         "-I", f"{ASCEND_PATH}/{machine}-linux/ascendc/include/highlevel_api/tiling/platform",
         "-fPIC", f"--npu-arch={soc_version}", "-O2", "-fno-common", "-Wextra", "-Wfloat-equal", "-fvisibility=default",
         f"{args.compile_options}",
+        "-D", "_GLIBCXX_USE_CXX11_ABI=0",
         "-D", "LOG_CPP", "-o",
         f"{temp_dir}/host/{base_host_file}.o", "-c", "-x", "asc",
         f"{temp_dir}/host/{base_host_file}"]
