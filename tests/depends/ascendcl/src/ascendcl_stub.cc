@@ -20,6 +20,7 @@
 extern std::string g_acl_stub_mock;
 extern std::string g_acl_stub_mock_v2;
 extern std::string g_acl_stub_debug_json_last_file_path;
+extern std::string g_runtime_stub_mock;
 std::string g_acl_stub_mock = "";
 std::string g_acl_stub_mock_v2 = "";
 std::string g_acl_stub_debug_json_last_file_path = "";
@@ -866,6 +867,11 @@ aclError AclRuntimeStub::aclrtSynchronizeEventWithTimeout(aclrtEvent event, int3
 
 aclError AclRuntimeStub::aclrtMallocForTaskScheduler(void **devPtr, size_t size, aclrtMemMallocPolicy policy,
                                                      aclrtMallocConfig *cfg) {
+  if (std::string(__FUNCTION__) == g_acl_stub_mock) {
+    return ACL_ERROR_RT_INTERNAL_ERROR;
+  }
+  *devPtr = new uint8_t[size];
+  memset_s(*devPtr, size, 0, size);
   return ACL_SUCCESS;
 }
 
@@ -1484,15 +1490,21 @@ aclError aclrtSynchronizeStreamWithTimeout(aclrtStream stream, int32_t timeout) 
 }
 
 aclError aclrtMalloc(void **devPtr, size_t size, aclrtMemMallocPolicy policy) {
+  if (std::string(__FUNCTION__) == g_runtime_stub_mock) {
+    return -1;
+  }
+  return ge::AclRuntimeStub::GetInstance()->aclrtMalloc(devPtr, size, policy);
+}
+
+aclError aclrtMallocWithCfg(void **devPtr, size_t size, aclrtMemMallocPolicy policy, aclrtMallocConfig*) {
+  if (std::string(__FUNCTION__) == g_runtime_stub_mock) {
+    return -1;
+  }
   return ge::AclRuntimeStub::GetInstance()->aclrtMalloc(devPtr, size, policy);
 }
 
 aclError aclrtMallocHost(void **hostPtr, size_t size) {
   return ge::AclRuntimeStub::GetInstance()->aclrtMallocHost(hostPtr, size);
-}
-
-aclError aclrtMallocWithCfg(void **devPtr, size_t size, aclrtMemMallocPolicy policy, aclrtMallocConfig *cfg) {
-  return ge::AclRuntimeStub::GetInstance()->aclrtMallocWithCfg(devPtr, size, policy, cfg);
 }
 
 aclError aclrtMallocHostWithCfg(void **hostPtr, size_t size, aclrtMallocConfig *cfg) {
