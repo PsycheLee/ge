@@ -388,12 +388,14 @@ std::string TilingLib::GenAscirTilingAndLaunchFunc(const ascir::FusedScheduledRe
   std::stringstream ss;
   std::string graph_name = CamelToLowerSneak(GenValidName(fused_schedule_result.fused_graph_name.GetString()));
 
+  ss << "#ifndef __CCE_KT_TEST__\n";
   ss << GenAutofuseLaunchDeclare(fused_schedule_result);
   ss << GenAscirCompileAndLaunchHead(fused_schedule_result);
   ss << GenAclInit();
   ss << GenAscirTilingFunc(fused_schedule_result);
   ss << GenAscirMallocWorkspaceFunc(graph_name);
   ss << GenAscirLaunchFunc(fused_schedule_result);
+  ss << "#endif\n";
 
   return ss.str();
 }

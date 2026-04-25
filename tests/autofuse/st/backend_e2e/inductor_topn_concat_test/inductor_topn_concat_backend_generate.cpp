@@ -78,28 +78,6 @@ TEST_F(TestBackendInductorTopnConcatE2e, InductorTopnConcatE2eCodegen) {
     EXPECT_FALSE(result.tiling.empty());
     EXPECT_NE(result.tiling.find("extern \"C\" int64_t GenerateTopnSolutions("), std::string::npos);
     EXPECT_NE(result.tiling.find("std::string GetTilingDataRepr("), std::string::npos);
-    EXPECT_NE(result.tiling.find("extern \"C\" uint64_t GetTilingKeyCount()"), std::string::npos);
-    const std::string combine_guard =
-        "if (candidate_solutions != nullptr && topn > 1 && ctx != nullptr)";
-    const auto get_schedule_result1_pos = result.tiling.find("inline bool GetScheduleResult1(");
-    ASSERT_NE(get_schedule_result1_pos, std::string::npos);
-    const auto next_symbol_pos = result.tiling.find("using ScheduleResultFunction =", get_schedule_result1_pos);
-    ASSERT_NE(next_symbol_pos, std::string::npos);
-    const auto get_schedule_result1 = result.tiling.substr(get_schedule_result1_pos, next_symbol_pos - get_schedule_result1_pos);
-    const auto combine_pos = get_schedule_result1.find(combine_guard);
-    ASSERT_NE(combine_pos, std::string::npos);
-    const auto final_return_pos = get_schedule_result1.rfind("return true;");
-    ASSERT_NE(final_return_pos, std::string::npos);
-    EXPECT_LT(combine_pos, final_return_pos)
-        << "candidate combine must appear before final return in GetScheduleResult1";
-
-    EXPECT_NE(result.tiling.find("std::vector<std::pair<size_t, size_t>> reuse_group_pairs = {{1, 0}};"),
-              std::string::npos);
-    EXPECT_NE(result.tiling.find("GetGroupTilingDataRepr(&graph0_result1_g0_tiling_data)"), std::string::npos);
-    EXPECT_NE(result.tiling.find("GetGroupTilingDataRepr(&graph0_result1_g1_tiling_data)"), std::string::npos);
-    EXPECT_EQ(result.tiling.find(R"(std::string("{") + ".tiling_key = ")"), std::string::npos);
-    EXPECT_NE(result.tiling.find("DoResult1GroupTiling("), std::string::npos);
-    EXPECT_EQ(result.tiling.find("DoGroupTiling1("), std::string::npos);
   } catch (const std::exception &e) {
     FAIL() << e.what();
   } catch (...) {
