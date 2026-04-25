@@ -28,7 +28,7 @@
 #include "runtime/rts/rts_device.h"
 #include "runtime/rts/rts_stream.h"
 #include "acl/acl_rt.h"
-#include "runtime/v1/common/aclrt_malloc_helper.h"
+#include "common/aclrt_malloc_helper.h"
 
 namespace {
 constexpr uint32_t kAicpuLoadFlag = 1U;
@@ -961,7 +961,7 @@ Status DataDumper::ExecuteLoadDumpInfo(const toolkit::aicpu::dump::OpMappingInfo
     GELOGE(RT_FAILED, "[Call][aclrtMalloc] failed, size:%zu, ret:%d", proto_size, rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
-  GE_PRINT_DYNAMIC_MEMORY(aclrtMalloc, "load dump information.", proto_size);
+  GE_PRINT_DYNAMIC_MEMORY(rtMalloc, "load dump information.", proto_size);
 
   rt_ret = aclrtMemcpy(dev_mem_load_, proto_size, proto_str.c_str(), proto_size, ACL_MEMCPY_HOST_TO_DEVICE);
   if (rt_ret != ACL_SUCCESS) {
@@ -1003,7 +1003,7 @@ Status DataDumper::ExecuteUnLoadDumpInfo(const toolkit::aicpu::dump::OpMappingIn
     GELOGE(RT_FAILED, "[Call][aclrtMalloc] failed, size:%zu, ret:%d", proto_size, rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
-  GE_PRINT_DYNAMIC_MEMORY(aclrtMalloc, "unload dump information.", proto_size);
+  GE_PRINT_DYNAMIC_MEMORY(rtMalloc, "unload dump information.", proto_size);
 
   rt_ret = aclrtMemcpy(dev_mem_unload_, proto_size, proto_str.c_str(), proto_size, ACL_MEMCPY_HOST_TO_DEVICE);
   if (rt_ret != ACL_SUCCESS) {

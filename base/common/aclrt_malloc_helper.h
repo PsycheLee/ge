@@ -12,6 +12,7 @@
 #define GE_ACLRT_MALLOC_HELPER_H
 
 #include "acl/acl_rt.h"
+#include "runtime/rt.h"
 
 namespace ge {
 
@@ -42,9 +43,8 @@ inline aclError AclrtMalloc(void **ptr, size_t size, rtMemType_t mem_type, uint1
   const aclError ret = aclrtMallocWithCfg(ptr, size, policy, &cfg);
   if (ret != ACL_SUCCESS) {
     *ptr = nullptr;
-    return ret;
   }
-  return ACL_SUCCESS;
+  return ret;
 }
 
 // Helper inline function for aclrtMallocHost with module ID
@@ -59,9 +59,8 @@ inline aclError AclrtMallocHost(void **ptr, size_t size, uint16_t module_id) {
   const aclError ret = aclrtMallocHostWithCfg(ptr, size, &cfg);
   if (ret != ACL_SUCCESS) {
     *ptr = nullptr;
-    return ret;
   }
-  return ACL_SUCCESS;
+  return ret;
 }
 
 // Helper inline function for aclrtMallocForTaskScheduler with module ID
@@ -76,9 +75,8 @@ inline aclError AclrtMallocForTaskScheduler(void **ptr, size_t size, aclrtMemMal
   const aclError ret = aclrtMallocForTaskScheduler(ptr, size, policy, &cfg);
   if (ret != ACL_SUCCESS) {
     *ptr = nullptr;
-    return ret;
   }
-  return ACL_SUCCESS;
+  return ret;
 }
 
 }  // namespace ge
