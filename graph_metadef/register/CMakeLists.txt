@@ -119,7 +119,7 @@ target_include_directories(register PRIVATE
     ${TOP_DIR}/runtime/include/external
     ${TOP_DIR}/runtime/include/external/acl
     ${ASCEND_INSTALL_PATH}/include/register
-    ${ASCEND_INSTALL_PATH}/pkg_inc
+    ${ASCEND_INSTALL_PATH}/pkg_inc 
 )
 
 target_link_options(register PRIVATE
