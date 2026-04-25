@@ -4560,10 +4560,17 @@ TEST_F(SymbolicShapeInferenceUT, InferSymbolicShapeForFusedInferAttentionScore) 
   auto value = EsCreateGraphInputWithDetails(graph_, 2, "value", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
 
   // Set symbolic shapes for BNSD layout
-  ASSERT_EQ(EsSetOriginSymbolShape(query, std::vector<const char *>({"batch", "num_heads", "seq_len", "head_dim"}).data(), 4), 0);
-  ASSERT_EQ(EsSetOriginSymbolShape(key, std::vector<const char *>({"batch", "num_heads", "seq_len", "head_dim"}).data(), 4), 0);
-  ASSERT_EQ(EsSetOriginSymbolShape(value, std::vector<const char *>({"batch", "num_heads", "seq_len", "head_dim"}).data(), 4), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(query, std::vector<const char *>({"s0", "s1", "s2", "s3"}).data(), 4), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(key, std::vector<const char *>({"s0", "s1", "s2", "s4"}).data(), 4), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(value, std::vector<const char *>({"s0", "s1", "s2", "s4"}).data(), 4), 0);
   
+  auto s0 = ge::Symbol("s0");
+  auto s1 = ge::Symbol("s1");
+  auto s2 = ge::Symbol("s2");
+  auto s3 = ge::Symbol("s3");
+  auto s4 = ge::Symbol("s4");
+  auto one = ge::Symbol(1);
+
   // Create FusedInferAttentionScore node with BSH_BNSD layout
   EsCTensorHolder *key_array[] = {key};
   EsCTensorHolder *value_array[] = {value};
@@ -4620,12 +4627,12 @@ TEST_F(SymbolicShapeInferenceUT, InferSymbolicShapeForFusedInferAttentionScore) 
 
   auto attention_out_attr = op_desc->GetOutputDesc(0).template GetAttrsGroup<SymbolicDescAttr>();
   ASSERT_NE(attention_out_attr, nullptr);
-  const std::vector<Expression> expect_output_shape = {Symbol("batch"), Symbol("num_heads"), Symbol("seq_len"), Symbol("head_dim")};
+  const std::vector<Expression> expect_output_shape = {s0, s1, s2, s4};
   EXPECT_EQ(attention_out_attr->symbolic_tensor.GetOriginSymbolShape().GetDims(), expect_output_shape);
 
   auto softmax_lse_attr = op_desc->GetOutputDesc(1).template GetAttrsGroup<SymbolicDescAttr>();
   ASSERT_NE(softmax_lse_attr, nullptr);
-  const std::vector<Expression> expect_softmax_lse_shape = {Symbol("batch"), Symbol("num_heads"), Symbol("seq_len"), Symbol(1)};
+  const std::vector<Expression> expect_softmax_lse_shape = {s0, s1, s2, one};
   EXPECT_EQ(softmax_lse_attr->symbolic_tensor.GetOriginSymbolShape().GetDims(), expect_softmax_lse_shape);
 }
 
