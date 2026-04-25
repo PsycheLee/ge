@@ -478,6 +478,7 @@ set(MULTI_PARTS_TEST_FILES
     "graph/build/model_cache_unittest.cc"
     "graph/build/dag/dag_test.cc"
     "graph/build/dag/dag_log_test.cc"
+    "graph/build/dag/dag_hopcroft_karp_test.cc"
     "graph/build/dag/dag_adapter_test.cc"
     "graph/build/dag/dag_adapter_integration_test.cc"
     "graph/build/dag/dag_stream_allocator_pass_test.cc"
