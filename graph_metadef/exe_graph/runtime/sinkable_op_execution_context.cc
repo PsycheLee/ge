@@ -84,6 +84,36 @@ uint32_t SinkableOpExecutionContext::GetBlockDim() const {
   return op_kernel_args->block_dim;
 }
 
+ge::graphStatus SinkableOpExecutionContext::SetCustomKernelName(std::string custom_kernel_name) {
+  auto op_kernel_args =
+      GetOutputPointer<ge::SinkableOpKernelArgs>(static_cast<size_t>(AdditionalOutputIndex::KKernelArgs));
+  GE_ASSERT_NOTNULL(op_kernel_args);
+  op_kernel_args->custom_kernel_name = custom_kernel_name;
+  return ge::GRAPH_SUCCESS;
+}
+
+std::string SinkableOpExecutionContext::GetCustomKernelName() {
+  auto op_kernel_args =
+      GetOutputPointer<ge::SinkableOpKernelArgs>(static_cast<size_t>(AdditionalOutputIndex::KKernelArgs));
+  GE_ASSERT_NOTNULL(op_kernel_args);
+  return op_kernel_args->custom_kernel_name;
+}
+
+ge::graphStatus SinkableOpExecutionContext::SetStubFuncName(std::string stub_func_name) {
+  auto op_kernel_args =
+      GetOutputPointer<ge::SinkableOpKernelArgs>(static_cast<size_t>(AdditionalOutputIndex::KKernelArgs));
+  GE_ASSERT_NOTNULL(op_kernel_args);
+  op_kernel_args->stub_func_name = stub_func_name;
+  return ge::GRAPH_SUCCESS;
+}
+
+std::string SinkableOpExecutionContext::GetStubFuncName() {
+  auto op_kernel_args =
+      GetOutputPointer<ge::SinkableOpKernelArgs>(static_cast<size_t>(AdditionalOutputIndex::KKernelArgs));
+  GE_ASSERT_NOTNULL(op_kernel_args);
+  return op_kernel_args->stub_func_name;
+}
+
 ge::graphStatus SinkableOpExecutionContext::SetKernelBin(std::shared_ptr<const void> data, uint32_t size) {
   GE_ASSERT_NOTNULL(data);
   GE_ASSERT_TRUE(size > 0U, "kernel bin size must be > 0");
