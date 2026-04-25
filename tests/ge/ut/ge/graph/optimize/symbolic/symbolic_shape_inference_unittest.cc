@@ -4558,7 +4558,8 @@ TEST_F(SymbolicShapeInferenceUT, test_matrixdiagv2_row_less_than_min) {
 }
 
 TEST_F(SymbolicShapeInferenceUT, InferSymbolicShapeForFusedInferAttentionScore) {
-  // Test BSH_BNSD layout
+  dlog_setlevel(0, 0, 0);
+  // Test BNSD layout
   auto query = EsCreateGraphInputWithDetails(graph_, 0, "query", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
   auto key = EsCreateGraphInputWithDetails(graph_, 1, "key", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
   auto value = EsCreateGraphInputWithDetails(graph_, 2, "value", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
@@ -4568,15 +4569,26 @@ TEST_F(SymbolicShapeInferenceUT, InferSymbolicShapeForFusedInferAttentionScore) 
   ASSERT_EQ(EsSetOriginSymbolShape(key, std::vector<const char *>({"s0", "s1", "s2", "s4"}).data(), 4), 0);
   ASSERT_EQ(EsSetOriginSymbolShape(value, std::vector<const char *>({"s0", "s1", "s2", "s4"}).data(), 4), 0);
 
+  auto s0 = ge::Symbol("s0");
+  auto s1 = ge::Symbol("s1");
+  auto s2 = ge::Symbol("s2");
+  auto s3 = ge::Symbol("s3");
+  auto s4 = ge::Symbol("s4");
+  auto one = ge::Symbol(1);
+
   // Create FusedInferAttentionScore node with BSH_BNSD layout
   EsCTensorHolder *key_array[] = {key};
   EsCTensorHolder *value_array[] = {value};
+  
+  int64_t num_heads = 8;
+  std::string input_layout = "BNSD";
   bool softmax_lse_flag = true;
+  
   auto fused_attention = EsFusedInferAttentionScore(
       query, key_array, 1, value_array, 1, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
       nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
-      nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, 8, 1.0f, 0, 0, "BNSD", 8, 0, 0, 128, 0,
-      softmax_lse_flag, 0, 0, 0, 0, 0);
+      nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, num_heads, 1.0f, 0, 0, input_layout, 8, 0,
+      0, 128, 0, softmax_lse_flag, 0, 0, 0, 0, 0);
 
   // Set graph output
   ASSERT_EQ(EsSetGraphOutput(fused_attention.attention_out, 0), 0);
@@ -4622,16 +4634,9 @@ TEST_F(SymbolicShapeInferenceUT, InferSymbolicShapeForFusedInferAttentionScore) 
   auto op_desc = fused_attention_node->GetOpDesc();
   ASSERT_NE(op_desc, nullptr);
 
-  auto s0 = ge::Symbol("s0");
-  auto s1 = ge::Symbol("s1");
-  auto s2 = ge::Symbol("s2");
-  auto s3 = ge::Symbol("s3");
-  auto s11 = ge::Symbol("s11");
-  auto one = ge::Symbol(1);
-
   auto attention_out_attr = op_desc->GetOutputDesc(0).template GetAttrsGroup<SymbolicDescAttr>();
   ASSERT_NE(attention_out_attr, nullptr);
-  const std::vector<Expression> expect_output_shape = {s0, s1, s2, s11};
+  const std::vector<Expression> expect_output_shape = {s0, s1, s2, s4};
   EXPECT_EQ(attention_out_attr->symbolic_tensor.GetOriginSymbolShape().GetDims(), expect_output_shape);
 
   auto softmax_lse_attr = op_desc->GetOutputDesc(1).template GetAttrsGroup<SymbolicDescAttr>();
