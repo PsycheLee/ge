@@ -33,7 +33,7 @@ struct MatMulCubeInfo {
   bool transpose_x1 = false;
   bool transpose_x2 = false;
   int32_t offset_x = 0;
-  bool enable_hf32 = false;
+  int64_t enable_hf32 = false;
   bool is_batch = false;
   bool has_relu = false;
   uint32_t input_num = 0U;

@@ -59,8 +59,10 @@ __aicore__ inline void ConvActKernel(GM_ADDR aGM, GM_ADDR bGM, GM_ADDR biasGM,
     using BlockConvPolicy = Block::Img2ColConvMModePolicy;
     using BlockConvBuilder = Block::BlockConvBuilder<ConvShape, AType, LayoutA, BType, LayoutB, CType, LayoutC, BiasType, LayoutBias, L1TileShape, L0TileShape, TileAttr, BlockConvPolicy, TileCopyParam>;
 
-    ConvShape shape(tilingData);
-    ConvDim dimArgs{1, 1, 1};
+    ConvShape shape;
+    TilingData2ConvShape(tilingData, shape);
+    ConvDim dimArgs;
+    TilingData2ConvDim(tilingData, dimArgs);
 
 #ifdef CV_UB_FUSION
     using FusionOp = AutoFusionVector;
@@ -73,19 +75,19 @@ __aicore__ inline void ConvActKernel(GM_ADDR aGM, GM_ADDR bGM, GM_ADDR biasGM,
         aGM, bGM, cGM, biasGM
     };
 
-    typename BlockEpilogue::Arguments epilogueArgs;
-    epilogueArgs.fusionArgs = *param;
+    typename BlockEpilogue::Arguments epilogueParams;
+    epilogueParams.fusionParams = *param;
 
-    typename ConvKernel::Parmas parmas = {
+    typename ConvKernel::Parmas params = {
         shape,
         dimArgs,
         convArgs,
         {},
-        epilogueArgs
+        epilogueParams
     };
 
     ConvKernel conv;
-    conv(parmas);
+    conv(params);
 #else
     using BlockEpilogue = Block::BlockEpilogueEmpty;
 

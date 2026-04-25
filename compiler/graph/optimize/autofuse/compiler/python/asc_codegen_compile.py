@@ -307,11 +307,14 @@ def static_shape_compile(kernel_name, temp_dir, graph_name, tiling_key_list=None
 
     CommonUtility.print_compile_log("", f"static shape compile", AscendCLogLevel.LOG_INFO)
     ascendc_clean(temp_dir)
-    lib.GenConstTilingData.argtypes = []
-    lib.GenConstTilingData.restype = ctypes.c_char_p
-    result = lib.GenConstTilingData(ctypes.c_char_p(pgo_config_path.encode('utf-8')),
-                                    ctypes.c_int(int(get_soc_spec('vector_core_cnt'))),
-                                    ctypes.c_int(int(get_soc_spec('ub_size'))))
+    result = ""
+    if hasattr(lib, 'GenConstTilingData'):
+        lib.GenConstTilingData.argtypes = []
+        lib.GenConstTilingData.restype = ctypes.c_char_p
+        result = lib.GenConstTilingData(ctypes.c_char_p(pgo_config_path.encode('utf-8')),
+                                        ctypes.c_int(
+                                            int(get_soc_spec('vector_core_cnt'))),
+                                        ctypes.c_int(int(get_soc_spec('ub_size'))))
 
     const_tiling_data = result.decode('utf-8')
     if hasattr(lib, 'GetCVUBFusionStageSizeName'):
@@ -350,6 +353,41 @@ def static_shape_compile(kernel_name, temp_dir, graph_name, tiling_key_list=None
         kernel_type_list[0] = kernel_type
     # 修改kernel文件
     static_shape_kernel_proc(kernel_src, temp_dir, kernel_type, use_cv_common=use_cv_common)
+
+
+def dynamic_shape_compile(kernel_name, temp_dir, graph_name, use_cv_common=None, is_cube=False):
+    if use_cv_common and use_cv_common[0]:
+        host_build_dir = os.path.join(temp_dir, "host", "cv_common")
+    else:
+        host_build_dir = os.path.join(temp_dir, "host")
+    ascbc_host_compile(graph_name, kernel_name, host_build_dir, False, True, is_cube)
+
+    host_so = os.path.join(host_build_dir, f"lib{kernel_name}.so")
+
+
+    import ctypes
+    lib = ctypes.CDLL(host_so)
+
+    CommonUtility.print_compile_log("", f"dynamic shape compile", AscendCLogLevel.LOG_INFO)
+    ascendc_clean(temp_dir)
+
+    const_tiling_data = ""
+    if hasattr(lib, 'GetCVUBFusionStageSizeName'):
+        stage_size_name = get_cv_ub_fusion_stage_size_name(kernel_name=kernel_name, temp_dir=temp_dir,
+                                                            graph_name=graph_name)
+        const_tiling_data = const_tiling_data + f"\n#define STAGE_SIZE_NAME " + stage_size_name + "\n"
+
+    if use_cv_common and use_cv_common[0]:
+        tiling_data = os.path.join(temp_dir, "device", "cv_common", "autofuse_tiling_data.h")
+        tiling_data_bak = os.path.join(temp_dir, "device", "cv_common", "autofuse_tiling_data_bak.h")
+    else:
+        tiling_data = os.path.join(temp_dir, "device", "autofuse_tiling_data.h")
+        tiling_data_bak = os.path.join(temp_dir, "device", "autofuse_tiling_data_bak.h")
+
+    # 备份原tilingdata文件
+    shutil.copy(tiling_data, tiling_data_bak)
+    with open(tiling_data, "w") as file:
+        file.write(const_tiling_data)
 
 
 def static_shape_cv_compile(kernel_name, temp_dir, graph_name):
@@ -1237,19 +1275,30 @@ GET_TILING_DATA_PTR_WITH_STRUCT({struct_name}, tmpTilingData, tmpTilingGM);
                   device_tiling_content)
 
 def create_matmul_dynamic_tiling_data(temp_dir, cube_info):
-    _, _, _, has_relu, origin_inputs, origin_outputs = cube_info[:7]
+    _, is_batch, _, has_relu, origin_inputs, origin_outputs = cube_info[:7]
     # 生成host端tiling数据
-    host_tiling_data = f"""
+    struct_name = "BatchMatMulV3BasicTilingData" if is_batch else "MatMulV3BasicTilingData"
+    head_tiling_data = f"""
+#ifndef DYNAMIC_MM_TILING_DATA
+#define DYNAMIC_MM_TILING_DATA
 #include "arch35/mat_mul_tiling_data.h"
+#include "autofuse_tiling_data.h"
+struct CVAutofuseTilingData {{
+    AutofuseTilingData tiling_data;
+    {struct_name} matmul_tiling_data;
+}};
 """
 
+
     # 写入host端文件
-    host_tiling_content = host_tiling_data
+    host_tiling_content = head_tiling_data
+    host_tiling_content += "#endif"
     generate_file(os.path.join(temp_dir, "host"), "autofuse_cube_tiling_data.h", host_tiling_content)
     generate_file(os.path.join(temp_dir, "host", "cv_common"), "autofuse_cube_tiling_data.h", host_tiling_content)
 
     # 写入device端文件
-    device_tiling_data = f"""\n#include "arch35/mat_mul_tiling_data.h"
+    device_tiling_data = head_tiling_data
+    device_tiling_data += f"""
 #define CV_UB_FUSION 1
 #define CV_UB_NO_DB 1
 #define IS_ENABLE_RELU {str(has_relu).lower()}
@@ -1258,6 +1307,7 @@ def create_matmul_dynamic_tiling_data(temp_dir, cube_info):
 #define DTYPE_X2 {map_dtype_to_string(origin_inputs[-1]["dtype"])}
 #define DTYPE_Y {map_dtype_to_string(origin_outputs[-1]["dtype"])}
 #define DTYPE_BIAS {map_dtype_to_string(origin_outputs[-1]["dtype"])}
+#endif
 """
 
     device_tiling_content = device_tiling_data
@@ -1614,6 +1664,8 @@ def asc_graph_compile(*args, temp_dir, params):
                                                        input_num=input_num, output_num=output_num,
                                                        use_list_tensor_desc=use_list_tensor_desc, cube_attrs=cube_attrs,
                                                        use_cv_common=use_cv_common)
+                dynamic_shape_compile(kernel_name=kernel_name, temp_dir=temp_dir, graph_name=graph_name,
+                                      use_cv_common=use_cv_common, is_cube=is_cube)
 
     elif static_compile_flag:
         pgo_env = get_pgo_env_flag()

@@ -2066,7 +2066,7 @@ class Conv2DAscIrCodegenImpl : public AscIrCodegen {
   }
   std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"conv2d_include_headers.h",
-            "conv2d_v2_tilingkey.h",
+            "conv2d_v2_tilingkey_cv.h",
             "conv_pingpong_basic_atcos.h",
             "conv2d.h"};
   }

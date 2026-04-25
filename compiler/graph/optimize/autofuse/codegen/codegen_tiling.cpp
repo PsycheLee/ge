@@ -382,6 +382,19 @@ std::string GenAscirLaunchFunc(const ascir::FusedScheduledResult &fused_schedule
   return ss.str();
 }
 
+std::string DtypeToStr(ge::DataType dtype) {
+  const std::map<ge::DataType, const ge::char_t *> kTypeName = {
+      {ge::DT_FLOAT, "float32"}, {ge::DT_FLOAT16, "float16"}, {ge::DT_BF16, "bfloat16"}, {ge::DT_INT8, "int8"},
+      {ge::DT_UINT8, "uint8"},   {ge::DT_INT16, "int16"},     {ge::DT_UINT16, "uint16"}, {ge::DT_INT32, "int32"},
+      {ge::DT_UINT32, "uint32"}, {ge::DT_INT64, "int64"},     {ge::DT_UINT64, "uint64"}, {ge::DT_DOUBLE, "double"}};
+  const auto &type_name_iter = kTypeName.find(dtype);
+  if (type_name_iter == kTypeName.end()) {
+    return "unknown";
+  }
+  return type_name_iter->second;
+}
+
+
 std::string TilingLib::GenAscirTilingAndLaunchFunc(const ascir::FusedScheduledResult &fused_schedule_result) const {
   std::stringstream ss;
   std::string graph_name = CamelToLowerSneak(GenValidName(fused_schedule_result.fused_graph_name.GetString()));
@@ -1440,7 +1453,7 @@ Status TilingLib::ExtractMatMulCubeInfoFromImplGraph(const ge::AscGraph &impl_gr
     cube_info.offset_x = mm_attr_data.offset_x;
     cube_info.is_batch = mm_attr_data.is_batch;
     cube_info.has_relu = (mm_attr_data.has_relu != 0);
-    cube_info.enable_hf32 = (mm_attr_data.enable_hf32 != 0);
+    cube_info.enable_hf32 = mm_attr_data.enable_hf32;
     cube_info.matmul_node = node;
 
     GE_CHK_STATUS_RET(ascgen_utils::GetCubeOutputTypeSize(node, cube_info.type_size),
@@ -1486,7 +1499,7 @@ Status TilingLib::GetInputTensorInfoFromLoadNode(const ge::NodePtr &load_node, T
   GE_ASSERT_NOTNULL(load_tensor_desc);
 
   tensor_info.name = load_node->GetName();
-  tensor_info.dtype = ge::TypeUtils::DataTypeToSerialString(load_tensor_desc->GetDataType());
+  tensor_info.dtype = DtypeToStr(load_tensor_desc->GetDataType());
   tensor_info.format = ge::TypeUtils::FormatToSerialString(load_tensor_desc->GetFormat());
 
   auto tensor_attr = load_tensor_desc->GetAttrsGroup<ge::AscTensorAttr>();
@@ -1533,7 +1546,7 @@ Status TilingLib::ExtractOutputsFromMatMulNode(const ge::AscNodePtr &matmul_node
 
   TensorInfo output_info;
   output_info.name = mm_tensor_desc->GetName() + "_output";
-  output_info.dtype = ge::TypeUtils::DataTypeToSerialString(mm_tensor_desc->GetDataType());
+  output_info.dtype = DtypeToStr(mm_tensor_desc->GetDataType());
   output_info.format = ge::TypeUtils::FormatToSerialString(mm_tensor_desc->GetFormat());
 
   auto tensor_attr = mm_tensor_desc->GetAttrsGroup<ge::AscTensorAttr>();
@@ -1629,13 +1642,19 @@ std::string TilingLib::ProcessCubeKernelTilingFromFusedResult(
   if (cube_info.is_batch) {
     attr4.name = "enable_hf32";
     attr4.dtype = "bool";
-    attr4.value_bool = cube_info.enable_hf32;
+    attr4.value_bool = cube_info.enable_hf32 ? 1 : 0;
   } else {
     attr4.name = "opImplMode";
     attr4.dtype = "int";
-    attr4.value_int = cube_info.enable_hf32 ? 1 : 0;
+    attr4.value_int = cube_info.enable_hf32;
   }
   attrs.push_back(attr4);
+
+  AttrInfo attr5;
+  attr5.name = "ascendc_op_para_size";
+  attr5.dtype = "int";
+  attr5.value_int = 2 * 1024 * 1024;
+  attrs.push_back(attr5);
 
   code_ss << "// CompileInfo\n";
   code_ss << "CompileInfo compile_info;\n";
@@ -1675,14 +1694,22 @@ std::string TilingLib::ProcessCubeKernelTilingFromFusedResult(
 
   code_ss << "// Call DoMatMulTiling\n";
   code_ss << "CubeKernelTilingWrapper wrapper;\n";
-  code_ss << "TilingResult result = wrapper.DoMatMulTiling(compile_info, inputs, outputs, attrs, "
-          << (cube_info.is_batch ? "true" : "false") << ");\n";
+  code_ss << "TilingResult result = wrapper.DoMatMulTiling(compile_info, inputs, outputs, attrs, " << (cube_info.is_batch ? "true" : "false") << ");\n";
   code_ss << "ws_size = result.workspace_size;\n";
-  code_ss << "cube_block_dim = result.matmul_basic_tiling_data.usedCoreNum;\n";
-  code_ss << "basem = result.matmul_basic_tiling_data.baseM;\n";
-  code_ss << "basen = result.matmul_basic_tiling_data.baseN;\n";
+  if (cube_info.is_batch) {
+    code_ss << "cube_block_dim = result.batch_matmul_tiling_data.matMulTilingData.usedCoreNum;\n";
+    code_ss << "tiling_data->matmul_tiling_data = result.batch_matmul_tiling_data;\n";
+    code_ss << "basem = result.batch_matmul_tiling_data.matMulTilingData.baseM;\n";
+    code_ss << "basen = result.batch_matmul_tiling_data.matMulTilingData.baseN;\n";
+  } else {
+    code_ss << "cube_block_dim = result.matmul_basic_tiling_data.usedCoreNum;\n";
+    code_ss << "tiling_data->matmul_tiling_data = result.matmul_basic_tiling_data;\n";
+    code_ss << "basem = result.matmul_basic_tiling_data.baseM;\n";
+    code_ss << "basen = result.matmul_basic_tiling_data.baseN;\n";
+  }
+  code_ss << "tiling_key = result.tiling_key;\n";
 
-  code_ss << "std::cout << \"ws_size=\" << ws_size << \"cube_block_dim=\" << cube_block_dim << \"basem=\" << basem << "
+  code_ss << "std::cout << \"tiling_key=\" << tiling_key << \"ws_size=\" << ws_size << \"cube_block_dim=\" << cube_block_dim << \"basem=\" << basem << "
              "\"basen=\" << basen << std::endl;\n";
   return code_ss.str();
 }
@@ -1704,10 +1731,10 @@ std::map<std::string, std::string> TilingLib::GenerateCVFusion(const ascir::Fuse
   bool is_static = IsStaticSchedResult(elemwise_schedule_result);
   std::stringstream ss;
   ss << kTilingHeadInclude << std::endl;
+  ss << kCubeTilingHeadInclude << std::endl;
   if (!is_static) {
     ss << kCubeKernelTilingWrapperInclude << std::endl;
   }
-  ss << kCubeTilingHeadInclude << std::endl;
   ss << kTilingHeadCceKtTestGuard << std::endl;
   ss << kTilingHeadTilingContext << std::endl;
   ss << kTilingHeadEndGuard << std::endl;
@@ -1752,7 +1779,7 @@ std::map<std::string, std::string> TilingLib::GenerateCVFusion(const ascir::Fuse
         }
       }
     }
-    shape_symbol << "int64_t &ws_size, uint32_t &cube_block_dim, uint32_t &basem, uint32_t &basen";
+    shape_symbol << "int64_t &ws_size, uint32_t &cube_block_dim, int64_t &tiling_key, uint32_t &basem, uint32_t &basen, CVAutofuseTilingData *tiling_data";
     call_cube_tiling << "using namespace ge::autofuse;" << std::endl;
     std::string basenm_tiling_func = R"(
 static int32_t g_basen_basem_align = 0;
@@ -1770,11 +1797,29 @@ void set_g_basen_basem_align(int32_t value) {
     call_cube_tiling << ProcessCubeKernelTilingFromFusedResult(fused_schedule_result) << std::endl;
     call_cube_tiling << "}" << std::endl;
     ss << call_cube_tiling.str();
+
+    if (ascgen_utils::IsCubeUBFusedScheduled(elemwise_schedule_result)) {
+      std::stringstream get_cv_ub_stage_size_name;
+      get_cv_ub_stage_size_name << std::endl;
+      get_cv_ub_stage_size_name << "extern \"C\" const char* GetCVUBFusionStageSizeName() {" << std::endl;
+      if ((elemwise_schedule_result.node_idx_to_scheduled_results.size() > 0U) &&
+          (elemwise_schedule_result.node_idx_to_scheduled_results[0].size() > 0U) &&
+          (elemwise_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups.size() > 0U) &&
+          (elemwise_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size() > 0U)) {
+        auto graph = elemwise_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0];
+        for (auto axis : graph.GetAllAxis()) {
+          if (axis->type == ascir::Axis::Type::kAxisTypeTileInner) {
+            get_cv_ub_stage_size_name << "  return \"" << axis->name << "_size\";" << std::endl;
+            GELOGD("gen GetCVUBFusionStageSizeName axis name:%s", axis->name.c_str());
+          }
+        }
+        get_cv_ub_stage_size_name << "}" << std::endl;
+        ss << get_cv_ub_stage_size_name.str();
+      }
+    }
     tiling_file_name_to_content[kCubeKernelTilingWrapperHpp] = kCubeKernelTilingWrapperHppValue;
     tiling_file_name_to_content[kCubeKernelTilingWrapperCpp] = kCubeKernelTilingWrapperCppValue;
     ss << TilingFuncDef(elemwise_schedule_result, shape_info, pgo_dir, core_num) << std::endl;
-    // 生成GenConstTilingData方法
-    ss << TilingData("Autofuse").GenerateConst(elemwise_schedule_result, false) << std::endl;
   }
 
   tiling_file_name_to_content[kTilingDefAndConstIdentify] += ss.str();
@@ -1956,7 +2001,11 @@ std::string TilingLib::TilingFuncDef(const ascir::FusedScheduledResult &fused_sc
   std::string tiling_func_name = "AutofuseTiling";
   std::string tiling_data_name = "AutofuseTilingData";
 
-  ss << this->GenGetTilingSizeFunc(graph_name, tiling_data_name) << std::endl;
+  if (ascgen_utils::IsCubeFusedScheduled(fused_schedule_result) && !IsStaticSchedResult(fused_schedule_result)) {
+    ss << this->GenGetTilingSizeFunc(graph_name, "CVAutofuseTilingData") << std::endl;
+  } else {
+    ss << this->GenGetTilingSizeFunc(graph_name, tiling_data_name) << std::endl;
+  }
   ss << this->GenGetWorkspaceSizeFunc(tiling_data_name, fused_schedule_result) << std::endl;
   ss << this->GenTilingFunc(shape_info, fused_schedule_result, tiling_func_name, tiling_data_name, core_num) << std::endl;
   ss << kTilingHeadCceKtTestGuard << std::endl;
@@ -2772,7 +2821,6 @@ std::string TilingLib::GenExternTilingFuncBody(const ascir::FusedScheduledResult
   ss << "  auto input_data_num =  extend_context->GetInputValue<size_t>(0U);" << std::endl;
   ss << "  auto parse = extend_context->GetInputValue<AfTilingParseData*>(input_data_num + 1);" << std::endl;
   ss << shape_dim_def.str();
-  ss << "  auto tiling_data =  context->GetTilingData<" << tiling << ">();" << std::endl;
   ss << "  uint32_t workspace_size;" << std::endl << "  uint32_t block_dim;" << std::endl;
   if (enable_autofuse_pgo_) {
     ss << "  static const char* config_file = \"" << pgo_dir << "/" << graph_name << "_config.txt\";" << std::endl;
@@ -2783,17 +2831,40 @@ std::string TilingLib::GenExternTilingFuncBody(const ascir::FusedScheduledResult
     MatMulCubeInfo cube_info;
     GE_ASSERT_SUCCESS(ExtractMatMulCubeInfoFromFusedResult(fused_schedule_result, cube_info),
                       "[Extract][MatMulCubeInfo]Failed to extract MatMul cube info from FusedScheduledResult");
-
+    ss << "  auto tiling_data =  context->GetTilingData<CVAutofuseTilingData>();" << std::endl;
     ss << "  int64_t ws_size = 0;" << std::endl;
+    ss << "  int64_t cube_tiling_key = 0;" << std::endl;
     ss << "  uint32_t cube_block_dim = 0;" << std::endl;
     ss << "  uint32_t basem = 0;" << std::endl;
     ss << "  uint32_t basen = 0;" << std::endl;
-    ss << "  CallCubeTiling(" << shape_dim_param.str() << "ws_size, cube_block_dim, basem, basen);" << std::endl;
+    ss << "  CallCubeTiling(" << shape_dim_param.str() << "ws_size, cube_block_dim, cube_tiling_key, basem, basen, tiling_data);" << std::endl;
     ss << "  const int32_t ub_align_value = 32 / " << cube_info.type_size << ";" << std::endl;
     ss << "  const int32_t basen_align = (basen + ub_align_value - 1) / ub_align_value * ub_align_value;" << std::endl;
-    ss << "  const int32_t basen_basem_align = basem * basen_align) / 2 + basen_align;" << std::endl;
+    ss << "  const int32_t basen_basem_align = (basem * basen_align) / 2 + basen_align;" << std::endl;
     ss << "  set_g_basen_basem_align(basen_basem_align);" << std::endl;
+    ss << "  ResLimit limit;" << std::endl << "  limit.aiv_num = parse->aiv_num;" << std::endl;
+    ss << "  limit.ub_size = (uint32_t)parse->ub_size;" << std::endl;
+    ss << "  auto ret = AutofuseTilingWithConfig(config_file, ";
+    ss << shape_dim_param.str();
+    ss << "&(tiling_data->tiling_data), &workspace_size, &block_dim, &limit);" << std::endl;
+    ss << "  context->SetBlockDim(cube_block_dim);" << std::endl;
+    ss << "  *context->GetWorkspaceSizes(1) = 16 * 1024 * 1024 + ws_size;" << std::endl;
+    ss << GenLocalMemorySizeCode();
+
+    ss << GenWorkspaceNodeCheckCode(fused_schedule_result);
+    if (ascgen_utils::CanUseTilingKey(fused_schedule_result)) {
+      ss << R"(
+  auto tiling_key = FindBestTilingKey(tiling_data->tiling_data);
+  if (tiling_key < 0) {
+    return ge::GRAPH_FAILED;
   }
+  context->SetTilingKey(static_cast<uint64_t>(cube_tiling_key));
+)";
+    }
+    ss << "  return ret;" << std::endl;
+    return ss.str();
+  }
+  ss << "  auto tiling_data =  context->GetTilingData<" << tiling << ">();" << std::endl;
   ss << "  ResLimit limit;" << std::endl << "  limit.aiv_num = parse->aiv_num;" << std::endl;
   ss << "  limit.ub_size = (uint32_t)parse->ub_size;" << std::endl;
   ss << "  auto ret = AutofuseTilingWithConfig(config_file, ";

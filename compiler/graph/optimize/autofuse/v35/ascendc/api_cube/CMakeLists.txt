@@ -8,7 +8,7 @@ set(ascendc_api_cube_src
         batch_matmul.h
         conv2d.h
         conv2d/conv2d_include_headers.h
-        conv2d/conv2d_v2_tilingkey.h
+        conv2d/conv2d_v2_tilingkey_cv.h
         conv2d/conv_pingpong_basic_atcos.h
 )
 

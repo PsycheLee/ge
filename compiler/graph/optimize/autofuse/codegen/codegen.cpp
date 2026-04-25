@@ -274,7 +274,7 @@ std::string Codegen::GenGetKernelAndJson(const std::string &kernel_path, const s
     ss << "  std::vector<uint8_t> temp_kernel = {};" << std::endl;
     ss << "  return;" << std::endl;
   } else {
-    ss << "  std::vector<uint8_t> temp_kernel = {";
+    ss << "  static const uint8_t temp_kernel[] = {";
     for (uint32_t i = 0; i < kernel_file_size; i++) {
       if (i % ELEMENTS_PER_LINE == 0) {
         ss << std::endl << "    ";
@@ -283,8 +283,8 @@ std::string Codegen::GenGetKernelAndJson(const std::string &kernel_path, const s
     }
     ss << "};" << std::endl;
 
-    ss << "  kernel_bin.resize(temp_kernel.size());" << std::endl;
-    ss << "  std::memcpy(kernel_bin.data(), temp_kernel.data(), temp_kernel.size() * sizeof(uint8_t));" << std::endl;
+    ss << "  kernel_bin.resize(sizeof(temp_kernel));" << std::endl;
+    ss << "  std::memcpy(kernel_bin.data(), temp_kernel, sizeof(temp_kernel));" << std::endl;
   }
   ss << "}";
   return ss.str();

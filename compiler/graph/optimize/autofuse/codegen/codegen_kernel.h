@@ -337,6 +337,7 @@ class TPipe : public Variable {
   }
   Status BlkTensorAllocAndInit(std::string &result) const;
   void SetUsingAttCalcQBTSizeConfig(bool using_att_calc_qbt_size);
+  void SetUsingGlobalTpipe(bool using_global_tpipe);
   Status GetCVFusionCubeOutputUBTensorIdAndQueId(const ascir::ImplGraph &graph);
   Status LocalTensorDefine(std::string &result) const;
   std::string TensorSizeDefine() const;
@@ -349,6 +350,7 @@ class TPipe : public Variable {
   Status ParseTBufReuse(TBuf buf, std::string& reuse_dtype_name, bool& is_buf_reuse,
                         std::vector<const Tensor *>& reuse_buf_tensors, std::stringstream &tensor_size_max) const;
   bool using_att_calc_qbt_size_ = true;
+  bool using_global_tpipe_ = false;
 };
 
 struct CodegenConfig {

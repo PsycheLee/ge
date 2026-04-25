@@ -1143,8 +1143,12 @@ Status TPipe::InitTQueBuffers(const TQue &que, std::string &result) const {
   std::string blk_align;
   GE_CHK_STATUS_RET(KernelUtils::BlkAlign(ge::DT_UINT8, blk_align), "Codegen blk align failed");
   if (this->cv_fusion_type == ascir::CubeTemplateType::kUBFuse || !using_att_calc_qbt_size_) {
-    ss << this->name << "."
-       << "InitBuffer(" << que << ", " << que.buf_num << ", " << blk_align << "(" << que.size << "));";
+    if (using_global_tpipe_) {
+      ss << "GetTPipePtr()->InitBuffer(" << que << ", " << que.buf_num << ", " << blk_align << "(" << que.size << "));";
+    } else {
+      ss << this->name << "."
+         << "InitBuffer(" << que << ", " << que.buf_num << ", " << blk_align << "(" << que.size << "));";
+    }
   } else {
     ss << "// ";
     ss << this->name << "."
@@ -1161,8 +1165,11 @@ Status TPipe::InitTBufBuffer(const TBuf &buf, std::string &result) const {
   std::string blk_align;
   GE_CHK_STATUS_RET(KernelUtils::BlkAlign(ge::DT_UINT8, blk_align), "Codegen blk align failed");
   if (this->cv_fusion_type == ascir::CubeTemplateType::kUBFuse || !using_att_calc_qbt_size_) {
-    ss << this->name << "."
-       << "InitBuffer(" << buf << ", " << blk_align << "(" << buf.size << "));";
+    if (using_global_tpipe_) {
+      ss << "GetTPipePtr()->InitBuffer(" << buf << ", " << blk_align << "(" << buf.size << "));";
+    } else {
+      ss << this->name << "." << "InitBuffer(" << buf << ", " << blk_align << "(" << buf.size << "));";
+    }
   } else {
     ss << "// ";
     ss << this->name << "."
@@ -1369,8 +1376,13 @@ Status TPipe::BlkTensorAllocAndInit(std::string &result) const {
     std::string scalar_t_buf_name = tensor_ptr->name + "_tbuf";
     std::string scalar_local_blk_tensor_name = "local_blk_tensor_of_" + tensor_ptr->name;
     ss << "TBuf<TPosition::VECCALC> " << scalar_t_buf_name << ";" << std::endl;
-    ss << "tpipe.InitBuffer(" << scalar_t_buf_name << ", 32);" << std::endl;
-    ss << "LocalTensor<" << tensor_ptr->type << "> " << scalar_local_blk_tensor_name << " = " << scalar_t_buf_name << ".Get<" << tensor_ptr->type << ">();" << std::endl;
+    if (using_global_tpipe_) {
+      ss << "GetTPipePtr()->InitBuffer(" << scalar_t_buf_name << ", 32);" << std::endl;
+    } else {
+      ss << "tpipe.InitBuffer(" << scalar_t_buf_name << ", 32);" << std::endl;
+    }
+    ss << "LocalTensor<" << tensor_ptr->type << "> " << scalar_local_blk_tensor_name << " = " << scalar_t_buf_name
+       << ".Get<" << tensor_ptr->type << ">();" << std::endl;
 
     ss << "Duplicate(" << scalar_local_blk_tensor_name << "[0], static_cast<" << tensor_ptr->type
        << ">(" << tensor_ptr->const_value << "), static_cast<uint64_t>(32/"
@@ -1387,7 +1399,11 @@ std::string TPipe::GenDuplicateBufAlloc(const std::set<std::pair<std::string, st
   for (auto [const_val, const_dtype] : pre_api_extract_dup) {
     const std::string index_str = std::to_string(i);
     ss << "TBuf<TPosition::VECCALC> builtin_tmp_buffer_" << index_str << ";" << std::endl;
-    ss << "tpipe.InitBuffer(builtin_tmp_buffer_" << index_str << ", ONE_BLK_SIZE);" << std::endl;
+    if (using_global_tpipe_) {
+      ss << "GetTPipePtr()->InitBuffer(builtin_tmp_buffer_" << index_str << ", ONE_BLK_SIZE);" << std::endl;
+    } else {
+      ss << "tpipe.InitBuffer(builtin_tmp_buffer_" << index_str << ", ONE_BLK_SIZE);" << std::endl;
+    }
     ss << "LocalTensor<uint8_t> builtin_tmp_buf_" << index_str << " = builtin_tmp_buffer_" << index_str <<
         ".Get<uint8_t>();" << std::endl;
     std::string local_tensor_name = "local_blk_tensor_of_" + const_dtype + "_" + const_val;
@@ -1580,6 +1596,10 @@ Status TPipe::CollectQues(const ascir::ImplGraph &graph) {
 
 void TPipe::SetUsingAttCalcQBTSizeConfig(bool using_att_calc_qbt_size) {
   using_att_calc_qbt_size_ = using_att_calc_qbt_size;
+}
+
+void TPipe::SetUsingGlobalTpipe(bool using_global_tpipe) {
+  using_global_tpipe_ = using_global_tpipe;
 }
 
 Kernel::Kernel(const std::string &kernel_name)
@@ -2624,6 +2644,7 @@ int64_t Kernel::GetMaxGroupPerCompileUnit(bool enable_parallel_compile) {
 ge::Status Kernel::GenCubeCommonTiling(std::stringstream &ss, const bool is_batch, bool is_conv2d) const {
   if (is_conv2d) {
     // conv2d
+    ss << "AscendC::TPipe pipe;" << std::endl;
     ss << "  conv2d_v2<";
     ss << "FmapTiling, WeightTiling, L1PingPong, L0PingPong, OutputOrder, IterOrder, GroupType, EnableSmallChannel, "
           "WeightUbTrans, FmapCopyMode, InnerBatch, DisContinuous>(";
@@ -3203,7 +3224,11 @@ std::string TPipe::GenDuplicateBufAssign(const std::set<std::pair<std::string, s
   int32_t i = 1;
   for (auto [const_val, const_dtype] : pre_api_extract_dup) {
     const std::string index_str = std::to_string(i);
-    ss << "tpipe.InitBuffer(builtin_tmp_buffer_" << index_str << ", ONE_BLK_SIZE);" << std::endl;
+    if (using_global_tpipe_) {
+      ss << "GetTPipePtr()->InitBuffer(builtin_tmp_buffer_" << index_str << ", ONE_BLK_SIZE);" << std::endl;
+    } else {
+      ss << "tpipe.InitBuffer(builtin_tmp_buffer_" << index_str << ", ONE_BLK_SIZE);" << std::endl;
+    }
     ss << "LocalTensor<uint8_t> builtin_tmp_buf_" << index_str << " = builtin_tmp_buffer_" << index_str
        << ".Get<uint8_t>();" << std::endl;
     std::string local_tensor_name = "local_blk_tensor_of_" + const_dtype + "_" + const_val;
@@ -3243,8 +3268,13 @@ Status TPipe::BlkTensorAssign(std::string &result) const {
     GE_CHK_BOOL_RET_STATUS(tensor_ptr != nullptr, ge::FAILED, "BlkTensorAllocAndInit need_gen_blk_tensors failed");
     std::string scalar_t_buf_name = tensor_ptr->name + "_tbuf";
     std::string scalar_local_blk_tensor_name = "local_blk_tensor_of_" + tensor_ptr->name;
-    ss << "tpipe.InitBuffer(" << scalar_t_buf_name << ", 32);" << std::endl;
-    ss << scalar_local_blk_tensor_name << " = " << scalar_t_buf_name << ".Get<" << tensor_ptr->type << ">();" << std::endl;
+    if (using_global_tpipe_) {
+      ss << "GetTPipePtr()->InitBuffer(" << scalar_t_buf_name << ", 32);" << std::endl;
+    } else {
+      ss << "tpipe.InitBuffer(" << scalar_t_buf_name << ", 32);" << std::endl;
+    }
+    ss << scalar_local_blk_tensor_name << " = " << scalar_t_buf_name << ".Get<" << tensor_ptr->type << ">();"
+       << std::endl;
 
     ss << "Duplicate(" << scalar_local_blk_tensor_name << "[0], static_cast<" << tensor_ptr->type
        << ">(" << tensor_ptr->const_value << "), static_cast<uint64_t>(32/"
@@ -3317,7 +3347,11 @@ class AutoFusionVector {
   std::string tmp;
   GE_CHK_STATUS_RET(this->tpipe.LocalTensorDefine(tmp), "Local tbuf define failed");
   result << tmp;
-  result << "    TPipe tpipe;" << std::endl << std::endl;
+  if (!is_conv2d) {
+    result << "    TPipe tpipe;" << std::endl << std::endl;
+  } else {
+    this->tpipe.SetUsingGlobalTpipe(true);
+  }
   for (auto &[id, que] : this->tpipe.ques) {
     if (id == this->tpipe.cube_output_que_id) {
       continue;
@@ -3356,7 +3390,7 @@ class AutoFusionVector {
     result << std::endl;
     result << "GET_TILING_DATA_WITH_STRUCT(Conv2DTilingData, tmpTilingData, tmpTilingGM);" << std::endl;
     result << "const int32_t ub_align_value = 32 / sizeof(" << dtype_name << ");" << std::endl;
-    result << "const int32_t basen_align = (tmpTilingData.conv2dApiTiling.hoL0 * tmpTilingData.conv2dApiTiling.woL0  + ub_align_value - 1) / "
+    result << "const int32_t basen_align = (tmpTilingData.conv2dApiTiling.hoL0 + ub_align_value - 1) / "
               "ub_align_value * ub_align_value;"
            << std::endl;
     result << "AutofuseTilingData autofuse_tiling_size;" << std::endl;
@@ -3403,7 +3437,11 @@ class AutoFusionVector {
   }
   GE_CHK_STATUS_RET(this->GlobalTensorAssign(tmp), "Global tensor assign in cv-ub-fuse case failed");
   result << tmp;
-  result << "tpipe.InitBuffer(buf_cube, basen_basem_align);" << std::endl;
+  if (is_conv2d) {
+    result << "GetTPipePtr()->InitBuffer(buf_cube, basen_basem_align);" << std::endl;
+  } else {
+    result << "tpipe.InitBuffer(buf_cube, basen_basem_align);" << std::endl;
+  }
   result << ub_tensor->name << " = buf_cube.Get<" << dtype_name << ">();" << std::endl;
   result << "cLocal = " << ub_tensor->name << ";" << std::endl << std::endl;
   result << "cLocal_ = " << ub_tensor->name << ";" << std::endl << std::endl;

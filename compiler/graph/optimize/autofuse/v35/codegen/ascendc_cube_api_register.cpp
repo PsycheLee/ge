@@ -52,7 +52,7 @@ Register::Register() {
 
   };
   const std::string kAscendcconv2d_v2_tilingkey = {
-#include "conv2d_v2_tilingkey_str.h"
+#include "conv2d_v2_tilingkey_cv_str.h"
 
   };
   const std::string kAscendcconv2d = {
@@ -73,7 +73,7 @@ Register::Register() {
       {"batch_matmul.h", kAscendcbatch_matmul},
       {"batch_matmul_include_headers.h", kAscendcbatch_matmul_include_headers},
       {"conv2d_include_headers.h", kAscendcconv2d_include_headers},
-      {"conv2d_v2_tilingkey.h", kAscendcconv2d_v2_tilingkey},
+      {"conv2d_v2_tilingkey_cv.h", kAscendcconv2d_v2_tilingkey},
       {"conv_pingpong_basic_atcos.h", kAscendcConv_pingpong_basic_atcos},
       {"conv2d.h", kAscendcconv2d}};
 

@@ -114,11 +114,7 @@ def _join_path(options, asc_path, is_cube, is_conv):
         options.append("-I" + os.path.join(asc_path, "..", "..", "opp", "built-in", "op_impl", "ai_core", "tbe", "impl",
                                            "ascendc", "common"))
         options.append("-I" + os.path.join(asc_path, "..", "..", "opp", "built-in", "op_impl", "ai_core", "tbe", "impl",
-                                           "ascendc", "common", "cmct"))
-        options.append("-I" + os.path.join(asc_path, "..", "..", "opp", "built-in", "op_impl", "ai_core", "tbe", "impl",
                                            "ops_nn", "ascendc", "common"))
-        options.append("-I" + os.path.join(asc_path, "..", "..", "opp", "built-in", "op_impl", "ai_core", "tbe", "impl",
-                                           "ops_nn", "ascendc", "common", "cmct"))
         if (is_conv):
             # conv2d
             options.append("-I" + os.path.join(asc_path, "..", "..", "opp", "built-in", "op_impl", "ai_core", "tbe", "impl",
@@ -134,6 +130,10 @@ def _join_path(options, asc_path, is_cube, is_conv):
                                                "ops_nn", "ascendc", "mat_mul_v3"))
             options.append("-I" + os.path.join(asc_path, "..", "..", "opp", "built-in", "op_impl", "ai_core", "tbe", "impl",
                                                "ops_nn", "ascendc", "batch_mat_mul_v3"))
+            options.append("-I" + os.path.join(asc_path, "..", "..", "opp", "built-in", "op_impl", "ai_core", "tbe", "impl",
+                                               "ascendc", "common", "cmct"))
+            options.append("-I" + os.path.join(asc_path, "..", "..", "opp", "built-in", "op_impl", "ai_core", "tbe", "impl",
+                                               "ops_nn", "ascendc", "common", "cmct"))
 
 
 def _build_options(temp_build_dir, impl_mode, is_cube, is_conv):

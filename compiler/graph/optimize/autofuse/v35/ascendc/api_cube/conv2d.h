@@ -28,7 +28,7 @@ template<int8_t FmapTiling, int8_t WeightTiling, int8_t L1PingPong, int8_t L0Pin
          int8_t InnerBatch, int8_t DisContinuous>
 __aicore__ void conv2d_v2(
 #ifdef CV_UB_FUSION
-    GM_ADDR aGM, GM_ADDR bGM, GM_ADDR biasGM, GM_ADDR cGM, GM_ADDR workspaceGM, GM_ADDR tilingGM, AutoFusionVector::Params params
+    GM_ADDR aGM, GM_ADDR bGM, GM_ADDR biasGM, GM_ADDR cGM, GM_ADDR workspaceGM, GM_ADDR tilingGM, AutoFusionVector::Params *params
 #else
     GM_ADDR aGM, GM_ADDR bGM, GM_ADDR biasGM, GM_ADDR cGM, GM_ADDR workspaceGM, GM_ADDR tilingGM
 #endif

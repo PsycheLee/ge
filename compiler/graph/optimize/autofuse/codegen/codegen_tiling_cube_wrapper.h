@@ -1167,37 +1167,7 @@ bool CubeKernelTilingWrapper::ParseTilingResult(const std::string& json_str, Til
             }
             return false;
         }
-
         result.success = true;
-        if (j.contains("tiling_data")) {
-            std::string hex_str = j["tiling_data"].get_string();
-            result.tiling_data.clear();
-            for (size_t i = 0; i < hex_str.length(); i += 2) {
-                std::string byte_str = hex_str.substr(i, 2);
-                result.tiling_data.push_back(static_cast<uint8_t>(std::stoul(byte_str, nullptr, 16)));
-            }
-            
-            if (result.tiling_data.size() >= sizeof(MatMulV3BasicTilingData)) {
-                memcpy(&result.matmul_basic_tiling_data, result.tiling_data.data(), sizeof(MatMulV3BasicTilingData));
-            }
-            
-            if (result.tiling_data.size() >= sizeof(BatchMatMulV3BasicTilingData)) {
-                memcpy(&result.batch_matmul_tiling_data, result.tiling_data.data(), sizeof(BatchMatMulV3BasicTilingData));
-            }
-        }
-        if (j.contains("tiling_key")) {
-            result.tiling_key = j["tiling_key"].get_int64();
-        }
-        if (j.contains("block_dim")) {
-            result.block_dim = j["block_dim"].get_int64();
-        }
-        if (j.contains("workspace_size")) {
-            result.workspace_size = j["workspace_size"].get_int64();
-        }
-        if (j.contains("atomic_flag")) {
-            result.atomic_flag = j["atomic_flag"].get_bool();
-        }
-
         return true;
     } catch (const std::exception& e) {
         result.success = false;
@@ -1411,13 +1381,24 @@ TilingResult CubeKernelTilingWrapper::DoMatMulTiling(const CompileInfo& compile_
 
             result.tiling_data = AlignTilingDataTo8Bytes(result.tiling_data, compile_info.soc_version);
 
-            if (result.tiling_data.size() >= sizeof(MatMulV3TilingData)) {
-                memcpy(&result.matmul_tiling_data, result.tiling_data.data(), sizeof(MatMulV3TilingData));
-            }
-
             if (result.tiling_data.size() >= sizeof(MatMulV3BasicTilingData)) {
                 memcpy(&result.matmul_basic_tiling_data, result.tiling_data.data(), sizeof(MatMulV3BasicTilingData));
             }
+            if (result.tiling_data.size() >= sizeof(BatchMatMulV3BasicTilingData)) {
+                memcpy(&result.batch_matmul_tiling_data, result.tiling_data.data(), sizeof(BatchMatMulV3BasicTilingData));
+            }
+        }
+        if (j.contains("tiling_key")) {
+            result.tiling_key = j["tiling_key"].get_int64();
+        }
+        if (j.contains("block_dim")) {
+            result.block_dim = j["block_dim"].get_int64();
+        }
+        if (j.contains("workspaces")) {
+            result.workspace_size = j["workspaces"][0].get_int64();
+        }
+        if (j.contains("clear_atomic")) {
+            result.atomic_flag = j["clear_atomic"].get_bool();
         }
     }
 
