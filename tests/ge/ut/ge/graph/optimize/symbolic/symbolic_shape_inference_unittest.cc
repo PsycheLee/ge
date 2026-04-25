@@ -4557,11 +4557,12 @@ TEST_F(SymbolicShapeInferenceUT, test_matrixdiagv2_row_less_than_min) {
   ASSERT_NE(RunSymbolInferenceTest(cg, expect_node_vec, {}), SUCCESS);
 }
 
-void TestFusedInferAttentionScore(const std::string &input_layout, const std::vector<const char *> &query_symbols, 
-                                 const std::vector<const char *> &key_symbols, const std::vector<const char *> &value_symbols, 
-                                 const std::vector<int64_t> &query_dims, const std::vector<int64_t> &kv_dims, 
-                                 const std::vector<Expression> &expect_output_shape, const std::vector<Expression> &
-  
+void TestFusedInferAttentionScore(const std::string &input_layout, const std::vector<const char *> &query_symbols,
+                                  const std::vector<const char *> &key_symbols,
+                                  const std::vector<const char *> &value_symbols,
+                                  const std::vector<int64_t> &query_dims, const std::vector<int64_t> &kv_dims,
+                                  const std::vector<Expression> &expect_output_shape,
+                                  const std::vector<Expression> &expect_softmax_lse_shape) {
   auto query = EsCreateGraphInputWithDetails(graph_, 0, "query", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
   auto key = EsCreateGraphInputWithDetails(graph_, 1, "key", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
   auto value = EsCreateGraphInputWithDetails(graph_, 2, "value", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
