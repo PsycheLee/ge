@@ -4587,7 +4587,7 @@ TEST_F(SymbolicShapeInferenceUT, InferSymbolicShapeForFusedInferAttentionScore) 
   auto fused_attention = EsFusedInferAttentionScore(
       query, key_array, 1, value_array, 1, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
       nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
-      nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, num_heads, 1.0f, 0, 0, input_layout, 8, 0,
+      nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, num_heads, 1.0f, 0, 0, input_layout.c_str(), 8, 0,
       0, 128, 0, softmax_lse_flag, 0, 0, 0, 0, 0);
 
   // Set graph output
