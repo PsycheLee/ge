@@ -586,6 +586,12 @@ std::string Tiler::TensorActualSize(const Tensor &tensor) const {
   }
 
   ss << ((ss.str().size() == 0u) ? "1" : " + 1");
+
+  // MaskReg 是 packed bit format，每个字节存储8个mask bits，所以需要除以8
+  if (tensor.is_mask_reg) {
+    ss << " / 8";
+  }
+
   return ss.str();
 }
 
@@ -616,6 +622,12 @@ std::string Tiler::TensorVectorizedSize(const Tensor &tensor) const {
   }
 
   ss << ((ss.str().size() == 0u) ? "1" : " + 1)");  // stride全为0的ub_scalar场景, size返回1
+
+  // MaskReg 是 packed bit format，每个字节存储8个mask bits，所以需要除以8
+  if (tensor.is_mask_reg) {
+    ss << " / 8";
+  }
+
   return ss.str();
 }
 
@@ -973,6 +985,23 @@ static bool IsOutputOnlyLink2VFNode(const ascir::TensorView &tensor) {
   return true;
 }
 
+// 检测 tensor 是否需要作为 MaskReg（packed bit format）
+// MaskReg 用于 Compare 输出和 Where/Select 的 mask 输入
+static bool IsTensorUsedAsMaskReg(const ascir::NodeView &node, const ascir::TensorView &tensor) {
+  // Compare 类节点的输出需要作为 MaskReg
+  if (IsOps<Ge>(node) || IsOps<Eq>(node) || IsOps<Le>(node) || IsOps<Ne>(node) || IsOps<Gt>(node) || IsOps<Lt>(node)) {
+    return true;
+  }
+  // 检查 tensor 是否作为 Where/Select 的 mask 输入（idx=0）
+  for (const auto &peer_input : tensor.anchor.GetPeerInDataAnchors()) {
+    auto output_node = std::dynamic_pointer_cast<ge::AscNode>(peer_input->GetOwnerNode());
+    if ((IsOps<Where>(output_node) || IsOps<Select>(output_node)) && (peer_input->GetIdx() == 0)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 Status Kernel::ParseUbScalarOptimizationInfo(const ascir::NodeView& node, Tensor& t, ascir::TensorId id,
                                              bool is_all_link_vf) {
   if (t.is_ub_scalar && !ge::ops::IsOps<ge::ascir_op::Scalar>(node) && !is_all_link_vf) {
@@ -1045,6 +1074,13 @@ Status Kernel::ParseOptimizeInfo(const ascir::NodeView &node, const ascir::Tenso
   GE_CHK_STATUS_RET(ParseUbScalarOptimizationInfo(node, t, id, is_all_link_vf));
   GE_CHK_STATUS_RET(JudgeIsLoadLinkStoreAndVec(node, t, id));
   ParseScalarNeedGenBlkTensors(node, id);
+
+  // 检测 MaskReg：Compare 输出或 Where/Select 的 mask 输入需要 packed bit format
+  t.is_mask_reg = IsTensorUsedAsMaskReg(node, tensor);
+  if (t.is_mask_reg) {
+    GELOGD("node:%s, tensor_id:%d, is_mask_reg:%d", node->GetNamePtr(), static_cast<int32_t>(id),
+           static_cast<int32_t>(t.is_mask_reg));
+  }
 
   return ge::SUCCESS;
 }

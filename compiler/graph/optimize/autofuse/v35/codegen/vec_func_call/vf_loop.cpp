@@ -23,6 +23,11 @@ namespace {
 std::string GetUbAddrOffset(const TPipe &tpipe, const MicroApiTensor *&reg_tensor, const Tensor *&ub_tensor) {
   std::stringstream offset_expr;
   offset_expr << "0";
+  // MaskReg 是 packed bit format，每个字节存储8个mask bits
+  // 所以 offset 需要除以 8
+  bool is_mask_reg = reg_tensor->init_as_mask_reg_;
+  std::string offset_multiplier = is_mask_reg ? "(ELEMENT_PER_VECTOR_LENGTH / 8)" : "ELEMENT_PER_VECTOR_LENGTH";
+
   for (size_t i = 0; i < reg_tensor->vectorized_strides_.size(); i++) {
     auto current_stride = reg_tensor->vectorized_strides_[i];
     current_stride = current_stride.Simplify();
@@ -33,9 +38,14 @@ std::string GetUbAddrOffset(const TPipe &tpipe, const MicroApiTensor *&reg_tenso
     bool current_stride_is_zero =
         (ge::SymbolicUtils::StaticCheckEq(current_stride, ge::sym::kSymbolZero) == ge::TriBool::kTrue);
     if (current_stride_is_one) {
-      offset_expr << " + " << axis.Variable::name << " * " << "ELEMENT_PER_VECTOR_LENGTH";
+      offset_expr << " + " << axis.Variable::name << " * " << offset_multiplier;
     } else if (!current_stride_is_zero) {
-      offset_expr << " + " << axis.Variable::name << " * " << ub_tensor->name << "_stride_" << i;
+      // 对于 MaskReg，stride 也需要除以 8
+      if (is_mask_reg) {
+        offset_expr << " + " << axis.Variable::name << " * " << ub_tensor->name << "_stride_" << i << " / 8";
+      } else {
+        offset_expr << " + " << axis.Variable::name << " * " << ub_tensor->name << "_stride_" << i;
+      }
     }
   }
   return offset_expr.str();
@@ -255,12 +265,13 @@ Status VFLoop::GenerateBody(const TPipe &tpipe, const TensorManager &tensor_mgr,
         ub_offset = GetUbAddrOffset(tpipe, reg_tensor_ptr, ub_tensor_ptr);
       } else if (body.call_->GetMicroApiName() == "Store") {
         const Tensor *ub_tensor_ptr = tpipe.GetTensor(body.call_->GetOutputTensorIdByIndex(0));
-        const MicroApiTensor *reg_tensor_ptr = tensor_mgr.GetTensor(body.call_->GetOutputTensorIdByIndex(1));
+        // Store 的输入是 RegTensor，需要从 tensor_mgr 获取来判断是否是 MaskReg
+        const MicroApiTensor *reg_tensor_ptr = tensor_mgr.GetTensor(body.call_->GetInputTensorIdByIndex(0));
         ub_offset = GetUbAddrOffset(tpipe, reg_tensor_ptr, ub_tensor_ptr);
         GetUbStorePreg(ub_tensor_ptr, preg_name);
       }
       std::string micro_api_call_str;
-      CallParam param = {preg_name, ub_offset};
+      CallParam param = {preg_name, ub_offset, this->max_dtype_size_};
       body.call_->Generate(tensor_mgr, tpipe, param, micro_api_call_str);
       ss << micro_api_call_str;
       has_call = true;

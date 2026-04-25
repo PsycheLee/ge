@@ -259,14 +259,20 @@ static void CreateDmaCallInner(const TPipe &tpipe, const Tensor &input, const Te
   SetDmaParams(tpipe, param, dma_param, copy_in, need_swap);
   std::stringstream ss1;
   std::stringstream ss2;
+  // MaskReg 是 packed bit format，block_len 需要除以 8
+  const Tensor &ub_tensor = copy_in ? output : input;
+  std::string block_len = dma_param.block_len;
+  if (ub_tensor.is_mask_reg) {
+    block_len = "(" + dma_param.block_len + " + 7) / 8";  // ceil(size/8) for packed bit format
+  }
   if (copy_in) {
     ss1 << "DataCopyPadExtend(" << output << "[" << ub_inner_offset << "], " << input << "[" << gm_offset << " + "
         << tpipe.tiler.Size(offset) << " + " << gm_inner_offset << "], " << dma_param.block_count << ", "
-        << dma_param.block_len << ", " << dma_param.src_stride << ", " << dma_param.dst_stride << ");" << std::endl;
+        << block_len << ", " << dma_param.src_stride << ", " << dma_param.dst_stride << ");" << std::endl;
   } else {
     ss1 << "DataCopyPadExtend(" << output << "[" << gm_offset << " + " << tpipe.tiler.Size(offset) << " + "
         << gm_inner_offset << "], " << input << "[" << ub_inner_offset << "], " << dma_param.block_count << ", "
-        << dma_param.block_len << ", " << dma_param.src_stride << ", " << dma_param.dst_stride << ");" << std::endl;
+        << block_len << ", " << dma_param.src_stride << ", " << dma_param.dst_stride << ");" << std::endl;
   }
   CreateOuterFor(tpipe, repeats, ss1, ss2, 0);
   ascir::SizeExpr last_two_repeat = param.repeats[total_len - kDmaMaxLen];
