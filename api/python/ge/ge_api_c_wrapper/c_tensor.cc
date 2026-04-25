@@ -24,12 +24,7 @@ extern "C" {
 struct EsCTensor;
 
 namespace {
-size_t GetTensorStorageSize(const Tensor &tensor) {
-  const auto data_size = tensor.GetSize();
-  if (data_size != 0U) {
-    return data_size;
-  }
-
+size_t GetTensorLogicalSize(const Tensor &tensor) {
   const auto desc_size = tensor.GetTensorDesc().GetSize();
   if (desc_size > 0) {
     return static_cast<size_t>(desc_size);
@@ -45,6 +40,15 @@ size_t GetTensorStorageSize(const Tensor &tensor) {
     return 0U;
   }
   return static_cast<size_t>(shape_size) * type_length;
+}
+
+size_t GetTensorStorageSize(const Tensor &tensor) {
+  const auto data_size = tensor.GetSize();
+  if (data_size != 0U) {
+    return data_size;
+  }
+
+  return GetTensorLogicalSize(tensor);
 }
 }  // namespace
 
@@ -81,13 +85,21 @@ int32_t GeApiWrapper_Tensor_GetPlacement(EsCTensor *tensor) {
 graphStatus GeApiWrapper_Tensor_ToHost(EsCTensor *tensor) {
   GE_ASSERT_NOTNULL(tensor);
   auto *ts = static_cast<Tensor *>(static_cast<void *>(tensor));
-  const auto size = ts->GetSize();
-  if (size == 0U) {
+  const auto storage_size = ts->GetSize();
+  if (storage_size == 0U) {
     return ts->SetPlacement(ge::Placement::kPlacementHost);
   }
 
   const auto *device_ptr = ts->GetData();
   if (device_ptr == nullptr) {
+    return GRAPH_FAILED;
+  }
+
+  auto size = GetTensorLogicalSize(*ts);
+  if (size == 0U) {
+    size = storage_size;
+  }
+  if (storage_size < size) {
     return GRAPH_FAILED;
   }
 
