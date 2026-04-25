@@ -23,6 +23,7 @@ namespace {
 std::string GetUbAddrOffset(const TPipe &tpipe, const MicroApiTensor *&reg_tensor, const Tensor *&ub_tensor) {
   std::stringstream offset_expr;
   offset_expr << "0";
+
   for (size_t i = 0; i < reg_tensor->vectorized_strides_.size(); i++) {
     auto current_stride = reg_tensor->vectorized_strides_[i];
     current_stride = current_stride.Simplify();
@@ -254,13 +255,14 @@ Status VFLoop::GenerateBody(const TPipe &tpipe, const TensorManager &tensor_mgr,
         const Tensor *ub_tensor_ptr = tpipe.GetTensor(body.call_->GetInputTensorIdByIndex(0));
         ub_offset = GetUbAddrOffset(tpipe, reg_tensor_ptr, ub_tensor_ptr);
       } else if (body.call_->GetMicroApiName() == "Store") {
+        // Store 的输入是 RegTensor，需要从 tensor_mgr 获取来判断是否是 MaskReg
+        const MicroApiTensor *reg_tensor_ptr = tensor_mgr.GetTensor(body.call_->GetInputTensorIdByIndex(0));
         const Tensor *ub_tensor_ptr = tpipe.GetTensor(body.call_->GetOutputTensorIdByIndex(0));
-        const MicroApiTensor *reg_tensor_ptr = tensor_mgr.GetTensor(body.call_->GetOutputTensorIdByIndex(1));
         ub_offset = GetUbAddrOffset(tpipe, reg_tensor_ptr, ub_tensor_ptr);
         GetUbStorePreg(ub_tensor_ptr, preg_name);
       }
       std::string micro_api_call_str;
-      CallParam param = {preg_name, ub_offset};
+      CallParam param = {preg_name, ub_offset, this->max_dtype_size_};
       body.call_->Generate(tensor_mgr, tpipe, param, micro_api_call_str);
       ss << micro_api_call_str;
       has_call = true;
@@ -270,5 +272,32 @@ Status VFLoop::GenerateBody(const TPipe &tpipe, const TensorManager &tensor_mgr,
     only_loop_max_depth = std::max(only_loop_max_depth, static_cast<int32_t>(current_axis.size()));
   }
   return ge::SUCCESS;
+}
+
+// 收集需要临时 RegTensor 的 MaskReg
+// Load 输出是 MaskReg、Store 输入是 MaskReg 时，需要临时 RegTensor
+void VFLoop::CollectMaskRegTempTensors(const TensorManager& tensor_mgr,
+                                        std::vector<std::pair<std::string, std::string>>& temp_tensors) const {
+  for (const auto &body : this->bodys_) {
+    if (body.type_ == LoopType::LOOP) {
+      // 递归处理子循环
+      body.loop_->CollectMaskRegTempTensors(tensor_mgr, temp_tensors);
+    } else if (body.type_ == LoopType::CALL) {
+      std::string api_name = body.call_->GetMicroApiName();
+      if (api_name == "Load") {
+        // Load 输出是 MaskReg 时需要临时 RegTensor
+        const MicroApiTensor *reg_tensor_ptr = tensor_mgr.GetTensor(body.call_->GetOutputTensorIdByIndex(0));
+        if (reg_tensor_ptr && reg_tensor_ptr->init_as_mask_reg_) {
+          temp_tensors.emplace_back(reg_tensor_ptr->name, this->max_dtype_size_);
+        }
+      } else if (api_name == "Store") {
+        // Store 输入是 MaskReg 时需要临时 RegTensor
+        const MicroApiTensor *reg_tensor_ptr = tensor_mgr.GetTensor(body.call_->GetInputTensorIdByIndex(0));
+        if (reg_tensor_ptr && reg_tensor_ptr->init_as_mask_reg_) {
+          temp_tensors.emplace_back(reg_tensor_ptr->name, this->max_dtype_size_);
+        }
+      }
+    }
+  }
 }
 }  // namespace codegen

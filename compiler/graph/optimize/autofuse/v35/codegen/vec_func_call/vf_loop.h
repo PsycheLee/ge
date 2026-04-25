@@ -37,6 +37,10 @@ class VFLoop {
   Status Generate(const TPipe &tpipe, const TensorManager& tensor_mgr, int32_t depth, std::string &result, std::string &loop_size_result, int32_t &only_loop_max_depth, std::vector<std::string>& loop_size_vec) const;
   void SetMaxDtypeSize(std::string dtype);
 
+  // 收集需要临时 RegTensor 的 MaskReg（Load 输出、Store 输入）
+  void CollectMaskRegTempTensors(const TensorManager& tensor_mgr,
+                                  std::vector<std::pair<std::string, std::string>>& temp_tensors) const;
+
  private:
   ascir::AxisId axis_id_;
   struct VFLoop* parent_;
