@@ -38,5 +38,4 @@ target_link_libraries(test_main PRIVATE
     GTest::gtest
 )
 add_dependencies(test_main ascir_ops_headers)
-target_link_libraries(test_main PRIVATE dl)
 gtest_discover_tests(test_main)
