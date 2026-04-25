@@ -265,7 +265,8 @@ Status VFLoop::GenerateBody(const TPipe &tpipe, const TensorManager &tensor_mgr,
         ub_offset = GetUbAddrOffset(tpipe, reg_tensor_ptr, ub_tensor_ptr);
       } else if (body.call_->GetMicroApiName() == "Store") {
         const Tensor *ub_tensor_ptr = tpipe.GetTensor(body.call_->GetOutputTensorIdByIndex(0));
-        const MicroApiTensor *reg_tensor_ptr = tensor_mgr.GetTensor(body.call_->GetOutputTensorIdByIndex(1));
+        // Store 的输入是 RegTensor，需要从 tensor_mgr 获取来判断是否是 MaskReg
+        const MicroApiTensor *reg_tensor_ptr = tensor_mgr.GetTensor(body.call_->GetInputTensorIdByIndex(0));
         ub_offset = GetUbAddrOffset(tpipe, reg_tensor_ptr, ub_tensor_ptr);
         GetUbStorePreg(ub_tensor_ptr, preg_name);
       }

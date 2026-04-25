@@ -83,7 +83,13 @@ void CreateBaseDmaCall(const Tensor &input, const Tensor &output, const DmaParam
   } else {
     ss << output << "[" << dma_param.gm_offset << "], " << input << ", ";
   }
-  ss << dma_param.block_count << ", " << dma_param.block_len << ", " << dma_param.src_stride << ", "
+  // MaskReg 是 packed bit format，block_len 需要除以 8
+  const Tensor &ub_tensor = copy_in ? output : input;
+  std::string block_len = dma_param.block_len;
+  if (ub_tensor.is_mask_reg) {
+    block_len = "(" + dma_param.block_len + " + 7) / 8";  // ceil(size/8) for packed bit format
+  }
+  ss << dma_param.block_count << ", " << block_len << ", " << dma_param.src_stride << ", "
      << dma_param.dst_stride << ");" << std::endl;
 }
 
@@ -98,7 +104,13 @@ void CreateBaseEnhanceDmaCall(const Tensor &input, const Tensor &output, const D
   } else {
     ss << output << "[" << dma_param.gm_offset << "], " << input << "[" << dma_param.ub_offset << "], ";
   }
-  ss << dma_param.block_count << ", " << dma_param.block_len << ", " << dma_param.src_stride << ", "
+  // MaskReg 是 packed bit format，block_len 需要除以 8
+  const Tensor &ub_tensor = copy_in ? output : input;
+  std::string block_len = dma_param.block_len;
+  if (ub_tensor.is_mask_reg) {
+    block_len = "(" + dma_param.block_len + " + 7) / 8";  // ceil(size/8) for packed bit format
+  }
+  ss << dma_param.block_count << ", " << block_len << ", " << dma_param.src_stride << ", "
      << dma_param.dst_stride << ", "
      << GenLoopModeParams(loop_mode_param, ge::GetSizeByDataType(input.dtype), ge::GetSizeByDataType(output.dtype))
      << ");" << std::endl;

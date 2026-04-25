@@ -134,6 +134,7 @@ class Tensor : public Variable {
   bool is_load_link_store_and_vec{false}; // 该tensor 是load 直连store, load连vec的场景
   bool need_gen_get_value_of_ub_scalar{false};
   bool need_duplicate_value_of_ub_scalar{false};
+  bool is_mask_reg{false}; // 该tensor用于MaskReg，需要packed bit format处理（size需要除以8）
 
   std::string ub_scalar_name;
   bool isAr{false};
