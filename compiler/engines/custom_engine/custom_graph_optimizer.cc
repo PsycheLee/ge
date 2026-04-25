@@ -10,6 +10,7 @@
 
 #include "custom_graph_optimizer.h"
 
+#include <deque>
 #include <unordered_map>
 
 #include "custom_op_factory.h"
@@ -36,13 +37,15 @@ uint32_t GetThreadNum() {
   return (thread_num > 0) ? static_cast<uint32_t>(thread_num) : 16U;
 }
 
-void *MakeOpDescInput(const ge::OpDescPtr &op_desc) {
-  return op_desc.get();
+void FillStorageShape(const ge::GeTensorDesc &tensor_desc, gert::StorageShape &storage_shape) {
+  for (const auto dim : tensor_desc.GetShape().GetDims()) {
+    (void) storage_shape.MutableStorageShape().AppendDim(dim);
+  }
 }
 
 struct CompileTask {
-  CompileTask(ge::CompilableOp *op_ptr, gert::KernelContextHolder &&holder, std::string type)
-      : compilable_op_ptr(op_ptr), op_compile_context_holder(std::move(holder)), op_type(std::move(type)) {}
+  CompileTask(ge::CompilableOp *op_ptr, std::string type)
+      : compilable_op_ptr(op_ptr), op_type(std::move(type)) {}
 
   CompileTask(CompileTask &&) = default;
   CompileTask &operator=(CompileTask &&) = default;
@@ -50,9 +53,28 @@ struct CompileTask {
   CompileTask &operator=(const CompileTask &) = delete;
 
   ge::CompilableOp *compilable_op_ptr;
+  std::vector<gert::StorageShape> input_shapes;
   gert::KernelContextHolder op_compile_context_holder;
   std::string op_type;
 };
+
+std::vector<std::pair<void *, gert::Chain::Deleter>> MakeCompileContextInputs(CompileTask &task,
+                                                                              const ge::OpDescPtr &op_desc) {
+  std::vector<std::pair<void *, gert::Chain::Deleter>> inputs;
+  task.input_shapes.clear();
+  for (size_t i = 0UL; i < op_desc->GetAllInputsSize(); ++i) {
+    const auto &input_desc = op_desc->GetInputDesc(i);
+    if (input_desc.IsValid() != ge::GRAPH_SUCCESS) {
+      GELOGD("Skip invalid input desc for custom compile context, op:%s, index:%zu",
+             op_desc->GetNamePtr(), i);
+      continue;
+    }
+    task.input_shapes.emplace_back();
+    FillStorageShape(input_desc, task.input_shapes.back());
+    inputs.emplace_back(&task.input_shapes.back(), nullptr);
+  }
+  return inputs;
+}
 
 ge::Status CompileCustomOp(CompileTask *task) {
   GELOGI("call compile for custom op %s", task->op_type.c_str());
@@ -112,7 +134,7 @@ ge::Status CustomGraphOptimizer::GetAttributes(ge::GraphOptimizerAttribute &attr
 Status CustomGraphOptimizer::OptimizeSubgraphPostProc(ComputeGraph &graph) {
   GELOGI("entering optimize subgraph post proc");
   GE_TIMESTAMP_START(CustomGraphOptimizer);
-  std::vector<CompileTask> compile_tasks;
+  std::deque<CompileTask> compile_tasks;
   for (const auto &node : graph.GetAllNodes()) {
     auto op_type = node->GetType();
     AscendString op_type_(op_type.c_str());
@@ -124,9 +146,12 @@ Status CustomGraphOptimizer::OptimizeSubgraphPostProc(ComputeGraph &graph) {
         GELOGI("%s is custom op but did not implement compilable_op", op_type_.GetString());
         continue;
       }
-      auto op_compile_context_holder =
-          gert::KernelRunContextBuilder().Inputs({MakeOpDescInput(node->GetOpDesc())}).Build(node->GetOpDesc());
-      compile_tasks.emplace_back(compilable_op_ptr, std::move(op_compile_context_holder), op_type);
+      compile_tasks.emplace_back(compilable_op_ptr, op_type);
+      auto &compile_task = compile_tasks.back();
+      compile_task.op_compile_context_holder =
+          gert::KernelRunContextBuilder()
+              .Inputs(MakeCompileContextInputs(compile_task, node->GetOpDesc()))
+              .Build(node->GetOpDesc());
     }
   }
   if (compile_tasks.empty()) {
