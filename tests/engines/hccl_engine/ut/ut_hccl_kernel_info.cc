@@ -3559,3 +3559,44 @@ TEST_F(HcomKernelInfoTest, Ut_GetAlltoAllVCParams_When_AllParamsValid_Expect_Cor
     result = infoStore.HcomAlltoAllVCOpKernel(task, tagVec);
     EXPECT_EQ(result, HCCL_E_PARA);
 }
+
+TEST_F(HcomKernelInfoTest, ut_SetKnownShapeWorkspaceResource_When_A5_workSpaceAddr_isNullptr_Expect_ReturnHCCL_SUCCESS)
+{
+    ge::GETaskKernelHcclInfo hcclInfo;
+    hcclInfo.workSpaceAddr = nullptr;
+    hcclInfo.workSpaceSize = 0;
+                                                          
+    ge::GETaskInfo task;
+    task.kernelHcclInfo.push_back(hcclInfo);
+
+    std::vector<std::string> tagVec = {"tag1"};
+
+    MOCKER_CPP(&HcomOpsKernelInfoStore::GetCommFromTaskInfo)
+    .stubs()
+    .with(mockcpp::any(), 10)
+    .will(returnValue(HCCL_SUCCESS));
+    
+    MOCKER(HcomGetDeviceType).stubs().with(mockcpp::any()).will(returnValue(DevType::DEV_TYPE_950));
+    HcclResult ret = SetKnownShapeWorkspaceResource(task, " ",tagVec);
+    EXPECT_EQ(ret, HCCL_SUCCESS);
+}
+
+TEST_F(HcomKernelInfoTest, ut_SetKnownShapeWorkspaceResource_When_A5_workSpaceAddr_isNullptr_Expect_ReturnHCCL_SUCCESS)
+{
+    ge::GETaskKernelHcclInfo hcclInfo;
+    hcclInfo.workSpaceAddr = nullptr;
+    hcclInfo.workSpaceSize = 0;                                             
+    ge::GETaskInfo task;
+    task.kernelHcclInfo.push_back(hcclInfo);
+
+    std::vector<std::string> tagVec = {"tag1"};
+
+    MOCKER_CPP(&HcomOpsKernelInfoStore::GetCommFromTaskInfo)
+    .stubs()
+    .with(mockcpp::any(), 10)
+    .will(returnValue(HCCL_SUCCESS));
+    
+    MOCKER(HcomGetDeviceType).stubs().with(mockcpp::any()).will(returnValue(DevType::DEV_TYPE_910_93));
+    HcclResult ret = SetKnownShapeWorkspaceResource(task, " ",tagVec);
+    EXPECT_EQ(ret, HCCL_E_PARA);
+}
