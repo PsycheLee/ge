@@ -13,6 +13,22 @@
 
 #include "autofuse_tiling_data.h"
 
+// 辅助函数：分配并返回32字节对齐的指针，同时保存原始指针用于释放
+template<typename T>
+struct AlignedMem {
+  void* raw_ptr;      // 原始指针，用于释放
+  T* aligned_ptr;     // 对齐后的指针，用于访问
+};
+
+template<typename T>
+AlignedMem<T> AlignedGmAlloc(size_t count, size_t alignment = 32) {
+  void* raw = AscendC::GmAlloc(count * sizeof(T) + alignment);
+  uintptr_t addr = reinterpret_cast<uintptr_t>(raw);
+  uintptr_t aligned_addr = (addr + alignment - 1) & ~(alignment - 1);
+  T* aligned = reinterpret_cast<T*>(aligned_addr);
+  return {raw, aligned};
+}
+
 // Kernel函数声明
 extern "C" __global__ __aicore__ void mask_reg_chain_test(GM_ADDR x1, GM_ADDR x2, GM_ADDR x3, GM_ADDR x4, GM_ADDR x5,
                                                           GM_ADDR x6, GM_ADDR x7, GM_ADDR y1, GM_ADDR workspace,
@@ -38,26 +54,36 @@ TEST_P(E2E_BackendMaskRegChain_Code, CalculateCorrect) {
 
   // 阶段1: UINT8 mask tensor (packed format)
   // 分配test_size字节，虽然packed format只使用前mask_bytes部分，但模拟器需要完整大小的内存
-  uint8_t *x1 = (uint8_t *)AscendC::GmAlloc(test_size * sizeof(uint8_t) + 32);
+  // 使用32字节对齐分配
+  auto mem_x1 = AlignedGmAlloc<uint8_t>(test_size);
+  uint8_t *x1 = mem_x1.aligned_ptr;
 
   // Where0 输入 (INT32)
-  int32_t *x2 = (int32_t *)AscendC::GmAlloc(test_size * sizeof(int32_t) + 32);
-  int32_t *x3 = (int32_t *)AscendC::GmAlloc(test_size * sizeof(int32_t) + 32);
+  auto mem_x2 = AlignedGmAlloc<int32_t>(test_size);
+  auto mem_x3 = AlignedGmAlloc<int32_t>(test_size);
+  int32_t *x2 = mem_x2.aligned_ptr;
+  int32_t *x3 = mem_x3.aligned_ptr;
 
   // 阶段2: INT32 Compare -> Where (INT32→INT16) [MaskPack]
-  int32_t *x4 = (int32_t *)AscendC::GmAlloc(test_size * sizeof(int32_t) + 32);
+  auto mem_x4 = AlignedGmAlloc<int32_t>(test_size);
+  int32_t *x4 = mem_x4.aligned_ptr;
 
   // Where1 输入 (INT16)
-  int16_t *x5 = (int16_t *)AscendC::GmAlloc(test_size * sizeof(int16_t) + 32);
-  int16_t *x6 = (int16_t *)AscendC::GmAlloc(test_size * sizeof(int16_t) + 32);
+  auto mem_x5 = AlignedGmAlloc<int16_t>(test_size);
+  auto mem_x6 = AlignedGmAlloc<int16_t>(test_size);
+  int16_t *x5 = mem_x5.aligned_ptr;
+  int16_t *x6 = mem_x6.aligned_ptr;
 
   // 阶段3: INT16 Compare (去掉Cast，直接INT16比较)
-  int16_t *x7 = (int16_t *)AscendC::GmAlloc(test_size * sizeof(int16_t) + 32);
+  auto mem_x7 = AlignedGmAlloc<int16_t>(test_size);
+  int16_t *x7 = mem_x7.aligned_ptr;
 
   // 输出 (packed format)
   // 分配test_size字节，虽然packed format只使用前output_bytes部分，但模拟器需要完整大小的内存
-  uint8_t *y1 = (uint8_t *)AscendC::GmAlloc(test_size * sizeof(uint8_t) + 32);
-  uint8_t *expect = (uint8_t *)AscendC::GmAlloc(test_size * sizeof(uint8_t) + 32);
+  auto mem_y1 = AlignedGmAlloc<uint8_t>(test_size);
+  auto mem_expect = AlignedGmAlloc<uint8_t>(test_size);
+  uint8_t *y1 = mem_y1.aligned_ptr;
+  uint8_t *expect = mem_expect.aligned_ptr;
 
   // Prepare test data
   srand(1);
@@ -165,15 +191,16 @@ TEST_P(E2E_BackendMaskRegChain_Code, CalculateCorrect) {
 
   EXPECT_EQ(diff_count, 0) << " of " << test_size;
 
-  AscendC::GmFree(x1);
-  AscendC::GmFree(x2);
-  AscendC::GmFree(x3);
-  AscendC::GmFree(x4);
-  AscendC::GmFree(x5);
-  AscendC::GmFree(x6);
-  AscendC::GmFree(x7);
-  AscendC::GmFree(y1);
-  AscendC::GmFree(expect);
+  // 使用原始指针释放内存
+  AscendC::GmFree(mem_x1.raw_ptr);
+  AscendC::GmFree(mem_x2.raw_ptr);
+  AscendC::GmFree(mem_x3.raw_ptr);
+  AscendC::GmFree(mem_x4.raw_ptr);
+  AscendC::GmFree(mem_x5.raw_ptr);
+  AscendC::GmFree(mem_x6.raw_ptr);
+  AscendC::GmFree(mem_x7.raw_ptr);
+  AscendC::GmFree(mem_y1.raw_ptr);
+  AscendC::GmFree(mem_expect.raw_ptr);
 }
 
 INSTANTIATE_TEST_SUITE_P(CalcWithDifferentShape, E2E_BackendMaskRegChain_Code,
