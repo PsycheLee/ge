@@ -1355,7 +1355,6 @@ ge::Status TilingCodeGenImpl::GenUniqGroupGetTilingWrappers() {
                        " &tiling_data, int32_t tiling_case_id, "
                        "std::vector<CandidateSolution> *candidate_solutions, int64_t topn, "
                        "const std::map<std::string, std::string> &input_config, TopnSearchContext *ctx) {");
-  tiling_func_.AddLine("  (void)ctx;");
   tiling_func_.AddLine("  int32_t best_score = 0;");
   tiling_func_.AddLine("  return GetTiling(tiling_data, tiling_case_id, &best_score, candidate_solutions, topn, input_config, ctx);");
   tiling_func_.AddLine("}");
@@ -2405,7 +2404,7 @@ ge::Status TilingCodeGenImpl::GenFindPerfBetterTilingbyCaseId(bool enable_group_
        config_.tiling_data_type_name + " &tiling_data, " +
        (is_uniq_group_ ? "" : "std::unordered_map<int64_t, uint64_t> &workspace_map, ") +
        "uint32_t tiling_case_id, bool is_sub_case, bool &sub_case_flag" + core_num_param +
-       ", TopnSearchContext *ctx = nullptr) {");
+       ", TopnSearchContext *ctx = nullptr, int64_t group_idx = 0) {");
    tiling_func_.AddLine("  double cur_obj;");
    if (hardware_has_ub_) {
      tiling_func_.AddLine("  double cur_ub_ratio;");
@@ -2419,12 +2418,12 @@ ge::Status TilingCodeGenImpl::GenFindPerfBetterTilingbyCaseId(bool enable_group_
    }
    tiling_func_.AddLine("    if (ctx != nullptr && ctx->requested_topn > 1) {");
    if (is_uniq_group_) {
-     tiling_func_.AddLine("      AppendGroupCandidate(ctx, static_cast<int64_t>(tiling_case_id), "
+     tiling_func_.AddLine("      AppendGroupCandidate(ctx, group_idx, static_cast<int64_t>(tiling_case_id), "
          "0.0, cur_obj, GetTilingDataRepr(&tiling_data), 0, tiling_data.get_block_dim(), ctx->input_config);");
    } else {
      tiling_func_.AddLine("      std::stringstream repr_ss;");
      tiling_func_.AddLine("      repr_ss << \"bd=\" << tiling_data.get_block_dim() << \",tk=\" << tiling_data.get_tiling_key();");
-     tiling_func_.AddLine("      AppendGroupCandidate(ctx, static_cast<int64_t>(tiling_case_id), "
+     tiling_func_.AddLine("      AppendGroupCandidate(ctx, group_idx, static_cast<int64_t>(tiling_case_id), "
          "0.0, cur_obj, repr_ss.str(), 0, tiling_data.get_block_dim(), ctx->input_config);");
    }
    tiling_func_.AddLine("    }");
@@ -2687,8 +2686,8 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
    tiling_head_.AddLine("std::string GetTilingDataRepr(const " + config_.tiling_data_type_name + " *tiling_data);");
    tiling_head_.AddLine("namespace optiling {");
    tiling_func_.AddLine("namespace optiling {");   tiling_head_.AddLine(TopnSolutionGenerator::GenCandidateSolutionStruct());
-   tiling_head_.AddLine(TopnSolutionGenerator::GenGroupCandidateStruct());
-   tiling_head_.AddLine(TopnSolutionGenerator::GenTopnSearchContextStruct());
+   tiling_head_.AddLine(TopnSolutionGenerator::GenGroupCandidateStruct(config_.tiling_data_type_name));
+   tiling_head_.AddLine(TopnSolutionGenerator::GenTopnSearchContextStruct(config_.tiling_data_type_name));
    tiling_head_.AddLine(TopnSolutionGenerator::GenInputConfigToStringFunc());
    tiling_head_.AddLine(TopnSolutionGenerator::GenAppendGroupCandidateFunc());
    tiling_head_.AddLine(TopnSolutionGenerator::GenSortGroupCandidatesFunc());
@@ -3248,6 +3247,9 @@ ge::Status TilingCodeGenImpl::GenGetScheduleResult(
     GenGroupParallelFirstTilingDecls(graph_info);
 
     // ========== 二次Tiling ==========
+    if (config_.is_inductor_scene) {
+      tiling_func_.AddLine("  if (ctx != nullptr) { ctx->parent_tiling_data = &tiling_data; }");
+    }
     GenGroupParallelSecondTiling(impl_graph_id, graph_info);
 
     // ========== perf计算和更新 ==========
@@ -3309,10 +3311,13 @@ ge::Status TilingCodeGenImpl::GenGetScheduleResult(
       const std::map<size_t, std::pair<std::string, std::string>> &graph_info) {
     tiling_func_.AddLine("  if (candidate_solutions != nullptr && topn > 1 && ctx != nullptr) {");
     tiling_func_.AddLine("    std::vector<std::vector<GroupCandidate>> per_group_candidates;");
+    // Collect group-level field names for precise tiling_data override in combine
+    std::vector<std::string> group_tiling_fields;
     size_t group_idx = 0UL;
     for (const auto &group_info : graph_info) {
       const auto &schedule_result_prefix = group_info.second.first;
       const auto &hw_param = group_info.second.second;
+      group_tiling_fields.push_back(hw_param + "_tiling_data");
       tiling_func_.AddLine("    GroupCandidate g" + std::to_string(group_idx) + "_default;");
       tiling_func_.AddLine("    g" + std::to_string(group_idx) + "_default.tiling_case_id = static_cast<int64_t>(" +
                            hw_param + "_tiling_data.get_tiling_key());");
@@ -3324,6 +3329,7 @@ ge::Status TilingCodeGenImpl::GenGetScheduleResult(
       tiling_func_.AddLine("    g" + std::to_string(group_idx) + "_default.block_dim = static_cast<int64_t>(" +
                            hw_param + "_tiling_data.get_block_dim());");
       tiling_func_.AddLine("    g" + std::to_string(group_idx) + "_default.input_config = input_config;");
+      tiling_func_.AddLine("    g" + std::to_string(group_idx) + "_default.tiling_data = tiling_data;");
       tiling_func_.AddLine("    per_group_candidates.push_back({g" + std::to_string(group_idx) + "_default});");
       group_idx++;
     }
@@ -3384,13 +3390,57 @@ ge::Status TilingCodeGenImpl::GenGetScheduleResult(
       reuse_pairs_line = "    std::vector<std::pair<size_t, size_t>> reuse_group_pairs = {" + pairs_str + "};";
     }
     tiling_func_.AddLine(reuse_pairs_line);
-    tiling_func_.AddLine("    auto result_candidates = BuildCandidatesFromMultiGroup(per_group_candidates, reuse_group_pairs, ctx->default_repr);");
-    tiling_func_.AddLine("    for (auto &candidate : result_candidates) {");
-    tiling_func_.AddLine("      candidate.tiling_data = tiling_data;");
-    tiling_func_.AddLine("      candidate.schedule_result_score = 0.0;");
-    tiling_func_.AddLine("      candidate.asc_graph_id = " + std::to_string(asc_graph_id) + "U;");
-    tiling_func_.AddLine("      candidate.impl_graph_id = " + std::to_string(impl_graph_id) + "U;");
-    tiling_func_.AddLine("      candidate_solutions->push_back(candidate);");
+    // Build combine lambda with precise per-group tiling_data override
+    tiling_func_.AddLine("    const AutofuseTilingData *base_td = nullptr;");
+    tiling_func_.AddLine("    if (!per_group_candidates.empty() && !per_group_candidates[0].empty()) {");
+    tiling_func_.AddLine("      base_td = &per_group_candidates[0][0].tiling_data;");
+    tiling_func_.AddLine("    }");
+    tiling_func_.AddLine("    std::map<size_t, size_t> reuse_map;");
+    tiling_func_.AddLine("    for (const auto &p : reuse_group_pairs) { reuse_map[p.first] = p.second; }");
+    tiling_func_.AddLine("    auto combine = [&](const std::vector<size_t> &indices) -> CandidateSolution {");
+    tiling_func_.AddLine("      CandidateSolution sol;");
+    tiling_func_.AddLine("      if (base_td != nullptr) { sol.tiling_data = *base_td; }");
+    tiling_func_.AddLine("      for (size_t g = 0; g < per_group_candidates.size(); ++g) {");
+    tiling_func_.AddLine("        size_t actual_idx = indices[g];");
+    tiling_func_.AddLine("        auto it = reuse_map.find(g);");
+    tiling_func_.AddLine("        if (it != reuse_map.end()) { actual_idx = indices[it->second]; }");
+    tiling_func_.AddLine("        const auto &gc = per_group_candidates[g][actual_idx];");
+    tiling_func_.AddLine("        sol.group_case_ids.push_back(gc.tiling_case_id);");
+    tiling_func_.AddLine("        sol.tiling_case_score = std::max(sol.tiling_case_score, gc.tiling_case_score);");
+    tiling_func_.AddLine("        sol.modeled_perf = std::max(sol.modeled_perf, gc.modeled_perf);");
+    tiling_func_.AddLine("        sol.workspace += gc.workspace;");
+    tiling_func_.AddLine("        sol.block_dim = std::max(sol.block_dim, gc.block_dim);");
+    tiling_func_.AddLine("        sol.input_config = gc.input_config;");
+    for (size_t gi = 0; gi < group_tiling_fields.size(); ++gi) {
+      tiling_func_.AddLine("        if (g == " + std::to_string(gi) +
+                           ") { sol.tiling_data." + group_tiling_fields[gi] +
+                           " = gc.tiling_data." + group_tiling_fields[gi] + "; }");
+    }
+    tiling_func_.AddLine("        sol.is_default = sol.is_default || (gc.tiling_repr == ctx->default_repr);");
+    tiling_func_.AddLine("      }");
+    tiling_func_.AddLine("      return sol;");
+    tiling_func_.AddLine("    };");
+    // Default combination (all groups at index 0)
+    tiling_func_.AddLine("    std::vector<size_t> default_indices(per_group_candidates.size(), 0);");
+    tiling_func_.AddLine("    {");
+    tiling_func_.AddLine("      auto sol = combine(default_indices);");
+    tiling_func_.AddLine("      sol.schedule_result_score = 0.0;");
+    tiling_func_.AddLine("      sol.asc_graph_id = " + std::to_string(asc_graph_id) + "U;");
+    tiling_func_.AddLine("      sol.impl_graph_id = " + std::to_string(impl_graph_id) + "U;");
+    tiling_func_.AddLine("      candidate_solutions->push_back(sol);");
+    tiling_func_.AddLine("    }");
+    // Per-group variant combinations
+    tiling_func_.AddLine("    for (size_t g = 0; g < per_group_candidates.size(); ++g) {");
+    tiling_func_.AddLine("      if (reuse_map.count(g) > 0) { continue; }");
+    tiling_func_.AddLine("      for (size_t ci = 1; ci < per_group_candidates[g].size(); ++ci) {");
+    tiling_func_.AddLine("        std::vector<size_t> indices(per_group_candidates.size(), 0);");
+    tiling_func_.AddLine("        indices[g] = ci;");
+    tiling_func_.AddLine("        auto sol = combine(indices);");
+    tiling_func_.AddLine("        sol.schedule_result_score = 0.0;");
+    tiling_func_.AddLine("        sol.asc_graph_id = " + std::to_string(asc_graph_id) + "U;");
+    tiling_func_.AddLine("        sol.impl_graph_id = " + std::to_string(impl_graph_id) + "U;");
+    tiling_func_.AddLine("        candidate_solutions->push_back(sol);");
+    tiling_func_.AddLine("      }");
     tiling_func_.AddLine("    }");
     tiling_func_.AddLine("  }");
   }
@@ -3617,8 +3667,8 @@ void TilingCodeGenImpl::GenScheduleResultGetTilingCalling(const std::string &ind
    tiling_func_.AddLine(ident + "  double dummy_group_score = 0.0;");
    tiling_func_.AddLine(ident + "  if (kScheduleResultFunctions[" + index +
                         "](ori_block_dim, tiling_case_id, tiling_data, cur_perf, best_perf, "
-                        "cur_block_dim, dummy_group_score, candidate_solutions, topn, input_config, nullptr)) {");
-   if (with_topn_collect) {
+                        "cur_block_dim, dummy_group_score, candidate_solutions, topn, input_config, ctx)) {");
+   if (with_topn_collect && !config_.is_inductor_scene) {
      std::string schedule_result_score = NeedGenScoreFunc(score_funcs_)
          ? "static_cast<double>(scores[" + index + "])" : "0.0";
      tiling_func_.AddLine(ident + "      if (candidate_solutions != nullptr) {");
@@ -3630,11 +3680,18 @@ void TilingCodeGenImpl::GenScheduleResultGetTilingCalling(const std::string &ind
          "U, static_cast<uint32_t>(" + index + "), static_cast<int64_t>(tiling_case_id));");
      tiling_func_.AddLine(ident + "      }");
    }
-   tiling_func_.AddLine(ident + "    auto res = GetResultSummary(best_perf, tiling_data);");
-   GenDurationEndCode(TilingFuncDurationType::TILING_FUNC_DURATION_TOTAL, ident + "    ");
-   GenDurationPrintCode(ident + "    ");
-   GenDurationClearCode(ident + "    ");
-   tiling_func_.AddLine(ident + "    return res;");
+   if (config_.is_inductor_scene) {
+     // For inductor: do not early return, continue enumerating all results
+     GenDurationEndCode(TilingFuncDurationType::TILING_FUNC_DURATION_TOTAL, ident + "    ");
+     GenDurationPrintCode(ident + "    ");
+     GenDurationClearCode(ident + "    ");
+   } else {
+     tiling_func_.AddLine(ident + "    auto res = GetResultSummary(best_perf, tiling_data);");
+     GenDurationEndCode(TilingFuncDurationType::TILING_FUNC_DURATION_TOTAL, ident + "    ");
+     GenDurationPrintCode(ident + "    ");
+     GenDurationClearCode(ident + "    ");
+     tiling_func_.AddLine(ident + "    return res;");
+   }
    tiling_func_.AddLine(ident + "  }");
  }
 
@@ -3653,7 +3710,7 @@ void TilingCodeGenImpl::GenScheduleResultGetTilingCalling(const std::string &ind
      tiling_func_.AddLine("  double force_group_score = 0.0;");
      tiling_func_.AddLine("  auto got_result = kScheduleResultFunctions[" + chosen_index +
        "](ori_block_dim, tiling_case_id, tiling_data, cur_perf, "
-                          "best_perf, cur_block_dim, force_group_score, candidate_solutions, topn, input_config, nullptr);");
+                          "best_perf, cur_block_dim, force_group_score, candidate_solutions, topn, input_config, ctx);");
      tiling_func_.AddLine("  if (!got_result) {");
      tiling_func_.AddLine("    OP_LOGW(OP_NAME, \"Schedule result" + std::to_string(config_.force_schedule_result) +
                           " can not found for op\");");
@@ -3669,15 +3726,15 @@ void TilingCodeGenImpl::GenScheduleResultGetTilingCalling(const std::string &ind
      tiling_func_.AddLine("    }");
    }
    tiling_func_.AddLine("    group_score = 0.0;");
-   tiling_func_.AddLine("    if (kScheduleResultFunctions[index](ori_block_dim, tiling_case_id, tiling_data, cur_perf, best_perf, cur_block_dim, group_score, candidate_solutions, topn, input_config, nullptr)) {");
-   if (NeedGenScoreFunc(score_funcs_)) {
+   tiling_func_.AddLine("    if (kScheduleResultFunctions[index](ori_block_dim, tiling_case_id, tiling_data, cur_perf, best_perf, cur_block_dim, group_score, candidate_solutions, topn, input_config, ctx)) {");
+   if (NeedGenScoreFunc(score_funcs_) && !config_.is_inductor_scene) {
      tiling_func_.AddLine("      if (candidate_solutions != nullptr) {");
      tiling_func_.AddLine(
          "        CollectCandidateSolution(*candidate_solutions, tiling_data, static_cast<int64_t>(GetWorkspaceSize(tiling_data)), "
          "static_cast<int64_t>(tiling_data.get_block_dim()), group_score, static_cast<double>(scores[index]), cur_perf, " +
          std::to_string(asc_graph_id) + "U, static_cast<uint32_t>(index), static_cast<int64_t>(tiling_case_id));");
      tiling_func_.AddLine("      }");
-   } else {
+   } else if (!config_.is_inductor_scene) {
      tiling_func_.AddLine("      if (candidate_solutions != nullptr) {");
      tiling_func_.AddLine(
          "        CollectCandidateSolution(*candidate_solutions, tiling_data, static_cast<int64_t>(GetWorkspaceSize(tiling_data)), "
@@ -3747,11 +3804,13 @@ void TilingCodeGenImpl::GenScheduleResultGetTilingCalling(const std::string &ind
 ge::Status TilingCodeGenImpl::GenFusedScheduleResultsGetTilingDefine(const FusedGraphNamespaceMap &namespace_map) {
   tiling_func_.AddLine("bool GetTiling(" + config_.tiling_data_type_name +
                        " &tiling_data, int32_t tiling_case_id, std::vector<CandidateSolution> *candidate_solutions, "
-                       "int64_t topn, const std::map<std::string, std::string> &input_config) {");
+                       "int64_t topn, const std::map<std::string, std::string> &input_config, "
+                       "TopnSearchContext *ctx) {");
   tiling_head_.AddLine("bool GetTiling(" + config_.tiling_data_type_name +
                        " &tiling_data, int32_t tiling_case_id = -1, "
                        "std::vector<CandidateSolution> *candidate_solutions = nullptr, int64_t topn = 1, "
-                       "const std::map<std::string, std::string> &input_config = {});");
+                       "const std::map<std::string, std::string> &input_config = {}, "
+                       "TopnSearchContext *ctx = nullptr);");
 
   GE_ASSERT_SUCCESS(
       cache::OperatorLevelCacheGen::GenInitAndQueryCacheCode(tiling_func_, tiling_model_info_, config_),
@@ -3767,7 +3826,7 @@ ge::Status TilingCodeGenImpl::GenFusedScheduleResultsGetTilingDefine(const Fused
     }
     const std::string &asc_graph_namespace = "AscGraph" + std::to_string(asc_graph_namespace_map.first);
     tiling_func_.AddLine("  if (!" + asc_graph_namespace +
-                         "::GetTiling(tiling_data, tiling_case_id, candidate_solutions, topn, input_config, nullptr)) {");
+                         "::GetTiling(tiling_data, tiling_case_id, candidate_solutions, topn, input_config, ctx)) {");
     tiling_func_.AddLine("    OP_LOGE(OP_NAME, \"Failed to get tiling of " + asc_graph_namespace + ".\");");
     tiling_func_.AddLine("    return false;");
     tiling_func_.AddLine("  }");

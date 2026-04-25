@@ -33,7 +33,6 @@
 #include "backend/backend_spec.h"
 #include "common/ascgraph_info_complete.h"
 #include "att/generator/generator_utils/topn_solution_generator.h"
-#include "att/generator/generator_utils/topn_solution_selector.h"
 
 namespace codegen {
 using optimize::AscGraphInfoComplete;
@@ -1909,7 +1908,10 @@ std::string TilingLib::GenPgoAutofuseTiling(const ascir::FusedScheduledResult &f
   ss << "  tiling->set_ub_size(limit->ub_size);" << std::endl;
   if (!ascgen_utils::IsJustCubeFixpip(fused_schedule_result)) {
     if (is_inductor_scene) {
-      ss << "  if (!optiling::GetTiling(*tiling, tiling_case_id, enumerated_candidate_solutions, topn, input_config)) {" << std::endl;
+      ss << "  TopnSearchContext ctx;" << std::endl;
+      ss << "  ctx.requested_topn = topn;" << std::endl;
+      ss << "  ctx.input_config = input_config;" << std::endl;
+      ss << "  if (!optiling::GetTiling(*tiling, tiling_case_id, enumerated_candidate_solutions, topn, input_config, &ctx)) {" << std::endl;
     } else {
       ss << "  (void)input_config;" << std::endl;
       ss << "  (void)enumerated_candidate_solutions;" << std::endl;

@@ -42,13 +42,13 @@ class TopnSolutionGenerator {
   static std::string GenBuildDefaultCandidateCode(const std::string &tiling_var, const std::string &workspace_var,
                                                   const std::string &block_dim_var,
                                                   const std::string &candidate_var);
-  static std::string GenGroupCandidateStruct();
-  static std::string GenTopnSearchContextStruct();
+  static std::string GenGroupCandidateStruct(const std::string &tiling_data_type_name);
+  static std::string GenTopnSearchContextStruct(const std::string &tiling_data_type_name);
   static std::string GenAppendGroupCandidateFunc();
   static std::string GenSortGroupCandidatesFunc();
   static std::string GenInputConfigToStringFunc();
   static std::string GenBuildCandidatesFromSingleGroupFunc();
-  static std::string GenBuildCandidatesFromMultiGroupFunc();
+  static std::string GenBuildCandidatesFromMultiGroupFunc(const std::vector<std::string> &group_tiling_fields = {});
   static std::string GenGetTilingDataReprFunc(const std::string &tiling_type_name, bool is_uniq_group);
 };
 }  // namespace att

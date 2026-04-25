@@ -109,7 +109,7 @@ std::string TopnSolutionGenerator::GenBuildDefaultCandidateCode(const std::strin
   return ss.str();
 }
 
-std::string TopnSolutionGenerator::GenGroupCandidateStruct() {
+std::string TopnSolutionGenerator::GenGroupCandidateStruct(const std::string &tiling_data_type_name) {
   std::stringstream ss;
   ss << "struct GroupCandidate {" << std::endl;
   ss << "  int64_t tiling_case_id = 0;" << std::endl;
@@ -119,24 +119,28 @@ std::string TopnSolutionGenerator::GenGroupCandidateStruct() {
   ss << "  int64_t workspace = 0;" << std::endl;
   ss << "  int64_t block_dim = 0;" << std::endl;
   ss << "  std::map<std::string, std::string> input_config;" << std::endl;
+  ss << "  " << tiling_data_type_name << " tiling_data;" << std::endl;
   ss << "};" << std::endl;
   return ss.str();
 }
 
-std::string TopnSolutionGenerator::GenTopnSearchContextStruct() {
+std::string TopnSolutionGenerator::GenTopnSearchContextStruct(const std::string &tiling_data_type_name) {
   std::stringstream ss;
   ss << "struct TopnSearchContext {" << std::endl;
   ss << "  int64_t requested_topn = 1;" << std::endl;
   ss << "  std::map<std::string, std::string> input_config;" << std::endl;
   ss << "  std::vector<GroupCandidate> group_candidates;" << std::endl;
+  ss << "  std::map<int64_t, std::vector<GroupCandidate>> per_group_candidates;" << std::endl;
   ss << "  std::string default_repr;" << std::endl;
+  ss << "  " << tiling_data_type_name << " *parent_tiling_data = nullptr;" << std::endl;
   ss << "};" << std::endl;
   return ss.str();
 }
 
 std::string TopnSolutionGenerator::GenAppendGroupCandidateFunc() {
   std::stringstream ss;
-  ss << "inline void AppendGroupCandidate(TopnSearchContext *ctx, int64_t tiling_case_id, "
+  ss << "inline void AppendGroupCandidate(TopnSearchContext *ctx, int64_t group_idx, "
+        "int64_t tiling_case_id, "
         "double tiling_case_score, double modeled_perf, "
         "const std::string &tiling_repr, int64_t workspace, int64_t block_dim, "
         "const std::map<std::string, std::string> &input_config) {" << std::endl;
@@ -149,10 +153,14 @@ std::string TopnSolutionGenerator::GenAppendGroupCandidateFunc() {
   ss << "  gc.workspace = workspace;" << std::endl;
   ss << "  gc.block_dim = block_dim;" << std::endl;
   ss << "  gc.input_config = input_config;" << std::endl;
+  ss << "  if (ctx->parent_tiling_data != nullptr) {" << std::endl;
+  ss << "    gc.tiling_data = *ctx->parent_tiling_data;" << std::endl;
+  ss << "  }" << std::endl;
   ss << "  OP_LOGD(OP_NAME, \"[TOPN] group_candidate: case_id=%ld, score=%.2f, perf=%.2f, ws=%ld, bd=%ld, \""
         " \"input_config=%s\", gc.tiling_case_id, gc.tiling_case_score, gc.modeled_perf, "
         "gc.workspace, gc.block_dim, InputConfigToString(gc.input_config).c_str());" << std::endl;
   ss << "  ctx->group_candidates.emplace_back(gc);" << std::endl;
+  ss << "  ctx->per_group_candidates[group_idx].emplace_back(gc);" << std::endl;
   ss << "}" << std::endl;
   return ss.str();
 }
@@ -208,7 +216,8 @@ std::string TopnSolutionGenerator::GenBuildCandidatesFromSingleGroupFunc() {
   return ss.str();
 }
 
-std::string TopnSolutionGenerator::GenBuildCandidatesFromMultiGroupFunc() {
+std::string TopnSolutionGenerator::GenBuildCandidatesFromMultiGroupFunc(
+    const std::vector<std::string> &) {
   std::stringstream ss;
   ss << "inline std::vector<CandidateSolution> BuildCandidatesFromMultiGroup("
         "const std::vector<std::vector<GroupCandidate>> &per_group_candidates, "
@@ -254,8 +263,8 @@ std::string TopnSolutionGenerator::GenBuildCandidatesFromMultiGroupFunc() {
   ss << "      group_case_ids_str += std::to_string(sol.group_case_ids[i]);" << std::endl;
   ss << "    }" << std::endl;
   ss << "    OP_LOGD(OP_NAME, \"[TOPN] combine: groups=%s, aggregated_perf=%.2f, is_default=%d, \""
-        " \"input_config=%s\", group_case_ids_str.c_str(), sol.modeled_perf, sol.is_default, "
-        "InputConfigToString(sol.input_config).c_str());" << std::endl;
+          " \"input_config=%s\", group_case_ids_str.c_str(), sol.modeled_perf, sol.is_default, "
+          "InputConfigToString(sol.input_config).c_str());" << std::endl;
   ss << "  }" << std::endl;
   ss << "  return solutions;" << std::endl;
   ss << "}" << std::endl;
