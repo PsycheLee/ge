@@ -121,6 +121,10 @@ class TilingCodeGenImpl {
       const size_t asc_graph_id,
       const size_t impl_graph_id,
       const std::map<size_t, std::pair<std::string, std::string>> &graph_info);
+  void GenMultiGroupCandidateCombine(
+      const size_t asc_graph_id,
+      const size_t impl_graph_id,
+      const std::map<size_t, std::pair<std::string, std::string>> &graph_info);
   ge::Status GenGetScheduleResult(
       const size_t asc_graph_id, const size_t impl_graph_id,
       const std::map<size_t, std::pair<std::string, std::string>> &graph_info,
@@ -132,7 +136,7 @@ class TilingCodeGenImpl {
   void GenGetMaxScoreIndex(const AscGraphNamepspaceMap &namespace_map);
 
   void GenScheduleResultGetTilingCalling(const std::string &index, const std::string &ident = "");
-  ge::Status GenGetAllSchedulesResults(const AscGraphNamepspaceMap &namespace_map);
+  ge::Status GenGetAllSchedulesResults(size_t asc_graph_id, const AscGraphNamepspaceMap &namespace_map);
   void GenPGOUpdateTilingInfo(const size_t asc_graph_id, const size_t impl_graph_id);
   ge::Status GenPGOGetScheduleResultPerGroup(const size_t asc_graph_id, const size_t impl_graph_id,
                                              const std::map<size_t, std::pair<std::string, std::string>> &graph_info,
@@ -232,6 +236,7 @@ class TilingCodeGenImpl {
   virtual ge::Status GenGetSetTilingImpl(const ModelInfo &model_info);
   // 在tiling data头文件中生成外部函数的定义
   virtual ge::Status GenExternFuncDef();
+  ge::Status GenUniqGroupGetTilingWrappers();
   // 生成宏函数与include信息
   virtual ge::Status GenMacroInclude();
   // 生成工具函数
@@ -263,6 +268,8 @@ class TilingCodeGenImpl {
 
   // 辅助函数：生成ArrangeBlockOffsets函数声明
   void GenArrangeBlockOffsetsDeclarations(const FusedGraphNamespaceMap &namespace_map);
+  // 辅助函数：生成多Group求解函数名，避免把 impl_graph_id 裸数字暴露为长期接口语义
+  static std::string GetMultiGroupTilingFuncName(const size_t impl_graph_id);
   // 辅助函数：生成DoGroupTiling函数的调用GetTiling部分
   void GenDoGroupTilingGetTilingCalls(const std::map<size_t, std::pair<std::string, std::string>> &graph_info);
   // 辅助函数：生成DoGroupTiling函数的失败处理部分

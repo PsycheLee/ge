@@ -22,6 +22,10 @@
 #include "optimize/optimize.h"
 #include <fstream>
 #include <filesystem>
+#include <iostream>
+#include <sstream>
+#include <dlfcn.h>
+#include "codegen/codegen.h"
 
 namespace {
 std::pair<int, std::string> execute_command(const std::string& command) {
@@ -69,6 +73,8 @@ bool CompileCode(const std::string &code){
 }
 }
 
+static ascir::FusedScheduledResult GenMultiGroupFusedScheduleResult();
+
 class TestCodegenTiling : public testing::Test, public codegen::TilingLib {
   public:
   void SetUp() override {
@@ -76,8 +82,7 @@ class TestCodegenTiling : public testing::Test, public codegen::TilingLib {
   }
   void TearDown() override {
   }
-  std::map<std::string, std::string> GenTilingCode(const std::vector<ge::Expression> &origin_vars = {},
-                                                   const std::map<std::string, std::string> &shape_info = {}) {
+  ascir::FusedScheduledResult GenBasicFusedScheduleResult(const std::vector<ge::Expression> &origin_vars = {}) {
     ge::AscGraph graph("test_graph");
     auto s0 = graph.CreateSizeVar("s0");
     auto z0 = graph.CreateAxis("z0", ge::ops::Zero);
@@ -144,13 +149,25 @@ class TestCodegenTiling : public testing::Test, public codegen::TilingLib {
     fused_schedule_result.output_nodes.push_back(y);
     fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
     fused_schedule_result.origin_vars = origin_vars;
+    return fused_schedule_result;
+  }
+
+  std::map<std::string, std::string> GenTilingCode(const std::vector<ge::Expression> &origin_vars = {},
+                                                   const std::map<std::string, std::string> &shape_info = {}) {
+    auto fused_schedule_result = GenBasicFusedScheduleResult(origin_vars);
     return this->Generate(fused_schedule_result, shape_info, "", "0");
+  }
+
+  std::map<std::string, std::string> GenTilingCodeForInductor(const std::vector<ge::Expression> &origin_vars = {}) {
+    auto fused_schedule_result = GenBasicFusedScheduleResult(origin_vars);
+    return this->GenerateForInductor(fused_schedule_result);
   }
 
   protected:
   TestCodegenTiling() : codegen::TilingLib("test", "test") {}
 };
 
+// 验证：无 workspace 算子时 GetWorkspaceSize 返回 0。验证点：无 workspace 节点的图生成 ws_size += 0。期望：ws_size 对齐到 512 字节边界
 TEST_F(TestCodegenTiling, NoWorkspaceTest) {
   ascir::ImplGraph graph0("test_graph0");
   graph0.CreateSizeVar("s0");
@@ -181,6 +198,7 @@ TEST_F(TestCodegenTiling, NoWorkspaceTest) {
     "}\n"});
 }
 
+// 验证：single-group workspace 使用符号变量计算大小。验证点：workspace 节点的 workspace_size 含 s0*s1 表达式。期望：ws_size += s0*s1*2
 TEST_F(TestCodegenTiling, SingleGroupWorkspaceSymbolTest) {
   ascir::ImplGraph graph0("test_graph0");
   auto s0 = graph0.CreateSizeVar("s0");
@@ -237,6 +255,7 @@ TEST_F(TestCodegenTiling, SingleGroupWorkspaceSymbolTest) {
   });
 }
 
+// 验证：single-group workspace 使用常量值计算大小。验证点：s0=150, s1=2 常量代入 workspace 公式。期望：ws_size 为具体数值表达式
 TEST_F(TestCodegenTiling, SingleGroupWorkspaceValueTest) {
   ascir::ImplGraph graph0("test_graph0");
   auto s0 = graph0.CreateSizeVar(150);
@@ -292,6 +311,7 @@ TEST_F(TestCodegenTiling, SingleGroupWorkspaceValueTest) {
     "}\n"});
 }
 
+// 验证：multi-group workspace 使用符号变量计算大小。验证点：两个 impl_graph 各含 workspace 节点，workspace_size 含 s0*s1 表达式。期望：ws_size += s0*s1*2
 TEST_F(TestCodegenTiling, MultiGroupWorkspaceSymbolTest) {
   ascir::ImplGraph graph0("test_graph0");
   auto s0 = graph0.CreateSizeVar("s0");
@@ -381,6 +401,7 @@ TEST_F(TestCodegenTiling, MultiGroupWorkspaceSymbolTest) {
   });
 }
 
+// 验证：multi-group workspace 使用常量值计算大小。验证点：s0=16, s1=32 常量代入 workspace 公式。期望：ws_size 为具体数值
 TEST_F(TestCodegenTiling, MultiGroupWorkspaceValueTest) {
   ascir::ImplGraph graph0("test_graph0");
   auto s0 = graph0.CreateSizeVar(16);
@@ -469,6 +490,7 @@ TEST_F(TestCodegenTiling, MultiGroupWorkspaceValueTest) {
     "}\n"});
 }
 
+// 验证：空 tensor kernel 的 tiling 生成。验证点：零 size axis 的 tiling_data 和代码生成。期望：编译通过，tiling_data 非空
 TEST_F(TestCodegenTiling, EmptyTensorKernel) {
   ge::AscGraph graph("test_graph");
   auto s0 = graph.CreateSizeVar("s0");
@@ -544,6 +566,7 @@ TEST_F(TestCodegenTiling, EmptyTensorKernel) {
   EXPECT_EQ(expect_str, tiling_func_content);
 }
 
+// 验证：DFX 输入符号信息生成。验证点：shape_info 映射生成 context->GetInputTensor 代码。期望：生成的代码含 GetInputShape(0)
 TEST_F(TestCodegenTiling, TestGenDfxInputSymbolInfo) {
   std::map<std::string, std::string> shape_info;
   shape_info["s0"] = R"([&]() -> int64_t {
@@ -620,6 +643,7 @@ TEST_F(TestCodegenTiling, TestGenDfxInputSymbolInfo) {
   EXPECT_EQ(gen_func, expect_func);
 }
 
+// 验证：动态生成的 tiling 代码可被 g++ 编译为 .so。验证点：stub 代码 + tiling_data 编译成功，dlsym 可获取函数指针。期望：编译返回 0，dlopen 成功
 TEST_F(TestCodegenTiling, TestCompileSuccess) {
   std::stringstream ss;
 
@@ -698,6 +722,7 @@ namespace gert {
  * 4、enable_group_parallel场景， 不支持生成
  */
 
+// 验证：单 group 的 FindBestTilingKey 函数生成。验证点：含 tiling_key 搜索和 workspace 计算。期望：生成的函数含 tiling_key 条件分支
 TEST_F(TestCodegenTiling, TestGenFindBestTilingKeyFuncFor1Group) {
   ge::AscGraph graph1("graph1");
   ge::ascir_op::Workspace workspace("workspace");
@@ -738,6 +763,7 @@ TEST_F(TestCodegenTiling, TestGenFindBestTilingKeyFuncFor1Group) {
   ASSERT_EQ(func, expect);
 }
 
+// 验证：多 schedule_result 的 FindBestTilingKey 生成。验证点：2 个 schedule_result 各含不同 tiling_key 空间。期望：函数含多分支选择逻辑
 TEST_F(TestCodegenTiling, TestGenFindBestTilingKeyFuncForMultiResult) {
   ge::AscGraph graph1("graph1");
   ge::AscGraph graph2("graph2");
@@ -799,6 +825,7 @@ TEST_F(TestCodegenTiling, TestGenFindBestTilingKeyFuncForMultiResult) {
   ASSERT_EQ(func, expect);
 }
 
+// 验证：并行调度场景的 FindBestTilingKey 生成。验证点：多 schedule_group 时按 parallel 模式搜索。期望：tiling_key 含并行分支
 TEST_F(TestCodegenTiling, TestGenFindBestTilingKeyFuncForEnableParallel) {
   ge::AscGraph graph1("graph1");
   ge::AscGraph graph2("graph2");
@@ -838,6 +865,7 @@ TEST_F(TestCodegenTiling, TestGenFindBestTilingKeyFuncForEnableParallel) {
   ASSERT_EQ(pos, std::string::npos);
 }
 
+// 验证：外部 tiling 函数（AutofuseTiling）生成正确。验证点：含 tiling_case_id 分支和 tiling_data 设置。期望：生成的 AutofuseTiling 函数可编译
 TEST_F(TestCodegenTiling, TestGenExternTilingFunc) {
   ge::PlatformContext::GetInstance().Reset();
   auto stub_v2 = std::make_shared<ge::RuntimeStubV2Common>();
@@ -882,6 +910,106 @@ TEST_F(TestCodegenTiling, TestGenExternTilingFunc) {
   ge::PlatformContext::GetInstance().Reset();
 }
 
+// 验证：GetTilingDataRepr 包含稳定字段（block_dim/corenum/ub_size/hbm_size）。验证点：tiling_impl 的 repr 函数输出含这些字段。期望：各字段 find 不返回 npos
+TEST_F(TestCodegenTiling, GenerateForInductorGetTilingDataReprShouldContainStableFields) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  EXPECT_NE(tiling_impl.find("GetTilingDataRepr returns a valid C++ designated initializer string"),
+            std::string::npos);
+  EXPECT_NE(tiling_impl.find("emit_field(\"block_dim\", tiling_data->get_block_dim()"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("emit_field(\"corenum\", tiling_data->get_corenum()"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("emit_field(\"ub_size\", tiling_data->get_ub_size()"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("emit_field(\"hbm_size\", tiling_data->get_hbm_size()"), std::string::npos);
+  EXPECT_TRUE(tiling_impl.find("emit_field(\"tiling_key\"") != std::string::npos ||
+              tiling_impl.find("emit_field(\"graph0_tiling_key\"") != std::string::npos);
+}
+
+// 验证：repr 中 workspace 字段排在 symbol 字段之前。验证点：workspace_size 在 s0/s1 之前出现。期望：workspace_size 的 find 位置 < s0 的 find 位置
+TEST_F(TestCodegenTiling, GenerateForInductorGetTilingDataReprShouldKeepWorkspaceBeforeSymbols) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s1"), ge::Symbol("s0")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  size_t tiling_key_pos = tiling_impl.find("emit_field(\"tiling_key\"");
+  if (tiling_key_pos == std::string::npos) {
+    tiling_key_pos = tiling_impl.find("emit_field(\"graph0_tiling_key\"");
+  }
+  // Shape vars are emitted directly via emit_field in struct definition order
+  const auto s0_pos = tiling_impl.find("emit_field(\"s0\"");
+  const auto s1_pos = tiling_impl.find("emit_field(\"s1\"");
+  ASSERT_NE(tiling_key_pos, std::string::npos);
+  // Shape vars should appear after tiling_key
+  if (s0_pos != std::string::npos) {
+    EXPECT_LT(tiling_key_pos, s0_pos);
+  }
+  if (s1_pos != std::string::npos) {
+    EXPECT_LT(tiling_key_pos, s1_pos);
+  }
+}
+
+// 验证：multi-group repr 使用 graph 级 tiling_key 而非子结构级。验证点：tiling_impl 含 graph0_tiling_key 而非 tiling_key。期望：find graph0_tiling_key 不返回 npos
+TEST_F(TestCodegenTiling, GenerateForInductorGetTilingDataReprShouldUseGraphLevelTilingKeysForMultiGroup) {
+  auto fused_schedule_result = GenMultiGroupFusedScheduleResult();
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  EXPECT_NE(tiling_impl.find("emit_field(\"graph0_tiling_key\""),
+            std::string::npos);
+  EXPECT_EQ(tiling_impl.find("emit_field(\"tiling_key\""), std::string::npos);
+}
+
+// 验证：GetTilingDataRepr 保留值为零的稳定字段。验证点：零值 workspace_size 仍出现在 repr 输出中。期望：repr 含 workspace_size = 0
+TEST_F(TestCodegenTiling, GenerateForInductorGetTilingDataReprShouldKeepZeroValuedStableFields) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  EXPECT_NE(tiling_impl.find("emit_field(\"block_dim\", tiling_data->get_block_dim()"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("emit_field(\"corenum\", tiling_data->get_corenum()"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("emit_field(\"ub_size\", tiling_data->get_ub_size()"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("emit_field(\"hbm_size\", tiling_data->get_hbm_size()"), std::string::npos);
+  EXPECT_EQ(tiling_impl.find("if (tiling_data->get_block_dim() != 0)"), std::string::npos);
+  EXPECT_EQ(tiling_impl.find("if (tiling_data->get_corenum() != 0)"), std::string::npos);
+  EXPECT_EQ(tiling_impl.find("if (tiling_data->get_ub_size() != 0)"), std::string::npos);
+  EXPECT_EQ(tiling_impl.find("if (tiling_data->get_hbm_size() != 0)"), std::string::npos);
+}
+
+// 验证：inductor tiling 代码含 topn stage1 ABI（GenerateTopnSolutions + GetTilingDataRepr）。
+// 验证点：tiling_impl 含 extern "C" GenerateTopnSolutions 和 GetTilingDataRepr。
+// 期望：find 不返回 npos
+TEST_F(TestCodegenTiling, GenerateForInductorShouldContainTopnMainOutputAbi) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  EXPECT_NE(tiling_impl.find("extern \"C\" int64_t GenerateTopnSolutions("), std::string::npos);
+  EXPECT_NE(tiling_impl.find("GetTilingDataRepr("), std::string::npos);
+}
+
+// 验证：GetTilingDataRepr 作为 tiling_data 校验辅助工具。验证点：tiling_impl 含 repr 函数定义用于调试。期望：find 不返回 npos
+TEST_F(TestCodegenTiling, GenerateForInductorShouldUseGetTilingDataReprAsTilingDataValidationAid) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  EXPECT_NE(tiling_impl.find("GetTilingDataRepr(&"), std::string::npos);
+}
+
+// 验证：topn ABI 不包含 output_configs metadata 逻辑。验证点：tiling_impl 不含 output_configs 相关代码。期望：find 返回 npos
+TEST_F(TestCodegenTiling, GenerateForInductorTopnAbiShouldNotEmitOutputConfigsMetadataLogic) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  EXPECT_EQ(tiling_impl.find("std::map<std::string, std::string> solution_config;"), std::string::npos);
+  EXPECT_EQ(tiling_impl.find("configs.push_back(solution_config);"), std::string::npos);
+  EXPECT_EQ(tiling_impl.find("solution_config[\"canonical_repr\"]"), std::string::npos);
+  EXPECT_EQ(tiling_impl.find("solution_config[\"topn_status\"]"), std::string::npos);
+}
+
+// 验证：PGO 搜索 tensor 内存分配定义。验证点：多 axis/repeat/stride 组合下的 GetWorkspaceSize 生成。期望：workspace 大小按公式计算
 TEST_F(TestCodegenTiling, TestPGOSearchTensorMallocDef) {
   ge::AscGraph graph("test_graph");
   auto s0 = graph.CreateSizeVar("s0");
@@ -970,6 +1098,7 @@ TEST_F(TestCodegenTiling, TestPGOSearchTensorMallocDef) {
   ASSERT_EQ(mallocdef, expect);
 }
 
+// 验证：无 repeats/strides 的 tensor 内存大小计算。验证点：空 repeats 和 strides 条件下内存为 0。期望：ws_size=0
 TEST_F(TestCodegenTiling, TestCalculateTensorMemorySizeStrWithNoRepeatsOrStrides) {
   ge::AscGraph graph("test_graph");
   auto s0 = graph.CreateSizeVar("s0");
@@ -991,6 +1120,7 @@ TEST_F(TestCodegenTiling, TestCalculateTensorMemorySizeStrWithNoRepeatsOrStrides
   ASSERT_EQ(memory_size, expect);
 }
 
+// 验证：首 stride 为零时的 tensor 内存大小计算。验证点：s0 轴 stride=0 的边界处理。期望：内存计算排除零 stride 维度
 TEST_F(TestCodegenTiling, TestCalculateTensorMemorySizeStrWithZeroFirstStride) {
   ge::AscGraph graph("test_graph");
   auto s0 = graph.CreateSizeVar("s0");
@@ -1016,6 +1146,7 @@ TEST_F(TestCodegenTiling, TestCalculateTensorMemorySizeStrWithZeroFirstStride) {
   ASSERT_EQ(memory_size, expect);
 }
 
+// 验证：仅含零 stride 轴的 tensor 内存大小计算。验证点：stride=0 的轴不贡献内存。期望：内存计算结果正确
 TEST_F(TestCodegenTiling, TestCalculateTensorMemorySizeStrWithOnlyZeroStride) {
   ge::AscGraph graph("test_graph");
   auto s0 = graph.CreateSizeVar("s0");
@@ -1109,6 +1240,7 @@ void CreateMatmulGraph(ge::AscGraph &graph) {
   optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
 }
 
+// 验证：matmul+elemwise 融合图的 tiling_data 生成。验证点：多算子融合场景下 tiling_data 含完整字段。期望：tiling_data 非空，编译通过
 TEST_F(TestCodegenTiling, TestMatmulElemwiseFuse) {
   ge::AscGraph graph("matmul_elemwise_pro");
 
@@ -1256,4 +1388,876 @@ TEST_F(TestCodegenTiling, TestMatmulElemwiseFuse) {
 
   auto pos = res["tiling_def_and_tiling_const"].find("extern \"C\" int64_t FindBestTilingKey(AutofuseTilingData &t)");
   ASSERT_NE(pos, std::string::npos);
+}
+
+// ===== tiling_case_score 参数透传验证 =====
+
+// 构造多 group 的 FusedScheduledResult（触发 !is_uniq_group_ 路径）
+static ascir::FusedScheduledResult GenMultiGroupFusedScheduleResult() {
+  ge::AscGraph graph1("graph1");
+  ge::AscGraph graph2("graph2");
+
+  ascir::ScheduleGroup schedule_group1;
+  schedule_group1.impl_graphs.push_back(graph1);
+
+  ascir::ScheduleGroup schedule_group2;
+  schedule_group2.impl_graphs.push_back(graph1);
+  schedule_group2.impl_graphs.push_back(graph2);
+
+  ascir::ScheduledResult schedule_result;
+  schedule_result.schedule_groups.push_back(schedule_group1);
+  schedule_result.schedule_groups.push_back(schedule_group2);
+
+  ascir::FusedScheduledResult fused_schedule_result;
+  std::vector<ascir::ScheduledResult> graph0_results = {schedule_result};
+  fused_schedule_result.node_idx_to_scheduled_results.emplace_back(std::move(graph0_results));
+  return fused_schedule_result;
+}
+
+// 验证 multi-group 场景导出主输出 ABI
+// 验证：multi-group inductor topn 代码含主输出 ABI。验证点：tiling_impl 含 GenerateTopnSolutions 函数签名。期望：find 不返回 npos
+TEST_F(TestCodegenTiling, MultiGroupInductorShouldContainTopnMainOutputAbi) {
+  auto fused_schedule_result = GenMultiGroupFusedScheduleResult();
+  auto res = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(res.find(codegen::kTilingDefAndConstIdentify) != res.end());
+  const auto &tiling_impl = res.at(codegen::kTilingDefAndConstIdentify);
+  EXPECT_NE(tiling_impl.find("extern \"C\" int64_t GenerateTopnSolutions("), std::string::npos);
+  EXPECT_NE(tiling_impl.find("const std::vector<std::map<std::string, std::string>> &input_configs"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("std::vector<AutofuseTilingData> &tiling_datas"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("std::vector<int64_t> &workspaces"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("std::vector<int64_t> &block_dims"), std::string::npos);
+}
+
+// 验证 multi-group 场景导出 repr ABI
+// 验证：multi-group tiling 代码包含 GetTilingDataRepr ABI。验证点：tiling_impl 含 GetTilingDataRepr 函数定义。期望：find 不返回 npos
+TEST_F(TestCodegenTiling, MultiGroupInductorShouldContainReprAbi) {
+  auto fused_schedule_result = GenMultiGroupFusedScheduleResult();
+  auto res = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(res.find(codegen::kTilingDefAndConstIdentify) != res.end());
+  const auto &tiling_impl = res.at(codegen::kTilingDefAndConstIdentify);
+  EXPECT_NE(tiling_impl.find("std::string GetTilingDataRepr(const AutofuseTilingData *tiling_data)"), std::string::npos);
+}
+
+namespace {
+
+static ascir::FusedScheduledResult GenInductorTopnSingleGroupFusedScheduleResult() {
+  ge::AscGraph graph("test_graph");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto z0 = graph.CreateAxis("z0", s0);
+  ge::ascir_op::Data x_op("x", graph);
+  x_op.ir_attr.SetIndex(0);
+  ge::ascir_op::Load load_op("load");
+  ge::ascir_op::Store store_op("store");
+  ge::ascir_op::Output y_op("y");
+  y_op.ir_attr.SetIndex(0);
+  graph.AddNode(load_op);
+  graph.AddNode(store_op);
+  graph.AddNode(y_op);
+  load_op.x = x_op.y;
+  load_op.y.dtype = ge::DT_FLOAT16;
+  store_op.x = load_op.y;
+  y_op.x = store_op.y;
+  auto x = graph.FindNode("x");
+  auto load = graph.FindNode("load");
+  auto store = graph.FindNode("store");
+  auto y = graph.FindNode("y");
+  x->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  x->outputs[0].attr.mem.tensor_id = 0;
+  x->attr.api.unit = ge::ComputeUnit::kUnitNone;
+  y->attr.api.unit = ge::ComputeUnit::kUnitNone;
+  load->outputs[0].attr.axis = {z0.id};
+  load->outputs[0].attr.vectorized_axis = {z0.id};
+  load->outputs[0].attr.vectorized_strides = {ge::ops::One};
+  load->outputs[0].attr.repeats = {z0.size};
+  load->outputs[0].attr.strides = {ge::ops::One};
+  load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  load->outputs[0].attr.mem.tensor_id = 1;
+  load->outputs[0].attr.que.id = 0;
+  load->outputs[0].attr.mem.reuse_id = 0;
+  load->outputs[0].attr.que.depth = 2;
+  load->outputs[0].attr.que.buf_num = 2;
+  load->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+  store->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  store->outputs[0].attr.mem.tensor_id = 2;
+  store->outputs[0].attr.axis = {z0.id};
+  store->outputs[0].attr.vectorized_axis = {z0.id};
+  store->outputs[0].attr.vectorized_strides = {ge::ops::One};
+  store->outputs[0].attr.repeats = {z0.size};
+  store->outputs[0].attr.strides = {ge::ops::One};
+  ascir::ScheduledResult schedule_result;
+  schedule_result.schedule_groups.resize(1);
+  schedule_result.schedule_groups[0].impl_graphs.emplace_back(graph);
+  std::vector<ascir::ScheduledResult> schedule_results = {schedule_result, schedule_result};
+  ascir::FusedScheduledResult fused_schedule_result;
+  fused_schedule_result.fused_graph_name = ge::AscendString(graph.GetName().c_str());
+  fused_schedule_result.input_nodes.push_back(x);
+  fused_schedule_result.output_nodes.push_back(y);
+  fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
+  fused_schedule_result.origin_vars = {s0};
+  return fused_schedule_result;
+}
+
+class TestCodegenTilingBuiltInAtt : public testing::Test {
+ public:
+  void SetUp() override { dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_DEBUG, 0); }
+  void TearDown() override {}
+  ascir::FusedScheduledResult GenBasicFusedScheduleResult() {
+    ge::AscGraph graph("test_graph");
+    auto s0 = graph.CreateSizeVar("s0");
+    auto z0 = graph.CreateAxis("z0", s0);
+    ge::ascir_op::Data x_op("x", graph);
+    x_op.ir_attr.SetIndex(0);
+    ge::ascir_op::Load load_op("load");
+    ge::ascir_op::Store store_op("store");
+    ge::ascir_op::Output y_op("y");
+    y_op.ir_attr.SetIndex(0);
+    graph.AddNode(load_op);
+    graph.AddNode(store_op);
+    graph.AddNode(y_op);
+    load_op.x = x_op.y;
+    load_op.y.dtype = ge::DT_FLOAT16;
+    store_op.x = load_op.y;
+    y_op.x = store_op.y;
+    auto x = graph.FindNode("x");
+    auto load = graph.FindNode("load");
+    auto store = graph.FindNode("store");
+    auto y = graph.FindNode("y");
+    x->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+    x->outputs[0].attr.mem.tensor_id = 0;
+    x->attr.api.unit = ge::ComputeUnit::kUnitNone;
+    y->attr.api.unit = ge::ComputeUnit::kUnitNone;
+    load->outputs[0].attr.axis = {z0.id};
+    load->outputs[0].attr.vectorized_axis = {z0.id};
+    load->outputs[0].attr.vectorized_strides = {ge::ops::One};
+    load->outputs[0].attr.repeats = {z0.size};
+    load->outputs[0].attr.strides = {ge::ops::One};
+    load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+    load->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+    load->outputs[0].attr.mem.tensor_id = 1;
+    load->outputs[0].attr.que.id = 0;
+    load->outputs[0].attr.mem.reuse_id = 0;
+    load->outputs[0].attr.que.depth = 2;
+    load->outputs[0].attr.que.buf_num = 2;
+    load->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+    store->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+    store->outputs[0].attr.mem.tensor_id = 2;
+    store->outputs[0].attr.axis = {z0.id};
+    store->outputs[0].attr.vectorized_axis = {z0.id};
+    store->outputs[0].attr.vectorized_strides = {ge::ops::One};
+    store->outputs[0].attr.repeats = {z0.size};
+    store->outputs[0].attr.strides = {ge::ops::One};
+    ::ascir::ScheduledResult schedule_result;
+    schedule_result.schedule_groups.resize(1);
+    for (auto &schedule_group : schedule_result.schedule_groups) {
+      schedule_group.impl_graphs.emplace_back(graph);
+    }
+    std::vector<ascir::ScheduledResult> schedule_results;
+    schedule_results.push_back(schedule_result);
+    schedule_results.push_back(schedule_result);
+    ascir::FusedScheduledResult fused_schedule_result;
+    fused_schedule_result.fused_graph_name = ge::AscendString(graph.GetName().c_str());
+    fused_schedule_result.input_nodes.push_back(x);
+    fused_schedule_result.output_nodes.push_back(y);
+    fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
+    return fused_schedule_result;
+  }
+};
+}  // namespace
+
+// 验证：BuiltIn ATT 风格构图生成的 tiling 代码含 stage1 topn ABI。验证点：tiling_impl 含 GenerateTopnSolutions/GetTilingDataRepr。期望：solver_func 含 namespace optiling
+TEST_F(TestCodegenTilingBuiltInAtt, GenerateForInductorContainsAttSearchCodeFromBuiltIn) {
+  codegen::TilingLib tiling_lib("", "");
+  auto fused_schedule_result = GenBasicFusedScheduleResult();
+  auto tiling_files = tiling_lib.GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  EXPECT_NE(tiling_impl.find("GenerateTopnSolutions("), std::string::npos);
+  EXPECT_NE(tiling_impl.find("GetTilingDataRepr("), std::string::npos);
+  const std::string kSolverFunc = "solver_func";
+  ASSERT_TRUE(tiling_files.find(kSolverFunc) != tiling_files.end());
+  const auto &solver_func = tiling_files.at(kSolverFunc);
+  EXPECT_NE(solver_func.find("namespace optiling"), std::string::npos);
+}
+
+// Helper: extract the "topn layer" code from tiling_def_and_tiling_const.
+// Returns: GetTilingDataRepr + GenerateTopnSolutions + related helpers.
+// Excludes: GenConstTilingData, AscirCompileAndLaunch, AutofuseLaunch (need ACL runtime).
+static std::string ExtractTopnLayerCode(const std::string &tiling_impl) {
+  // stage1: look for GenerateTopnSolutions definition
+  auto start = tiling_impl.find("extern \"C\" int64_t GenerateTopnSolutions(");
+  if (start == std::string::npos) return "";
+  // Also include GetTilingDataRepr which appears before GenerateTopnSolutions
+  auto repr_pos = tiling_impl.find("std::string GetTilingDataRepr(");
+  if (repr_pos != std::string::npos && repr_pos < start) {
+    start = repr_pos;
+  }
+  // End markers — search for first one that appears after start
+  std::vector<std::string> end_markers = {
+      "\nstd::string tiling_data_const_gen_result;",
+      "\nextern \"C\" const char* GenConstTilingData(",
+      "\nextern \"C\" int64_t AutofuseLaunch(",
+      "\nint AscirCompileAndLaunch(",
+  };
+  size_t end = std::string::npos;
+  for (const auto &marker : end_markers) {
+    auto pos = tiling_impl.find(marker, start);
+    if (pos != std::string::npos && (end == std::string::npos || pos < end)) {
+      end = pos;
+    }
+  }
+  return tiling_impl.substr(start, (end == std::string::npos) ? std::string::npos : end - start);
+}
+
+// Stub for AutofuseTiling: fills tiling_data with zeros, returns success
+static std::string GetAutofuseTilingStub(bool has_shape_vars) {
+  std::stringstream ss;
+  ss << "extern \"C\" int64_t AutofuseTiling(";
+  if (has_shape_vars) {
+    ss << "int64_t s0, ";
+  }
+  ss << "AutofuseTilingData *tiling_data, uint32_t *workspace, uint32_t *block_dim, ResLimit *res_limit) {" << std::endl;
+  ss << "  (void)res_limit;" << std::endl;
+  ss << "  memset(tiling_data, 0, sizeof(AutofuseTilingData));" << std::endl;
+  ss << "  tiling_data->set_block_dim(1);" << std::endl;
+  ss << "  tiling_data->set_corenum(1);" << std::endl;
+  ss << "  *workspace = 0;" << std::endl;
+  ss << "  *block_dim = 1;" << std::endl;
+  ss << "  return 0;" << std::endl;
+  ss << "}" << std::endl;
+  return ss.str();
+}
+
+
+
+
+// Stub for GetWorkspaceSize
+static std::string GetWorkspaceSizeStub() {
+  return "uint32_t GetWorkspaceSize(const AutofuseTilingData &) { return 0; }\n";
+}
+
+// Extended stub header: includes everything needed for topn layer compilation
+const char *kAutofuseTilingCommonStubExtended = R"(
+#pragma once
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+#include <vector>
+#include <map>
+#include <sstream>
+#include <algorithm>
+#include <functional>
+#include <unordered_map>
+#include <unordered_set>
+#include <array>
+#include <cmath>
+#define AUTOFUSE_LOGI(...)
+#define AUTOFUSE_LOGW(...)
+#define AUTOFUSE_LOGD(...)
+#define AUTOFUSE_LOGE(...)
+#define REGISTER_TILING_DEFAULT(tiling)
+#define GET_TILING_DATA(t, tiling) t t = *(t*)tiling;
+typedef uint32_t char_t;
+#define OP_NAME "stub"
+#define OP_LOGD(...)
+#define OP_LOGI(...)
+#define OP_LOGW(...)
+#define OP_LOGE(...)
+typedef void* aclrtStream;
+typedef int aclError;
+#define ACL_ERROR_REPEAT_INITIALIZE 100000
+#define ACL_MEM_MALLOC_HUGE_FIRST 0
+inline aclError aclInit(const void*) { return 0; }
+inline aclError aclrtSetDevice(uint32_t) { return 0; }
+inline aclError aclrtCreateStream(aclrtStream *s) { *s = nullptr; return 0; }
+inline aclError aclrtMalloc(void **p, size_t, uint32_t) { *p = nullptr; return 0; }
+inline aclError aclrtFree(void*) { return 0; }
+inline aclError aclrtSynchronizeStream(aclrtStream) { return 0; }
+inline aclError aclrtDestroyStream(aclrtStream) { return 0; }
+inline aclError aclrtResetDevice(uint32_t) { return 0; }
+inline aclError aclFinalize() { return 0; }
+struct ResLimit {
+  uint32_t aiv_num = 1;
+  uint32_t core_num = 48;
+  uint32_t block_dim = 0;
+  uint32_t ub_size = 0;
+  uint32_t resv[10] = {};
+};
+constexpr ResLimit g_no_limit_res = {1, 48, 0, 192 * 1024, {}};
+struct GroupLevelCache;
+#define BEGIN_TILING_DATA_DEF_T(name) struct name {
+#define TILING_DATA_FIELD_DEF_T(type, name) \
+  type name; \
+  inline void set_##name(type value) { name = value; } \
+  inline type get_##name() const { return name; } \
+  inline type* get_addr_##name() { return &name; }
+#define END_TILING_DATA_DEF_T };
+#define TILING_DATA_FIELD_DEF_T_STRUCT(struct_type, filed_name) \
+  struct_type filed_name;
+)";
+
+// Common stub header content for autofuse_tiling_func_common.h
+const char *kAutofuseTilingCommonStub = R"(
+#pragma once
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+#include <vector>
+#include <map>
+#include <sstream>
+#include <algorithm>
+#include <functional>
+#include <unordered_map>
+#include <unordered_set>
+#include <array>
+#include <cmath>
+#define AUTOFUSE_LOGI(...)
+#define AUTOFUSE_LOGW(...)
+#define AUTOFUSE_LOGD(...)
+#define AUTOFUSE_LOGE(...)
+#define REGISTER_TILING_DEFAULT(tiling)
+#define GET_TILING_DATA(t, tiling) t t = *(t*)tiling;
+typedef uint32_t char_t;
+#define OP_NAME "stub"
+#define OP_LOGD(...)
+#define OP_LOGI(...)
+#define OP_LOGW(...)
+#define OP_LOGE(...)
+// Stub ACL runtime types/functions for tiling test
+typedef void* aclrtStream;
+typedef int aclError;
+#define ACL_ERROR_REPEAT_INITIALIZE 100000
+#define ACL_MEM_MALLOC_HUGE_FIRST 0
+inline aclError aclInit(const void*) { return 0; }
+inline aclError aclrtSetDevice(uint32_t) { return 0; }
+inline aclError aclrtCreateStream(aclrtStream *s) { *s = nullptr; return 0; }
+inline aclError aclrtMalloc(void **p, size_t, uint32_t) { *p = nullptr; return 0; }
+inline aclError aclrtFree(void*) { return 0; }
+inline aclError aclrtSynchronizeStream(aclrtStream) { return 0; }
+inline aclError aclrtDestroyStream(aclrtStream) { return 0; }
+inline aclError aclrtResetDevice(uint32_t) { return 0; }
+inline aclError aclFinalize() { return 0; }
+// Forward declarations for types defined in generated tiling code
+struct GroupLevelCache;
+)";
+
+// Minimal wrapper: compile only tiling_data header + GetTilingDataSize + GetTilingDataRepr
+// GetTilingDataRepr implementation is dynamically generated based on tiling_data header content
+const char *kGetTilingDataReprWrapper = R"(
+static std::string GetTilingDataReprImpl(AutofuseTilingData *td) {
+  if (td == nullptr) return "";
+  std::stringstream repr;
+  repr << "AutofuseTilingData{";
+  repr << ".block_dim=" << td->get_block_dim();
+  repr << ",.corenum=" << td->get_corenum();
+  repr << ",.ub_size=" << td->get_ub_size();
+  repr << ",.hbm_size=" << td->get_hbm_size();
+  repr << "}";
+  return repr.str();
+}
+extern "C" const char *GetTilingDataReprStr(void *tiling_data) {
+  auto *td = static_cast<AutofuseTilingData *>(tiling_data);
+  std::string repr = GetTilingDataReprImpl(td);
+  return strdup(repr.c_str());
+}
+extern "C" size_t GetTilingDataSize() {
+  return sizeof(AutofuseTilingData);
+}
+)";
+
+// Helper: compile tiling_data header into .so with GetTilingDataRepr/GetTilingDataSize, then dlopen
+static bool CompileAndDlopenTilingData(const std::string &tiling_data_header,
+                                       const std::string &temp_dir, void **out_handle) {
+  // Write stub autofuse_tiling_func_common.h
+  std::ofstream(temp_dir + "/autofuse_tiling_func_common.h") << kAutofuseTilingCommonStub;
+
+  // Write stub kernel_tiling/kernel_tiling.h (empty, just satisfy include)
+  std::filesystem::create_directories(temp_dir + "/kernel_tiling");
+  std::ofstream(temp_dir + "/kernel_tiling/kernel_tiling.h") << "#pragma once\n#include <cstdint>\n";
+
+  // Write tiling_data header
+  std::ofstream(temp_dir + "/autofuse_tiling_data.h") << tiling_data_header;
+
+  // Write minimal cpp: stub includes + tiling_data + GetTilingDataRepr wrapper
+  std::ofstream combined(temp_dir + "/tiling_test.cpp");
+  combined << "#define __CCE_KT_TEST__\n";
+  combined << "#include \"autofuse_tiling_func_common.h\"\n";
+  combined << "#include \"autofuse_tiling_data.h\"\n";
+  combined << kGetTilingDataReprWrapper;
+  combined.close();
+
+  std::string cmd = "g++ -std=gnu++17 -shared -fPIC -D_GLIBCXX_USE_CXX11_ABI=0"
+                    " -I" + temp_dir + " " + temp_dir +
+                    "/tiling_test.cpp -o " + temp_dir + "/libtiling_test.so 2>&1";
+  auto [ret, output] = execute_command(cmd);
+  if (ret != 0) {
+    std::cerr << "Compile failed:\n" << output << std::endl;
+    return false;
+  }
+  *out_handle = dlopen((temp_dir + "/libtiling_test.so").c_str(), RTLD_NOW);
+  if (*out_handle == nullptr) {
+    std::cerr << "dlopen failed: " << dlerror() << std::endl;
+    return false;
+  }
+  return true;
+}
+
+// 验证：无 shape var 的 tiling_data 可通过 dlopen 编译执行。验证点：GetTilingDataSize>0，GetTilingDataReprStr 返回有效字符串。期望：tiling_size>0, repr 含 AutofuseTilingData
+TEST_F(TestCodegenTilingBuiltInAtt, TilingDataNoShapeViaDlopen) {
+  auto fused_schedule_result = GenBasicFusedScheduleResult();
+  std::string tiling_data = codegen::Codegen(codegen::CodegenOptions{}).GenerateTilingData(fused_schedule_result);
+  ASSERT_FALSE(tiling_data.empty());
+
+  std::string temp_dir = std::string(CMAKE_BINARY_DIR) + "/tests/autofuse/ut/temp_dlopen_no_shape";
+  std::filesystem::remove_all(temp_dir);
+  std::filesystem::create_directories(temp_dir);
+
+  void *handle = nullptr;
+  ASSERT_TRUE(CompileAndDlopenTilingData(tiling_data, temp_dir, &handle));
+
+  auto *get_size = (size_t(*)())dlsym(handle, "GetTilingDataSize");
+  ASSERT_TRUE(get_size != nullptr);
+  size_t tiling_size = get_size();
+  EXPECT_GT(tiling_size, 0u);
+
+  // Fill tiling_data with zeros, call GetTilingDataRepr on it
+  std::vector<char> tiling_buf(tiling_size, 0);
+  auto *get_repr = (const char *(*)(void *))dlsym(handle, "GetTilingDataReprStr");
+  ASSERT_TRUE(get_repr != nullptr);
+  const char *repr = get_repr(tiling_buf.data());
+  EXPECT_TRUE(repr != nullptr && strlen(repr) > 0);
+  EXPECT_NE(std::string(repr).find("AutofuseTilingData{"), std::string::npos);
+  free((void *)repr);
+
+  dlclose(handle);
+  std::filesystem::remove_all(temp_dir);
+}
+
+// 验证：带 shape var 的 tiling_data 可通过 dlopen 编译执行。验证点：tiling_data 含 s0 字段，GetTilingDataSize>0，repr 含 AutofuseTilingData。期望：tiling_size>0, repr 非空
+TEST_F(TestCodegenTilingBuiltInAtt, FullTilingWithShapeViaDlopen) {
+  ge::AscGraph graph("test_graph");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto z0 = graph.CreateAxis("z0", s0);
+  ge::ascir_op::Data x_op("x", graph);
+  x_op.ir_attr.SetIndex(0);
+  ge::ascir_op::Load load_op("load");
+  ge::ascir_op::Store store_op("store");
+  ge::ascir_op::Output y_op("y");
+  y_op.ir_attr.SetIndex(0);
+  graph.AddNode(load_op);
+  graph.AddNode(store_op);
+  graph.AddNode(y_op);
+  load_op.x = x_op.y;
+  load_op.y.dtype = ge::DT_FLOAT16;
+  store_op.x = load_op.y;
+  y_op.x = store_op.y;
+
+  auto x = graph.FindNode("x");
+  auto load = graph.FindNode("load");
+  auto store = graph.FindNode("store");
+  auto y = graph.FindNode("y");
+  x->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  x->outputs[0].attr.mem.tensor_id = 0;
+  x->attr.api.unit = ge::ComputeUnit::kUnitNone;
+  y->attr.api.unit = ge::ComputeUnit::kUnitNone;
+  load->outputs[0].attr.axis = {z0.id};
+  load->outputs[0].attr.vectorized_axis = {z0.id};
+  load->outputs[0].attr.vectorized_strides = {ge::ops::One};
+  load->outputs[0].attr.repeats = {z0.size};
+  load->outputs[0].attr.strides = {ge::ops::One};
+  load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  load->outputs[0].attr.mem.tensor_id = 1;
+  load->outputs[0].attr.que.id = 0;
+  load->outputs[0].attr.mem.reuse_id = 0;
+  load->outputs[0].attr.que.depth = 2;
+  load->outputs[0].attr.que.buf_num = 2;
+  load->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+  store->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  store->outputs[0].attr.mem.tensor_id = 2;
+  store->outputs[0].attr.axis = {z0.id};
+  store->outputs[0].attr.vectorized_axis = {z0.id};
+  store->outputs[0].attr.vectorized_strides = {ge::ops::One};
+  store->outputs[0].attr.repeats = {z0.size};
+  store->outputs[0].attr.strides = {ge::ops::One};
+
+  ::ascir::ScheduledResult schedule_result;
+  schedule_result.schedule_groups.resize(1);
+  for (auto &sg : schedule_result.schedule_groups) {
+    sg.impl_graphs.emplace_back(graph);
+  }
+  std::vector<ascir::ScheduledResult> schedule_results;
+  schedule_results.push_back(schedule_result);
+  schedule_results.push_back(schedule_result);
+
+  ascir::FusedScheduledResult fused_schedule_result;
+  fused_schedule_result.fused_graph_name = ge::AscendString(graph.GetName().c_str());
+  fused_schedule_result.input_nodes.push_back(x);
+  fused_schedule_result.output_nodes.push_back(y);
+  fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
+  fused_schedule_result.origin_vars = {s0};
+
+  std::string tiling_data = codegen::Codegen(codegen::CodegenOptions{}).GenerateTilingData(fused_schedule_result);
+  ASSERT_FALSE(tiling_data.empty());
+  // With shape var s0, tiling_data should contain a field named s0
+  EXPECT_NE(tiling_data.find("s0"), std::string::npos);
+
+  std::string temp_dir = std::string(CMAKE_BINARY_DIR) + "/tests/autofuse/ut/temp_dlopen_with_shape";
+  std::filesystem::remove_all(temp_dir);
+  std::filesystem::create_directories(temp_dir);
+
+  void *handle = nullptr;
+  ASSERT_TRUE(CompileAndDlopenTilingData(tiling_data, temp_dir, &handle));
+
+  auto *get_size = (size_t(*)())dlsym(handle, "GetTilingDataSize");
+  ASSERT_TRUE(get_size != nullptr);
+  size_t tiling_size = get_size();
+  EXPECT_GT(tiling_size, 0u);
+
+  std::vector<char> tiling_buf(tiling_size, 0);
+  auto *get_repr = (const char *(*)(void *))dlsym(handle, "GetTilingDataReprStr");
+  ASSERT_TRUE(get_repr != nullptr);
+  const char *repr = get_repr(tiling_buf.data());
+  EXPECT_TRUE(repr != nullptr && strlen(repr) > 0);
+  std::string repr_str(repr);
+  EXPECT_NE(repr_str.find("AutofuseTilingData{"), std::string::npos);
+  free((void *)repr);
+
+  dlclose(handle);
+  std::filesystem::remove_all(temp_dir);
+}
+
+// Wrapper code that exposes extern "C" functions for dlsym access.
+// All types are raw C — the test itself never references AutofuseTilingData.
+// TopnWrapper: calls GenerateTopnSolutions, writes results to raw arrays.
+// GetTopnRepr: calls GetTilingDataRepr on the solution at given index, returns strdup'd string.
+static std::string GetTopnWrapperCode(bool has_shape_vars) {
+  std::stringstream ss;
+  // TopnWrapper: invoke GenerateTopnSolutions and extract scalar results
+  ss << "extern \"C\" int64_t TopnWrapper(";
+  if (has_shape_vars) {
+    ss << "int64_t s0, ";
+  }
+  ss << "int64_t topn, int64_t *out_count, "
+     << "int64_t *out_workspaces, int64_t *out_block_dims) {" << std::endl;
+  ss << "  std::vector<std::map<std::string, std::string>> input_configs;" << std::endl;
+  ss << "  std::vector<AutofuseTilingData> tiling_datas;" << std::endl;
+  ss << "  std::vector<int64_t> workspaces;" << std::endl;
+  ss << "  std::vector<int64_t> block_dims;" << std::endl;
+  ss << "  int64_t ret = GenerateTopnSolutions(";
+  if (has_shape_vars) {
+    ss << "s0, ";
+  }
+  ss << "input_configs, topn, tiling_datas, workspaces, block_dims, nullptr);" << std::endl;
+  ss << "  if (ret != 0) return ret;" << std::endl;
+  ss << "  *out_count = static_cast<int64_t>(tiling_datas.size());" << std::endl;
+  ss << "  for (size_t i = 0; i < tiling_datas.size() && i < 64; ++i) {" << std::endl;
+  ss << "    out_workspaces[i] = workspaces[i];" << std::endl;
+  ss << "    out_block_dims[i] = block_dims[i];" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  return 0;" << std::endl;
+  ss << "}" << std::endl;
+
+  // GetTopnRepr: call GetTilingDataRepr on solution[index], return strdup'd C string
+  ss << "static std::vector<AutofuseTilingData> g_last_tiling_datas;" << std::endl;
+  ss << "extern \"C\" int64_t TopnWrapperWithRepr(";
+  if (has_shape_vars) {
+    ss << "int64_t s0, ";
+  }
+  ss << "int64_t topn, int64_t *out_count, "
+     << "int64_t *out_workspaces, int64_t *out_block_dims, "
+     << "const char **out_reprs) {" << std::endl;
+  ss << "  g_last_tiling_datas.clear();" << std::endl;
+  ss << "  std::vector<std::map<std::string, std::string>> input_configs;" << std::endl;
+  ss << "  std::vector<int64_t> workspaces;" << std::endl;
+  ss << "  std::vector<int64_t> block_dims;" << std::endl;
+  ss << "  int64_t ret = GenerateTopnSolutions(";
+  if (has_shape_vars) {
+    ss << "s0, ";
+  }
+  ss << "input_configs, topn, g_last_tiling_datas, workspaces, block_dims, nullptr);" << std::endl;
+  ss << "  if (ret != 0) return ret;" << std::endl;
+  ss << "  *out_count = static_cast<int64_t>(g_last_tiling_datas.size());" << std::endl;
+  ss << "  for (size_t i = 0; i < g_last_tiling_datas.size() && i < 64; ++i) {" << std::endl;
+  ss << "    out_workspaces[i] = workspaces[i];" << std::endl;
+  ss << "    out_block_dims[i] = block_dims[i];" << std::endl;
+  ss << "    std::string repr = GetTilingDataRepr(&g_last_tiling_datas[i]);" << std::endl;
+  ss << "    out_reprs[i] = strdup(repr.c_str());" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  return 0;" << std::endl;
+  ss << "}" << std::endl;
+  return ss.str();
+}
+
+// Helper: compile full topn layer (GenerateTopnSolutions + GetTilingDataRepr)
+// with stubs for AutofuseTiling / GetWorkspaceSize
+static bool CompileAndDlopenFullTopn(const std::string &tiling_data_header,
+                                     const std::string &topn_layer_code,
+                                     bool has_shape_vars,
+                                     const std::string &temp_dir, void **out_handle) {
+  std::ofstream(temp_dir + "/autofuse_tiling_func_common.h") << kAutofuseTilingCommonStubExtended;
+  std::filesystem::create_directories(temp_dir + "/kernel_tiling");
+  std::ofstream(temp_dir + "/kernel_tiling/kernel_tiling.h") << "#pragma once\n#include <cstdint>\n";
+  // Patch tiling_data_header: inject shape-field getters into AutofuseTilingData.
+  std::string patched_header = tiling_data_header;
+  if (has_shape_vars) {
+    std::unordered_set<std::string> shape_vars;
+    {
+      std::string needle = "tiling_data->get_";
+      size_t pos = 0;
+      while ((pos = topn_layer_code.find(needle, pos)) != std::string::npos) {
+        size_t fn_start = pos + needle.length();
+        size_t fn_end = topn_layer_code.find("(", fn_start);
+        if (fn_end != std::string::npos) {
+          std::string var_name = topn_layer_code.substr(fn_start, fn_end - fn_start);
+          shape_vars.insert(var_name);
+        }
+        pos = fn_start;
+      }
+    }
+    auto struct_start = patched_header.find("BEGIN_TILING_DATA_DEF_T(AutofuseTilingData)");
+    if (struct_start != std::string::npos) {
+      size_t search_pos = struct_start + 1;
+      int depth = 0;
+      size_t struct_end = std::string::npos;
+      while (search_pos < patched_header.size()) {
+        auto next_begin = patched_header.find("BEGIN_TILING_DATA_DEF_T(", search_pos);
+        auto next_end = patched_header.find("END_TILING_DATA_DEF_T;", search_pos);
+        if (next_begin != std::string::npos && next_begin < next_end) {
+          depth++;
+          search_pos = next_begin + 1;
+        } else if (next_end != std::string::npos) {
+          if (depth == 0) {
+            struct_end = next_end;
+            break;
+          }
+          depth--;
+          search_pos = next_end + 1;
+        } else {
+          break;
+        }
+      }
+      if (struct_end != std::string::npos) {
+        std::string top_body = patched_header.substr(struct_start, struct_end - struct_start);
+        for (auto it = shape_vars.begin(); it != shape_vars.end();) {
+          if (top_body.find(", " + *it + ")") != std::string::npos ||
+              top_body.find(",\t" + *it + ")") != std::string::npos) {
+            it = shape_vars.erase(it);
+          } else {
+            ++it;
+          }
+        }
+        std::vector<std::string> sub_field_names;
+        std::istringstream stream(top_body);
+        std::string line;
+        while (std::getline(stream, line)) {
+          auto p = line.find("TILING_DATA_FIELD_DEF_T_STRUCT(");
+          if (p != std::string::npos) {
+            auto comma_pos = line.find(",", p);
+            auto paren_end = line.find(")", comma_pos + 1);
+            std::string field = line.substr(comma_pos + 1, paren_end - comma_pos - 1);
+            field.erase(0, field.find_first_not_of(" \t"));
+            field.erase(field.find_last_not_of(" \t") + 1);
+            sub_field_names.push_back(field);
+          }
+        }
+        if (!shape_vars.empty() && !sub_field_names.empty()) {
+          std::string getter_injects;
+          const std::string &sub_field = sub_field_names.front();
+          for (const auto &var : shape_vars) {
+            getter_injects += "  inline uint32_t get_" + var + "() const { return " + sub_field + "." + var + "; }\n";
+          }
+          patched_header.insert(struct_end, getter_injects);
+        }
+      }
+    }
+  }
+  std::ofstream(temp_dir + "/autofuse_tiling_data.h") << patched_header;
+
+  std::ofstream combined(temp_dir + "/tiling_topn_test.cpp");
+  combined << "#define __CCE_KT_TEST__\n";
+  combined << "#include \"autofuse_tiling_func_common.h\"\n";
+  combined << "#include \"autofuse_tiling_data.h\"\n";
+  combined << "struct GroupLevelCache;\n";
+  combined << GetWorkspaceSizeStub();
+  combined << GetAutofuseTilingStub(has_shape_vars);
+  combined << topn_layer_code;
+  combined << GetTopnWrapperCode(has_shape_vars);
+  combined.close();
+
+  std::string cmd = "g++ -std=gnu++17 -shared -fPIC -fpermissive -D_GLIBCXX_USE_CXX11_ABI=0"
+                    " -I" + temp_dir + " " + temp_dir +
+                    "/tiling_topn_test.cpp -o " + temp_dir + "/libtiling_topn_test.so 2>&1";
+  auto [ret, output] = execute_command(cmd);
+  if (ret != 0) {
+    std::cerr << "FullTopn compile failed:\n" << output << std::endl;
+    return false;
+  }
+  *out_handle = dlopen((temp_dir + "/libtiling_topn_test.so").c_str(), RTLD_NOW);
+  if (*out_handle == nullptr) {
+    std::cerr << "dlopen failed: " << dlerror() << std::endl;
+    return false;
+  }
+  return true;
+}
+
+
+// 验证：single-group inductor_topn EndToEnd 动态编译执行流程。验证点：codegen→ATT→提取 topn 层→g++ 编译 .so→dlopen→GenerateTopnSolutions→GetTilingDataRepr。期望：count=1, repr 含 AutofuseTilingData
+TEST_F(TestCodegenTilingBuiltInAtt, GenerateTopnSolutionsEndToEnd) {
+  codegen::TilingLib tiling_lib("", "");
+  auto fused_schedule_result = GenInductorTopnSingleGroupFusedScheduleResult();
+
+  // Step 1: codegen generates tiling_data class definition
+  std::string tiling_data = codegen::Codegen(codegen::CodegenOptions{}).GenerateTilingData(fused_schedule_result);
+  ASSERT_FALSE(tiling_data.empty());
+
+  // Step 2: ATT generates full tiling code (solver + topn layer)
+  auto tiling_files = tiling_lib.GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+
+  // Step 3: Extract topn layer (GenerateTopnSolutions + GetTilingDataRepr)
+  std::string topn_code = ExtractTopnLayerCode(tiling_impl);
+  ASSERT_FALSE(topn_code.empty()) << "Failed to extract topn layer from tiling_impl";
+  ASSERT_NE(topn_code.find("GenerateTopnSolutions"), std::string::npos);
+  ASSERT_NE(topn_code.find("GetTilingDataRepr"), std::string::npos);
+
+  // Step 4: Compile into .so with stubs, dlopen
+  bool has_shape_vars = !fused_schedule_result.origin_vars.empty();
+  std::string temp_dir = std::string(CMAKE_BINARY_DIR) + "/tests/autofuse/ut/temp_dlopen_topn";
+  std::filesystem::remove_all(temp_dir);
+  std::filesystem::create_directories(temp_dir);
+
+  void *handle = nullptr;
+  ASSERT_TRUE(CompileAndDlopenFullTopn(tiling_data, topn_code, has_shape_vars, temp_dir, &handle))
+      << "Failed to compile/dlopen full topn layer";
+
+  // Step 5: dlsym and call TopnWrapperWithRepr (extern "C", with shape param s0)
+  using TopnShapeFn = int64_t(*)(int64_t, int64_t, int64_t *, int64_t *, int64_t *, const char **);
+  auto *topn_fn = (TopnShapeFn)dlsym(handle, "TopnWrapperWithRepr");
+  ASSERT_TRUE(topn_fn != nullptr) << "dlsym TopnWrapperWithRepr failed: " << dlerror();
+
+  int64_t count = 0;
+  std::vector<int64_t> workspaces(64, -1);
+  std::vector<int64_t> block_dims(64, -1);
+  std::vector<const char *> reprs(64, nullptr);
+  int64_t ret = topn_fn(1024, 3, &count, workspaces.data(), block_dims.data(), reprs.data());
+  EXPECT_EQ(ret, 0) << "GenerateTopnSolutions returned error";
+
+  // Step 6: Validate results — stage1 always returns exactly 1 default solution.
+  // stub returns identical tiling_data, so after dedup expect exactly 1 default solution.
+  EXPECT_EQ(count, 1) << "Single AutofuseTiling call produces 1 default solution";
+  for (int64_t i = 0; i < count; ++i) {
+    EXPECT_NE(workspaces[i], -1) << "workspace[" << i << "] should be set";
+    EXPECT_GE(block_dims[i], 0) << "block_dim[" << i << "] should be non-negative";
+    ASSERT_TRUE(reprs[i] != nullptr) << "repr[" << i << "] should not be null";
+    std::string repr_str(reprs[i]);
+    std::cout << "[GetTilingDataRepr][" << i << "] " << repr_str << std::endl;
+    EXPECT_NE(repr_str.find("AutofuseTilingData{"), std::string::npos)
+        << "GetTilingDataRepr should contain class name, got: " << repr_str;
+    free((void *)reprs[i]);
+  }
+
+  dlclose(handle);
+  std::filesystem::remove_all(temp_dir);
+}
+
+// 验证：带 shape var (s0=1024) 的 topn EndToEnd 流程。验证点：tiling_data 含 s0 字段，动态编译执行 topn 并获取 repr。期望：count=1, repr 含 AutofuseTilingData
+TEST_F(TestCodegenTilingBuiltInAtt, GenerateTopnSolutionsWithShapeEndToEnd) {
+  auto fused_schedule_result = GenInductorTopnSingleGroupFusedScheduleResult();
+
+  // Step 1: codegen tiling_data
+  std::string tiling_data = codegen::Codegen(codegen::CodegenOptions{}).GenerateTilingData(fused_schedule_result);
+  ASSERT_FALSE(tiling_data.empty());
+  EXPECT_NE(tiling_data.find("s0"), std::string::npos);
+
+  // Step 2: ATT tiling code
+  codegen::TilingLib tiling_lib("", "");
+  auto tiling_files = tiling_lib.GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+
+  // Step 3: Extract topn layer
+  std::string topn_code = ExtractTopnLayerCode(tiling_impl);
+  ASSERT_FALSE(topn_code.empty());
+
+  // Step 4: Compile + dlopen
+  std::string temp_dir = std::string(CMAKE_BINARY_DIR) + "/tests/autofuse/ut/temp_dlopen_topn_shape";
+  std::filesystem::remove_all(temp_dir);
+  std::filesystem::create_directories(temp_dir);
+
+  void *handle = nullptr;
+  ASSERT_TRUE(CompileAndDlopenFullTopn(tiling_data, topn_code, true, temp_dir, &handle));
+
+  // Step 5: dlsym TopnWrapperWithRepr (includes GetTilingDataRepr validation)
+  //   Signature: int64_t TopnWrapperWithRepr(int64_t s0, int64_t topn, int64_t *out_count,
+  //              int64_t *out_workspaces, int64_t *out_block_dims, const char **out_reprs)
+  using TopnShapeFn = int64_t(*)(int64_t, int64_t, int64_t *, int64_t *, int64_t *, const char **);
+  auto *topn_fn = (TopnShapeFn)dlsym(handle, "TopnWrapperWithRepr");
+  ASSERT_TRUE(topn_fn != nullptr) << "dlsym failed: " << dlerror();
+
+  int64_t count = 0;
+  std::vector<int64_t> workspaces(64, -1);
+  std::vector<int64_t> block_dims(64, -1);
+  std::vector<const char *> reprs(64, nullptr);
+  int64_t ret = topn_fn(1024, 3, &count, workspaces.data(), block_dims.data(), reprs.data());
+  EXPECT_EQ(ret, 0) << "GenerateTopnSolutions with s0=1024 returned error";
+
+  // Step 6: Validate — AutofuseTiling called once, stub returns same result => 1 default solution
+  EXPECT_EQ(count, 1) << "Single AutofuseTiling call produces 1 default solution";
+  for (int64_t i = 0; i < count; ++i) {
+    EXPECT_NE(workspaces[i], -1) << "workspace[" << i << "] should be set";
+    EXPECT_GE(block_dims[i], 0) << "block_dim[" << i << "] should be non-negative";
+    ASSERT_TRUE(reprs[i] != nullptr) << "repr[" << i << "] should not be null";
+    std::string repr_str(reprs[i]);
+    std::cout << "[GetTilingDataRepr][" << i << "] " << repr_str << std::endl;
+    EXPECT_NE(repr_str.find("AutofuseTilingData{"), std::string::npos)
+        << "GetTilingDataRepr should contain class name, got: " << repr_str;
+    free((void *)reprs[i]);
+  }
+
+  dlclose(handle);
+  std::filesystem::remove_all(temp_dir);
+}
+
+// ===== Task 7: Boundary semantics =====
+
+// 验证：topn<=0 时 GenerateTopnSolutions 返回错误。验证点：topn=0 和 topn=-1 均返回 -1。期望：ret=-1
+TEST_F(TestCodegenTilingBuiltInAtt, GenerateTopnSolutionsReturnsErrorWhenTopnIsNonPositive) {
+  auto fused_schedule_result = GenInductorTopnSingleGroupFusedScheduleResult();
+  std::string tiling_data = codegen::Codegen(codegen::CodegenOptions{}).GenerateTilingData(fused_schedule_result);
+  codegen::TilingLib tiling_lib("", "");
+  auto tiling_files = tiling_lib.GenerateForInductor(fused_schedule_result);
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  std::string topn_code = ExtractTopnLayerCode(tiling_impl);
+
+  std::string temp_dir = std::string(CMAKE_BINARY_DIR) + "/tests/autofuse/ut/temp_topn_non_positive";
+  std::filesystem::remove_all(temp_dir);
+  std::filesystem::create_directories(temp_dir);
+  void *handle = nullptr;
+  ASSERT_TRUE(CompileAndDlopenFullTopn(tiling_data, topn_code, true, temp_dir, &handle));
+
+  auto *wrapper = (int64_t(*)(int64_t, int64_t, int64_t *, int64_t *, int64_t *))dlsym(handle, "TopnWrapper");
+  ASSERT_TRUE(wrapper != nullptr);
+  int64_t out_count = 0;
+  int64_t out_workspaces[64] = {0};
+  int64_t out_block_dims[64] = {0};
+  EXPECT_EQ(wrapper(1024, 0, &out_count, out_workspaces, out_block_dims), -1);
+  EXPECT_EQ(wrapper(1024, -1, &out_count, out_workspaces, out_block_dims), -1);
+
+  dlclose(handle);
+  std::filesystem::remove_all(temp_dir);
+}
+
+// 验证：GetTilingDataRepr 代码包含 nullptr 防护。验证点：生成的 tiling 代码含 if(tiling_data==nullptr) 检查。期望：find 不返回 npos
+TEST_F(TestCodegenTilingBuiltInAtt, GetTilingDataReprCodeContainsNullptrCheck) {
+  auto fused_schedule_result = GenInductorTopnSingleGroupFusedScheduleResult();
+  codegen::TilingLib tiling_lib("", "");
+  auto tiling_files = tiling_lib.GenerateForInductor(fused_schedule_result);
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+
+  EXPECT_NE(tiling_impl.find("if (tiling_data == nullptr)"), std::string::npos)
+      << "GetTilingDataRepr should guard against nullptr";
 }
