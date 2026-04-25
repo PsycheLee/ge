@@ -11,7 +11,13 @@
 #ifndef __ASCENDC_API_REGBASE_MODIFIED_BESSEL_UTILS_H__
 #define __ASCENDC_API_REGBASE_MODIFIED_BESSEL_UTILS_H__
 
-template<typename T, uint32_t currentIteration, uint32_t endIteration, const float* factorList>
+constexpr uint32_t MODIFIED_BESSEL_FLOAT_NAN = 0x7fc00000;
+
+#ifndef INFINITY
+#define INFINITY (1.0f / 0.0f)
+#endif
+
+template <typename T, uint32_t currentIteration, uint32_t endIteration, const float* factorList>
 __simd_callee__ inline void mainIter(AscendC::Reg::RegTensor<T>& pReg, AscendC::Reg::RegTensor<T>& qReg, 
                                     AscendC::Reg::RegTensor<T>& constReg, AscendC::Reg::RegTensor<T>& xFactorReg,
                                     AscendC::Reg::RegTensor<T>& iterReg, AscendC::Reg::MaskReg& branchMask) {
@@ -23,6 +29,30 @@ __simd_callee__ inline void mainIter(AscendC::Reg::RegTensor<T>& pReg, AscendC::
     if constexpr (currentIteration < endIteration) {
         mainIter<T, currentIteration + 1, endIteration, factorList>(pReg, qReg, constReg, xFactorReg, iterReg, branchMask);
     }
+}
+
+template <typename T, uint32_t sliceNum, const float* factorList>
+__simd_callee__ inline void ModifiedBesselImportData(AscendC::Reg::RegTensor<T>& pReg, AscendC::Reg::RegTensor<T>& qReg, 
+                                    AscendC::Reg::RegTensor<T>& constReg, AscendC::Reg::MaskReg& branchMask, __ubuf__ T* dst,  
+                                    __ubuf__ T* tmpBuf, uint32_t offSet, uint32_t tensorLen) {
+    if constexpr (sliceNum == 0) {
+        AscendC::Reg::Duplicate(pReg, (T)0.0, branchMask);
+        AscendC::Reg::Duplicate(qReg, (T)0.0, branchMask);
+        AscendC::Reg::Duplicate(constReg, factorList[0], branchMask);
+    } else {
+        AscendC::Reg::LoadAlign(constReg, dst + offSet);
+        AscendC::Reg::LoadAlign(pReg, tmpBuf + offSet);
+        AscendC::Reg::LoadAlign(qReg, tmpBuf + tensorLen + offSet);
+    }
+}
+
+template <typename T>
+__simd_callee__ inline void ModifiedBesselExportData(AscendC::Reg::RegTensor<T>& pReg, AscendC::Reg::RegTensor<T>& qReg, 
+                                    AscendC::Reg::RegTensor<T>& constReg, AscendC::Reg::MaskReg& branchMask, __ubuf__ T* dst,  
+                                    __ubuf__ T* tmpBuf, uint32_t offSet, uint32_t tensorLen) {
+    AscendC::Reg::StoreAlign(dst + offSet, constReg, branchMask);
+    AscendC::Reg::StoreAlign(tmpBuf + offSet, pReg, branchMask);
+    AscendC::Reg::StoreAlign(tmpBuf + tensorLen + offSet, qReg, branchMask);
 }
 
 #endif // __ASCENDC_API_REGBASE_MODIFIED_BESSEL_UTILS_H__
