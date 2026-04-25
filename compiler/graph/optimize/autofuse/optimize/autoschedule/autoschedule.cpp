@@ -14,12 +14,15 @@
 #include <string>
 #include <queue>
 #include "ascir.h"
+#include "ascir_ops.h"
 #include "ascir_utils.h"
 #include "schedule_utils.h"
 #include "common_utils.h"
 #include "node_utils.h"
 #include "ascendc_ir/core/ascendc_ir_impl.h"
 #include "graph/symbolizer/symbolic_utils.h"
+#include "graph/utils/graph_utils.h"
+#include "graph/utils/node_utils.h"
 #include "autoschedule/template_generator_handler.h"
 
 namespace {
@@ -84,6 +87,90 @@ bool IsNotLoopAxis(ascir::ImplGraph &impl_graph, int64_t axis,
     }
   }
   return true;
+}
+
+Status MergeBroadcastToStore(ascir::ImplGraph &impl_graph) {
+  using namespace ge::ascir_op;
+  using namespace ge::ops;
+  optimize::GraphPropertiesCache cache(impl_graph);
+  if (cache.HasReduce() || cache.HasGather() || cache.HasCube() ||
+      cache.HasTranspose() || cache.HasConcat() || cache.HasSplit()) {
+    return ge::SUCCESS;
+  }
+  std::unordered_set<int64_t> brc_axes_to_remove;
+  std::vector<ge::AscNodePtr> nodes_to_remove;
+  for (const auto &node : impl_graph.GetAllNodes()) {
+    if (!IsOps<Broadcast>(node)) {
+      continue;
+    }
+    if (node->GetOutDataNodesSize() != 1UL) {
+      continue;
+    }
+    const auto &successor = node->GetOutDataNodes().at(0UL);
+    if (!IsOps<Store>(successor)) {
+      continue;
+    }
+    auto pre_out_anchor = node->GetInDataAnchor(0)->GetPeerOutAnchor();
+    if (pre_out_anchor == nullptr) {
+      continue;
+    }
+    auto store_asc = std::dynamic_pointer_cast<ge::AscNode>(successor);
+    GE_ASSERT_NOTNULL(store_asc);
+    const auto &brc_in = node->inputs[0].attr;
+    const auto &brc_out = node->outputs[0].attr;
+    // 收集 broadcast 轴（在 output 中但不在 input 中的轴）
+    std::unordered_set<int64_t> in_axes(brc_in.axis.begin(), brc_in.axis.end());
+    for (const auto axis_id : brc_out.axis) {
+      if (in_axes.count(axis_id) == 0UL) {
+        brc_axes_to_remove.insert(axis_id);
+      }
+    }
+    // Store 继承 Broadcast 输出维度，broadcast 轴 UB stride 设为 0
+    store_asc->inputs[0].attr.axis = brc_out.axis;
+    store_asc->inputs[0].attr.repeats = brc_out.repeats;
+    std::vector<ge::Expression> new_strides;
+    new_strides.reserve(brc_out.axis.size());
+    size_t in_idx = 0UL;
+    for (size_t i = 0UL; i < brc_out.axis.size(); ++i) {
+      if (in_idx < brc_in.axis.size() && brc_out.axis[i] == brc_in.axis[in_idx]) {
+        new_strides.push_back(brc_in.strides[in_idx]);
+        ++in_idx;
+      } else {
+        new_strides.push_back(ge::ops::Zero);
+      }
+    }
+    store_asc->inputs[0].attr.strides = new_strides;
+    // 边重连：Broadcast 输入源 → Store
+    for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
+      for (const auto &peer_in_anchor : out_anchor->GetPeerInDataAnchors()) {
+        GE_ASSERT_SUCCESS(ge::GraphUtils::ReplaceEdgeSrc(out_anchor, peer_in_anchor, pre_out_anchor));
+      }
+    }
+    nodes_to_remove.push_back(node);
+  }
+  if (brc_axes_to_remove.empty()) {
+    return ge::SUCCESS;
+  }
+  // 从 sched.axis 中移除 broadcast 轴
+  for (const auto &node : impl_graph.GetAllNodes()) {
+    if (!optimize::ScheduleUtils::IsBuffer(node)) {
+      auto &axes = node->attr.sched.axis;
+      axes.erase(std::remove_if(axes.begin(), axes.end(),
+                                [&](int64_t id) { return brc_axes_to_remove.count(id) > 0UL; }),
+                 axes.end());
+    }
+  }
+  // 删除 Broadcast 节点
+  for (const auto &node : nodes_to_remove) {
+    GELOGI("BroadcastToStore merge: remove Broadcast node [%s].", node->GetNamePtr());
+    ge::NodeUtils::UnlinkAll(*node);
+    auto compute_graph = node->GetOwnerComputeGraph();
+    GE_CHECK_NOTNULL(compute_graph);
+    ge::GraphUtils::RemoveNodeWithoutRelink(compute_graph, node);
+  }
+  GELOGI("BroadcastToStore merge: %zu axes removed from sched.axis, %zu Broadcast nodes removed, graph=[%s]",
+         brc_axes_to_remove.size(), nodes_to_remove.size(), impl_graph.GetName().c_str());
+  return ge::SUCCESS;
 }
 
 void AppendIdIfNotDefault(std::stringstream &ss, const std::string &prefix, int64_t id) {
@@ -219,6 +306,7 @@ static std::string GetTilingCaseStr(const std::string &graph_name, const TilingC
 
 Status AutoSchedule::DoAutoSchedule() {
   graph_.SetGraphType(ge::AscGraphType::kImplGraph);
+  GE_CHK_STATUS_RET(MergeBroadcastToStore(graph_), "Merge broadcast to store failed.");
 
   // 生成通用模版
   std::vector<TilingCase> tiling_cases;
