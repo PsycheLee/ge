@@ -30,7 +30,7 @@ constexpr uint32_t FLOAT_NAN = 0x7fc00000;
 
 __simd_callee__ inline void ErfinvPrepareMiddleInput(
     Reg::RegTensor<float>& srcReg, Reg::RegTensor<float>& log2Reg, Reg::RegTensor<float>& negLog2Reg,
-    Reg::RegTensor<float>& constTempReg, Reg::MaskReg& thresholdMask, Reg::MaskReg& mask)
+    Reg::MaskReg& mask)
 {
     Reg::RegTensor<float> tempReg;
     // tempReg <== -x
@@ -42,18 +42,15 @@ __simd_callee__ inline void ErfinvPrepareMiddleInput(
     Reg::Log2(log2Reg, tempReg, mask);
     // negLog2Reg = -log2Reg
     Reg::Neg(negLog2Reg, log2Reg, mask);
-    // Check if log2Temp >= -8.2f (middle range case)
-    Reg::Duplicate(constTempReg, ERFINV_LOG2_THRESHOLD, mask);
-    Reg::Compare<float, CMPMODE::GE>(thresholdMask, log2Reg, constTempReg, mask);
 }
 
 // Polynomial coefficients for near-±1 approximation (using rsqrtNegLog)
 // poly = ((((- 0.5899144 * rsqrtNegLog - 0.6630042) * rsqrtNegLog + 1.5970111) * rsqrtNegLog - 0.67521554) * rsqrtNegLog - 0.09522479) * rsqrtNegLog + 0.83535343
 __simd_callee__ inline void ErfinvComputeNearOne(
     Reg::RegTensor<float>& dstReg, Reg::RegTensor<float>& srcReg, Reg::RegTensor<float>& negLog2Reg,
-    Reg::RegTensor<float>& tempReg, Reg::RegTensor<float>& constTempReg, Reg::MaskReg& mask)
+    Reg::MaskReg& mask)
 {
-    Reg::RegTensor<float> rsqrtNegLogReg, absFinalReg;
+    Reg::RegTensor<float> rsqrtNegLogReg, absFinalReg, tempReg, constTempReg;
     Reg::MaskReg signBitReg;
 
     // tempReg <== sqrt(negLog2Reg)
@@ -146,9 +143,9 @@ __simd_callee__ inline void ErfinvComputeMiddle2(
 
 // Handle special cases: NaN, Inf, |x| > 1
 __simd_callee__ inline void ErfinvHandleNanCases(
-    Reg::RegTensor<float>& dstReg, Reg::RegTensor<float>& srcReg, Reg::RegTensor<float>& tempReg,
-    Reg::RegTensor<float>& constTempReg, Reg::MaskReg& mask)
+    Reg::RegTensor<float>& dstReg, Reg::RegTensor<float>& srcReg, Reg::MaskReg& mask)
 {
+    Reg::RegTensor<float> tempReg, constTempReg;
     Reg::MaskReg notNanMask;
 
     // not equal nan
@@ -170,9 +167,9 @@ __simd_callee__ inline void ErfinvHandleNanCases(
 
 // Handle special cases: |x| == 1
 __simd_callee__ inline void ErfinvHandleOneCases(
-    Reg::RegTensor<float>& dstReg, Reg::RegTensor<float>& srcReg, Reg::RegTensor<float>& tempReg,
-    Reg::RegTensor<float>& constTempReg, Reg::MaskReg& mask)
+    Reg::RegTensor<float>& dstReg, Reg::RegTensor<float>& srcReg, Reg::MaskReg& mask)
 {
+    Reg::RegTensor<float> tempReg, constTempReg;
     Reg::MaskReg notOneMask;
     // not equal 1.0f
     Reg::Duplicate(constTempReg, 1.0f, mask);
@@ -186,33 +183,13 @@ __simd_callee__ inline void ErfinvHandleOneCases(
     Reg::Select(dstReg, dstReg, tempReg, notOneMask);
 }
 
-// Core computation for erfinv
-__simd_callee__ inline void ErfinvCoreCompute(
-    Reg::RegTensor<float>& dstReg, Reg::RegTensor<float>& srcReg, Reg::RegTensor<float>& negLog2Reg,
-    Reg::RegTensor<float>& constTempReg, Reg::MaskReg& thresholdMask, Reg::MaskReg& mask)
-{
-    Reg::RegTensor<float> tempReg;
-    Reg::RegTensor<float> tempResultReg;
-    ErfinvComputeNearOne(tempResultReg, srcReg, negLog2Reg, tempReg, constTempReg, thresholdMask);
-    Reg::Select(dstReg, tempResultReg, dstReg, thresholdMask);
-
-    // solve special cases
-    ErfinvHandleNanCases(dstReg, srcReg, tempReg, constTempReg, mask);
-    ErfinvHandleOneCases(dstReg, srcReg, tempReg, constTempReg, mask);
-}
-
 template <typename T, bool isReuseSource = false>
 __simd_vf__ inline void ErfinvCoreImpl(
     __ubuf__ T* dstUb, __ubuf__ T* srcUb, __ubuf__ float* workUb, uint32_t calCount, uint16_t repeatTimes)
 {
-    Reg::MaskReg mask;
-    Reg::MaskReg thresholdMask;
+    Reg::MaskReg mask, thresholdMask;
     Reg::RegTensor<T> srcReg;
-    Reg::RegTensor<float> castReg;
-    Reg::RegTensor<float> dstReg;
-    Reg::RegTensor<float> constTempReg;
-    Reg::RegTensor<float> log2Reg;
-    Reg::RegTensor<float> negLog2Reg;
+    Reg::RegTensor<float> dstReg, castReg, constTempReg, log2Reg, negLog2Reg;
     uint32_t calCount1 = calCount;
     uint32_t calCount2 = calCount;
 
@@ -225,14 +202,17 @@ __simd_vf__ inline void ErfinvCoreImpl(
             Reg::LoadAlign(castReg, srcUb + i * B32_DATA_NUM_PER_REPEAT);
         }
 
-        ErfinvPrepareMiddleInput(castReg, log2Reg, negLog2Reg, constTempReg, thresholdMask, mask);
-
+        // compute partial values of middle case
+        ErfinvPrepareMiddleInput(castReg, log2Reg, negLog2Reg, mask);
+        Reg::Duplicate(constTempReg, ERFINV_LOG2_THRESHOLD, mask);
+        Reg::Compare<float, CMPMODE::GE>(thresholdMask, log2Reg, constTempReg, mask);
         ErfinvComputeMiddle1(dstReg, negLog2Reg, thresholdMask);
 
         Reg::StoreAlign(workUb + i * B32_DATA_NUM_PER_REPEAT, dstReg, mask);
     }
 
     for (uint16_t i = 0; i < repeatTimes; ++i) {
+        Reg::RegTensor<float> tempResultReg;
         mask = Reg::UpdateMask<float>(calCount2);
         if constexpr (sizeof(T) == sizeof(half)) {
             Reg::LoadAlign<T, Reg::LoadDist::DIST_UNPACK_B16>(srcReg, srcUb + i * B32_DATA_NUM_PER_REPEAT);
@@ -240,11 +220,19 @@ __simd_vf__ inline void ErfinvCoreImpl(
         } else {
             Reg::LoadAlign(castReg, srcUb + i * B32_DATA_NUM_PER_REPEAT);
         }
-        ErfinvPrepareMiddleInput(castReg, log2Reg, negLog2Reg, constTempReg, thresholdMask, mask);
+        // compute remainder values of middle case
+        ErfinvPrepareMiddleInput(castReg, log2Reg, negLog2Reg, mask);
+        Reg::Duplicate(constTempReg, ERFINV_LOG2_THRESHOLD, mask);
+        Reg::Compare<float, CMPMODE::GE>(thresholdMask, log2Reg, constTempReg, mask);
         Reg::LoadAlign(dstReg, workUb + i * B32_DATA_NUM_PER_REPEAT);
         ErfinvComputeMiddle2(dstReg, castReg, negLog2Reg, thresholdMask);
+        // compute near one case
         Reg::Compare<float, CMPMODE::LT>(thresholdMask, log2Reg, constTempReg, mask);
-        ErfinvCoreCompute(dstReg, castReg, negLog2Reg, constTempReg, thresholdMask, mask);
+        ErfinvComputeNearOne(tempResultReg, castReg, negLog2Reg, thresholdMask);
+        Reg::Select(dstReg, tempResultReg, dstReg, thresholdMask);
+        // solve speical cases
+        ErfinvHandleNanCases(dstReg, castReg, mask);
+        ErfinvHandleOneCases(dstReg, castReg, mask);
 
         if constexpr (sizeof(T) == sizeof(half)) {
             Reg::Cast<T, float, castTraitF322F16>(srcReg, dstReg, mask);
