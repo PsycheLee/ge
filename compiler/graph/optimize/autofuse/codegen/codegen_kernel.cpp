@@ -3422,7 +3422,7 @@ class AutoFusionVector {
                     "actual size define failed");
   result << tmp;
   if (is_conv2d) {
-    result << ub_tensor->Str() << "_actual_size =  stage_size1;" << std::endl << std::endl;
+    result << ub_tensor->Str() << "_actual_size =  stage_size2;" << std::endl << std::endl;
   } else {
     result << ub_tensor->Str() << "_actual_size =  stage_size_type;" << std::endl << std::endl;
   }
@@ -3438,7 +3438,7 @@ class AutoFusionVector {
   GE_CHK_STATUS_RET(this->GlobalTensorAssign(tmp), "Global tensor assign in cv-ub-fuse case failed");
   result << tmp;
   if (is_conv2d) {
-    result << "GetTPipePtr()->InitBuffer(buf_cube, basen_basem_align);" << std::endl;
+    result << "GetTPipePtr()->InitBuffer(buf_cube, stage_size1 *  sizeof(" << dtype_name << ");" << std::endl;
   } else {
     result << "tpipe.InitBuffer(buf_cube, basen_basem_align);" << std::endl;
   }

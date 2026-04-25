@@ -1440,7 +1440,6 @@ extern "C" int GenTilingDataValueBlockDimAndWss(char* config_file, uint32_t aiv_
 
 Status TilingLib::ExtractMatMulCubeInfoFromImplGraph(const ge::AscGraph &impl_graph, MatMulCubeInfo &cube_info) const {
   for (const auto &node : impl_graph.GetAllNodes()) {
-    std::cout << node->GetName() << std::endl;
     if (node->attr.api.compute_type != ge::ComputeType::kComputeCube) {
       continue;
     }
@@ -1478,7 +1477,6 @@ Status TilingLib::ExtractMatMulCubeInfoFromFusedResult(const ascir::FusedSchedul
 
       for (auto &schedule_group : scheduled_result.schedule_groups) {
         for (auto &impl_graph : schedule_group.impl_graphs) {
-          std::cout << impl_graph.GetName() << std::endl;
           auto ret = ExtractMatMulCubeInfoFromImplGraph(impl_graph, cube_info);
           if (ret == ge::SUCCESS) {
             return ret;
@@ -1614,10 +1612,10 @@ std::string TilingLib::ProcessCubeKernelTilingFromFusedResult(
   CompileInfo compile_info;
   compile_info.soc_version = "Ascend910B";
   compile_info.core_type = "AiCore";
-  compile_info.aicore_num = 32;
-  compile_info.aiv_num = 64;
-  compile_info.op_kernel_lib = "op_kernel_lib.so";
-  compile_info.op_impl_mode = "high_performance";
+  compile_info.aicore_num = 0;
+  compile_info.aiv_num = 0;
+  compile_info.op_kernel_lib = "";
+  compile_info.op_impl_mode = "";
 
   std::vector<AttrInfo> attrs;
   AttrInfo attr1;
@@ -1709,8 +1707,7 @@ std::string TilingLib::ProcessCubeKernelTilingFromFusedResult(
   }
   code_ss << "tiling_key = result.tiling_key;\n";
 
-  code_ss << "std::cout << \"tiling_key=\" << tiling_key << \"ws_size=\" << ws_size << \"cube_block_dim=\" << cube_block_dim << \"basem=\" << basem << "
-             "\"basen=\" << basen << std::endl;\n";
+  code_ss << "OP_LOGI(OP_NAME, \"tiling_key=%ld, ws_size=%ld, cube_block_dim=%d, basem=%d, basen=%d\", tiling_key, ws_size, cube_block_dim, basem, basen);\n";
   return code_ss.str();
 }
 

@@ -28,6 +28,7 @@ namespace ascgen_utils {
   const std::string kKernelTaskTypeMixAIVOneZero = "KERNEL_TYPE_MIX_AIV_1_0";
   const std::string kKernelTaskTypeAICOnly = "KERNEL_TYPE_AIC_ONLY";
   const std::string kKernelTaskTypeMixAICOneTwo = "KERNEL_TYPE_MIX_AIC_1_2";
+  const std::string kKernelTaskTypeMixAICOneOne = "KERNEL_TYPE_MIX_AIC_1_1";
 
   const std::string kMatMul = "MatMul";
   const std::string kMatMulBias = "MatMulBias";
