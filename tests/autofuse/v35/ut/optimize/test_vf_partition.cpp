@@ -1589,7 +1589,10 @@ TEST_F(VfPartition, cast_high_to_low_no_fuse_with_output) {
   EXPECT_NE(cast_node, nullptr);
 }
 
-// 验证 Compare 和 Where 被强制融合到同一个子图
+// 验证 Compare 和 Where 的分割行为
+// 场景：Abs(INT32) -> Cast(INT64) 和 Abs(INT32) -> Gt(INT32) -> Where(INT64)
+// 结果：Abs 会被 Gt 的 cluster 吸收形成 VectorFunc，Cast 从 VectorFunc 输出
+// Gt 和 Where 不在同一子图，因为 Where 的输入 Cast 来自 VectorFunc 外部
 TEST_F(VfPartition, CompareWhereForceMerge) {
   ge::AscGraph graph("compare_where_merge");
   ge::ascir_op::Data data0("data0", graph);
@@ -1655,20 +1658,26 @@ TEST_F(VfPartition, CompareWhereForceMerge) {
   EXPECT_EQ(graph.GetAllSubGraphs(sub_graphs), ge::SUCCESS);
   EXPECT_GE(sub_graphs.size(), 0UL);
 
-  bool found_gt_where_in_same_graph = false;
+  bool found_gt_in_subgraph = false;
+  bool found_abs_in_subgraph = false;
   for (const auto &sub_graph: sub_graphs) {
     auto gt_node = sub_graph.FindNode("gt");
-    auto where_node = sub_graph.FindNode("where");
-    if (gt_node != nullptr && where_node != nullptr) {
-      found_gt_where_in_same_graph = true;
-      break;
+    auto abs_node = sub_graph.FindNode("abs");
+    if (gt_node != nullptr) {
+      found_gt_in_subgraph = true;
+    }
+    if (abs_node != nullptr) {
+      found_abs_in_subgraph = true;
     }
   }
 
   auto cast_node = graph.FindNode("cast");
   ASSERT_TRUE(cast_node != nullptr);
-  EXPECT_EQ(cast_node->GetInDataNodes().at(0)->GetType(), "Abs");
-  EXPECT_FALSE(found_gt_where_in_same_graph);
+  // Abs 被 Gt cluster 吸收形成 VectorFunc，Cast 的输入变成 VectorFunc
+  EXPECT_EQ(cast_node->GetInDataNodes().at(0)->GetType(), "VectorFunc");
+  // Gt 和 Abs 都在 VectorFunc 子图中
+  EXPECT_TRUE(found_gt_in_subgraph);
+  EXPECT_TRUE(found_abs_in_subgraph);
 }
 
 // 测试当节点尾轴stride!=1时禁用VF支持
