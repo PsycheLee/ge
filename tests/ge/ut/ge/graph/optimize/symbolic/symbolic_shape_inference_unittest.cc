@@ -4557,31 +4557,25 @@ TEST_F(SymbolicShapeInferenceUT, test_matrixdiagv2_row_less_than_min) {
   ASSERT_NE(RunSymbolInferenceTest(cg, expect_node_vec, {}), SUCCESS);
 }
 
-TEST_F(SymbolicShapeInferenceUT, InferSymbolicShapeForFusedInferAttentionScore) {
-  dlog_setlevel(0, 0, 0);
-  // Test BNSD layout
+void TestFusedInferAttentionScore(const std::string &input_layout, const std::vector<const char *> &query_symbols, 
+                                 const std::vector<const char *> &key_symbols, const std::vector<const char *> &value_symbols, 
+                                 const std::vector<int64_t> &query_dims, const std::vector<int64_t> &kv_dims, 
+                                 const std::vector<Expression> &expect_output_shape, const std::vector<Expression> &
+  
   auto query = EsCreateGraphInputWithDetails(graph_, 0, "query", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
   auto key = EsCreateGraphInputWithDetails(graph_, 1, "key", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
   auto value = EsCreateGraphInputWithDetails(graph_, 2, "value", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
 
-  // Set symbolic shapes for BNSD layout
-  ASSERT_EQ(EsSetOriginSymbolShape(query, std::vector<const char *>({"s0", "s1", "s2", "s3"}).data(), 4), 0);
-  ASSERT_EQ(EsSetOriginSymbolShape(key, std::vector<const char *>({"s0", "s1", "s2", "s4"}).data(), 4), 0);
-  ASSERT_EQ(EsSetOriginSymbolShape(value, std::vector<const char *>({"s0", "s1", "s2", "s4"}).data(), 4), 0);
+  // Set symbolic shapes
+  ASSERT_EQ(EsSetOriginSymbolShape(query, query_symbols.data(), query_symbols.size()), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(key, key_symbols.data(), key_symbols.size()), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(value, value_symbols.data(), value_symbols.size()), 0);
 
-  auto s0 = ge::Symbol("s0");
-  auto s1 = ge::Symbol("s1");
-  auto s2 = ge::Symbol("s2");
-  auto s3 = ge::Symbol("s3");
-  auto s4 = ge::Symbol("s4");
-  auto one = ge::Symbol(1);
-
-  // Create FusedInferAttentionScore node with BSH_BNSD layout
+  // Create FusedInferAttentionScore node
   EsCTensorHolder *key_array[] = {key};
   EsCTensorHolder *value_array[] = {value};
   
   int64_t num_heads = 8;
-  std::string input_layout = "BNSD";
   bool softmax_lse_flag = true;
   
   auto fused_attention = EsFusedInferAttentionScore(
@@ -4599,7 +4593,9 @@ TEST_F(SymbolicShapeInferenceUT, InferSymbolicShapeForFusedInferAttentionScore) 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
 
-  DataInfo di = {ge::FORMAT_ND, DT_FLOAT, {-1, -1, -1, -1}};
+  // Set no storage
+  std::vector<int64_t> data_shape(query_dims.size(), -1);
+  DataInfo di = {ge::FORMAT_ND, DT_FLOAT, data_shape};
   SetNoStorage(cg, "query", di, 0);
   SetNoStorage(cg, "key", di, 1);
   SetNoStorage(cg, "value", di, 2);
@@ -4607,16 +4603,14 @@ TEST_F(SymbolicShapeInferenceUT, InferSymbolicShapeForFusedInferAttentionScore) 
   // Prepare input tensors
   std::vector<ge::GeTensor> input_vec;
   
-  // Query tensor (BNSD)
-  std::vector<int64_t> query_dims = {2, 8, 10, 8};
+  // Query tensor
   ge::Shape query_shape({query_dims});
   ge::TensorDesc query_td{query_shape, ge::FORMAT_ND, DT_FLOAT};
   query_td.SetOriginShape(query_shape);
   ge::Tensor query_tensor{query_td};
   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(query_tensor));
   
-  // Key/Value tensors (BNSD)
-  std::vector<int64_t> kv_dims = {2, 8, 10, 8};
+  // Key/Value tensors
   ge::Shape kv_shape({kv_dims});
   ge::TensorDesc kv_td{kv_shape, ge::FORMAT_ND, DT_FLOAT};
   kv_td.SetOriginShape(kv_shape);
@@ -4636,13 +4630,85 @@ TEST_F(SymbolicShapeInferenceUT, InferSymbolicShapeForFusedInferAttentionScore) 
 
   auto attention_out_attr = op_desc->GetOutputDesc(0).template GetAttrsGroup<SymbolicDescAttr>();
   ASSERT_NE(attention_out_attr, nullptr);
-  const std::vector<Expression> expect_output_shape = {s0, s1, s2, s4};
   EXPECT_EQ(attention_out_attr->symbolic_tensor.GetOriginSymbolShape().GetDims(), expect_output_shape);
 
   auto softmax_lse_attr = op_desc->GetOutputDesc(1).template GetAttrsGroup<SymbolicDescAttr>();
   ASSERT_NE(softmax_lse_attr, nullptr);
-  const std::vector<Expression> expect_softmax_lse_shape = {s0, s1, s2, one};
   EXPECT_EQ(softmax_lse_attr->symbolic_tensor.GetOriginSymbolShape().GetDims(), expect_softmax_lse_shape);
 }
+
+TEST_F(SymbolicShapeInferenceUT, InferSymbolicShapeForFusedInferAttentionScoreBSH) {
+  // Test BSH layout
+  // Input:
+  //   query shape = [s0, s1, s2]
+  //   key shape = [s3, s4, s5]
+  //   value shape = [s6, s7, s8]
+  //   num_heads = 8
+  //   input_layout = "BSH"
+  // Expected output:
+  //   attention_out: [s0, s1, s2]
+  //   softmax_lse: [s0, num_heads, s1, Symbol(1)]
+  std::string input_layout = "BSH";
+
+  // Set symbolic shapes for BSH layout
+  std::vector<const char *> query_symbols = {"s0", "s1", "s2"};
+  std::vector<const char *> key_symbols = {"s3", "s4", "s5"};
+  std::vector<const char *> value_symbols = {"s6", "s7", "s8"};
+
+  // Prepare input dimensions
+  std::vector<int64_t> query_dims = {2, 8, 10};
+  std::vector<int64_t> kv_dims = {2, 8, 10};
+
+  // Expected output shapes
+  auto s0 = ge::Symbol("s0");
+  auto s1 = ge::Symbol("s1");
+  auto s2 = ge::Symbol("s2");
+  auto s_num_heads = ge::Symbol(8);
+  auto one = ge::Symbol(1);
+
+  const std::vector<Expression> expect_output_shape = {s0, s1, s2};
+  const std::vector<Expression> expect_softmax_lse_shape = {s0, s_num_heads, s1, one};
+
+  TestFusedInferAttentionScore(input_layout, query_symbols, key_symbols, value_symbols, query_dims, kv_dims,
+                               expect_output_shape, expect_softmax_lse_shape);
+}
+
+TEST_F(SymbolicShapeInferenceUT, InferSymbolicShapeForFusedInferAttentionScoreBNSD) {
+  // Test BNSD layout
+  // Input:
+  //   query shape = [s0, s1, s2, s3]
+  //   key shape = [s4, s5, s6, s7]
+  //   value shape = [s8, s9, s10, s11]
+  //   num_heads = 8
+  //   input_layout = "BNSD"
+  // Expected output:
+  //   attention_out: [s0, s1, s2, s11]
+  //   softmax_lse: [s0, s_num_heads, s2, Symbol(1)]
+  std::string input_layout = "BNSD";
+
+  // Set symbolic shapes for BNSD layout
+  std::vector<const char *> query_symbols = {"s0", "s1", "s2", "s3"};
+  std::vector<const char *> key_symbols = {"s4", "s5", "s6", "s7"};
+  std::vector<const char *> value_symbols = {"s8", "s9", "s10", "s11"};
+
+  // Prepare input dimensions
+  std::vector<int64_t> query_dims = {2, 8, 10, 8};
+  std::vector<int64_t> kv_dims = {2, 8, 10, 8};
+
+  // Expected output shapes
+  auto s0 = ge::Symbol("s0");
+  auto s1 = ge::Symbol("s1");
+  auto s2 = ge::Symbol("s2");
+  auto s11 = ge::Symbol("s11");
+  auto s_num_heads = ge::Symbol(8);
+  auto one = ge::Symbol(1);
+
+  const std::vector<Expression> expect_output_shape = {s0, s1, s2, s11};
+  const std::vector<Expression> expect_softmax_lse_shape = {s0, s_num_heads, s2, one};
+
+  TestFusedInferAttentionScore(input_layout, query_symbols, key_symbols, value_symbols, query_dims, kv_dims,
+                               expect_output_shape, expect_softmax_lse_shape);
+}
+
 
 } // namespace ge
