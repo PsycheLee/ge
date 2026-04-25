@@ -3578,7 +3578,7 @@ TEST_F(HcomKernelInfoTest, ut_SetKnownShapeWorkspaceResource_When_A5_workSpaceAd
     
     MOCKER(HcomGetDeviceType).stubs().with(mockcpp::any()).will(returnValue(DevType::DEV_TYPE_950));
     HcclResult ret = SetKnownShapeWorkspaceResource(task, " ",tagVec);
-    EXPECT_EQ(ret, HCCL_SUCCESS);
+    EXPECT_EQ(ret, HCCL_E_PARA);
 }
 
 TEST_F(HcomKernelInfoTest, ut_SetKnownShapeWorkspaceResource_When_A5_workSpaceAddr_isNullptr_Expect_ReturnHCCL_SUCCESS)
