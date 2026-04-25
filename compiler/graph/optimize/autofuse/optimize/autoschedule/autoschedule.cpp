@@ -14,12 +14,15 @@
 #include <string>
 #include <queue>
 #include "ascir.h"
+#include "ascir_ops.h"
 #include "ascir_utils.h"
 #include "schedule_utils.h"
 #include "common_utils.h"
 #include "node_utils.h"
 #include "ascendc_ir/core/ascendc_ir_impl.h"
 #include "graph/symbolizer/symbolic_utils.h"
+#include "graph/utils/graph_utils.h"
+#include "graph/utils/node_utils.h"
 #include "autoschedule/template_generator_handler.h"
 
 namespace {
@@ -84,6 +87,101 @@ bool IsNotLoopAxis(ascir::ImplGraph &impl_graph, int64_t axis,
     }
   }
   return true;
+}
+
+// 收集 Broadcast→Store 模式：所有 Broadcast 必须直连 Store，且首轴广播
+struct BrcStoreInfo {
+  int64_t brc_axis_id = -1;
+  std::vector<ge::AscNodePtr> nodes_to_remove;
+};
+
+BrcStoreInfo CollectBrcStorePattern(const ascir::ImplGraph &impl_graph) {
+  BrcStoreInfo info;
+  for (const auto &node : impl_graph.GetAllNodes()) {
+    if (!optimize::ScheduleUtils::IsBroadcast(node)) {
+      continue;
+    }
+    // 所有 brc 必须直连 Store
+    if (node->GetOutDataNodesSize() != 1UL ||
+        !optimize::ScheduleUtils::IsStore(std::dynamic_pointer_cast<ge::AscNode>(node->GetOutDataNodes().at(0)))) {
+      return {};
+    }
+    if (node->GetInDataNodesSize() == 0UL) {
+      continue;
+    }
+    const auto &src = std::dynamic_pointer_cast<ge::AscNode>(node->GetInDataNodes().at(0));
+    if (src == nullptr || optimize::ScheduleUtils::IsBuffer(src)) {
+      continue;
+    }
+    // 必须 2 轴，首轴广播 (in[0]==1, out[0]!=1)
+    const auto &in_repeats = node->inputs[0].attr.repeats;
+    const auto &out_repeats = node->outputs[0].attr.repeats;
+    const auto &out_axes = node->outputs[0].attr.axis;
+    if (in_repeats.size() != 2UL || out_repeats.size() != 2UL || out_axes.size() != 2UL) {
+      return {};
+    }
+    if (!ascgen_utils::ExpressEq(in_repeats[0], ge::sym::kSymbolOne) ||
+        ascgen_utils::ExpressEq(out_repeats[0], ge::sym::kSymbolOne)) {
+      return {};
+    }
+    if (info.brc_axis_id < 0) {
+      info.brc_axis_id = out_axes[0];
+    } else if (info.brc_axis_id != out_axes[0]) {
+      return {};
+    }
+    info.nodes_to_remove.push_back(node);
+  }
+  return info;
+}
+
+Status ReorderByBroadcastReuse(ascir::ImplGraph &impl_graph) {
+  optimize::GraphPropertiesCache cache(impl_graph);
+  if (cache.HasReduce() || cache.HasGather() || cache.HasCube() ||
+      cache.HasTranspose() || cache.HasConcat() || cache.HasSplit()) {
+    return ge::SUCCESS;
+  }
+  auto info = CollectBrcStorePattern(impl_graph);
+  if (info.nodes_to_remove.empty()) {
+    return ge::SUCCESS;
+  }
+  // 检查广播倍数是否合理
+  auto axis = impl_graph.FindAxis(info.brc_axis_id);
+  if (axis == nullptr || !axis->size.IsConstExpr()) {
+    return ge::SUCCESS;
+  }
+  int64_t expansion = 1;
+  if (!axis->size.GetConstValue(expansion) || expansion <= 0 ||
+      expansion > 16LL || 128LL * 1024LL / expansion < 4LL * 1024LL) {
+    GELOGD("Skip broadcast reorder: expansion=%ld.", expansion);
+    return ge::SUCCESS;
+  }
+  // 删除 Broadcast 节点，旁路连接
+  for (const auto &node : info.nodes_to_remove) {
+    auto pre_out = node->GetInDataAnchor(0)->GetPeerOutAnchor();
+    if (pre_out == nullptr) {
+      continue;
+    }
+    for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
+      for (const auto &peer_in : out_anchor->GetPeerInDataAnchors()) {
+        GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::ReplaceEdgeSrc(out_anchor, peer_in, pre_out));
+      }
+    }
+    GELOGI("BroadcastToStore: remove node [%s].", node->GetNamePtr());
+    ge::NodeUtils::UnlinkAll(*node);
+    auto compute_graph = node->GetOwnerComputeGraph();
+    if (compute_graph != nullptr) {
+      GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::RemoveNodeWithoutRelink(compute_graph, node));
+    }
+  }
+  // 交换两轴：(A,B) → (B,A)
+  for (const auto &node : impl_graph.GetAllNodes()) {
+    if (!optimize::ScheduleUtils::IsBuffer(node) && node->attr.sched.axis.size() == 2UL) {
+      std::swap(node->attr.sched.axis[0], node->attr.sched.axis[1]);
+    }
+  }
+  GELOGI("Broadcast reorder: swap first axis to inner, expansion=%ld, graph=[%s]",
+         expansion, impl_graph.GetName().c_str());
+  return ge::SUCCESS;
 }
 
 void AppendIdIfNotDefault(std::stringstream &ss, const std::string &prefix, int64_t id) {
@@ -219,6 +317,7 @@ static std::string GetTilingCaseStr(const std::string &graph_name, const TilingC
 
 Status AutoSchedule::DoAutoSchedule() {
   graph_.SetGraphType(ge::AscGraphType::kImplGraph);
+  GE_CHK_STATUS_RET(ReorderByBroadcastReuse(graph_), "Reorder by broadcast reuse failed.");
 
   // 生成通用模版
   std::vector<TilingCase> tiling_cases;
