@@ -11,6 +11,7 @@
 #include "graph/build/stream/dag_adapter.h"
 #include "graph/build/dag/dag_stream_allocator.h"
 #include "register/register_custom_pass.h"
+#include "graph/ge_context.h"
 
 namespace {
 // 负载均衡策略：轮询分配计算节点到 stream
@@ -43,31 +44,28 @@ void BalancedStreamAllocation(minidag::DAGGraph& g, minidag::StreamAllocConfig& 
 REGISTER_CUSTOM_PASS("MiniDAGStreamPass")
     .CustomAllocateStreamPassFn([](const ge::ConstGraphPtr& graph,
                                     ge::StreamPassContext& context) -> ge::Status {
-        ge::AscendString graph_name;
-        graph->GetName(graph_name);
-        std::string name(graph_name.GetString());
-
-        if (name.find("minidag") == std::string::npos &&
-            name.find("MiniDAG") == std::string::npos &&
-            !name.empty()) {
-            return ge::SUCCESS;
+        // 开关控制：检查 option
+        std::string multi_stream_mode;
+        if (ge::GetContext().GetOption("ge.autoMultistreamParallelMode", multi_stream_mode) != ge::GRAPH_SUCCESS ||
+            multi_stream_mode != "dag_multi_stream") {
+            GELOGI("MiniDAGStreamPass skipped: ge.autoMultistreamParallelMode=%s (require dag_multi_stream)",
+                   multi_stream_mode.empty() ? "not set" : multi_stream_mode.c_str());
+            return ge::SUCCESS;  // 跳过，继续后续 pass
         }
 
         auto dag = minidag::DAGAdapter::FromGEGraph(graph);
         if (dag == nullptr) {
+            GE_LOGE("MiniDAGStreamPass failed: FromGEGraph returned nullptr");
             return ge::FAILED;
         }
 
-        // Step 1: Apply 执行策略（无上限分析）
         minidag::StreamAllocConfig config{-1, 0};
         minidag::DagStreamAllocator::Apply(*dag, BalancedStreamAllocation, config);
 
-        // Step 2: 按需分配 stream
         for (int64_t i = 0; i < config.required_streams; ++i) {
             (void)context.AllocateNextStreamId();
         }
 
-        // Step 3: 刷新到 GE
         auto ret = minidag::DAGAdapter::RefreshStreamIdsToGE(*dag, graph, context);
         return (ret == ge::GRAPH_SUCCESS) ? ge::SUCCESS : ge::FAILED;
     })
