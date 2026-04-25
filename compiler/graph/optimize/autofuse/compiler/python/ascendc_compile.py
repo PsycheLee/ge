@@ -103,6 +103,24 @@ def link_host_device(args: argparse.Namespace, host_obj_path, device_obj_path):
     return target_file
 
 
+def link_host_only(args: argparse.Namespace, host_obj_path):
+    host_dir = os.path.dirname(host_obj_path)
+    target_file = os.path.join(os.path.dirname(host_dir), os.path.basename(args.output_file))
+    link_command = [
+        f"{ASCEND_PATH}/tools/bisheng_compiler/bin/bisheng",
+        host_obj_path,
+        "-fPIC", "--shared",
+        "-o", f"{target_file}"]
+    run_compile_command(link_command, "LinkHost")
+    dst_file = os.path.realpath(args.output_file)
+    dst_dir_path = os.path.dirname(dst_file)
+    if not os.path.exists(dst_dir_path):
+        os.makedirs(dst_dir_path)
+    shutil.copy(target_file, dst_file)
+    print(f'copy file {target_file} to {dst_dir_path}')
+    return target_file
+
+
 def compile_kernel_and_target(args: argparse.Namespace, host_obj_path, temp_dir):
     device_obj_path = compile_device_only(args, temp_dir)
     return link_host_device(args, host_obj_path, device_obj_path)
@@ -204,7 +222,8 @@ def main(args):
     print("change work dir:", os.getcwd())
 
     if args.stage == 'host':
-        compile_host_only(args, args.temp_dir)
+        host_obj_path = compile_host_only(args, args.temp_dir)
+        link_host_only(args, host_obj_path)
         return
 
     if args.stage == 'device':
