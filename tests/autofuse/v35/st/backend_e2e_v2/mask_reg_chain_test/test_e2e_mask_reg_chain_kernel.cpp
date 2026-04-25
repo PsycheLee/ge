@@ -126,13 +126,42 @@ TEST_P(E2E_BackendMaskRegChain_Code, CalculateCorrect) {
 
   // Count difference - packed bit format
   uint32_t diff_count = 0;
+  printf("Debug: test_size=%d, mask_bytes=%d, output_bytes=%d\n", test_size, mask_bytes, output_bytes);
+
+  // 打印前20个元素的对比
+  printf("Debug: First 20 elements comparison:\n");
+  for (int i = 0; i < 20 && i < test_size; i++) {
+    int byte_idx = i / 8;
+    int bit_idx = i % 8;
+    uint8_t y1_bit = (y1[byte_idx] & (1 << bit_idx)) ? 1 : 0;
+    uint8_t expect_bit = (expect[byte_idx] & (1 << bit_idx)) ? 1 : 0;
+    printf("  i=%d: y1=%u, expect=%u, match=%s\n", i, y1_bit, expect_bit,
+           y1_bit == expect_bit ? "yes" : "no");
+  }
+
+  // 统计差异并打印不匹配元素
   for (int i = 0; i < test_size; i++) {
     int byte_idx = i / 8;
     int bit_idx = i % 8;
     uint8_t y1_bit = (y1[byte_idx] & (1 << bit_idx)) ? 1 : 0;
     uint8_t expect_bit = (expect[byte_idx] & (1 << bit_idx)) ? 1 : 0;
-    if (y1_bit != expect_bit) diff_count++;
+    if (y1_bit != expect_bit) {
+      diff_count++;
+      // 打印不匹配元素的详细信息
+      bool mask0 = (x1[byte_idx] & (1 << bit_idx)) != 0;
+      int32_t result0 = mask0 ? x2[i] : x3[i];
+      bool mask1 = result0 >= x4[i];
+      int16_t result1 = mask1 ? x5[i] : x6[i];
+      bool expect_out = (result1 >= x7[i]);
+      printf("Mismatch at i=%d (byte=%d, bit=%d):\n", i, byte_idx, bit_idx);
+      printf("  Inputs: x1[byte]=0x%02x, x2=%d, x3=%d, x4=%d, x5=%d, x6=%d, x7=%d\n",
+             x1[byte_idx], x2[i], x3[i], x4[i], x5[i], x6[i], x7[i]);
+      printf("  Expected: mask0=%d, result0=%d, mask1=%d, result1=%d, expect=%u\n",
+             mask0, result0, mask1, result1, expect_out);
+      printf("  Actual: y1[byte]=0x%02x, y1_bit=%u\n", y1[byte_idx], y1_bit);
+    }
   }
+  printf("Debug: diff_count=%u\n", diff_count);
 
   EXPECT_EQ(diff_count, 0) << " of " << test_size;
 
