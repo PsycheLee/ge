@@ -113,25 +113,21 @@ std::vector<OpParamDef> &OpDef::GetOutputs(void) {
 
 void OpDef::MergeParam(std::vector<OpParamDef> &merge, std::vector<OpParamDef> &aicore_params) const {
   this->impl_->MergeParam(merge, aicore_params);
-  return;
 }
 
 void OpDef::DfsDataType(DfsParam &dfs_param, const std::vector<OpParamDef> &all_param,
                         uint32_t list_idx, uint32_t non_list_idx) const {
   this->impl_->DfsDataType(dfs_param, all_param, list_idx, non_list_idx);
-  return;
 }
 
 void OpDef::DfsFormat(DfsParam &dfs_param, const std::vector<OpParamDef> &all_param,
                       uint32_t list_idx, uint32_t non_list_idx) const {
   this->impl_->DfsFormat(dfs_param, all_param, list_idx, non_list_idx);
-  return;
 }
 
 void OpDef::DfsFullPermutation(DfsParam &dfs_param, const std::vector<OpParamDef> &all_param,
                                uint32_t list_idx, uint32_t non_list_idx) const {
   this->impl_->DfsFullPermutation(dfs_param, all_param, list_idx, non_list_idx);
-  return;
 }
 
 bool OpDef::IsNonListTypes(const OpParamDef &def) const {
@@ -148,45 +144,37 @@ uint32_t OpDef::GetNonListLen(std::vector<OpParamDef> &input_param, std::vector<
 
 void OpDef::UpdateDtypeImpl(const DfsParam &dfs_param, OpParamDef &param, const uint32_t &param_idx) {
   this->impl_->UpdateDtypeImpl(dfs_param, param, param_idx);
-  return;
 }
 
 void OpDef::UpdateFormatImpl(const DfsParam &dfs_param, OpParamDef &param, const uint32_t &param_idx) {
   this->impl_->UpdateFormatImpl(dfs_param, param, param_idx);
-  return;
 }
 
 void OpDef::UpdateInput(const DfsParam &dfs_param, std::vector<OpParamDef> &input) {
   this->impl_->UpdateInput(this, dfs_param, input);
-  return;
 }
 
 void OpDef::UpdateOutput(const DfsParam &dfs_param, std::vector<OpParamDef> &output) {
   this->impl_->UpdateOutput(this, dfs_param, output);
-  return;
 }
 
 void OpDef::SetPermutedParam(const DfsParam &dfs_param,
                              std::vector<OpParamDef> &input,
                              std::vector<OpParamDef> &output) {
   this->impl_->SetPermutedParam(this, dfs_param, input, output);
-  return;
 }
 
 void OpDef::CheckIncompatible(const std::vector<OpParamDef>& all) const {
   this->impl_->CheckIncompatible(all);
-  return;
 }
 
 void OpDef::FullPermutation(std::vector<OpParamDef> &input_param,
                             std::vector<OpParamDef> &output_param) {
   this->impl_->FullPermutation(this, input_param, output_param);
-  return;
 }
 
 void OpDef::SetDefaultND(std::vector<OpParamDef> &defs) const {
   this->impl_->SetDefaultND(defs);
-  return;
 }
 
 std::vector<std::vector<OpParamDef>> OpDef::GetMergeInputsOutputs(const OpAICoreConfig &aicore_config) {

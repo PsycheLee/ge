@@ -29,7 +29,6 @@ OpParamDef &OpParamDef::operator=(const OpParamDef &def) {
 
 void OpParamDef::MergeParam(const OpParamDef &def) {
   this->impl_->MergeParam(this, def);
-  return;
 }
 
 OpParamDef::~OpParamDef() = default;
