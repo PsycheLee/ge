@@ -123,6 +123,7 @@ set(COMPILER_SRC_LIST
     "graph/build/dag/dag_log.cc"
     "graph/build/dag/dag_hopcroft_karp.cc"
     "graph/build/dag/dag_stream_merger.cc"
+    "graph/build/dag/dag_min_path_cover.cc"
     "graph/build/stream/dag_adapter.cc"
     "graph/build/stream/dag_stream_allocator_pass.cc"
     "graph/build/memory/binary_block_mem_assigner.cc"
