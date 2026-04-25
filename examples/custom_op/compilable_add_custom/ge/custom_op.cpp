@@ -16,12 +16,9 @@
 #include <sstream>
 #include <string>
 #include "graph/custom_op.h"
-#include "graph/op_desc.h"
 #include "acl/acl_rt.h"
 // 使用aclrtc接口需要包含的头文件
 #include "acl/acl_rt_compile.h"
-
-
 #include <cmath>
 
 using namespace ge;
@@ -214,18 +211,12 @@ std::string BuildCompileBinaryKey(gert::OpCompileContext *ctx) {
     std::cerr << __FILE__ << ":" << __LINE__ << " compile context is null when building compile key" << std::endl;
     return {};
   }
-  auto *const op_desc = ctx->GetInputValue<ge::OpDesc *>(0);
-  if (op_desc == nullptr) {
-    std::cerr << __FILE__ << ":" << __LINE__ << " op_desc is null when building compile key" << std::endl;
+  const auto *const input_x_shape = ctx->GetInputPointer<gert::StorageShape>(0);
+  if (input_x_shape == nullptr) {
+    std::cerr << __FILE__ << ":" << __LINE__ << " input_x shape is null when building compile key" << std::endl;
     return {};
   }
-  const auto input_x_desc = op_desc->GetInputDesc(0);
-  if (input_x_desc.IsValid() != GRAPH_SUCCESS) {
-    std::cerr << __FILE__ << ":" << __LINE__ << " input_x desc is invalid when building compile key"
-              << std::endl;
-    return {};
-  }
-  return BuildShapeKey(input_x_desc.GetShape());
+  return BuildShapeKey(input_x_shape->GetStorageShape());
 }
 
 std::string BuildRuntimeBinaryKey(const gert::Tensor *input_x) {
