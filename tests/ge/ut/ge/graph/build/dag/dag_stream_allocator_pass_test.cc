@@ -19,8 +19,70 @@
 #include <graph_utils_ex.h>
 #include <debug/ge_attr_define.h>
 #include "graph/ge_local_context.h"
+#include "graph/ge_context.h"
+#include "register/custom_pass_helper.h"
+#include "graph/build/stream/dag_adapter.h"
+#include "graph/build/dag/dag_stream_allocator.h"
 
 namespace ge {
+
+namespace {
+// 负载均衡策略：轮询分配计算节点到 stream
+void BalancedStreamAllocation(minidag::DAGGraph& g, minidag::StreamAllocConfig& cfg) {
+    int64_t stream_counter = 0;
+    int64_t max_used = 0;
+
+    for (auto& node : g.GetAllNodes()) {
+        if (node->GetType() == "Data" || node->GetType() == "NetOutput") {
+            node->SetStreamId(0);
+        } else {
+            int64_t stream_id;
+            if (cfg.max_stream_id < 0) {
+                stream_id = stream_counter + 1;
+            } else {
+                stream_id = (stream_counter % (cfg.max_stream_id + 1));
+            }
+            node->SetStreamId(stream_id);
+            max_used = std::max(max_used, stream_id);
+            stream_counter++;
+        }
+    }
+    cfg.required_streams = max_used + 1;
+}
+
+// 注册 MiniDAGStreamPass 到 CustomPassHelper
+void RegisterMiniDAGStreamPass() {
+    PassRegistrationData reg_data("MiniDAGStreamPass");
+    reg_data.CustomAllocateStreamPassFn([](const ge::ConstGraphPtr& graph,
+                                            ge::StreamPassContext& context) -> ge::Status {
+        std::string multi_stream_mode;
+        if (ge::GetContext().GetOption("ge.autoMultistreamParallelMode", multi_stream_mode) != ge::GRAPH_SUCCESS ||
+            multi_stream_mode != "dag_multi_stream") {
+            GELOGI("MiniDAGStreamPass skipped: ge.autoMultistreamParallelMode=%s (require dag_multi_stream)",
+                   multi_stream_mode.empty() ? "not set" : multi_stream_mode.c_str());
+            return ge::SUCCESS;
+        }
+
+        auto dag = minidag::DAGAdapter::FromGEGraph(graph);
+        if (dag == nullptr) {
+            GELOGE(ge::FAILED, "MiniDAGStreamPass failed: FromGEGraph returned nullptr");
+            return ge::FAILED;
+        }
+
+        minidag::StreamAllocConfig config{-1, 0};
+        minidag::DagStreamAllocator::Apply(*dag, BalancedStreamAllocation, config);
+
+        for (int64_t i = 0; i < config.required_streams; ++i) {
+            (void)context.AllocateNextStreamId();
+        }
+
+        auto ret = minidag::DAGAdapter::RefreshStreamIdsToGE(*dag, graph, context);
+        return (ret == ge::GRAPH_SUCCESS) ? ge::SUCCESS : ge::FAILED;
+    }).Stage(ge::CustomPassStage::kAfterAssignLogicStream);
+
+    CustomPassHelper::Instance().Insert(reg_data);
+}
+}  // namespace
 
 class MiniDAGStreamPassTest : public testing::Test {
  protected:
@@ -28,6 +90,9 @@ class MiniDAGStreamPassTest : public testing::Test {
     std::map<std::string, std::string> options;
     EXPECT_EQ(GELib::Initialize(options), SUCCESS);
     GELib::GetInstance()->OpsKernelManagerObj().ops_kernel_store_.clear();
+
+    // 重新注册 MiniDAGStreamPass（因为之前的测试可能通过 Finalize 清空了注册）
+    RegisterMiniDAGStreamPass();
 
     GeRunningEnvFaker().Reset()
       .Install(FakeEngine("DNN_VM_GE_LOCAL").KernelInfoStore("DNN_VM_GE_LOCAL_OP_STORE"))
