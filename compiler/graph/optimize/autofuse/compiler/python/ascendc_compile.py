@@ -56,6 +56,14 @@ def run_compile_command(cmd: List[str], stage_name):
         print(f"[{stage_name}] {result.stdout}")
 
 
+def link_shared(target_file, obj_files, stage_name):
+    link_command = [f"{ASCEND_PATH}/tools/bisheng_compiler/bin/bisheng"]
+    link_command.extend(obj_files)
+    link_command.extend(["-fPIC", "--shared", "-o", target_file])
+    run_compile_command(link_command, stage_name)
+    return target_file
+
+
 def compile_host_only(args: argparse.Namespace, temp_dir):
     base_host_file = os.path.basename(args.host_files)
     soc_version = get_soc_type(args)
@@ -90,22 +98,10 @@ def compile_device_only(args: argparse.Namespace, temp_dir):
     return f"{temp_dir}/device/{base_device_file}.o"
 
 
-def link_host_device(args: argparse.Namespace, host_obj_path, device_obj_path):
-    target_path = os.path.dirname(os.path.dirname(device_obj_path))
-    target_file = os.path.join(target_path, os.path.basename(args.output_file))
-    link_command = [
-        f"{ASCEND_PATH}/tools/bisheng_compiler/bin/bisheng",
-        host_obj_path,
-        device_obj_path,
-        "-fPIC", "--shared",
-        "-o", f"{target_file}"]
-    run_compile_command(link_command, "Link")
-    return target_file
-
-
 def compile_kernel_and_target(args: argparse.Namespace, host_obj_path, temp_dir):
     device_obj_path = compile_device_only(args, temp_dir)
-    return link_host_device(args, host_obj_path, device_obj_path)
+    target_file = os.path.join(temp_dir, os.path.basename(args.output_file))
+    return link_shared(target_file, [host_obj_path, device_obj_path], "Link")
 
 
 def clean_before_modify(temp_dir):
@@ -204,7 +200,9 @@ def main(args):
     print("change work dir:", os.getcwd())
 
     if args.stage == 'host':
-        compile_host_only(args, args.temp_dir)
+        host_obj_path = compile_host_only(args, args.temp_dir)
+        target_file = f"{args.temp_dir}/host/{os.path.basename(args.host_files)}.so"
+        link_shared(target_file, [host_obj_path], "LinkHost")
         return
 
     if args.stage == 'device':
