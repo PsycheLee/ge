@@ -76,6 +76,34 @@ class TestCodegenTiling : public testing::Test, public codegen::TilingLib {
   }
   void TearDown() override {
   }
+  void SetupLoadAttrs(ge::AscNode &load, uint64_t z0_id, const ge::Expression &z0_size) {
+    auto &attr = load.outputs[0].attr;
+    attr.axis = {z0_id};
+    attr.vectorized_axis = {z0_id};
+    attr.vectorized_strides = {ge::ops::One};
+    attr.repeats = {z0_size};
+    attr.strides = {ge::ops::One};
+    attr.mem.position = ge::Position::kPositionVecIn;
+    attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+    attr.mem.tensor_id = 1;
+    attr.que.id = 0;
+    attr.mem.reuse_id = 0;
+    attr.que.depth = 2;
+    attr.que.buf_num = 2;
+    attr.opt.merge_scope = ge::kIdNone;
+  }
+
+  void SetupStoreAttrs(ge::AscNode &store, uint64_t z0_id, const ge::Expression &z0_size) {
+    auto &attr = store.outputs[0].attr;
+    attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+    attr.mem.tensor_id = 2;
+    attr.axis = {z0_id};
+    attr.vectorized_axis = {z0_id};
+    attr.vectorized_strides = {ge::ops::One};
+    attr.repeats = {z0_size};
+    attr.strides = {ge::ops::One};
+  }
+
   ascir::FusedScheduledResult GenBasicFusedScheduleResult(const std::vector<ge::Expression> &origin_vars = {}) {
     ge::AscGraph graph("test_graph");
     auto s0 = graph.CreateSizeVar("s0");
@@ -106,27 +134,8 @@ class TestCodegenTiling : public testing::Test, public codegen::TilingLib {
     x->attr.api.unit = ge::ComputeUnit::kUnitNone;
     y->attr.api.unit = ge::ComputeUnit::kUnitNone;
 
-    load->outputs[0].attr.axis = {z0.id};
-    load->outputs[0].attr.vectorized_axis = {z0.id};
-    load->outputs[0].attr.vectorized_strides = {ge::ops::One};
-    load->outputs[0].attr.repeats = {z0.size};
-    load->outputs[0].attr.strides = {ge::ops::One};
-    load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
-    load->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
-    load->outputs[0].attr.mem.tensor_id = 1;
-    load->outputs[0].attr.que.id = 0;
-    load->outputs[0].attr.mem.reuse_id = 0;
-    load->outputs[0].attr.que.depth = 2;
-    load->outputs[0].attr.que.buf_num = 2;
-    load->outputs[0].attr.opt.merge_scope = ge::kIdNone;
-
-    store->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
-    store->outputs[0].attr.mem.tensor_id = 2;
-    store->outputs[0].attr.axis = {z0.id};
-    store->outputs[0].attr.vectorized_axis = {z0.id};
-    store->outputs[0].attr.vectorized_strides = {ge::ops::One};
-    store->outputs[0].attr.repeats = {z0.size};
-    store->outputs[0].attr.strides = {ge::ops::One};
+    SetupLoadAttrs(*load, z0.id, z0.size);
+    SetupStoreAttrs(*store, z0.id, z0.size);
 
     ::ascir::ScheduledResult schedule_result;
     schedule_result.schedule_groups.resize(1);
