@@ -178,70 +178,70 @@ struct DlHandle {
 class TestBackendInductorTopnSplitCompile : public testing::Test {
 };
 
-TEST_F(TestBackendInductorTopnSplitCompile, SplitCompileChainWorks) {
-  const std::string tiling_def = ReadFile(TILING_DEF_FILE);
-  const std::string host_code = ReadFile(HOST_CODE_FILE);
-  const std::string device_code = ReadFile(DEVICE_CODE_FILE);
+void PrepareInputs(std::string &tiling_def, std::string &host_code, std::string &device_code) {
+  tiling_def = ReadFile(TILING_DEF_FILE);
+  host_code = ReadFile(HOST_CODE_FILE);
+  device_code = ReadFile(DEVICE_CODE_FILE);
   ASSERT_FALSE(tiling_def.empty()) << "tiling_def empty";
   ASSERT_FALSE(host_code.empty()) << "host_code empty";
   ASSERT_FALSE(device_code.empty()) << "device_code empty";
+}
 
-  // 1. host compile
-  const std::string host_bin = OUTPUT_DIR "/inductor_topn_host.so";
+void CompileHostAndResolve(const std::string &tiling_def, const std::string &host_code,
+                           std::string &host_bin, GenerateTopnSolutionsFn &gen_fn,
+                           GetTilingDataReprFn &repr_fn) {
+  host_bin = OUTPUT_DIR "/inductor_topn_host.so";
   ASSERT_EQ(RunHostCompile(tiling_def, host_code, host_bin), 0);
   ASSERT_TRUE(FileExists(host_bin)) << "host so not found: " << host_bin;
 
-  // 2. dlopen host so
   DlHandle host_handle(dlopen(host_bin.c_str(), RTLD_LAZY | RTLD_LOCAL));
   ASSERT_TRUE(host_handle) << "dlopen host failed: " << dlerror();
-
-  auto gen_fn = reinterpret_cast<GenerateTopnSolutionsFn>(dlsym(host_handle.ptr, "GenerateTopnSolutions"));
-  auto repr_fn = reinterpret_cast<GetTilingDataReprFn>(dlsym(host_handle.ptr, "GetTilingDataRepr"));
+  gen_fn = reinterpret_cast<GenerateTopnSolutionsFn>(dlsym(host_handle.ptr, "GenerateTopnSolutions"));
+  repr_fn = reinterpret_cast<GetTilingDataReprFn>(dlsym(host_handle.ptr, "GetTilingDataRepr"));
   ASSERT_NE(gen_fn, nullptr) << "GenerateTopnSolutions not found";
   ASSERT_NE(repr_fn, nullptr) << "GetTilingDataRepr not found";
+}
 
-  // 3. call GenerateTopnSolutions
+std::string GenerateTopnAndRepr(GenerateTopnSolutionsFn gen_fn, GetTilingDataReprFn repr_fn) {
   std::vector<AutofuseTilingData> tiling_datas;
   std::vector<int64_t> workspaces;
   std::vector<int64_t> block_dims;
   ResLimit res_limit = {1, 48, 0, 192 * 1024, {0}};
   const std::vector<std::map<std::string, std::string>> input_configs;
-  ASSERT_EQ(gen_fn(32, 16, 16, input_configs, 4, tiling_datas, workspaces, block_dims, &res_limit), 0);
-  ASSERT_EQ(tiling_datas.size(), 1U);
-  ASSERT_EQ(workspaces.size(), 1U);
-  ASSERT_EQ(block_dims.size(), 1U);
+  EXPECT_EQ(gen_fn(32, 16, 16, input_configs, 4, tiling_datas, workspaces, block_dims, &res_limit), 0);
+  EXPECT_EQ(tiling_datas.size(), 1U);
+  EXPECT_EQ(workspaces.size(), 1U);
+  EXPECT_EQ(block_dims.size(), 1U);
   EXPECT_GT(block_dims[0], 0);
   EXPECT_GE(workspaces[0], 0);
 
-  // 4. call GetTilingDataRepr
   const std::string tiling_repr = repr_fn(&tiling_datas[0]);
   EXPECT_FALSE(tiling_repr.empty());
   EXPECT_NE(tiling_repr.find("AutofuseTilingData{"), std::string::npos);
+  return tiling_repr;
+}
 
-  // 5. static kernel compile
+void CompileAndVerifyKernels(const std::string &tiling_def, const std::string &device_code,
+                             const std::string &tiling_repr) {
   const std::string static_dir = OUTPUT_DIR "/device_static";
   const std::string kernel_static = OUTPUT_DIR "/inductor_topn_static.so";
   ASSERT_EQ(RunKernelCompile(tiling_def, device_code, kernel_static, static_dir, tiling_repr), 0);
   ASSERT_TRUE(FileExists(kernel_static)) << "static device so not found: " << kernel_static;
 
-  // 6. dynamic kernel compile
   const std::string dynamic_dir = OUTPUT_DIR "/device_dynamic";
   const std::string kernel_dynamic = OUTPUT_DIR "/inductor_topn_dynamic.so";
   ASSERT_EQ(RunKernelCompile(tiling_def, device_code, kernel_dynamic, dynamic_dir, ""), 0);
   ASSERT_TRUE(FileExists(kernel_dynamic)) << "dynamic device so not found: " << kernel_dynamic;
 
-  // 7. verify static device so
   DlHandle static_handle(dlopen(kernel_static.c_str(), RTLD_NOW | RTLD_LOCAL));
   ASSERT_TRUE(static_handle) << "dlopen static device failed: " << dlerror();
   EXPECT_NE(dlsym(static_handle.ptr, "AutofuseLaunch"), nullptr) << "AutofuseLaunch missing in static so";
 
-  // 8. verify dynamic device so
   DlHandle dynamic_handle(dlopen(kernel_dynamic.c_str(), RTLD_NOW | RTLD_LOCAL));
   ASSERT_TRUE(dynamic_handle) << "dlopen dynamic device failed: " << dlerror();
   EXPECT_NE(dlsym(dynamic_handle.ptr, "AutofuseLaunch"), nullptr) << "AutofuseLaunch missing in dynamic so";
   EXPECT_NE(dlsym(dynamic_handle.ptr, "AutofuseTiling"), nullptr) << "AutofuseTiling missing in dynamic so";
 
-  // 9. verify source code features
   const std::string static_src = ReadFile(static_dir + "/device/inductor_topn_op_kernel.cpp");
   EXPECT_NE(static_src.find("constexpr AutofuseTilingData t = AutofuseTilingData{"), std::string::npos)
       << "static kernel should have constexpr tiling";
@@ -253,4 +253,19 @@ TEST_F(TestBackendInductorTopnSplitCompile, SplitCompileChainWorks) {
       << "dynamic kernel should have tiling parameter";
   EXPECT_EQ(dynamic_src.find("constexpr AutofuseTilingData t = AutofuseTilingData{"), std::string::npos)
       << "dynamic kernel should not have constexpr tiling";
+}
+
+TEST_F(TestBackendInductorTopnSplitCompile, SplitCompileChainWorks) {
+  std::string tiling_def, host_code, device_code;
+  PrepareInputs(tiling_def, host_code, device_code);
+
+  std::string host_bin;
+  GenerateTopnSolutionsFn gen_fn = nullptr;
+  GetTilingDataReprFn repr_fn = nullptr;
+  CompileHostAndResolve(tiling_def, host_code, host_bin, gen_fn, repr_fn);
+
+  std::string tiling_repr = GenerateTopnAndRepr(gen_fn, repr_fn);
+  ASSERT_FALSE(tiling_repr.empty());
+
+  CompileAndVerifyKernels(tiling_def, device_code, tiling_repr);
 }
