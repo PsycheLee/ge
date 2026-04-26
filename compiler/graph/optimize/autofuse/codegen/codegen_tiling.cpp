@@ -3282,7 +3282,7 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
   ss << "  if (topn <= 0) {" << std::endl;
   ss << "    return -1;" << std::endl;
   ss << "  }" << std::endl;
-  ss << "  " << tiling << " default_tiling_data;" << std::endl;
+  ss << "  " << tiling << " default_tiling_data = {};" << std::endl;
   ss << "  uint32_t default_workspace = 0;" << std::endl;
   ss << "  uint32_t default_block_dim = 0;" << std::endl;
   ss << "  if (AutofuseTiling(" << pgo_shape_dim.shape_dim_use.str()
