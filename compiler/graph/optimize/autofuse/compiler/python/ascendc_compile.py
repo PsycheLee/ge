@@ -27,8 +27,8 @@ if not os.path.exists(ASCEND_PATH):
     ASCEND_PATH = os.getenv("ASCEND_HOME_PATH", ASCEND_PATH)
 
 
-class CompileError(Exception):
-    """Compile failed exception."""
+class CompileError(ExtractError):
+    """Compile error."""
 
 
 def get_soc_type(args):
