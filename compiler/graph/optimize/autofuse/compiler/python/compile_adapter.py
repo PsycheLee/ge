@@ -126,8 +126,10 @@ def prepare_compile_context(argv, stage, tiling_repr):
     args = parse_compile_args(argv)
     args.stage = stage
     args.tiling_repr = tiling_repr
-    if stage == 'host' and not args.output_path:
-        raise ValueError("host_compile requires --output_path argument")
+    if stage == 'host':
+        if not args.output_path:
+            raise ValueError("host_compile requires --output_path argument")
+        args.compile_options = f"{args.compile_options} -D_GLIBCXX_USE_CXX11_ABI=0"
     if stage == 'device' and not args.host_files_path:
         raise ValueError("device_compile requires --host_files_path argument")
 
