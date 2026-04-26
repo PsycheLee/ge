@@ -206,6 +206,7 @@ ge::Status LLMDataDist::Impl::PullBlocks(int64_t cache_id,
 
 ge::Status LLMDataDist::Impl::TransferCache(uint64_t task_id, const TransferCacheConfig &transfer_cache_config,
                                             const TransferBlockConfig &transfer_block_config) {
+  LLMLOGI("LLMDataDist TransferCache.");
   LLM_CHK_BOOL_RET_STATUS(is_initialized_.load(std::memory_order::memory_order_relaxed),
                          ge::FAILED,
                          "Llm datadist of cluster:%lu is not initialized.", cluster_id_);
