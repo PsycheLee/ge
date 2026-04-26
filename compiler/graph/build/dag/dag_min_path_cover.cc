@@ -30,13 +30,13 @@ void BalancedMinPathCover(DAGGraph& graph, StreamAllocConfig& config) {
   }
 
   // ===== 原 PR 步骤 1: 节点编号映射 =====
-  // 原 PR: std::map<int32_t, NodePtr> node_map; std::map<NodePtr, int32_t> id_map;
+  // 使用 weak_ptr 避免增加引用计数，防止析构顺序问题
   std::unordered_map<std::string, int32_t> name_to_id;
-  std::unordered_map<int32_t, std::shared_ptr<DAGNode>> id_to_node;
+  std::unordered_map<int32_t, std::weak_ptr<DAGNode>> id_to_node_weak;
   int32_t id = 1;
   for (const auto& node : all_nodes) {
     name_to_id[node->GetName()] = id;
-    id_to_node[id] = node;
+    id_to_node_weak[id] = node;  // 存储 weak_ptr，不增加 ref count
     ++id;
   }
 
@@ -70,7 +70,10 @@ void BalancedMinPathCover(DAGGraph& graph, StreamAllocConfig& config) {
   for (const auto& route : routes) {
     node_routes.push_back({});
     for (int32_t node_id : route) {
-      node_routes.back().push_back(id_to_node[node_id]);
+      auto node = id_to_node_weak[node_id].lock();
+      if (node) {
+        node_routes.back().push_back(node);
+      }
     }
   }
 
@@ -108,6 +111,11 @@ void BalancedMinPathCover(DAGGraph& graph, StreamAllocConfig& config) {
     max_physical = std::max(max_physical, physical_stream_idx);
   }
 
+  // 清理容器以释放节点引用，避免析构顺序问题
+  node_routes.clear();
+  id_to_node_weak.clear();
+  all_nodes.clear();  // 显式清理，确保引用在函数返回前释放
+
   // ===== 原 PR 步骤 7: 更新上下文 =====
   // 原 PR: context.next_stream = base_stream_id + used_physical_stream_num;
   // 适配: 更新 config.required_streams
@@ -124,13 +132,13 @@ void MainStreamPriorityMinPathCover(DAGGraph& graph, StreamAllocConfig& config) 
     return;
   }
 
-  // 构建 ID 映射
+  // 使用 weak_ptr 避免增加引用计数
   std::unordered_map<std::string, int32_t> name_to_id;
-  std::unordered_map<int32_t, std::shared_ptr<DAGNode>> id_to_node;
+  std::unordered_map<int32_t, std::weak_ptr<DAGNode>> id_to_node_weak;
   int32_t id = 1;
   for (const auto& node : all_nodes) {
     name_to_id[node->GetName()] = id;
-    id_to_node[id] = node;
+    id_to_node_weak[id] = node;
     ++id;
   }
 
@@ -151,7 +159,10 @@ void MainStreamPriorityMinPathCover(DAGGraph& graph, StreamAllocConfig& config) 
   for (const auto& route : routes) {
     node_routes.push_back({});
     for (int32_t node_id : route) {
-      node_routes.back().push_back(id_to_node[node_id]);
+      auto node = id_to_node_weak[node_id].lock();
+      if (node) {
+        node_routes.back().push_back(node);
+      }
     }
   }
 
@@ -173,6 +184,11 @@ void MainStreamPriorityMinPathCover(DAGGraph& graph, StreamAllocConfig& config) 
     }
     max_physical = std::max(max_physical, physical_id);
   }
+
+  // 清理容器以释放节点引用，避免析构顺序问题
+  node_routes.clear();
+  id_to_node_weak.clear();
+
   config.required_streams = max_physical + 1;
   MINIDAG_LOG_INFO("MainStreamPriorityMinPathCover done: required_streams=%ld", config.required_streams);
 }
@@ -186,13 +202,13 @@ void ConfigurableMinPathCover(DAGGraph& graph, MinPathCoverConfig& config) {
     return;
   }
 
-  // 构建 ID 映射
+  // 使用 weak_ptr 避免增加引用计数
   std::unordered_map<std::string, int32_t> name_to_id;
-  std::unordered_map<int32_t, std::shared_ptr<DAGNode>> id_to_node;
+  std::unordered_map<int32_t, std::weak_ptr<DAGNode>> id_to_node_weak;
   int32_t id = 1;
   for (const auto& node : all_nodes) {
     name_to_id[node->GetName()] = id;
-    id_to_node[id] = node;
+    id_to_node_weak[id] = node;
     ++id;
   }
 
@@ -213,7 +229,10 @@ void ConfigurableMinPathCover(DAGGraph& graph, MinPathCoverConfig& config) {
   for (const auto& route : routes) {
     node_routes.push_back({});
     for (int32_t node_id : route) {
-      node_routes.back().push_back(id_to_node[node_id]);
+      auto node = id_to_node_weak[node_id].lock();
+      if (node) {
+        node_routes.back().push_back(node);
+      }
     }
   }
 
@@ -235,6 +254,11 @@ void ConfigurableMinPathCover(DAGGraph& graph, MinPathCoverConfig& config) {
     }
     max_physical = std::max(max_physical, physical_id);
   }
+
+  // 清理容器以释放节点引用，避免析构顺序问题
+  node_routes.clear();
+  id_to_node_weak.clear();
+
   config.required_streams = max_physical + 1;
   MINIDAG_LOG_INFO("ConfigurableMinPathCover done: required_streams=%ld", config.required_streams);
 }

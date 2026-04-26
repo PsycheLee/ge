@@ -14,6 +14,7 @@
 #include <cmath>
 #include <map>
 #include <queue>
+#include <unordered_map>
 
 namespace minidag {
 
@@ -49,6 +50,8 @@ bool DagStreamMerger::Merge(const DAGGraph& graph,
 
   if (unit_count_ == 0) {
     logical_to_physical.clear();
+    // 清理 topo_nodes_ 以避免持有节点引用
+    topo_nodes_.clear();
     return true;
   }
 
@@ -60,9 +63,16 @@ bool DagStreamMerger::Merge(const DAGGraph& graph,
 
   // 5. 选择策略执行
   if (options_.strategy == DagMergeStrategy::kStrategy3) {
-    return SolveStrategy3(logical_to_physical);
+    SolveStrategy3(logical_to_physical);
+  } else {
+    SolveStrategy4(logical_to_physical);
   }
-  return SolveStrategy4(logical_to_physical);
+
+  // 清理 topo_nodes_ 以避免持有节点引用导致的析构顺序问题
+  topo_nodes_.clear();
+
+  MINIDAG_LOG_INFO("DagStreamMerger::Merge done: streams=%zu", logical_to_physical.size());
+  return true;
 }
 
 // 原 PR: BuildNodeOrder + BuildEdges + BuildLevels 合并
@@ -70,24 +80,35 @@ bool DagStreamMerger::BuildGraphStructure(const DAGGraph& graph) {
   auto all_nodes = graph.GetAllNodes();
   topo_nodes_ = all_nodes;
 
-  // 构建节点索引映射
-  std::map<std::shared_ptr<DAGNode>, int32_t> node_to_index;
+  // 构建节点索引映射（使用名称作为 key，避免 shared_ptr 作为 map key 的潜在问题）
+  std::unordered_map<std::string, int32_t> name_to_index;
   for (size_t i = 0; i < all_nodes.size(); ++i) {
-    node_to_index[all_nodes[i]] = static_cast<int32_t>(i);
+    name_to_index[all_nodes[i]->GetName()] = static_cast<int32_t>(i);
   }
 
   // 构建前驱/后继关系
   preds_.resize(all_nodes.size());
   succs_.resize(all_nodes.size());
 
-  for (const auto& node : all_nodes) {
-    int32_t idx = node_to_index[node];
-    for (const auto& in_node : node->GetInputNodes()) {
-      preds_[idx].push_back(node_to_index[in_node]);
+  // 预先缓存所有输入/输出节点，避免多次调用 GetInputNodes/GetOutputNodes
+  std::vector<std::vector<int32_t>> input_indices(all_nodes.size());
+  std::vector<std::vector<int32_t>> output_indices(all_nodes.size());
+
+  for (size_t i = 0; i < all_nodes.size(); ++i) {
+    auto input_nodes = all_nodes[i]->GetInputNodes();
+    for (const auto& in_node : input_nodes) {
+      input_indices[i].push_back(name_to_index[in_node->GetName()]);
     }
-    for (const auto& out_node : node->GetOutputNodes()) {
-      succs_[idx].push_back(node_to_index[out_node]);
+    auto output_nodes = all_nodes[i]->GetOutputNodes();
+    for (const auto& out_node : output_nodes) {
+      output_indices[i].push_back(name_to_index[out_node->GetName()]);
     }
+  }
+
+  // 使用缓存的索引构建 preds/succs
+  for (size_t i = 0; i < all_nodes.size(); ++i) {
+    preds_[i] = input_indices[i];
+    succs_[i] = output_indices[i];
   }
 
   // 计算层级 - 原 PR: BuildLevels() 使用拓扑排序
@@ -138,10 +159,10 @@ bool DagStreamMerger::BuildUnits(const std::vector<std::vector<std::shared_ptr<D
   unit_count_ = static_cast<int32_t>(logical_routes.size());
   units_.resize(unit_count_);
 
-  // 构建节点索引映射
-  std::map<std::shared_ptr<DAGNode>, int32_t> node_to_index;
+  // 构建节点索引映射（使用名称作为 key）
+  std::unordered_map<std::string, int32_t> name_to_index;
   for (size_t i = 0; i < topo_nodes_.size(); ++i) {
-    node_to_index[topo_nodes_[i]] = static_cast<int32_t>(i);
+    name_to_index[topo_nodes_[i]->GetName()] = static_cast<int32_t>(i);
   }
 
   for (int32_t i = 0; i < unit_count_; ++i) {
@@ -152,7 +173,7 @@ bool DagStreamMerger::BuildUnits(const std::vector<std::vector<std::shared_ptr<D
     int32_t min_level = INT32_MAX;
     int32_t max_level = 0;
     for (const auto& node : logical_routes[i]) {
-      int32_t node_idx = node_to_index[node];
+      int32_t node_idx = name_to_index[node->GetName()];
       units_[i].node_indices.push_back(node_idx);
       int32_t level = levels_[node_idx];
       min_level = std::min(min_level, level);

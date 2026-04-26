@@ -10,8 +10,11 @@
 
 #include <gtest/gtest.h>
 #include <memory>
+#include <unordered_map>
+#include <set>
 #include "graph/build/dag/dag_min_path_cover.h"
 #include "graph/build/dag/dag_stream_allocator.h"
+#include "graph/build/dag/dag_hopcroft_karp.h"
 
 namespace minidag {
 
@@ -141,7 +144,104 @@ TEST_F(DagMinPathCoverTest, ConfigurableMinPathCover_Basic) {
   EXPECT_LE(config.required_streams, 4);
 }
 
-// TODO: 多分支结构测试待修复 - 当前存在内存问题
-// 当 Add 节点有多个输入边时，测试崩溃
+// Test 7: HopcroftKarp 多分支结构测试
+TEST_F(DagMinPathCoverTest, HopcroftKarp_MultiBranch) {
+  // 结构: Data -> Conv1, Conv2 -> Add -> NetOutput
+  auto data = graph_->AddNode("Data", "Data");
+  auto conv1 = graph_->AddNode("Conv1", "Conv");
+  auto conv2 = graph_->AddNode("Conv2", "Conv");
+  auto add = graph_->AddNode("Add", "Add");
+  auto output = graph_->AddNode("NetOutput", "NetOutput");
+
+  graph_->AddEdge(data, 0, conv1, 0);
+  graph_->AddEdge(data, 0, conv2, 0);
+  graph_->AddEdge(conv1, 0, add, 0);
+  graph_->AddEdge(conv2, 0, add, 0);
+  graph_->AddEdge(add, 0, output, 0);
+
+  auto all_nodes = graph_->GetAllNodes();
+  std::unordered_map<std::string, int32_t> name_to_id;
+  int32_t id = 1;
+  for (const auto& node : all_nodes) {
+    name_to_id[node->GetName()] = id++;
+  }
+
+  HopcroftKarp hk(static_cast<int32_t>(all_nodes.size()));
+  for (const auto& node : all_nodes) {
+    int32_t u = name_to_id[node->GetName()];
+    for (const auto& out_node : node->GetOutputNodes()) {
+      hk.AddEdge(u, name_to_id[out_node->GetName()]);
+    }
+  }
+
+  int32_t path_count = hk.MinPathCover();
+  const auto& routes = hk.GetRoutes();
+
+  EXPECT_GT(path_count, 0);
+  EXPECT_EQ(routes.size(), path_count);
+
+  std::set<int32_t> covered_nodes;
+  for (const auto& route : routes) {
+    for (int32_t node_id : route) {
+      covered_nodes.insert(node_id);
+    }
+  }
+  EXPECT_EQ(covered_nodes.size(), 5);
+}
+
+// Test 8: 多分支结构完整测试 - 使用 DagStreamMerger 直接测试
+TEST_F(DagMinPathCoverTest, MultiBranch_DagStreamMerger) {
+  // 结构: Data -> Conv1, Conv2 -> Add -> NetOutput
+  auto data = graph_->AddNode("Data", "Data");
+  auto conv1 = graph_->AddNode("Conv1", "Conv");
+  auto conv2 = graph_->AddNode("Conv2", "Conv");
+  auto add = graph_->AddNode("Add", "Add");
+  auto output = graph_->AddNode("NetOutput", "NetOutput");
+
+  graph_->AddEdge(data, 0, conv1, 0);
+  graph_->AddEdge(data, 0, conv2, 0);
+  graph_->AddEdge(conv1, 0, add, 0);
+  graph_->AddEdge(conv2, 0, add, 0);
+  graph_->AddEdge(add, 0, output, 0);
+
+  // 手动调用 DagStreamMerger（不通过 BalancedMinPathCover）
+  std::vector<std::vector<std::shared_ptr<DAGNode>> > node_routes;
+  node_routes.push_back({data, conv1, add, output});
+  node_routes.push_back({conv2});
+
+  DagMergeOptions options;
+  options.strategy = DagMergeStrategy::kStrategy3;
+  options.physical_stream_limit = 8;
+
+  DagStreamMerger merger(options);
+  std::vector<int32_t> logical_to_physical;
+  EXPECT_TRUE(merger.Merge(*graph_, node_routes, logical_to_physical));
+  EXPECT_EQ(logical_to_physical.size(), 2);
+}
+
+// Test 9: 多分支结构完整测试（之前崩溃的测试）
+TEST_F(DagMinPathCoverTest, MultiBranch_FullMerge) {
+  // 结构: Data -> Conv1, Conv2 -> Add -> NetOutput
+  auto data = graph_->AddNode("Data", "Data");
+  auto conv1 = graph_->AddNode("Conv1", "Conv");
+  auto conv2 = graph_->AddNode("Conv2", "Conv");
+  auto add = graph_->AddNode("Add", "Add");
+  auto output = graph_->AddNode("NetOutput", "NetOutput");
+
+  graph_->AddEdge(data, 0, conv1, 0);
+  graph_->AddEdge(data, 0, conv2, 0);
+  graph_->AddEdge(conv1, 0, add, 0);
+  graph_->AddEdge(conv2, 0, add, 0);
+  graph_->AddEdge(add, 0, output, 0);
+
+  StreamAllocConfig config{-1, 0};
+  BalancedMinPathCover(*graph_, config);
+
+  EXPECT_GE(data->GetStreamId(), 0);
+  EXPECT_GE(conv1->GetStreamId(), 0);
+  EXPECT_GE(conv2->GetStreamId(), 0);
+  EXPECT_GE(add->GetStreamId(), 0);
+  EXPECT_GE(output->GetStreamId(), 0);
+}
 
 }  // namespace minidag
