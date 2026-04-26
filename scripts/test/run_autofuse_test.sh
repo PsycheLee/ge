@@ -643,9 +643,138 @@ build_backend() {
   cmake $CMAKE_ARGS ../
 
   # st用例可执行文件的列表
-  MAKE_TARGET_LIST="inductor_topn_concat_test_e2e inductor_topn_test_e2e"
+  MAKE_TARGET_LIST="add_abs_test_e2e \
+                    axpy_abs_test_e2e \
+                    sub_abs_test_e2e \
+                    truediv_abs_test_e2e \
+                    scalar_float_inf_test_e2e \
+                    scalar_div_inf_test_e2e \
+                    add_gelu_test_e2e \
+                    compare_test_e2e \
+                    compare_x2_tensor_test_e2e \
+                    compare_x2_tensor_int32_test_e2e \
+                    compare_x2_tensor_int64_eq_test_e2e \
+                    compare_x2_tensor_int64_gt_test_e2e \
+                    load_to_store_and_abs_test_e2e \
+                    scalar_cast_add_test_e2e  \
+                    concat_all_aligned_test_e2e \
+                    concat_to_stores_test_e2e \
+                    load_unalign_pad_test_e2e \
+                    brc_inline_test_e2e \
+                    add_neg_test_e2e \
+                    load_where_store_test_e2e \
+                    load_where_x2_x3_is_ubscalar_store_test_e2e \
+                    load_where_x2_is_ubscalar_store_test_e2e \
+                    load_where_x3_is_ubscalar_store_test_e2e \
+                    add_rsqrt_test_e2e \
+                    load_pow_all_input_is_scalar_store_test_e2e \
+                    axpy_abs_half_test_e2e \
+                    pgo_add_abs_test_e2e \
+                    matmul_elemwise_test_e2e \
+                    axpy_abs_test_e2e \
+                    argmax_test_e2e \
+                    load_logical_not_store_test_e2e \
+                    inductor_topn_concat_test_e2e \
+                    inductor_topn_test_e2e"
   if [[ "X$RUN_V35_TESTS" = "Xon" ]]; then
-    MAKE_TARGET_LIST="${MAKE_TARGET_LIST}"
+    MAKE_TARGET_LIST="${MAKE_TARGET_LIST} \
+                      load_loop_mode_test_e2e_v2\
+                      add_abs_test_e2e_v2 \
+                      concat_test_e2e_v2 \
+                      slice_concat_test_e2e_v2 \
+                      continues_brc_test_e2e_v2 \
+                      scalar_brc_test_e2e_v2 \
+                      brc_reduce_test_e2e_v2 \
+                      log1p_bfloat16_test_e2e_v2 \
+                      floortoint_float_test_e2e_v2 \
+                      fmod_float_test_e2e_v2 \
+                      hypot_float_test_e2e_v2 \
+                      lgamma_float_test_e2e_v2 \
+                      logicalxor_float_test_e2e_v2 \
+                      log10_float_test_e2e_v2 \
+                      load_brc_test_e2e_v2 \
+                      cast_abs_test_e2e_v2 \
+                      cast_nan_test_e2e_v2 \
+                      load_leaky_relu_store_test_e2e_v2 \
+                      cast_abs_float16_float_test_e2e_v2 \
+                      add_abs_int8_scalar_test_e2e_v2 \
+                      add_abs_half_scalar_test_e2e_v2 \
+                      add_abs_float_scalar_test_e2e_v2 \
+                      abs_brc_add_test_e2e_v2 \
+                      ub_scalar_brc_abs_add_test_e2e_v2 \
+                      abs_fma_bf16_test_e2e_v2 \
+                      abs_fma_test_e2e_v2 \
+                      add_exp_bf16_test_e2e_v2 \
+                      add_exp2_test_e2e_v2 \
+                      add_floor_bf16_test_e2e_v2 \
+                      add_floor_test_e2e_v2 \
+                      floordiv_abs_test_e2e_v2 \
+                      floordiv_mul_le_select_test_e2e_v2 \
+                      load_bitwise_and_store_test_e2e_v2 \
+                      tail_brc_tail_reduce_test_e2e_v2 \
+                      int32_logical_not_test_e2e_v2 \
+                      int16_logical_not_test_e2e_v2 \
+                      float_logical_not_test_e2e_v2 \
+                      half_logical_not_test_e2e_v2 \
+                      uint8_logical_not_test_e2e_v2 \
+                      abs_clip_by_value_test_e2e_v2 \
+                      acos_bf16_test_e2e_v2 \
+                      load_logicalor_store_test_e2e_v2 \
+                      load_logicaland_store_test_e2e_v2 \
+                      load_gather_split_b_t_abs_store_test_e2e_v2 \
+                      load_gather_tail_split_b_t_abs_store_test_e2e_v2 \
+                      load_gather_one_axis_split_b_t_abs_store_test_e2e_v2 \
+                      load_where_x2_x3_is_ubscalar_store_test_e2e_v2  \
+                      gather_reduce_store_test_e2e_v2 \
+                      load_where_store_test_e2e_v2 \
+                      load_where_x2_is_ubscalar_store_test_e2e_v2 \
+                      load_where_x3_is_ubscalar_store_test_e2e_v2 \
+                      load_tanh_store_test_e2e_v2 \
+                      load_compare_store_test_e2e_v2 \
+                      load_compare_cast_sum_store_test_e2e_v2 \
+                      scalar_div_inf_test_e2e_v2 \
+                      matmul_elemwise_brc_test_e2e_v2 \
+                      matmul_compare_scalar_test_e2e_v2 \
+                      div_abs_test_e2e_v2 \
+                      load_log2_store_test_e2e_v2 \
+                      mod_test_e2e_v2 \
+                      load_lshift_store_test_e2e_v2 \
+                      bf16_add_test_e2e_v2 \
+                      bf16_nddma_add_test_e2e_v2 \
+                      abs_bf16_test_e2e_v2 \
+                      abs_uint8_test_e2e_v2 \
+                      erf_bf16_test_e2e_v2 \
+                      load_bitwise_not_store_test_e2e_v2 \
+                      load_bitwise_or_store_test_e2e_v2 \
+                      load_bitwise_xor_store_test_e2e_v2 \
+                      ceil_bf16_test_e2e_v2 \
+                      cos_bf16_test_e2e_v2 \
+                      load_compare_scalar_where_store_test_e2e_v2 \
+                      load_compare_where_store_test_e2e_v2 \
+                      binary_api_scalar_test_e2e_v2 \
+                      acosh_bf16_test_e2e_v2 \
+                      asin_bf16_test_e2e_v2 \
+                      asinh_bf16_test_e2e_v2 \
+                      atan_bf16_test_e2e_v2 \
+                      atanh_bf16_test_e2e_v2 \
+                      scalar_cast_add_test_e2e_v2 \
+                      cosh_bf16_test_e2e_v2 \
+                      digamma_bf16_test_e2e_v2 \
+                      erfc_bf16_test_e2e_v2 \
+                      pow_bf16_test_e2e_v2 \
+                      reciprocal_bf16_test_e2e_v2 \
+                      relu_uint8_test_e2e_v2 \
+                      round_bf16_test_e2e_v2 \
+                      rshift_uint8_test_e2e_v2 \
+                      sign_uint8_test_e2e_v2 \
+                      sign_bf16_test_e2e_v2 \
+                      truediv_bf16_test_e2e_v2 \
+                      atan2_bf16_test_e2e_v2 \
+                      ceil2int_bf16_test_e2e_v2 \
+                      copysign_bf16_test_e2e_v2  \
+                      vf_scalar_fusion_comprehensive_test_e2e_v2\
+                      erfcx_test_e2e_v2 \
+                      expm_test_e2e_v2"
   fi
   MAKE_TARGET_LIST_CODEGEN=$(echo "${MAKE_TARGET_LIST}" | sed 's/e2e/codegen/g')
   echo "MAKE_TARGET_LIST_CODEGEN"
@@ -659,8 +788,9 @@ build_backend() {
   echo "$(date '+%F %T') make build_backend_test1 end"
 
   export LD_LIBRARY_PATH=${METADEF_LIB_PATH}:${ASCEND_INSTALL_LIB_PATH}:${LD_LIBRARY_PATH}
+  CODEGEN_TEST_PATTERN=$(echo "${MAKE_TARGET_LIST_CODEGEN}" | sed 's/  */|/g' | sed 's/|*$//')
   ctest --output-on-failure -j${THREAD_NUM} --test-dir ${BUILD_PATH}/tests/autofuse --no-tests=error \
-        -R "^(inductor_topn_concat_test_codegen|inductor_topn_test_codegen)$" \
+        -R "^(${CODEGEN_TEST_PATTERN})$" \
         -O ${BUILD_PATH}/ctest_build_backend_test1.log
   if [ $? -ne 0 ]; then
     echo "execute command: run build_backend_test1 failed."
@@ -677,8 +807,9 @@ build_backend() {
 
   ASCEND_DEVLIB_PATH=${ASCEND_INSTALL_PATH}/$(uname -m)-linux/devlib
   export LD_LIBRARY_PATH=${METADEF_LIB_PATH}:${ASCEND_INSTALL_LIB_PATH}:${ASCEND_DEVLIB_PATH}:${LD_LIBRARY_PATH}
+  E2E_TEST_PATTERN=$(echo "${MAKE_TARGET_LIST}" | sed 's/  */|/g' | sed 's/|*$//')
   ctest --output-on-failure -j${THREAD_NUM} --test-dir ${BUILD_PATH}/tests/autofuse --no-tests=error \
-        -R "^(inductor_topn_concat_test_e2e|inductor_topn_test_e2e)$" \
+        -R "^(${E2E_TEST_PATTERN})$" \
         -O ${BUILD_PATH}/ctest_build_backend_test2.log
   if [ $? -ne 0 ]; then
     echo "execute command: run build_backend_test2 failed."
