@@ -3035,6 +3035,78 @@ std::string TilingLib::GenGetTilingKeyKernelTypeForStatic(const ascir::FusedSche
   return ss.str();
 }
 
+void TilingLib::GenReprScheduleGroupFields(std::stringstream &ss, const ascir::ScheduleGroup &sg,
+                                           const std::string &field_prefix, const std::string &emit_fn,
+                                           const std::string &indent, bool emit_first_arg) const {
+  std::unordered_set<std::string> seen_vars;
+  std::vector<std::string> shape_var_names;
+  for (size_t gi = 0; gi < sg.impl_graphs.size(); ++gi) {
+    for (auto size : sg.impl_graphs[gi].GetAllSizeVar()) {
+      if (!size->expr.IsConstExpr()) {
+        std::string var_name = std::string(size->expr.Str().get());
+        if (seen_vars.find(var_name) == seen_vars.end()) {
+          shape_var_names.push_back(var_name);
+          seen_vars.insert(var_name);
+        }
+      }
+    }
+  }
+  std::string first_arg = emit_first_arg ? ", first); first = false;" : ");";
+  for (const auto &var_name : shape_var_names) {
+    ss << indent << emit_fn << "(\"" << var_name << "\", " << field_prefix << "get_" << var_name << "()" << first_arg
+       << std::endl;
+  }
+
+  std::set<int64_t> q_ids;
+  std::set<int64_t> b_ids;
+  for (size_t gi = 0; gi < sg.impl_graphs.size(); ++gi) {
+    codegen::TilingData::GetTqueAndTbufId(sg.impl_graphs[gi], q_ids, b_ids);
+    codegen::TilingData::GetTmpBufName(sg.impl_graphs[gi], b_ids);
+  }
+  for (auto q_id : q_ids) {
+    if (q_id >= 0) {
+      ss << indent << emit_fn << "(\"q" << q_id << "_size\", " << field_prefix << "get_q" << q_id << "_size()"
+         << first_arg << std::endl;
+    }
+  }
+  for (auto b_id : b_ids) {
+    if (b_id >= 0) {
+      ss << indent << emit_fn << "(\"b" << b_id << "_size\", " << field_prefix << "get_b" << b_id << "_size()"
+         << first_arg << std::endl;
+    }
+  }
+}
+
+void TilingLib::GenReprApiTilingFields(std::stringstream &ss, const ascir::ScheduleGroup &sg,
+                                       const std::string &field_prefix, const std::string &indent,
+                                       const std::string &first_flag) const {
+  for (size_t gi = 0; gi < sg.impl_graphs.size(); ++gi) {
+    for (const auto &node : sg.impl_graphs[gi].GetAllNodes()) {
+      std::string device_type_name;
+      std::string api_field_name;
+      if (ge::SUCCESS == GetApiTilingTypeName(node, device_type_name) &&
+          ge::SUCCESS == GetApiTilingFieldName(node, api_field_name)) {
+        api_field_name = api_field_name + "_" + std::to_string(gi);
+        ss << indent << "{" << std::endl;
+        ss << indent << "  if (!" << first_flag << ") { repr << \",\"; }" << std::endl;
+        ss << indent << "  repr << std::endl << \"" << indent << "." << api_field_name << " = {\";" << std::endl;
+        std::vector<std::string> api_fields;
+        codegen::TilingData::GetApiTilingDataName(node, api_fields);
+        bool api_first = true;
+        for (const auto &af : api_fields) {
+          ss << indent << "  if (!" << (api_first ? "true" : "false") << ") { repr << \",\"; }" << std::endl;
+          ss << indent << "  repr << std::endl << \"" << indent << "  ." << af << " = \" << " << field_prefix
+             << api_field_name << "." << af << ";" << std::endl;
+          api_first = false;
+        }
+        ss << indent << "  repr << std::endl << \"" << indent << "}\";" << std::endl;
+        ss << indent << "  " << first_flag << " = false;" << std::endl;
+        ss << indent << "}" << std::endl;
+      }
+    }
+  }
+}
+
 std::string TilingLib::GenGetTilingDataReprFuncForInductor(const ascir::FusedScheduledResult &fused_schedule_result,
                                                            const std::string &tiling) const {
   std::stringstream ss;
@@ -3046,21 +3118,16 @@ std::string TilingLib::GenGetTilingDataReprFuncForInductor(const ascir::FusedSch
   ss << "  }" << std::endl;
   ss << "  std::stringstream repr;" << std::endl;
   ss << "  repr << \"" << tiling << "{\" << std::endl;" << std::endl;
-
-  // Lambda: emit .field = expr with comma prefix
   ss << "  auto emit_field = [&](const char *name, const auto &val, bool first) {" << std::endl;
   ss << "    if (!first) { repr << \",\"; }" << std::endl;
   ss << "    repr << std::endl << \"  .\" << name << \" = \" << val;" << std::endl;
   ss << "  };" << std::endl;
   ss << "  bool first = true;" << std::endl;
-
-  // Top-level common fields in struct definition order
   ss << "  emit_field(\"block_dim\", tiling_data->get_block_dim(), first); first = false;" << std::endl;
   ss << "  emit_field(\"corenum\", tiling_data->get_corenum(), first); first = false;" << std::endl;
   ss << "  emit_field(\"ub_size\", tiling_data->get_ub_size(), first); first = false;" << std::endl;
   ss << "  emit_field(\"hbm_size\", tiling_data->get_hbm_size(), first); first = false;" << std::endl;
 
-  // Workspace fields
   std::vector<ascir::TensorId> workspace_ids =
       ascgen_utils::GetWorkspaceTensorIdListInOneScheduleResult(fused_schedule_result);
   std::sort(workspace_ids.begin(), workspace_ids.end());
@@ -3069,190 +3136,62 @@ std::string TilingLib::GenGetTilingDataReprFuncForInductor(const ascir::FusedSch
        << "(), first); first = false;" << std::endl;
   }
 
-  bool is_single_group = ascgen_utils::IsSingleGroup(fused_schedule_result);
-
-  if (is_single_group) {
-    // Single group: tiling_key + shape vars + q/b/tmpbuf are all in top-level struct
-    ss << "  emit_field(\"tiling_key\", tiling_data->get_tiling_key(), first); first = false;" << std::endl;
-
-    // Shape vars from the single schedule group's impl_graphs
-    auto &sg = fused_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups[0];
-    std::unordered_set<std::string> seen_vars;
-    std::vector<std::string> shape_var_names;
-    for (size_t gi = 0; gi < sg.impl_graphs.size(); ++gi) {
-      for (auto size : sg.impl_graphs[gi].GetAllSizeVar()) {
-        if (!size->expr.IsConstExpr()) {
-          std::string var_name = std::string(size->expr.Str().get());
-          if (seen_vars.find(var_name) == seen_vars.end()) {
-            shape_var_names.push_back(var_name);
-            seen_vars.insert(var_name);
-          }
-        }
-      }
-    }
-    for (const auto &var_name : shape_var_names) {
-      ss << "  emit_field(\"" << var_name << "\", tiling_data->get_" << var_name << "(), first); first = false;"
-         << std::endl;
-    }
-
-    // q/b/tmpbuf fields
-    std::set<int64_t> q_ids;
-    std::set<int64_t> b_ids;
-    for (size_t gi = 0; gi < sg.impl_graphs.size(); ++gi) {
-      codegen::TilingData::GetTqueAndTbufId(sg.impl_graphs[gi], q_ids, b_ids);
-      codegen::TilingData::GetTmpBufName(sg.impl_graphs[gi], b_ids);
-    }
-    for (auto q_id : q_ids) {
-      if (q_id >= 0) {
-        ss << "  emit_field(\"q" << q_id << "_size\", tiling_data->get_q" << q_id << "_size(), first); first = false;"
-           << std::endl;
-      }
-    }
-    for (auto b_id : b_ids) {
-      if (b_id >= 0) {
-        ss << "  emit_field(\"b" << b_id << "_size\", tiling_data->get_b" << b_id << "_size(), first); first = false;"
-           << std::endl;
-      }
-    }
-
-    // API tiling data structs
-    for (size_t gi = 0; gi < sg.impl_graphs.size(); ++gi) {
-      for (const auto &node : sg.impl_graphs[gi].GetAllNodes()) {
-        std::string device_type_name;
-        std::string field_name;
-        if (ge::SUCCESS == GetApiTilingTypeName(node, device_type_name) &&
-            ge::SUCCESS == GetApiTilingFieldName(node, field_name)) {
-          field_name = field_name + "_" + std::to_string(gi);
-          ss << "  {" << std::endl;
-          ss << "    if (!first) { repr << \",\"; }" << std::endl;
-          ss << "    repr << std::endl << \"  ." << field_name << " = {\";" << std::endl;
-          std::vector<std::string> api_fields;
-          codegen::TilingData::GetApiTilingDataName(node, api_fields);
-          bool api_first = true;
-          for (const auto &af : api_fields) {
-            ss << "    if (!" << (api_first ? "true" : "false") << ") { repr << \",\"; }" << std::endl;
-            ss << "    repr << std::endl << \"    ." << af << " = \" << tiling_data->" << field_name
-               << "." << af << ";" << std::endl;
-            api_first = false;
-          }
-          ss << "    repr << std::endl << \"  }\";" << std::endl;
-          ss << "    first = false;" << std::endl;
-          ss << "  }" << std::endl;
-        }
-      }
-    }
+  if (ascgen_utils::IsSingleGroup(fused_schedule_result)) {
+    GenReprSingleGroup(ss, fused_schedule_result);
   } else {
-    // Multi-group: top-level has graph{i}_tiling_key + sub-struct fields
-    for (size_t i = 0; i < fused_schedule_result.node_idx_to_scheduled_results.size(); ++i) {
-      ss << "  emit_field(\"graph" << i << "_tiling_key\", tiling_data->get_graph" << i << "_tiling_key(), first);"
-         << " first = false;" << std::endl;
-    }
-
-    // Sub-struct fields
-    for (size_t i = 0; i < fused_schedule_result.node_idx_to_scheduled_results.size(); ++i) {
-      const auto &scheduled_results = fused_schedule_result.node_idx_to_scheduled_results[i];
-      for (size_t j = 0; j < scheduled_results.size(); ++j) {
-        const auto &schedule_groups = scheduled_results[j].schedule_groups;
-        for (size_t k = 0; k < schedule_groups.size(); ++k) {
-          std::string sub_name = "graph" + std::to_string(i) + "_result" + std::to_string(j) + "_g" +
-                                 std::to_string(k) + "_tiling_data";
-          ss << "  {" << std::endl;
-          ss << "    if (!first) { repr << \",\"; }" << std::endl;
-          ss << "    repr << std::endl << \"  ." << sub_name << " = {\";" << std::endl;
-
-          ss << "    bool sub_first = true;" << std::endl;
-          ss << "    auto emit_sub = [&](const char *name, const auto &val) {" << std::endl;
-          ss << "      if (!sub_first) { repr << \",\"; }" << std::endl;
-          ss << "      repr << std::endl << \"    .\" << name << \" = \" << val;" << std::endl;
-          ss << "      sub_first = false;" << std::endl;
-          ss << "    };" << std::endl;
-
-          // Common fields
-          ss << "    emit_sub(\"block_dim\", tiling_data->" << sub_name << ".get_block_dim());" << std::endl;
-          ss << "    emit_sub(\"corenum\", tiling_data->" << sub_name << ".get_corenum());" << std::endl;
-          ss << "    emit_sub(\"ub_size\", tiling_data->" << sub_name << ".get_ub_size());" << std::endl;
-          ss << "    emit_sub(\"hbm_size\", tiling_data->" << sub_name << ".get_hbm_size());" << std::endl;
-          ss << "    emit_sub(\"tiling_key\", tiling_data->" << sub_name << ".get_tiling_key());" << std::endl;
-
-          // Shape vars from this group's impl_graphs
-          const auto &sg = schedule_groups[k];
-          std::unordered_set<std::string> seen_vars;
-          std::vector<std::string> shape_var_names;
-          for (size_t gi = 0; gi < sg.impl_graphs.size(); ++gi) {
-            for (auto size : sg.impl_graphs[gi].GetAllSizeVar()) {
-              if (!size->expr.IsConstExpr()) {
-                std::string var_name = std::string(size->expr.Str().get());
-                if (seen_vars.find(var_name) == seen_vars.end()) {
-                  shape_var_names.push_back(var_name);
-                  seen_vars.insert(var_name);
-                }
-              }
-            }
-          }
-          for (const auto &var_name : shape_var_names) {
-            ss << "    emit_sub(\"" << var_name << "\", tiling_data->" << sub_name << ".get_" << var_name << "());"
-               << std::endl;
-          }
-
-          // q/b/tmpbuf fields
-          std::set<int64_t> q_ids;
-          std::set<int64_t> b_ids;
-          for (size_t gi = 0; gi < sg.impl_graphs.size(); ++gi) {
-            codegen::TilingData::GetTqueAndTbufId(sg.impl_graphs[gi], q_ids, b_ids);
-            codegen::TilingData::GetTmpBufName(sg.impl_graphs[gi], b_ids);
-          }
-          for (auto q_id : q_ids) {
-            if (q_id >= 0) {
-              ss << "    emit_sub(\"q" << q_id << "_size\", tiling_data->" << sub_name << ".get_q" << q_id
-                 << "_size());" << std::endl;
-            }
-          }
-          for (auto b_id : b_ids) {
-            if (b_id >= 0) {
-              ss << "    emit_sub(\"b" << b_id << "_size\", tiling_data->" << sub_name << ".get_b" << b_id
-                 << "_size());" << std::endl;
-            }
-          }
-
-          // API tiling data structs
-          for (size_t gi = 0; gi < sg.impl_graphs.size(); ++gi) {
-            for (const auto &node : sg.impl_graphs[gi].GetAllNodes()) {
-              std::string device_type_name;
-              std::string api_field_name;
-              if (ge::SUCCESS == GetApiTilingTypeName(node, device_type_name) &&
-                  ge::SUCCESS == GetApiTilingFieldName(node, api_field_name)) {
-                api_field_name = api_field_name + "_" + std::to_string(gi);
-                ss << "    {" << std::endl;
-                ss << "      if (!sub_first) { repr << \",\"; }" << std::endl;
-                ss << "      repr << std::endl << \"    ." << api_field_name << " = {\";" << std::endl;
-                std::vector<std::string> api_fields;
-                codegen::TilingData::GetApiTilingDataName(node, api_fields);
-                bool api_first = true;
-                for (const auto &af : api_fields) {
-                  ss << "      if (!" << (api_first ? "true" : "false") << ") { repr << \",\"; }" << std::endl;
-                  ss << "      repr << std::endl << \"      ." << af << " = \" << tiling_data->" << sub_name << "."
-                     << api_field_name << "." << af << ";" << std::endl;
-                  api_first = false;
-                }
-                ss << "      repr << std::endl << \"    }\";" << std::endl;
-                ss << "      sub_first = false;" << std::endl;
-                ss << "    }" << std::endl;
-              }
-            }
-          }
-
-          ss << "    repr << std::endl << \"  }\";" << std::endl;
-          ss << "    first = false;" << std::endl;
-          ss << "  }" << std::endl;
-        }
-      }
-    }
+    GenReprMultiGroup(ss, fused_schedule_result);
   }
 
   ss << "  repr << std::endl << \"}\";" << std::endl;
   ss << "  return repr.str();" << std::endl;
   ss << "}" << std::endl;
   return ss.str();
+}
+
+void TilingLib::GenReprSingleGroup(std::stringstream &ss,
+                                   const ascir::FusedScheduledResult &fused_schedule_result) const {
+  ss << "  emit_field(\"tiling_key\", tiling_data->get_tiling_key(), first); first = false;" << std::endl;
+  auto &sg = fused_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups[0];
+  GenReprScheduleGroupFields(ss, sg, "tiling_data->", "emit_field", "  ", true);
+  GenReprApiTilingFields(ss, sg, "tiling_data->", "  ", "first");
+}
+
+void TilingLib::GenReprMultiGroup(std::stringstream &ss,
+                                  const ascir::FusedScheduledResult &fused_schedule_result) const {
+  for (size_t i = 0; i < fused_schedule_result.node_idx_to_scheduled_results.size(); ++i) {
+    ss << "  emit_field(\"graph" << i << "_tiling_key\", tiling_data->get_graph" << i << "_tiling_key(), first);"
+       << " first = false;" << std::endl;
+  }
+  for (size_t i = 0; i < fused_schedule_result.node_idx_to_scheduled_results.size(); ++i) {
+    const auto &scheduled_results = fused_schedule_result.node_idx_to_scheduled_results[i];
+    for (size_t j = 0; j < scheduled_results.size(); ++j) {
+      const auto &schedule_groups = scheduled_results[j].schedule_groups;
+      for (size_t k = 0; k < schedule_groups.size(); ++k) {
+        std::string sub_name = "graph" + std::to_string(i) + "_result" + std::to_string(j) + "_g" +
+                               std::to_string(k) + "_tiling_data";
+        ss << "  {" << std::endl;
+        ss << "    if (!first) { repr << \",\"; }" << std::endl;
+        ss << "    repr << std::endl << \"  ." << sub_name << " = {\";" << std::endl;
+        ss << "    bool sub_first = true;" << std::endl;
+        ss << "    auto emit_sub = [&](const char *name, const auto &val) {" << std::endl;
+        ss << "      if (!sub_first) { repr << \",\"; }" << std::endl;
+        ss << "      repr << std::endl << \"    .\" << name << \" = \" << val;" << std::endl;
+        ss << "      sub_first = false;" << std::endl;
+        ss << "    };" << std::endl;
+        ss << "    emit_sub(\"block_dim\", tiling_data->" << sub_name << ".get_block_dim());" << std::endl;
+        ss << "    emit_sub(\"corenum\", tiling_data->" << sub_name << ".get_corenum());" << std::endl;
+        ss << "    emit_sub(\"ub_size\", tiling_data->" << sub_name << ".get_ub_size());" << std::endl;
+        ss << "    emit_sub(\"hbm_size\", tiling_data->" << sub_name << ".get_hbm_size());" << std::endl;
+        ss << "    emit_sub(\"tiling_key\", tiling_data->" << sub_name << ".get_tiling_key());" << std::endl;
+        std::string field_prefix = "tiling_data->" + sub_name + ".";
+        GenReprScheduleGroupFields(ss, schedule_groups[k], field_prefix, "emit_sub", "    ", false);
+        GenReprApiTilingFields(ss, schedule_groups[k], field_prefix, "    ", "sub_first");
+        ss << "    repr << std::endl << \"  }\";" << std::endl;
+        ss << "    first = false;" << std::endl;
+        ss << "  }" << std::endl;
+      }
+    }
+  }
 }
 
 std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedScheduledResult &fused_schedule_result,

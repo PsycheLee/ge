@@ -29,8 +29,10 @@ if not os.path.exists(ASCEND_PATH):
 class ExtractError(Exception):
     """Extract host stub base exception."""
 
+
 class ArgumentError(ExtractError):
     """Argument error."""
+
 
 class CompileError(ExtractError):
     """Compile error."""
