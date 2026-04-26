@@ -59,7 +59,7 @@ def run_compile_command(cmd: List[str], stage_name):
         print(f"[{stage_name}] {result.stdout}")
 
 
-def compile_host_only(args: argparse.Namespace, temp_dir):
+def compile_host_only(args: argparse.Namespace, temp_dir, use_asc=True):
     base_host_file = os.path.basename(args.host_files)
     soc_version = get_soc_type(args)
     host_compile_cmd = [
@@ -75,8 +75,10 @@ def compile_host_only(args: argparse.Namespace, temp_dir):
         f"{args.compile_options}",
         "-D", "_GLIBCXX_USE_CXX11_ABI=0",
         "-D", "LOG_CPP", "-o",
-        f"{temp_dir}/host/{base_host_file}.o", "-c", "-x", "asc",
-        f"{temp_dir}/host/{base_host_file}"]
+        f"{temp_dir}/host/{base_host_file}.o", "-c"]
+    if use_asc:
+        host_compile_cmd.extend(["-x", "asc"])
+    host_compile_cmd.append(f"{temp_dir}/host/{base_host_file}")
     run_compile_command(host_compile_cmd, "Host")
     return f"{temp_dir}/host/{base_host_file}.o"
 
@@ -113,7 +115,7 @@ def link_host_only(args: argparse.Namespace, host_obj_path):
     link_command = [
         f"{ASCEND_PATH}/tools/bisheng_compiler/bin/bisheng",
         host_obj_path,
-        "-fPIC", "--shared",
+        "-fPIC", "--shared", "-lstdc++",
         "-o", f"{target_file}"]
     run_compile_command(link_command, "LinkHost")
     dst_file = os.path.realpath(args.output_file)
@@ -226,7 +228,7 @@ def main(args):
     print("change work dir:", os.getcwd())
 
     if args.stage == 'host':
-        host_obj_path = compile_host_only(args, args.temp_dir)
+        host_obj_path = compile_host_only(args, args.temp_dir, use_asc=False)
         link_host_only(args, host_obj_path)
         return
 

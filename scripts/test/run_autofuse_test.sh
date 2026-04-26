@@ -788,9 +788,7 @@ build_backend() {
   echo "$(date '+%F %T') make build_backend_test1 end"
 
   export LD_LIBRARY_PATH=${METADEF_LIB_PATH}:${ASCEND_INSTALL_LIB_PATH}:${LD_LIBRARY_PATH}
-  CODEGEN_TEST_PATTERN=$(echo "${MAKE_TARGET_LIST_CODEGEN}" | sed 's/  */|/g' | sed 's/|*$//')
-  ctest --output-on-failure -j${THREAD_NUM} --test-dir ${BUILD_PATH}/tests/autofuse --no-tests=error \
-        -R "^(${CODEGEN_TEST_PATTERN})$" \
+  ctest --output-on-failure -j${THREAD_NUM} -L st -L build_backend_test1 --test-dir ${BUILD_PATH}/tests/autofuse --no-tests=error \
         -O ${BUILD_PATH}/ctest_build_backend_test1.log
   if [ $? -ne 0 ]; then
     echo "execute command: run build_backend_test1 failed."
@@ -807,9 +805,7 @@ build_backend() {
 
   ASCEND_DEVLIB_PATH=${ASCEND_INSTALL_PATH}/$(uname -m)-linux/devlib
   export LD_LIBRARY_PATH=${METADEF_LIB_PATH}:${ASCEND_INSTALL_LIB_PATH}:${ASCEND_DEVLIB_PATH}:${LD_LIBRARY_PATH}
-  E2E_TEST_PATTERN=$(echo "${MAKE_TARGET_LIST}" | sed 's/  */|/g' | sed 's/|*$//')
-  ctest --output-on-failure -j${THREAD_NUM} --test-dir ${BUILD_PATH}/tests/autofuse --no-tests=error \
-        -R "^(${E2E_TEST_PATTERN})$" \
+  ctest --output-on-failure -j${THREAD_NUM} -L st -L build_backend_test2 --test-dir ${BUILD_PATH}/tests/autofuse --no-tests=error \
         -O ${BUILD_PATH}/ctest_build_backend_test2.log
   if [ $? -ne 0 ]; then
     echo "execute command: run build_backend_test2 failed."
