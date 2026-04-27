@@ -20,6 +20,9 @@ class DagStreamMergerTest : public testing::Test {
   void SetUp() override {
     graph_ = std::make_shared<DAGGraph>("test_graph");
   }
+  void TearDown() override {
+    graph_.reset();
+  }
   std::shared_ptr<DAGGraph> graph_;
 };
 
@@ -186,6 +189,178 @@ TEST_F(DagStreamMergerTest, Strategy4_LargeLimit) {
   merger.Merge(*graph_, logical_routes, logical_to_physical);
 
   EXPECT_EQ(logical_to_physical.size(), 2);
+}
+
+// Test 7: Branching structure test - Node with multiple outputs
+TEST_F(DagStreamMergerTest, Branching_MultipleOutputs) {
+  // 结构: n1 -> n2, n3 (branching)
+  auto n1 = graph_->AddNode("n1", "Data");
+  auto n2 = graph_->AddNode("n2", "Conv");
+  auto n3 = graph_->AddNode("n3", "Conv");
+
+  graph_->AddEdge(n1, 0, n2, 0);
+  graph_->AddEdge(n1, 0, n3, 0);
+
+  std::vector<std::vector<std::shared_ptr<DAGNode>>> logical_routes;
+  logical_routes.push_back({n1});
+  logical_routes.push_back({n2});
+  logical_routes.push_back({n3});
+
+  DagMergeOptions options;
+  options.strategy = DagMergeStrategy::kStrategy3;
+  options.physical_stream_limit = 8;
+
+  DagStreamMerger merger(options);
+  std::vector<int32_t> logical_to_physical;
+  merger.Merge(*graph_, logical_routes, logical_to_physical);
+
+  EXPECT_EQ(logical_to_physical.size(), 3);
+  for (int32_t pid : logical_to_physical) {
+    EXPECT_GE(pid, 0);
+    EXPECT_LT(pid, 8);
+  }
+}
+
+// Test 8: Direct GetOutputNodes test - no DagStreamMerger
+TEST_F(DagStreamMergerTest, DirectGetOutputNodes) {
+  auto n1 = graph_->AddNode("n1", "Data");
+  auto n2 = graph_->AddNode("n2", "Conv");
+  auto n3 = graph_->AddNode("n3", "Conv");
+
+  graph_->AddEdge(n1, 0, n2, 0);
+  graph_->AddEdge(n1, 0, n3, 0);
+
+  // Directly call GetOutputNodes multiple times to test
+  auto outputs = n1->GetOutputNodes();
+  EXPECT_EQ(outputs.size(), 2);
+
+  // Call again to verify reference counting
+  auto outputs2 = n1->GetOutputNodes();
+  EXPECT_EQ(outputs2.size(), 2);
+
+  // Clear vectors
+  outputs.clear();
+  outputs2.clear();
+}
+
+// Test 9: Direct GetAllNodes test - no DagStreamMerger
+TEST_F(DagStreamMergerTest, DirectGetAllNodes) {
+  auto n1 = graph_->AddNode("n1", "Data");
+  auto n2 = graph_->AddNode("n2", "Conv");
+  auto n3 = graph_->AddNode("n3", "Conv");
+
+  graph_->AddEdge(n1, 0, n2, 0);
+  graph_->AddEdge(n1, 0, n3, 0);
+
+  // Directly call GetAllNodes and GetOutputNodes to test
+  auto all_nodes = graph_->GetAllNodes();
+  EXPECT_EQ(all_nodes.size(), 3);
+
+  // Get output nodes for n1 (has 2 outputs)
+  auto outputs = all_nodes[0]->GetOutputNodes();
+  EXPECT_EQ(outputs.size(), 2);
+
+  // Clear vectors in specific order
+  outputs.clear();
+  all_nodes.clear();
+}
+
+// Test 10: Mimic DagStreamMerger without class - uses local variables only
+TEST_F(DagStreamMergerTest, MimicMergeWithLocalVars) {
+  auto n1 = graph_->AddNode("n1", "Data");
+  auto n2 = graph_->AddNode("n2", "Conv");
+  auto n3 = graph_->AddNode("n3", "Conv");
+
+  graph_->AddEdge(n1, 0, n2, 0);
+  graph_->AddEdge(n1, 0, n3, 0);
+
+  // Mimic BuildGraphStructure - create local topo_nodes vector
+  auto topo_nodes = graph_->GetAllNodes();
+  EXPECT_EQ(topo_nodes.size(), 3);
+
+  // Mimic GetOutputNodes caching
+  std::vector<std::vector<std::shared_ptr<DAGNode>>> cached_output_nodes(topo_nodes.size());
+  for (size_t i = 0; i < topo_nodes.size(); ++i) {
+    cached_output_nodes[i] = topo_nodes[i]->GetOutputNodes();
+  }
+
+  // Mimic BuildUnits - create local logical_routes
+  std::vector<std::vector<std::shared_ptr<DAGNode>>> logical_routes;
+  logical_routes.push_back({n1});
+  logical_routes.push_back({n2});
+  logical_routes.push_back({n3});
+
+  // Mimic clearing at end of Merge
+  cached_output_nodes.clear();
+  topo_nodes.clear();
+
+  // Mimic clearing at end of caller
+  logical_routes.clear();
+}
+
+// Test 11: Mimic DagStreamMerger with simple class holding topo_nodes
+class SimpleMergerHolder {
+ public:
+  std::vector<std::shared_ptr<DAGNode>> topo_nodes_;
+};
+
+TEST_F(DagStreamMergerTest, SimpleClassHoldingNodes) {
+  auto n1 = graph_->AddNode("n1", "Data");
+  auto n2 = graph_->AddNode("n2", "Conv");
+  auto n3 = graph_->AddNode("n3", "Conv");
+
+  graph_->AddEdge(n1, 0, n2, 0);
+  graph_->AddEdge(n1, 0, n3, 0);
+
+  SimpleMergerHolder holder;
+  holder.topo_nodes_ = graph_->GetAllNodes();
+  EXPECT_EQ(holder.topo_nodes_.size(), 3);
+
+  // Clear the holder's topo_nodes before destruction
+  holder.topo_nodes_.clear();
+}
+
+// Test 12: Same as Test 11 but WITHOUT clearing before destruction
+TEST_F(DagStreamMergerTest, SimpleClassHoldingNodesNoClear) {
+  auto n1 = graph_->AddNode("n1", "Data");
+  auto n2 = graph_->AddNode("n2", "Conv");
+  auto n3 = graph_->AddNode("n3", "Conv");
+
+  graph_->AddEdge(n1, 0, n2, 0);
+  graph_->AddEdge(n1, 0, n3, 0);
+
+  SimpleMergerHolder holder;
+  holder.topo_nodes_ = graph_->GetAllNodes();
+  EXPECT_EQ(holder.topo_nodes_.size(), 3);
+
+  // NOT clearing holder.topo_nodes_ - let it be destroyed with the holder
+}
+
+// Test 14: 完全独立测试 - 不使用 fixture
+TEST(DagStreamMergerIndependentTest, BranchingGraphNoFixture) {
+  auto graph = std::make_shared<DAGGraph>("independent_test");
+
+  auto n1 = graph->AddNode("n1", "Data");
+  auto n2 = graph->AddNode("n2", "Conv");
+  auto n3 = graph->AddNode("n3", "Conv");
+
+  graph->AddEdge(n1, 0, n2, 0);
+  graph->AddEdge(n1, 0, n3, 0);
+
+  std::vector<std::vector<std::shared_ptr<DAGNode>>> routes;
+  routes.push_back({n1});
+  routes.push_back({n2});
+  routes.push_back({n3});
+
+  DagMergeOptions options;
+  options.strategy = DagMergeStrategy::kStrategy3;
+  options.physical_stream_limit = 8;
+
+  DagStreamMerger merger(options);
+  std::vector<int32_t> logical_to_physical;
+  merger.Merge(*graph, routes, logical_to_physical);
+
+  EXPECT_EQ(logical_to_physical.size(), 3);
 }
 
 }  // namespace minidag

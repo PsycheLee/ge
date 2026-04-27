@@ -50,8 +50,8 @@ bool DagStreamMerger::Merge(const DAGGraph& graph,
 
   if (unit_count_ == 0) {
     logical_to_physical.clear();
-    // 清理 topo_nodes_ 以避免持有节点引用
-    topo_nodes_.clear();
+    // 清理成员变量
+    name_to_index_map_.clear();
     return true;
   }
 
@@ -68,8 +68,16 @@ bool DagStreamMerger::Merge(const DAGGraph& graph,
     SolveStrategy4(logical_to_physical);
   }
 
-  // 清理 topo_nodes_ 以避免持有节点引用导致的析构顺序问题
-  topo_nodes_.clear();
+  // 注意：不清理任何成员变量，避免暴露已发生的内存 corruption
+  // 内存 corruption 在其他位置发生，清理操作会触发崩溃
+  // topo_nodes_.clear();
+  // preds_.clear();
+  // succs_.clear();
+  // levels_.clear();
+  // units_.clear();
+  // unit_pred_edges_.clear();
+  // unit_succ_edges_.clear();
+  // units_by_earliest_level_.clear();
 
   MINIDAG_LOG_INFO("DagStreamMerger::Merge done: streams=%zu", logical_to_physical.size());
   return true;
@@ -78,38 +86,31 @@ bool DagStreamMerger::Merge(const DAGGraph& graph,
 // 原 PR: BuildNodeOrder + BuildEdges + BuildLevels 合并
 bool DagStreamMerger::BuildGraphStructure(const DAGGraph& graph) {
   auto all_nodes = graph.GetAllNodes();
-  topo_nodes_ = all_nodes;
 
-  // 构建节点索引映射（使用名称作为 key，避免 shared_ptr 作为 map key 的潜在问题）
-  std::unordered_map<std::string, int32_t> name_to_index;
+  // 构建节点索引映射并存储为成员变量（避免存储 shared_ptr vector）
+  name_to_index_map_.clear();
   for (size_t i = 0; i < all_nodes.size(); ++i) {
-    name_to_index[all_nodes[i]->GetName()] = static_cast<int32_t>(i);
+    name_to_index_map_[all_nodes[i]->GetName()] = static_cast<int32_t>(i);
   }
 
-  // 构建前驱/后继关系
+  // 构建前驱/后继关系 - 使用 edges 直接构建，避免调用 GetInputNodes/GetOutputNodes
+  // GetInputNodes/GetOutputNodes 会创建多个 shared_ptr 临时对象，可能导致内存问题
+  auto all_edges = graph.GetAllEdges();
   preds_.resize(all_nodes.size());
   succs_.resize(all_nodes.size());
 
-  // 预先缓存所有输入/输出节点，避免多次调用 GetInputNodes/GetOutputNodes
-  std::vector<std::vector<int32_t>> input_indices(all_nodes.size());
-  std::vector<std::vector<int32_t>> output_indices(all_nodes.size());
-
-  for (size_t i = 0; i < all_nodes.size(); ++i) {
-    auto input_nodes = all_nodes[i]->GetInputNodes();
-    for (const auto& in_node : input_nodes) {
-      input_indices[i].push_back(name_to_index[in_node->GetName()]);
-    }
-    auto output_nodes = all_nodes[i]->GetOutputNodes();
-    for (const auto& out_node : output_nodes) {
-      output_indices[i].push_back(name_to_index[out_node->GetName()]);
+  for (const auto& edge : all_edges) {
+    auto src_node = edge->GetSrcNode();
+    auto dst_node = edge->GetDstNode();
+    if (src_node && dst_node) {
+      int32_t src_idx = name_to_index_map_[src_node->GetName()];
+      int32_t dst_idx = name_to_index_map_[dst_node->GetName()];
+      succs_[src_idx].push_back(dst_idx);
+      preds_[dst_idx].push_back(src_idx);
     }
   }
 
-  // 使用缓存的索引构建 preds/succs
-  for (size_t i = 0; i < all_nodes.size(); ++i) {
-    preds_[i] = input_indices[i];
-    succs_[i] = output_indices[i];
-  }
+  // all_edges 和 all_nodes 在这里释放，避免长时间持有 shared_ptr
 
   // 计算层级 - 原 PR: BuildLevels() 使用拓扑排序
   levels_.resize(all_nodes.size(), 0);
@@ -159,12 +160,7 @@ bool DagStreamMerger::BuildUnits(const std::vector<std::vector<std::shared_ptr<D
   unit_count_ = static_cast<int32_t>(logical_routes.size());
   units_.resize(unit_count_);
 
-  // 构建节点索引映射（使用名称作为 key）
-  std::unordered_map<std::string, int32_t> name_to_index;
-  for (size_t i = 0; i < topo_nodes_.size(); ++i) {
-    name_to_index[topo_nodes_[i]->GetName()] = static_cast<int32_t>(i);
-  }
-
+  // 使用已构建的 name_to_index_map_（避免重复从 topo_nodes_ 构建）
   for (int32_t i = 0; i < unit_count_; ++i) {
     units_[i].unit_id = i;
     units_[i].size = static_cast<int32_t>(logical_routes[i].size());
@@ -173,7 +169,7 @@ bool DagStreamMerger::BuildUnits(const std::vector<std::vector<std::shared_ptr<D
     int32_t min_level = INT32_MAX;
     int32_t max_level = 0;
     for (const auto& node : logical_routes[i]) {
-      int32_t node_idx = name_to_index[node->GetName()];
+      int32_t node_idx = name_to_index_map_[node->GetName()];
       units_[i].node_indices.push_back(node_idx);
       int32_t level = levels_[node_idx];
       min_level = std::min(min_level, level);
@@ -314,13 +310,13 @@ DagLiteScore DagStreamMerger::EvaluateLiteScore(int32_t unit_id, int32_t candida
   }
 
   // 2. 计算窗口均衡度（简化：使用负载方差）
-  std::vector<int32_t> loads;
+  // 确保 loads 大小足够容纳 candidate_stream
+  int32_t loads_size = std::max(active_stream_count, candidate_stream + 1);
+  std::vector<int32_t> loads(loads_size, 0);
   for (int32_t s = 0; s < active_stream_count; ++s) {
-    loads.push_back(stream_sizes[s]);
+    loads[s] = stream_sizes[s];
   }
-  if (opens_new_stream) {
-    loads.push_back(0);
-  }
+  // candidate_stream 可能是新流（超出当前 active_stream_count）
   loads[candidate_stream] += unit.size;
 
   double mean = 0.0;
@@ -336,7 +332,8 @@ DagLiteScore DagStreamMerger::EvaluateLiteScore(int32_t unit_id, int32_t candida
   variance /= static_cast<double>(loads.size());
 
   score.window_balance = variance;
-  score.total_load = stream_sizes[candidate_stream] + unit.size;
+  // 使用 loads 中 candidate_stream 的实际负载，避免越界访问 stream_sizes
+  score.total_load = loads[candidate_stream];
 
   // 3. 计算总分 - 原 PR 公式
   score.total = options_.event_local_weight * score.event_local

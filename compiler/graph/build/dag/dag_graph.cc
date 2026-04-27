@@ -14,6 +14,16 @@
 namespace minidag {
 DAGGraph::DAGGraph(const std::string& name) : name_(name) {}
 
+DAGGraph::~DAGGraph() {
+  MINIDAG_LOG_INFO("DAGGraph destructor: name=%s, nodes=%zu, edges=%zu",
+                   name_.c_str(), nodes_.size(), edges_.size());
+  // 先清空 nodes_，再清空 edges_
+  // DAGNode 内部持有 weak_ptr<DAGEdge>，析构时需要访问 DAGEdge 的控制块
+  nodes_.clear();
+  node_order_.clear();
+  edges_.clear();
+}
+
 std::string DAGGraph::GetName() const {
   return name_;
 }

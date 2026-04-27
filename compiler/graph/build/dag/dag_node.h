@@ -28,9 +28,13 @@ struct NodeCost {
   float execution_time = 0.0f;
 };
 
-class DAGNode : public std::enable_shared_from_this<DAGNode> {
+// 移除 enable_shared_from_this，因为代码中没有使用 shared_from_this()
+// enable_shared_from_this 会在对象内部创建隐藏的 weak_ptr 成员，
+// 在析构时可能导致内存问题（特别是与 make_shared 组合使用时）
+class DAGNode {
  public:
   explicit DAGNode(const std::string& name, const std::string& type);
+  ~DAGNode();
   std::string GetName() const;
   std::string GetType() const;
   int64_t GetStreamId() const;

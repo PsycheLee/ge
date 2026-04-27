@@ -15,6 +15,8 @@ namespace minidag {
 DAGNode::DAGNode(const std::string& name, const std::string& type)
     : name_(name), type_(type) {}
 
+DAGNode::~DAGNode() = default;
+
 std::string DAGNode::GetName() const {
   return name_;
 }

@@ -25,6 +25,7 @@ namespace minidag {
 class DAGGraph {
  public:
   explicit DAGGraph(const std::string& name);
+  ~DAGGraph();
   std::string GetName() const;
   size_t GetNodeCount() const;
   size_t GetEdgeCount() const;

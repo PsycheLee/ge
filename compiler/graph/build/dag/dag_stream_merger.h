@@ -15,6 +15,7 @@
 #include <vector>
 #include <memory>
 #include <queue>
+#include <unordered_map>
 
 #include "graph/build/dag/dag_graph.h"
 
@@ -120,7 +121,8 @@ class DagStreamMerger {
   DagMergeOptions options_;
 
   // ===== 原 PR 内部数据结构 =====
-  std::vector<std::shared_ptr<DAGNode>> topo_nodes_;
+  // 注意：不再存储 topo_nodes_ (shared_ptr vector)，改用 name_to_index_map 避免内存问题
+  std::unordered_map<std::string, int32_t> name_to_index_map_;
   std::vector<std::vector<int32_t>> preds_;     // 前驱索引
   std::vector<std::vector<int32_t>> succs_;     // 后继索引
   std::vector<int32_t> levels_;                 // 层级
