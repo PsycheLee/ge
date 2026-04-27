@@ -28,7 +28,7 @@ using namespace ge;
       std::cerr << __FILE__ << ":" << __LINE__ << " aclError:" << __ret << std::endl; \
       return GRAPH_FAILED;                                                            \
     }                                                                                 \
-  } while (0);
+  } while (0)
 
 namespace {
 constexpr const char *kKernelSourceFileName = "add_custom_kernel.asc";

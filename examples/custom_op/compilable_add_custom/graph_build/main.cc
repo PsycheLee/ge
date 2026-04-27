@@ -51,7 +51,6 @@ int main(int argc, char *argv[]) {
   std::cout << "========== Test Start ==========" << std::endl;
   ge::Graph graph1("GraphBuildGraph1");
   const bool ret = ge::GenGraph(graph1);
-
   if (ret == ge::GRAPH_SUCCESS) {
     std::cout << "========== Generate Graph1 Success! ==========" << std::endl;
     return 0;
