@@ -40,7 +40,7 @@ class TestPortableOpForPartition : public EagerExecuteOp, public PortableOp {
   }
 };
 
-class TestNonPortableOpForPartition : public EagerExecuteOp, public BaseCustomOp {
+class TestNonPortableOpForPartition : public EagerExecuteOp {
  public:
   ge::graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
     (void)ctx;
