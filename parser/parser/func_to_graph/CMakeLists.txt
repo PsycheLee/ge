@@ -22,6 +22,7 @@ set(PROTO_LIST
     "${METADEF_PROTO_DIR}/tensorflow/graph_library.proto"
 )
 
+# .py后续不需要，鉴于存在依赖关系，待二阶段删除
 protobuf_generate_py(ge PROTO_SRCS ${PROTO_LIST})
 
 include_directories(${CMAKE_CURRENT_LIST_DIR})
@@ -36,4 +37,30 @@ add_custom_target(util ALL
 install(DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/util ${INSTALL_OPTIONAL}
     DESTINATION ${INSTALL_LIBRARY_DIR}/func2graph
 )
+########## 以上都删除 ##########
 
+protobuf_generate(functiondef_protos PROTO_SRCS PROTO_INC ${PROTO_LIST} TARGET)
+
+############ libfunc2graph.so ############
+add_library(func2graph SHARED func2graph.cc ${PROTO_SRCS})
+add_dependencies(func2graph functiondef_protos)
+
+target_include_directories(func2graph PRIVATE
+        ${CMAKE_BINARY_DIR}/proto/functiondef_protos/proto/tensorflow
+)
+
+target_compile_definitions(func2graph PRIVATE
+        google=ascend_private
+)
+
+target_compile_options(func2graph PRIVATE
+        -D_GLIBCXX_USE_CXX11_ABI=0
+        -fno-common
+        -fstack-protector-all
+        -fvisibility-inlines-hidden
+        -Wextra -Wall
+)
+
+target_link_libraries(func2graph PUBLIC
+        ascend_protobuf_static
+)
