@@ -5073,7 +5073,7 @@ TEST_F(SymbolicShapeInferenceUT, InferSymbolicShapeForFusedInferAttentionScoreDi
   std::vector<const char *> value_shape = {"batch", "seq_len", "hidden"};
 
   auto expected_attention_out = gert::SymbolShape({ge::Symbol("batch"), ge::Symbol("seq_len"), ge::Symbol("hidden")});
-  auto expected_softmax_lse = gert::SymbolShape({ge::Symbol(0));
+  auto expected_softmax_lse = gert::SymbolShape({ge::Symbol(0)});
 
   TestFusedInferAttentionScore(query_shape, key_shape, value_shape, num_heads, input_layout, expected_attention_out,
                                expected_softmax_lse, num_heads, softmax_lse_flag);
