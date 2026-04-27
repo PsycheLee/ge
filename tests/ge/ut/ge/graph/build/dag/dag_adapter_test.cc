@@ -176,6 +176,27 @@ TEST_F(DAGAdapterGEIntegrationTest, FromGEGraph_NodeTypes) {
   EXPECT_EQ(netoutput->GetType(), "NetOutput");
 }
 
+// A5: 仅转换direct节点（对齐pr_2126语义）
+TEST_F(DAGAdapterGEIntegrationTest, FromGEGraph_OnlyDirectNodes) {
+  auto ge_graph = BuildGraphWithNodes();
+  ASSERT_NE(ge_graph, nullptr);
+
+  auto dag = DAGAdapter::FromGEGraph(ge_graph);
+  ASSERT_NE(dag, nullptr);
+
+  // DAGGraph节点数应等于GE direct节点数
+  auto all_nodes = dag->GetAllNodes();
+  auto direct_nodes = ge_graph->GetDirectNode();
+  EXPECT_EQ(all_nodes.size(), direct_nodes.size());
+
+  // 验证所有节点名称匹配direct节点
+  for (size_t i = 0; i < all_nodes.size(); ++i) {
+    ge::AscendString ge_name;
+    (void)direct_nodes[i].GetName(ge_name);
+    EXPECT_EQ(all_nodes[i]->GetName(), ge_name.GetString());
+  }
+}
+
 // --------------------
 // 场景 D：边界/异常场景
 // --------------------

@@ -55,7 +55,7 @@ std::shared_ptr<DAGGraph> DAGAdapter::FromGEGraph(const ge::ConstGraphPtr& ge_gr
 }
 
 void DAGAdapter::ConvertNodes(const ge::ConstGraphPtr& ge_graph, DAGGraph& dag) {
-  auto gnodes = ge_graph->GetAllNodes();  // GE已按拓扑序返回，返回 std::vector<GNode>
+  auto gnodes = ge_graph->GetDirectNode();  // 改为GetDirectNode（仅主图direct节点）
   int64_t topo_id = 0;
   int64_t skip_count = 0;
 
@@ -81,7 +81,7 @@ void DAGAdapter::ConvertEdges(const ge::ConstGraphPtr& ge_graph, DAGGraph& dag) 
   int64_t data_edge_count = 0;
   int64_t control_edge_count = 0;
 
-  for (const auto& gnode : ge_graph->GetAllNodes()) {
+  for (const auto& gnode : ge_graph->GetDirectNode()) {  // 改为GetDirectNode
     ge::AscendString src_name;
     (void)gnode.GetName(src_name);
     auto src_node = dag.FindNode(src_name.GetString());
