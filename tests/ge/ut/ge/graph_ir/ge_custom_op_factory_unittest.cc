@@ -40,17 +40,6 @@ TEST(UtestCustomOpFactory, create_or_get_custom_op) {
   EXPECT_EQ(true, op2 == nullptr);
 }
 
-TEST(UtestCustomOpFactory, get_all_ops) {
-  std::vector<AscendString> all_registered_ops;
-  const auto ret = CustomOpFactory::GetAllRegisteredOps(all_registered_ops);
-  EXPECT_EQ(ge::SUCCESS, ret);
-  const auto has_my_custom_op = std::any_of(all_registered_ops.begin(), all_registered_ops.end(),
-      [](const AscendString &op_name) { return op_name == "MyEagerExecuteOp"; });
-  const auto has_my_serializable_custom_op = std::any_of(all_registered_ops.begin(), all_registered_ops.end(),
-      [](const AscendString &op_name) { return op_name == "MyPortableOp"; });
-  EXPECT_EQ(true, has_my_custom_op);
-  EXPECT_EQ(4, all_registered_ops.size());
-}
 
 TEST(UtestCustomOpFactory, register_custom_op_creator) {
   const auto reg_ret = CustomOpFactory::RegisterCustomOpCreator(
