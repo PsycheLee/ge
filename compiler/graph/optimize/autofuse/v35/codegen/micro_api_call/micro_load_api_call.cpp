@@ -79,9 +79,6 @@ Status MicroLoadApiCall::Generate(const TensorManager &tensor_mng, const TPipe &
   GE_ASSERT_NOTNULL(tensor_mng.GetTensor(tensor_id));
 
   auto tensor_ptr = tensor_mng.GetTensor(tensor_id);
-  bool is_mask_reg = tensor_ptr->init_as_mask_reg_;
-
-  std::string reg_tensor_name = is_mask_reg ? (tensor_ptr->name + "_temp_reg") : tensor_ptr->name;
   auto input_dtype = tensor_ptr->dtype_;
   std::string input_dtype_name;
   Tensor::DtypeName(input_dtype, input_dtype_name);
@@ -104,7 +101,7 @@ Status MicroLoadApiCall::Generate(const TensorManager &tensor_mng, const TPipe &
   if (!this->dist_.empty()) {
     load_template_params = "<" + input_dtype_name + ", AscendC::MicroAPI::LoadDist::" + this->dist_ + ">";
   }
-  ss << "AscendC::MicroAPI::LoadAlign" << load_template_params << "(" << reg_tensor_name << ", "
+  ss << "AscendC::MicroAPI::LoadAlign" << load_template_params << "(" << tensor_ptr->name << ", "
      << *(tpipe.GetTensor(this->GetInputTensorIdByIndex(0))) << " + " << param.offset << ");" << std::endl;
 
   // UnPack
@@ -113,14 +110,8 @@ Status MicroLoadApiCall::Generate(const TensorManager &tensor_mng, const TPipe &
       continue;
     }
     ss << "AscendC::Reg::UnPack<" << remaining_dtype_sequence[i] << ", " << load_result_dtype << ">("
-       << reg_tensor_name << ", " << reg_tensor_name << ");" << std::endl;
+       << tensor_ptr->name << ", " << tensor_ptr->name << ");" << std::endl;
     load_result_dtype = remaining_dtype_sequence[i];
-  }
-
-  // MaskReg 特有步骤：CompareScalar 将 RegTensor 转换成 MaskReg
-  if (is_mask_reg) {
-    ss << "AscendC::Reg::CompareScalar<" << input_dtype_name << ", AscendC::CMPMODE::NE>(" << *tensor_ptr << ", "
-       << reg_tensor_name << ", static_cast<" << input_dtype_name << ">(0), " << param.p_reg << ");" << std::endl;
   }
 
   result = ss.str();

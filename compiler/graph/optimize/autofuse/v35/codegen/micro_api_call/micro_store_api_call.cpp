@@ -101,20 +101,12 @@ Status MicroStoreApiCall::Generate(const codegen::TensorManager &tensor_mng, con
   GE_ASSERT_NOTNULL(tensor_mng.GetTensor(tensor_id));
 
   auto tensor_ptr = tensor_mng.GetTensor(tensor_id);
-  bool is_mask_reg = tensor_ptr->init_as_mask_reg_;
-
-  std::string reg_tensor_name = is_mask_reg ? (tensor_ptr->name + "_temp_reg") : tensor_ptr->name;
 
   const Tensor *ub_tensor_ptr = tpipe.GetTensor(this->GetOutputTensorIdByIndex(0));
   std::string dtype_name;
   Tensor::DtypeName(ub_tensor_ptr->dtype, dtype_name);
   uint32_t output_dtype_size = ge::GetSizeByDataType(ub_tensor_ptr->dtype);
   uint32_t reg_dtype_size = param.max_dtype_size.empty() ? output_dtype_size : GetDtypeSizeByName(param.max_dtype_size);
-
-  if (is_mask_reg) {
-    ss << "AscendC::Reg::Duplicate(" << reg_tensor_name
-       << ", static_cast<" << dtype_name << ">(1), " << *tensor_ptr << ");" << std::endl;
-  }
 
   int pack_times = 0;
   std::vector<std::string> pack_sequence;
@@ -125,8 +117,8 @@ Status MicroStoreApiCall::Generate(const codegen::TensorManager &tensor_mng, con
 
   // Pack
   for (int i = 0; i < pack_times && i < static_cast<int>(pack_sequence.size()); ++i) {
-    ss << "AscendC::Reg::Pack<" << pack_sequence[i] << ", " << current_dtype << ">(" << reg_tensor_name << ", "
-       << reg_tensor_name << ");" << std::endl;
+    ss << "AscendC::Reg::Pack<" << pack_sequence[i] << ", " << current_dtype << ">(" << tensor_ptr->name << ", "
+       << tensor_ptr->name << ");" << std::endl;
     current_dtype = pack_sequence[i];
   }
 
@@ -137,7 +129,7 @@ Status MicroStoreApiCall::Generate(const codegen::TensorManager &tensor_mng, con
     store_template_params = "<" + dtype_name + ", AscendC::MicroAPI::StoreDist::" + this->dist_ + ">";
   }
   ss << "AscendC::MicroAPI::StoreAlign" << store_template_params << "(" << ub_tensor_name << " + " << param.offset
-     << ", " << reg_tensor_name << ", " << param.p_reg << ");" << std::endl;
+     << ", " << tensor_ptr->name << ", " << param.p_reg << ");" << std::endl;
 
   result = ss.str();
   return ge::SUCCESS;

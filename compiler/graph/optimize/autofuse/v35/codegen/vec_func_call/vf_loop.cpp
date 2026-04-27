@@ -275,27 +275,25 @@ Status VFLoop::GenerateBody(const TPipe &tpipe, const TensorManager &tensor_mgr,
 }
 
 void VFLoop::CollectMaskRegTempTensors(const TPipe& tpipe, const TensorManager& tensor_mgr,
-                                        std::vector<std::pair<std::string, std::string>>& temp_tensors) const {
+                                        std::vector<std::string>& temp_tensors) const {
   for (const auto &body : this->bodys_) {
     if (body.type_ == LoopType::LOOP) {
       body.loop_->CollectMaskRegTempTensors(tpipe, tensor_mgr, temp_tensors);
     } else if (body.type_ == LoopType::CALL) {
       std::string api_name = body.call_->GetMicroApiName();
-      if (api_name == "Load") {
-        const MicroApiTensor *reg_tensor_ptr = tensor_mgr.GetTensor(body.call_->GetOutputTensorIdByIndex(0));
-        const Tensor *ub_tensor_ptr = tpipe.GetTensor(body.call_->GetInputTensorIdByIndex(0));
-        if (reg_tensor_ptr && reg_tensor_ptr->init_as_mask_reg_ && ub_tensor_ptr) {
-          std::string dtype_name;
-          Tensor::DtypeName(ub_tensor_ptr->dtype, dtype_name);
-          temp_tensors.emplace_back(reg_tensor_ptr->name, dtype_name);
+      // Compare 输出不是 MaskReg：需要临时 MaskReg 用于转换
+      if (api_name == "GE" || api_name == "EQ" || api_name == "NE" ||
+          api_name == "LE" || api_name == "LT" || api_name == "GT") {
+        const MicroApiTensor *output_tensor = tensor_mgr.GetTensor(body.call_->GetOutputTensorIdByIndex(0));
+        if (output_tensor && !output_tensor->init_as_mask_reg_) {
+          temp_tensors.push_back(output_tensor->name);
         }
-      } else if (api_name == "Store") {
-        const MicroApiTensor *reg_tensor_ptr = tensor_mgr.GetTensor(body.call_->GetInputTensorIdByIndex(0));
-        const Tensor *ub_tensor_ptr = tpipe.GetTensor(body.call_->GetOutputTensorIdByIndex(0));
-        if (reg_tensor_ptr && reg_tensor_ptr->init_as_mask_reg_ && ub_tensor_ptr) {
-          std::string dtype_name;
-          Tensor::DtypeName(ub_tensor_ptr->dtype, dtype_name);
-          temp_tensors.emplace_back(reg_tensor_ptr->name, dtype_name);
+      }
+      // Where/Select mask 输入不是 MaskReg：需要临时 MaskReg 用于转换
+      if (api_name == "Select") {
+        const MicroApiTensor *input_tensor = tensor_mgr.GetTensor(body.call_->GetInputTensorIdByIndex(0));
+        if (input_tensor && !input_tensor->init_as_mask_reg_) {
+          temp_tensors.push_back(input_tensor->name);
         }
       }
     }
