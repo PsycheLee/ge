@@ -2846,6 +2846,12 @@ std::string TilingLib::GenExternTilingFuncBody(const ascir::FusedScheduledResult
     ss << "&(tiling_data->tiling_data), &workspace_size, &block_dim, &limit);" << std::endl;
     ss << "  context->SetBlockDim(cube_block_dim);" << std::endl;
     ss << "  *context->GetWorkspaceSizes(1) = 16 * 1024 * 1024 + ws_size;" << std::endl;
+    ss << "  tiling_data->cv_tiling_data.fusion_mode = 0;" << std::endl;
+    ss << "  tiling_data->cv_tiling_data.ub_mode = 0;" << std::endl;
+    ss << "  tiling_data->cv_tiling_data.mix_mode = 0;" << std::endl;
+    ss << "  tiling_data->cv_tiling_data.cv_aic_num = 0;" << std::endl;
+    ss << "  tiling_data->cv_tiling_data.cv_aiv_num = 0;" << std::endl;
+    ss << "  tiling_data->cv_tiling_data.cv_vec_wss = 0;" << std::endl;
     ss << GenLocalMemorySizeCode();
 
     ss << GenWorkspaceNodeCheckCode(fused_schedule_result);

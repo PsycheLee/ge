@@ -1283,12 +1283,20 @@ def create_matmul_dynamic_tiling_data(temp_dir, cube_info):
 #define DYNAMIC_MM_TILING_DATA
 #include "arch35/mat_mul_tiling_data.h"
 #include "autofuse_tiling_data.h"
+struct CVTilingData {{
+    uint32_t fusion_mode; // 0:ub; 1:safety
+    uint32_t ub_mode; // 0:no db; 1:db
+    uint32_t cv_aic_num;
+    uint32_t cv_aiv_num;
+    uint32_t cv_vec_wss;
+    uint32_t mix_mode;
+}};
 struct CVAutofuseTilingData {{
     AutofuseTilingData tiling_data;
+    CVTilingData  cv_tiling_data;
     {struct_name} matmul_tiling_data;
 }};
 """
-
 
     # 写入host端文件
     host_tiling_content = head_tiling_data

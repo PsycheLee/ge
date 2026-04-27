@@ -431,7 +431,7 @@ class Kernel {
   Status ParseScalarNeedGenBlkTensors(const ascir::NodeView &node, ascir::TensorId id);
   Status OutputTensorIsUbScalar(const ascir::NodeView &node, bool &is_ub_scalar) const;
   Status GenerateKernelByNode(const ascir::ImplGraph &graph, std::stringstream &ss,
-                              std::unordered_set<const std::string *> &kernel_file_ptr);
+                              std::unordered_set<const std::string *> &kernel_file_ptr, bool is_dynamic);
   Status GenerateMacro(std::stringstream &ss);
   Status GenerateSubGraphFuncDef(const Loop *loop, std::stringstream &ss) const;
   void SetUsingAttCalcQBTSizeConfig(bool using_att_calc_qbt_size);

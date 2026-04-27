@@ -2258,7 +2258,8 @@ Status Kernel::GenSingleGroupKernelWithRegTilingKey(const ascir::FusedScheduledR
     kernel.SetUseListTensor(use_list_tensor);
     GE_CHK_STATUS_RET(Kernel::ParseGraph(schedule_graphs[i], fused_schedule_result, kernel),
                       "Codegen parse graph failed");
-    GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(schedule_graphs[i], ss, kernel_file_ptr));
+    auto is_dynamic = !IsStaticSchedResult(fused_schedule_result);
+    GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(schedule_graphs[i], ss, kernel_file_ptr, is_dynamic));
     std::string tmp;
     GE_CHK_STATUS_RET(kernel.Generate(schedule_graphs[i].GetName(), tiling_data_type, tmp, schedule_graphs[i]),
                       "Codegen generate kernel for %s failed", schedule_graphs[i].GetName().c_str());
@@ -2309,7 +2310,8 @@ Status Kernel::GenMulGroupKernelWithRegTilingKey(const ascir::FusedScheduledResu
           kernel.tpipe.cv_fusion_type = cv_fusion_type;
           GE_CHK_STATUS_RET(Kernel::ParseGraph(schedule_graphs[k], fused_schedule_result, kernel),
                             "Codegen parse graph failed");
-          GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(schedule_graphs[k], ss, kernel_file_ptr));
+          auto is_dynamic = !IsStaticSchedResult(fused_schedule_result);
+          GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(schedule_graphs[k], ss, kernel_file_ptr, is_dynamic));
           if (IsCVFusionUBGraph(schedule_graphs[k], cv_fusion_type)) {
             GE_CHK_STATUS_RET(
                 kernel.GenerateVecFuncOfCVFusion(ss, vector_no_db_flag, IsConc2DFusedScheduled(fused_schedule_result)),
@@ -2369,7 +2371,8 @@ Status Kernel::GenSingleGroupKernelWithParseTilingData(const ascir::FusedSchedul
     kernel.tiler.SetTilingCaseId(i);
     GE_CHK_STATUS_RET(Kernel::ParseGraph(schedule_graphs[i], fused_schedule_result, kernel),
                       "Codegen parse graph failed");
-    GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(schedule_graphs[i], ss, kernel_file_ptr));
+    auto is_dynamic = !IsStaticSchedResult(fused_schedule_result);
+    GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(schedule_graphs[i], ss, kernel_file_ptr, is_dynamic));
     std::string tmp;
     GE_CHK_STATUS_RET(kernel.Generate(schedule_graphs[i].GetName(), "AutofuseTilingData", tmp, schedule_graphs[i]),
                       "Codegen generate kernel for %s failed", schedule_graphs[i].GetName().c_str());
@@ -2403,7 +2406,9 @@ Status Kernel::GenCubeCommonFuncForScheduleGroup(const ascir::FusedScheduledResu
     kernel.tpipe.cv_fusion_type = cv_fusion_type;
     GE_CHK_STATUS_RET(Kernel::ParseGraph(schedule_graphs[k], fused_schedule_result, kernel),
                       "Codegen parse graph failed");
-    GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(schedule_graphs[k], ss, kernel_file_ptr), "Gen api headers failed");
+    auto is_dynamic = !IsStaticSchedResult(fused_schedule_result);
+    GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(schedule_graphs[k], ss, kernel_file_ptr, is_dynamic),
+                      "Gen api headers failed");
 
     if (ascgen_utils::IsCubeType(schedule_graphs[k])) {
       res_ss << kernel.GenCubeCommonTilingSingleFuncCall(schedule_graphs[k]);
@@ -2565,7 +2570,8 @@ Status Kernel::GenMulGroupKernelWithParseTilingData(const ascir::FusedScheduledR
         kernel.tpipe.cv_fusion_type = cv_fusion_type;
         GE_CHK_STATUS_RET(Kernel::ParseGraph(schedule_graphs[k], fused_schedule_result, kernel),
                           "Codegen parse graph failed");
-        GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(schedule_graphs[k], ss, kernel_file_ptr),
+        auto is_dynamic = !IsStaticSchedResult(fused_schedule_result);
+        GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(schedule_graphs[k], ss, kernel_file_ptr, is_dynamic),
                           "Gen api headers failed");
 
         std::string filed_name = "t.graph" + std::to_string(graph_id) + "_result" + std::to_string(i) + "_g" +
@@ -2976,7 +2982,8 @@ Status Kernel::GenerateMacro(stringstream &ss) {
 }
 
 Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream &ss,
-                                    std::unordered_set<const std::string *> &kernel_file_ptr) {
+                                    std::unordered_set<const std::string *> &kernel_file_ptr,
+                                    bool is_dynamic) {
   GE_CHK_STATUS_RET(GenerateMacro(ss), "Generate Macro failed");
   std::string npu_arch;
   GE_ASSERT_SUCCESS(ge::PlatformContext::GetInstance().GetCurrentPlatformString(npu_arch));
@@ -2988,7 +2995,7 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
   for (const auto &node : graph.GetAllNodes()) {
     auto impl = ascgen_utils::GetAscIrCodegenImpl(node->GetType());
     GE_ASSERT_NOTNULL(impl, "GetAscIrCodegenImpl of node %s[%s] is null", node->GetTypePtr(), node->GetNamePtr());
-    for (const auto &header_str : impl->LoadApiHeaderFiles()) {
+    for (const auto &header_str : impl->LoadApiHeaderFiles(is_dynamic)) {
       const auto &file = AscendCApiRegistry::GetInstance().GetFileContent(header_str);
       if (!file.empty()) {
         if (kernel_file_ptr.find(&(file)) == kernel_file_ptr.end()) {
@@ -3394,7 +3401,7 @@ class AutoFusionVector {
               "ub_align_value * ub_align_value;"
            << std::endl;
     result << "AutofuseTilingData autofuse_tiling_size;" << std::endl;
-    result << "stage_size1 = (tmpTilingData.conv2dApiTiling.orgCo * basen_align) + basen_align;" << std::endl;
+    result << "stage_size1 = (tmpTilingData.conv2dApiTiling.l0N * basen_align) + basen_align;" << std::endl;
     result << "const int32_t compute_size = autofuse_tiling_size.STAGE_SIZE_NAME > 144 ? "
               "autofuse_tiling_size.STAGE_SIZE_NAME : 144;"
            << std::endl;
