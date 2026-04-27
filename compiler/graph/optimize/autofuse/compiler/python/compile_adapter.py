@@ -20,6 +20,87 @@ from autofuse import ascendc_compile
 from autofuse.ascendc_compile import str2bool
 import re
 
+def format_indentation(code: str) -> str:
+    indent_level = 0
+    in_block_comment = False
+    in_string = False
+    string_char = '\0'
+    result = []
+
+    for line in code.splitlines():
+        if not line or not line.strip():
+            result.append("")
+            continue
+
+        open_braces, close_braces, line_start_close, has_preprocessor, \
+            in_block_comment, in_string, string_char = _scan_line(
+                line, in_block_comment, in_string, string_char)
+        trimmed = line.lstrip(' \t')
+
+        if has_preprocessor:
+            result.append(trimmed)
+            continue
+
+        current_indent = max(0, indent_level - line_start_close) if line_start_close > 0 else indent_level
+        result.append(" " * (current_indent * 2) + trimmed)
+        indent_level = max(0, indent_level - close_braces + open_braces)
+
+    return '\n'.join(result) + '\n'
+
+
+def _scan_line(line, in_block_comment, in_string, string_char):
+    open_braces = close_braces = line_start_close = 0
+    has_preprocessor = False
+    in_line_comment = False
+    in_line_start_close = True
+    first_non_space = True
+
+    i = 0
+    while i < len(line):
+        c = line[i]
+        nc = line[i + 1] if i + 1 < len(line) else '\0'
+
+        if not in_block_comment and not in_line_comment:
+            if not in_string and c in ('"', "'"):
+                in_string = True
+                string_char = c
+            elif in_string and c == string_char and (i == 0 or line[i - 1] != '\\'):
+                in_string = False
+
+        if not in_string and not in_block_comment and not in_line_comment:
+            if c == '/' and nc == '/':
+                in_line_comment = True
+                break
+            elif c == '/' and nc == '*':
+                in_block_comment = True
+                i += 2
+                continue
+        if in_block_comment and c == '*' and nc == '/':
+            in_block_comment = False
+            i += 2
+            continue
+
+        if not in_string and not in_block_comment and not in_line_comment:
+            if in_line_start_close and c not in (' ', '\t') and c != '}':
+                in_line_start_close = False
+            if c == '{':
+                open_braces += 1
+            elif c == '}':
+                close_braces += 1
+                if in_line_start_close:
+                    line_start_close += 1
+
+        if not in_string and not in_block_comment and not in_line_comment:
+            if first_non_space and c not in (' ', '\t'):
+                first_non_space = False
+                if c == '#':
+                    has_preprocessor = True
+
+        i += 1
+
+    return open_braces, close_braces, line_start_close, has_preprocessor, in_block_comment, in_string, string_char
+
+
 def camel_to_snake(camel_str):
     # 使用正则表达式匹配大写字母
     s1 = re.sub('(.)([A-Z][a-z]+)', r'\1_\2', camel_str)
@@ -148,7 +229,7 @@ def compile_inner(tiling_def, host_tiling, op_kernel, temp_dir, argv: List[str])
     generate_file(os.path.join(temp_dir, "host"), "autofuse_tiling_data.h", tiling_def)
     generate_file(os.path.join(temp_dir, "host"), args.graph_name + "_tiling_func.cpp", host_tiling)
     generate_file(os.path.join(temp_dir, "device"), "autofuse_tiling_data.h", tiling_def)
-    generate_file(os.path.join(temp_dir, "device"), args.graph_name + "_op_kernel.cpp", op_kernel)
+    generate_file(os.path.join(temp_dir, "device"), args.graph_name + "_op_kernel.cpp", format_indentation(op_kernel))
 
     argv.extend(["--host_files", os.path.join(temp_dir, "host") + "/" + args.graph_name + "_tiling_func.cpp"])
     argv.extend(["--device_files", os.path.join(temp_dir, "device") + "/" + args.graph_name + "_op_kernel.cpp"])
