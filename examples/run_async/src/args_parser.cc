@@ -144,7 +144,7 @@ bool ParseArgs(Args &args, int argc, char **argv) {
 void PrintHelpInfo() {
   std::cout << "Usage: ./run_graph_async [-h or --help] [-m or --model_path=<model path>]" << std::endl;
   std::cout << "  --model_path         model path" << std::endl;
-  std::cout << "  --model_type         model type (0: tensorflow; 1: air; 2: onnx)" << std::endl;
+  std::cout << "  --model_type         model type (0: tensorflow; 1: air; 2: onnx; 3: epair)" << std::endl;
   std::cout << "  --device_id          device_id (default: 0)" << std::endl;
   std::cout << "  --input_shapes       model input shape, example: 0:[1,2];1:[2,2]" << std::endl;
   std::cout << "  --output_shapes      model output shape, example: 0:[1,2];1:[2,2]" << std::endl;
