@@ -108,6 +108,12 @@ def compile_kernel_and_target(args: argparse.Namespace, host_obj_path, temp_dir)
     return link_shared(target_file, [host_obj_path, device_obj_path], "Link")
 
 
+def compile_device_only_and_link(args: argparse.Namespace, temp_dir):
+    device_obj_path = compile_device_only(args, temp_dir)
+    target_file = os.path.join(temp_dir, os.path.basename(args.output_file))
+    return link_shared(target_file, [device_obj_path], "LinkDevice")
+
+
 def clean_before_modify(temp_dir):
     src_directory = os.getcwd()
     keep_dirs = {'host', 'device'}
@@ -213,11 +219,15 @@ def main(args):
         if args.tiling_repr is not None:
             print("process static shape kernel with tiling_repr")
             static_shape_kernel_proc(args, args.temp_dir, args.tiling_repr)
-        host_obj_path = f"{args.host_files}.o"
+        else:
+            host_obj_path = f"{args.host_files}.o"
     else: # all
         host_obj_path = compile_host_only(args, args.temp_dir)
 
-    so_file = compile_kernel_and_target(args, host_obj_path, args.temp_dir)
+    if args.stage == 'device' and args.tiling_repr is not None:
+        so_file = compile_device_only_and_link(args, args.temp_dir)
+    else:
+        so_file = compile_kernel_and_target(args, host_obj_path, args.temp_dir)
     if args.tiling_repr is None:
         re_compile = try_static_shape_compile(args, args.temp_dir, so_file)
         if re_compile:
