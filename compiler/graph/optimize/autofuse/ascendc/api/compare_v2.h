@@ -55,10 +55,8 @@ inline __aicore__ void CompareNormalNoLoop(const AscendC::LocalTensor<uint8_t> &
 
     // bit_buf: Compare输出（复用3次），half_buf0/half_buf1: 中间计算
     LocalTensor<uint8_t> bit_buf = compare_out;
-    LocalTensor<half> half_buf0 = select_out.ReinterpretCast<half>();
-    half_buf0.SetSize(half_elements_per_repeat);
-    LocalTensor<half> half_buf1 = half_buf0[half_elements_per_repeat];
-    half_buf1.SetSize(half_elements_per_repeat);
+    LocalTensor<half> half_buf0 = select_out;
+    LocalTensor<half> half_buf1 = select_out[half_elements_per_repeat];
 
     for (uint8_t r = 0; r < repeat_times; r++) {
       // Step 1: Compare(src0, src0, EQ) -> nan_mask0 (非NaN=1, NaN=0)
@@ -178,10 +176,8 @@ inline __aicore__ void CompareNormal(const AscendC::LocalTensor<uint8_t> &dst,  
 
           // bit_buf: Compare输出（复用3次），half_buf0/half_buf1: 中间计算
           LocalTensor<uint8_t> bit_buf = compare_out;
-          LocalTensor<half> half_buf0 = select_out.ReinterpretCast<half>();
-          half_buf0.SetSize(half_elements_per_repeat);
-          LocalTensor<half> half_buf1 = half_buf0[half_elements_per_repeat];
-          half_buf1.SetSize(half_elements_per_repeat);
+          LocalTensor<half> half_buf0 = select_out;
+          LocalTensor<half> half_buf1 = select_out[half_elements_per_repeat];
 
           for (uint8_t r = 0; r < repeat_times; r++) {
             // Step 1: Compare(src0, src0, EQ) -> nan_mask0
@@ -281,10 +277,8 @@ inline __aicore__ void CompareNormal(const AscendC::LocalTensor<uint8_t> &dst,  
           }
 
           LocalTensor<uint8_t> bit_buf = compare_out;
-          LocalTensor<half> half_buf0 = select_out.ReinterpretCast<half>();
-          half_buf0.SetSize(half_elements_per_repeat);
-          LocalTensor<half> half_buf1 = half_buf0[half_elements_per_repeat];
-          half_buf1.SetSize(half_elements_per_repeat);
+          LocalTensor<half> half_buf0 = select_out;
+          LocalTensor<half> half_buf1 = select_out[half_elements_per_repeat];
 
           for (uint8_t r = 0; r < repeat_times; r++) {
             // Step 1: Compare(src0, src0, EQ) -> nan_mask0
@@ -394,10 +388,8 @@ inline __aicore__ void CompareNormal(const AscendC::LocalTensor<uint8_t> &dst,  
         if constexpr ((AscendC::IsSameType<T, float>::value || AscendC::IsSameType<T, half>::value) && mode == CMPMODE::NE) {
           // bit_buf: Compare输出（复用3次），half_buf0/half_buf1: 中间计算
           LocalTensor<uint8_t> bit_buf = compare_out;
-          LocalTensor<half> half_buf0 = select_out.ReinterpretCast<half>();
-          half_buf0.SetSize(last_axis);
-          LocalTensor<half> half_buf1 = half_buf0[last_axis];
-          half_buf1.SetSize(last_axis);
+          LocalTensor<half> half_buf0 = select_out;
+          LocalTensor<half> half_buf1 = select_out[last_axis];
 
           // Step 1: Compare(src0, src0, EQ) -> nan_mask0
           AscendC::PipeBarrier<PIPE_V>();

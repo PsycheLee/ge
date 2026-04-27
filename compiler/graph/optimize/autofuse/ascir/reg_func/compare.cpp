@@ -72,7 +72,7 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> GetCompareNormalTmpSize(const ge::A
                 Expression ne_mid_size = ge::Symbol(256) * node_inputs[0].attr.repeats[axis_ids[1]] + ge::Symbol(32);
                 // 大轴路径：NE需要 BlkAlign(last_axis)/8 + 2*last_axis*sizeof(half)
                 Expression last_axis_size = node_inputs[0].attr.repeats[vec_last_axis_pos_in_axis];
-                Expression ne_large_size = sym::Align(last_axis_size, ge::Symbol(32)) / ge::Symbol(8) +
+                Expression ne_large_size = sym::Align(last_axis_size, 32) / ge::Symbol(8) +
                                            ge::Symbol(4) * last_axis_size;
                 total_size = sym::Max(total_size, ne_mid_size);
                 total_size = sym::Max(total_size, ne_large_size);
