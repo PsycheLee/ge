@@ -16,95 +16,90 @@ static constexpr AscendC::Reg::DivSpecificMode kLegendreHighPrecisionDivMode = {
 };
 
 template <typename T>
-__simd_vf__ inline void LegendrePolynomialPFillVF(__ubuf__ T *dst, uint32_t calcCnt, T value) {
-  const uint32_t vlSize = static_cast<uint32_t>(AscendC::GetVecLen() / sizeof(T));
-  const uint16_t repeatTime = static_cast<uint16_t>(AscendC::CeilDivision(calcCnt, vlSize));
+__simd_vf__ inline void LegendrePolynomialPFillVF(__ubuf__ T *yAddr, uint32_t calCount, T fillValue) {
+  const uint32_t repeatElem = static_cast<uint32_t>(AscendC::GetVecLen() / sizeof(T));
+  const uint16_t repeatTime = static_cast<uint16_t>(AscendC::CeilDivision(calCount, repeatElem));
 
-  AscendC::Reg::RegTensor<T> dstReg;
-  AscendC::Reg::MaskReg mask;
+  AscendC::Reg::MaskReg activeMask;
+  AscendC::Reg::RegTensor<T> yReg;
+  AscendC::Reg::Duplicate(yReg, fillValue);
   for (uint16_t i = 0U; i < repeatTime; ++i) {
-    const uint32_t offset = i * vlSize;
-    mask = AscendC::Reg::UpdateMask<T>(calcCnt);
-    AscendC::Reg::Duplicate(dstReg, value, mask);
-    AscendC::Reg::StoreAlign(dst + offset, dstReg, mask);
+    activeMask = AscendC::Reg::UpdateMask<T>(calCount);
+    AscendC::Reg::StoreAlign(yAddr + i * repeatElem, yReg, activeMask);
   }
 }
 
 template <typename T>
-__simd_vf__ inline void LegendrePolynomialPLinearVF(__ubuf__ T *dst, __ubuf__ T *src, uint32_t calcCnt) {
-  const uint32_t vlSize = static_cast<uint32_t>(AscendC::GetVecLen() / sizeof(T));
-  const uint16_t repeatTime = static_cast<uint16_t>(AscendC::CeilDivision(calcCnt, vlSize));
+__simd_vf__ inline void LegendrePolynomialPLinearVF(__ubuf__ T *xAddr, __ubuf__ T *yAddr, uint32_t calCount) {
+  const uint32_t repeatElem = static_cast<uint32_t>(AscendC::GetVecLen() / sizeof(T));
+  const uint16_t repeatTime = static_cast<uint16_t>(AscendC::CeilDivision(calCount, repeatElem));
 
-  AscendC::Reg::RegTensor<T> srcReg;
-  AscendC::Reg::MaskReg mask;
-  for (uint16_t i = 0U; i < repeatTime; ++i) {
-    const uint32_t offset = i * vlSize;
-    mask = AscendC::Reg::UpdateMask<T>(calcCnt);
-    AscendC::Reg::LoadAlign(srcReg, src + offset);
-    AscendC::Reg::StoreAlign(dst + offset, srcReg, mask);
-  }
-}
-
-template <typename T>
-__simd_vf__ inline void LegendrePolynomialPImplVF(__ubuf__ T *dst, __ubuf__ T *src, int32_t n, uint32_t calcCnt) {
-  const uint32_t vlSize = static_cast<uint32_t>(AscendC::GetVecLen() / sizeof(T));
-  const uint16_t repeatTime = static_cast<uint16_t>(AscendC::CeilDivision(calcCnt, vlSize));
-
+  AscendC::Reg::MaskReg activeMask;
   AscendC::Reg::RegTensor<T> xReg;
-  AscendC::Reg::RegTensor<T> prevReg;
-  AscendC::Reg::RegTensor<T> currReg;
-  AscendC::Reg::RegTensor<T> nextReg;
-  AscendC::Reg::RegTensor<T> candidateReg;
-  AscendC::Reg::RegTensor<T> coefReg;
-  AscendC::Reg::RegTensor<T> denReg;
-  AscendC::Reg::RegTensor<T> kReg;
-  AscendC::Reg::RegTensor<T> tmpReg;
-  AscendC::Reg::RegTensor<T> oneReg;
-  AscendC::Reg::RegTensor<T> negOneReg;
-  AscendC::Reg::RegTensor<T> twoReg;
-  AscendC::Reg::MaskReg mask;
+  for (uint16_t i = 0U; i < repeatTime; ++i) {
+    activeMask = AscendC::Reg::UpdateMask<T>(calCount);
+    AscendC::Reg::LoadAlign(xReg, xAddr + i * repeatElem);
+    AscendC::Reg::StoreAlign(yAddr + i * repeatElem, xReg, activeMask);
+  }
+}
+
+template <typename T>
+__simd_vf__ inline void LegendrePolynomialPImplVF(__ubuf__ T *xAddr, __ubuf__ T *yAddr, int32_t n,
+                                                  uint32_t calCount) {
+  const uint32_t repeatElem = static_cast<uint32_t>(AscendC::GetVecLen() / sizeof(T));
+  const uint16_t repeatTime = static_cast<uint16_t>(AscendC::CeilDivision(calCount, repeatElem));
+
+  AscendC::Reg::MaskReg activeMask;
   AscendC::Reg::MaskReg nonNanMask;
   AscendC::Reg::MaskReg posOneMask;
   AscendC::Reg::MaskReg negOneMask;
+  AscendC::Reg::RegTensor<T> xReg;
+  AscendC::Reg::RegTensor<T> oneReg;
+  AscendC::Reg::RegTensor<T> twoReg;
+  AscendC::Reg::RegTensor<T> kReg;
+  AscendC::Reg::RegTensor<T> pReg;
+  AscendC::Reg::RegTensor<T> qReg;
+  AscendC::Reg::RegTensor<T> nextReg;
+  AscendC::Reg::RegTensor<T> coefReg;
+  AscendC::Reg::RegTensor<T> kpReg;
+  AscendC::Reg::RegTensor<T> denReg;
+  AscendC::Reg::Duplicate(oneReg, static_cast<T>(1.0f));
+  AscendC::Reg::Duplicate(twoReg, static_cast<T>(2.0f));
 
   for (uint16_t i = 0U; i < repeatTime; ++i) {
-    const uint32_t offset = i * vlSize;
-    mask = AscendC::Reg::UpdateMask<T>(calcCnt);
+    activeMask = AscendC::Reg::UpdateMask<T>(calCount);
+    AscendC::Reg::LoadAlign(xReg, xAddr + i * repeatElem);
+    AscendC::Reg::Duplicate(pReg, static_cast<T>(1.0f), activeMask);
+    AscendC::Reg::Compare<T, AscendC::CMPMODE::EQ>(nonNanMask, xReg, xReg, activeMask);
+    AscendC::Reg::Select(qReg, xReg, xReg, activeMask);
+    AscendC::Reg::Duplicate(kReg, static_cast<T>(1.0f), activeMask);
+    AscendC::Reg::Duplicate(coefReg, static_cast<T>(3.0f), activeMask);
+    AscendC::Reg::Duplicate(denReg, static_cast<T>(2.0f), activeMask);
 
-    AscendC::Reg::LoadAlign(xReg, src + offset);
-    AscendC::Reg::Duplicate(oneReg, static_cast<T>(1.0f), mask);
-    AscendC::Reg::Duplicate(negOneReg, static_cast<T>(-1.0f), mask);
-    AscendC::Reg::Duplicate(twoReg, static_cast<T>(2.0f), mask);
-    AscendC::Reg::Duplicate(prevReg, static_cast<T>(1.0f), mask);
-    AscendC::Reg::Adds(currReg, xReg, static_cast<T>(0.0f), mask);
-    AscendC::Reg::Duplicate(kReg, static_cast<T>(1.0f), mask);
-    AscendC::Reg::Duplicate(coefReg, static_cast<T>(3.0f), mask);
-    AscendC::Reg::Duplicate(denReg, static_cast<T>(2.0f), mask);
-    AscendC::Reg::Compare<T, AscendC::CMPMODE::EQ>(nonNanMask, currReg, currReg, mask);
-
-    for (int32_t k = 1; k < n; ++k) {
-      AscendC::Reg::Mul(candidateReg, coefReg, xReg, nonNanMask);
-      AscendC::Reg::Mul(tmpReg, prevReg, kReg, nonNanMask);
-      AscendC::Reg::Neg(tmpReg, tmpReg, nonNanMask);
-      AscendC::Reg::MulAddDst(tmpReg, candidateReg, currReg, nonNanMask);
-      AscendC::Reg::Div<T, &kLegendreHighPrecisionDivMode>(nextReg, tmpReg, denReg, nonNanMask);
-      AscendC::Reg::Select(prevReg, currReg, prevReg, nonNanMask);
-      AscendC::Reg::Select(currReg, nextReg, currReg, nonNanMask);
-      AscendC::Reg::Add(kReg, kReg, oneReg, mask);
-      AscendC::Reg::Add(coefReg, coefReg, twoReg, mask);
-      AscendC::Reg::Add(denReg, denReg, oneReg, mask);
+    for (int32_t k = 0; k < n - 1; ++k) {
+      AscendC::Reg::Mul(nextReg, coefReg, xReg, nonNanMask);
+      AscendC::Reg::Mul(kpReg, pReg, kReg, nonNanMask);
+      AscendC::Reg::Neg(kpReg, kpReg, nonNanMask);
+      AscendC::Reg::MulAddDst(kpReg, nextReg, qReg, nonNanMask);
+      AscendC::Reg::Div<T, &kLegendreHighPrecisionDivMode>(nextReg, kpReg, denReg, nonNanMask);
+      AscendC::Reg::Select(pReg, qReg, pReg, nonNanMask);
+      AscendC::Reg::Select(qReg, nextReg, qReg, nonNanMask);
+      AscendC::Reg::Add(kReg, kReg, oneReg, activeMask);
+      AscendC::Reg::Add(coefReg, coefReg, twoReg, activeMask);
+      AscendC::Reg::Add(denReg, denReg, oneReg, activeMask);
     }
 
-    AscendC::Reg::Compare<T, AscendC::CMPMODE::EQ>(posOneMask, xReg, oneReg, mask);
-    AscendC::Reg::Compare<T, AscendC::CMPMODE::EQ>(negOneMask, xReg, negOneReg, mask);
-    AscendC::Reg::Select(nextReg, oneReg, currReg, posOneMask);
+    AscendC::Reg::Compare<T, AscendC::CMPMODE::EQ>(posOneMask, xReg, oneReg, activeMask);
+    AscendC::Reg::Neg(nextReg, oneReg, activeMask);
+    AscendC::Reg::Compare<T, AscendC::CMPMODE::EQ>(negOneMask, xReg, nextReg, activeMask);
+    AscendC::Reg::Select(qReg, oneReg, qReg, posOneMask);
     if ((n & 1) == 0) {
-      AscendC::Reg::Select(currReg, oneReg, nextReg, negOneMask);
+      AscendC::Reg::Select(qReg, oneReg, qReg, negOneMask);
     } else {
-      AscendC::Reg::Select(currReg, negOneReg, nextReg, negOneMask);
+      AscendC::Reg::Select(qReg, nextReg, qReg, negOneMask);
     }
 
-    AscendC::Reg::StoreAlign(dst + offset, currReg, mask);
+    AscendC::Reg::StoreAlign(yAddr + i * repeatElem, qReg, activeMask);
   }
 }
 
@@ -129,11 +124,11 @@ __aicore__ inline void LegendrePolynomialPExtend(const AscendC::LocalTensor<T> &
 
   __ubuf__ T *srcAddr = (__ubuf__ T *)src.GetPhyAddr();
   if (order == 1) {
-    LegendrePolynomialPLinearVF<T>(dstAddr, srcAddr, calcount);
+    LegendrePolynomialPLinearVF<T>(srcAddr, dstAddr, calcount);
     return;
   }
 
-  LegendrePolynomialPImplVF<T>(dstAddr, srcAddr, order, calcount);
+  LegendrePolynomialPImplVF<T>(srcAddr, dstAddr, order, calcount);
 }
 
 template <typename T, typename U>
