@@ -37,8 +37,11 @@ uint32_t GetThreadNum() {
 }
 
 struct CompileTask {
-  CompileTask(ge::CompilableOp *op_ptr, gert::KernelContextHolder &&holder, std::string type)
-      : compilable_op_ptr(op_ptr), op_compile_context_holder(std::move(holder)), op_type(std::move(type)) {}
+  CompileTask(ge::CompilableOp *op_ptr, gert::KernelContextHolder &&holder, std::string name, std::string type)
+      : compilable_op_ptr(op_ptr),
+        op_compile_context_holder(std::move(holder)),
+        op_name(std::move(name)),
+        op_type(std::move(type)) {}
 
   CompileTask(CompileTask &&) = default;
   CompileTask &operator=(CompileTask &&) = default;
@@ -47,11 +50,12 @@ struct CompileTask {
 
   ge::CompilableOp *compilable_op_ptr;
   gert::KernelContextHolder op_compile_context_holder;
+  std::string op_name;
   std::string op_type;
 };
 
 ge::Status CompileCustomOp(CompileTask *task) {
-  GELOGI("call compile for custom op %s", task->op_type.c_str());
+  GELOGI("[Compile][CustomOp] call compile, op_name:%s, op_type:%s", task->op_name.c_str(), task->op_type.c_str());
   auto *const op_compile_context =
       reinterpret_cast<gert::OpCompileContext *>(task->op_compile_context_holder.GetKernelContext());
   if (op_compile_context == nullptr) {
@@ -65,6 +69,8 @@ ge::Status CompileCustomOpSerially(const std::vector<CompileTask *> *tasks) {
   for (auto *task : *tasks) {
     const auto ret = CompileCustomOp(task);
     if (ret != ge::SUCCESS) {
+      GELOGE(ret, "[Compile][CustomOp] compile failed, op_name:%s, op_type:%s",
+             task->op_name.c_str(), task->op_type.c_str());
       return ret;
     }
   }
@@ -111,17 +117,19 @@ Status CustomGraphOptimizer::OptimizeSubgraphPostProc(ComputeGraph &graph) {
   std::vector<CompileTask> compile_tasks;
   for (const auto &node : graph.GetAllNodes()) {
     auto op_type = node->GetType();
-    AscendString op_type_(op_type.c_str());
-    if (CustomOpFactory::IsExistOp(op_type_)) {
-      GELOGI("during optimize subgraph post proc, %s is custom op", op_type_.GetString());
-      auto *base_custom_op_ptr = CustomOpFactory::CreateOrGetCustomOp(op_type_);
+    AscendString op_type_ascend(op_type.c_str());
+    if (CustomOpFactory::IsExistOp(op_type_ascend)) {
+      GELOGI("during optimize subgraph post proc, %s is custom op", op_type_ascend.GetString());
+      auto *base_custom_op_ptr = CustomOpFactory::CreateOrGetCustomOp(op_type_ascend);
+      GE_ASSERT_NOTNULL(base_custom_op_ptr);
       auto *compilable_op_ptr = dynamic_cast<CompilableOp *>(base_custom_op_ptr);
       if (compilable_op_ptr == nullptr) {
-        GELOGI("%s is custom op but did not implement compilable_op", op_type_.GetString());
+        GELOGI("[Compile][CustomOp] custom op did not implement CompilableOp, op_name:%s, op_type:%s",
+               node->GetName().c_str(), op_type.c_str());
         continue;
       }
       auto op_compile_context_holder = gert::KernelRunContextBuilder().Build(node->GetOpDesc());
-      compile_tasks.emplace_back(compilable_op_ptr, std::move(op_compile_context_holder), op_type);
+      compile_tasks.emplace_back(compilable_op_ptr, std::move(op_compile_context_holder), node->GetName(), op_type);
     }
   }
   if (compile_tasks.empty()) {
@@ -133,6 +141,8 @@ Status CustomGraphOptimizer::OptimizeSubgraphPostProc(ComputeGraph &graph) {
   ThreadPool executor("custom_opt_compile", actual_thread_num, true);
   std::vector<std::future<Status>> vector_future;
   std::unordered_map<CompilableOp *, std::vector<CompileTask *>> compile_tasks_by_op;
+  // The same CompilableOp instance may be shared by multiple nodes, so keep each instance's tasks serialized while
+  // still compiling different CompilableOp instances in parallel.
   for (auto &task : compile_tasks) {
     compile_tasks_by_op[task.compilable_op_ptr].push_back(&task);
   }

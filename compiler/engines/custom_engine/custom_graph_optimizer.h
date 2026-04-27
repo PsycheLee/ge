@@ -61,6 +61,12 @@ class CustomGraphOptimizer : public ge::GraphOptimizer {
    */
   ge::Status GetAttributes(ge::GraphOptimizerAttribute &attrs) const override;
 
+  /**
+   * @brief compile custom ops during subgraph post process
+   *        tasks sharing the same CompilableOp instance are serialized, while different instances may compile in parallel
+   * @param graph computation graph
+   * @return status whether success
+   */
   Status OptimizeSubgraphPostProc(ComputeGraph &graph) override;
 };
 } // namespace ge
