@@ -206,6 +206,8 @@ ge::graphStatus PrepareInferShapeContext(const ge::Operator &op, const ge::OpDes
                                          std::vector<std::unique_ptr<uint8_t[]>> &inputs_holder,
                                          std::vector<std::unique_ptr<uint8_t[]>> &outputs_holder,
                                          std::vector<std::unique_ptr<ge::Tensor>> &ge_tensors_holder) {
+  ge_tensors_holder.clear();
+  ge_tensors_holder.resize(op_desc->GetAllInputsSize());
   GE_ASSERT_GRAPH_SUCCESS(ConstructInferShapeContextInputs(op, op_desc, inputs_holder, ge_tensors_holder),
                           "[Construct][InferShapeContextInputs] failed, op_desc[%s]", op_desc->GetName().c_str());
   GE_ASSERT_GRAPH_SUCCESS(ConstructCompileKernelContextOutputs(op_desc, outputs_holder),
