@@ -166,4 +166,37 @@ TEST_F(StreamAllocatorTest, ByPathCover_WithStreamLimit) {
   EXPECT_LE(config.required_streams, 3);
 }
 
+// Test 6: ByPathCover_WithBaseStreamId - 测试base_stream_id叠加
+TEST_F(StreamAllocatorTest, ByPathCover_WithBaseStreamId) {
+  // 创建简单链式图: Data -> Conv -> Relu -> NetOutput
+  auto data = graph_->AddNode("Data", "Data");
+  auto conv = graph_->AddNode("Conv", "Conv");
+  auto relu = graph_->AddNode("Relu", "Relu");
+  auto output = graph_->AddNode("NetOutput", "NetOutput");
+
+  graph_->AddEdge(data, 0, conv, 0);
+  graph_->AddEdge(conv, 0, relu, 0);
+  graph_->AddEdge(relu, 0, output, 0);
+
+  data->SetTopoId(0);
+  conv->SetTopoId(1);
+  relu->SetTopoId(2);
+  output->SetTopoId(3);
+
+  // 设置base_stream_id=5（注意StreamAllocConfig字段顺序：max_stream_id, required_streams, base_stream_id）
+  StreamAllocConfig config{-1, 0, 5};  // max_stream_id=-1, required_streams=0(出参), base_stream_id=5
+  DagStreamAllocator::ByPathCover(*graph_, config);
+
+  // 验证required_streams正确
+  EXPECT_GT(config.required_streams, 0);
+
+  // 验证计算节点stream_id >= 5（叠加base_stream_id）
+  EXPECT_GE(conv->GetStreamId(), 5);
+  EXPECT_GE(relu->GetStreamId(), 5);
+
+  // 验证Data/NetOutput仍为stream 0
+  EXPECT_EQ(data->GetStreamId(), 0);
+  EXPECT_EQ(output->GetStreamId(), 0);
+}
+
 }  // namespace minidag
