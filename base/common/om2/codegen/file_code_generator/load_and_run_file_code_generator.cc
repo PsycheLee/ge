@@ -25,6 +25,7 @@ std::vector<DeclNode *> LoadAndRunFileCodeGenerator::BuildAnonymousNamespaceItem
   (void)codegen_model;
   std::vector<DeclNode *> items;
   std::unordered_set<std::type_index> helper_types;
+  GE_ASSERT_SUCCESS(const_cast<LoadAndRunFileCodeGenerator *>(this)->BuildCommonHelperFunctions(items));
   for (const auto &task_code_builder : task_code_builders) {
     GE_ASSERT_NOTNULL(task_code_builder);
     if (!helper_types.insert(std::type_index(typeid(*task_code_builder))).second) {
@@ -32,7 +33,6 @@ std::vector<DeclNode *> LoadAndRunFileCodeGenerator::BuildAnonymousNamespaceItem
     }
     GE_ASSERT_SUCCESS(task_code_builder->RenderDistHelper(items));
   }
-  GE_ASSERT_SUCCESS(const_cast<LoadAndRunFileCodeGenerator *>(this)->BuildCommonHelperFunctions(items));
   return items;
 }
 

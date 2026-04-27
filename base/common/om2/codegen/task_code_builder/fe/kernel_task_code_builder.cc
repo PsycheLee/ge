@@ -685,7 +685,6 @@ FunctionDef *KernelTaskCodeBuilder::BuildGetEventIdAddr() const {
   constexpr size_t mem_event_size = 8;
 
   return ast_.DefineFunction("GetEventIdAddr", {event_addr, event_id_mem_map, event_id}, "aclError", {
-      ast_.VarDecl(event_addr, nullptr),
       ast_.VarDecl(it, event_id_mem_map.Attr("find")(event_id)),
       ast_.If(event_id_mem_map.Attr("end")() != "it", {
           ast_.Assign(event_addr, it.Arrow("second")),

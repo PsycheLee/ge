@@ -104,6 +104,8 @@ ClassDecl *InterfaceFileCodeGenerator::BuildOm2ModelClass(const Om2CodegenModel 
   items.push_back(ast_.Field("uint64_t *", "session_id_"));
   items.push_back(ast_.Field("uint64_t", "kernel_id_"));
   items.push_back(ast_.Field("std::vector<void *>", "dev_ext_info_mem_ptrs_"));
+  items.push_back(ast_.Field("std::map<uint32_t, void *>", "mem_event_id_mem_map_"));
+  items.push_back(ast_.Field("void *", "hardware_sync_addr_"));
   return ast_.Class("Om2Model", items);
 }
 
@@ -142,8 +144,6 @@ void InterfaceFileCodeGenerator::DealParamForOm2ModelClass(std::vector<DeclNode 
       items.push_back(ast_.Field("std::map<uint32_t, std::pair<void *, uint32_t>>", "label_goto_args_"));
       items.push_back(ast_.Field("std::map<uint32_t, aclrtLabelList>", "label_goto_ex_label_list_"));
     }
-    items.push_back(ast_.Field("std::map<uint32_t, void *>", "mem_event_id_mem_map_"));
-    items.push_back(ast_.Field("void *", "hardware_sync_addr_"));
   }
 }
 
