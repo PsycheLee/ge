@@ -5236,7 +5236,7 @@ Status GraphManager::SetDefaultHcclOptions() const {
 
   graph_options[OPTION_EXEC_HCOM_GROUPLIST_V2] = HcclOfflineOptionBuilder::Instance().GetHcomGrouplist();
   GELOGI("Get hcom grouplist:%s", graph_options[OPTION_EXEC_HCOM_GROUPLIST_V2].c_str());
-  graph_options[OPTION_HCCL_COMPILER_OFFLINE] = HcclOfflineOptionBuilder::Instance().IsInitialized() ? "1" : "0";
+  graph_options[OPTION_HCCL_COMPILER_OFFLINE] = "1";
   if (graph_options[SOC_VERSION].empty()) {
     graph_options[SOC_VERSION] = HcclOfflineOptionBuilder::Instance().GetSocVersion();
   }

@@ -657,7 +657,7 @@ Status GeGenerator::GenerateModel(const Graph &graph, const std::string &file_na
   std::string hccl_sub_comm_config;
   std::string cluster_config;
   (void)GetContext().GetOption(SOC_VERSION, soc_version);
-  (void)GetContext().GetOption("ge.hccl_sub_comm_config", hccl_sub_comm_config);
+  (void)GetContext().GetOption(HCCL_SUB_COMM_CONFIG, hccl_sub_comm_config);
   (void)GetContext().GetOption(CLUSTER_CONFIG, cluster_config);
   GE_CHK_STATUS_RET_NOLOG(HcclOfflineOptionBuilder::Instance().Initialize(soc_version, cluster_config, hccl_sub_comm_config));
   Status ret = impl_->BuildModel(graph, inputs, ge_root_model);
