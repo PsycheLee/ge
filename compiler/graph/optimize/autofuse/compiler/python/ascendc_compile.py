@@ -205,8 +205,12 @@ def main(args):
 
     if args.stage == 'host':
         host_obj_path = compile_host_only(args, args.temp_dir)
-        target_file = f"{args.temp_dir}/host/{os.path.basename(args.host_files)}.so"
+        target_file = os.path.realpath(args.output_file)
+        dst_dir_path = os.path.dirname(target_file)
+        if not os.path.exists(dst_dir_path):
+            os.makedirs(dst_dir_path)
         link_shared(target_file, [host_obj_path], "LinkHost")
+        os.chdir(src_directory)
         return
 
     if args.stage == 'device':
