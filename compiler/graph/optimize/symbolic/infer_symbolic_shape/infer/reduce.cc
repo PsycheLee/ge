@@ -199,6 +199,41 @@ graphStatus InferShape4LayerNormV3(gert::InferSymbolShapeContext *context) {
   return ge::GRAPH_SUCCESS;
 }
 
+graphStatus InferShape4LayerNormV4(gert::InferSymbolShapeContext *context) {
+  auto x_shape = context->GetInputSymbolShape(0);
+  GE_UNSUPPORTED_IF_NULL(x_shape);
+  auto norm_shape_tensor = context->GetInputSymbolTensor(1);
+  GE_UNSUPPORTED_IF_NULL(norm_shape_tensor);
+  auto norm_shape_value = norm_shape_tensor->GetSymbolicValue();
+  GE_UNSUPPORTED_IF_NULL(norm_shape_value);
+
+  auto out_y_shape = context->GetOutputSymbolShape(0);
+  GE_ASSERT_NOTNULL(out_y_shape);
+  auto out_mean_shape = context->GetOutputSymbolShape(1);
+  GE_ASSERT_NOTNULL(out_mean_shape);
+  auto out_rstd_shape = context->GetOutputSymbolShape(2);
+  GE_ASSERT_NOTNULL(out_rstd_shape);
+
+  // the shape of y is equal with input x
+  *out_y_shape = *x_shape;
+
+  int64_t real_dim_num = static_cast<int64_t>(x_shape->GetDimNum());
+  int64_t norm_shape_len = norm_shape_value->size();
+
+  GE_ASSERT_TRUE(real_dim_num >= norm_shape_len, "norm_shape_len(%ld) must be <= xshape rank(%ld)", norm_shape_len, real_dim_num);
+
+  int64_t begin_norm_axis_val = real_dim_num - norm_shape_len;
+  vector<int64_t> reduce_axes;
+  reduce_axes.reserve(real_dim_num - begin_norm_axis_val);
+  for (int64_t i = begin_norm_axis_val; i < real_dim_num; i++) {
+    reduce_axes.emplace_back(i);
+  }
+
+  GE_ASSERT_GRAPH_SUCCESS(SymbolicInferUtil::ReduceDimsWithKeepDims<int64_t>(x_shape, reduce_axes, reduce_axes.size(), out_mean_shape));
+  GE_ASSERT_GRAPH_SUCCESS(SymbolicInferUtil::ReduceDimsWithKeepDims<int64_t>(x_shape, reduce_axes, reduce_axes.size(), out_rstd_shape));
+  return ge::GRAPH_SUCCESS;
+}
+
 graphStatus InferShapeForBNTrainingUpdateGrad(gert::InferSymbolShapeContext *context) {
   const auto input_batch_mean_shape = context->GetInputSymbolShape(2);
   GE_UNSUPPORTED_IF_NULL(input_batch_mean_shape);
@@ -233,5 +268,6 @@ IMPL_OP_INFER_SYMBOL_SHAPE_INNER(BiasAddGrad).InferSymbolShape(InferShape4BiasAd
 IMPL_OP_INFER_SYMBOL_SHAPE_INNER(LayerNormBetaGammaBackpropV2).InferSymbolShape(InferShape4LayerNormBetaGammaBackpropV2);
 
 IMPL_OP_INFER_SYMBOL_SHAPE_INNER(LayerNormV3).InferSymbolShape(InferShape4LayerNormV3);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(LayerNormV4).InferSymbolShape(InferShape4LayerNormV4);
 }  // namespace
 }  // namespace ge
