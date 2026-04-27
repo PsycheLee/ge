@@ -39,10 +39,10 @@ install(DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/util ${INSTALL_OPTIONAL}
 )
 ########## 以上都删除 ##########
 
-protobuf_generate(functiondef_protos PROTO_SRCS PROTO_INC ${PROTO_LIST} TARGET)
+protobuf_generate(functiondef_protos PROTO_CCS PROTO_INC ${PROTO_LIST} TARGET)
 
 ############ libfunc2graph.so ############
-add_library(func2graph SHARED func2graph.cc ${PROTO_SRCS})
+add_library(func2graph SHARED func2graph.cc ${PROTO_CCS})
 add_dependencies(func2graph functiondef_protos)
 
 target_include_directories(func2graph PRIVATE
