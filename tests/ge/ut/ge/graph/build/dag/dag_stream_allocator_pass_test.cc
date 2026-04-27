@@ -27,27 +27,9 @@
 namespace ge {
 
 namespace {
-// 负载均衡策略：轮询分配计算节点到 stream
-void BalancedStreamAllocation(minidag::DAGGraph& g, minidag::StreamAllocConfig& cfg) {
-    int64_t stream_counter = 0;
-    int64_t max_used = 0;
-
-    for (auto& node : g.GetAllNodes()) {
-        if (node->GetType() == "Data" || node->GetType() == "NetOutput") {
-            node->SetStreamId(0);
-        } else {
-            int64_t stream_id;
-            if (cfg.max_stream_id < 0) {
-                stream_id = stream_counter + 1;
-            } else {
-                stream_id = (stream_counter % (cfg.max_stream_id + 1));
-            }
-            node->SetStreamId(stream_id);
-            max_used = std::max(max_used, stream_id);
-            stream_counter++;
-        }
-    }
-    cfg.required_streams = max_used + 1;
+// 路径覆盖策略：使用ByPathCover算法进行流分配
+void PathCoverStreamAllocation(minidag::DAGGraph& g, minidag::StreamAllocConfig& cfg) {
+    minidag::DagStreamAllocator::ByPathCover(g, cfg);
 }
 
 // 注册 MiniDAGStreamPass 到 CustomPassHelper
@@ -70,7 +52,7 @@ void RegisterMiniDAGStreamPass() {
         }
 
         minidag::StreamAllocConfig config{-1, 0};
-        minidag::DagStreamAllocator::Apply(*dag, BalancedStreamAllocation, config);
+        minidag::DagStreamAllocator::Apply(*dag, PathCoverStreamAllocation, config);
 
         for (int64_t i = 0; i < config.required_streams; ++i) {
             (void)context.AllocateNextStreamId();
