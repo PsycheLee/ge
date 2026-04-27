@@ -34,6 +34,7 @@ class DagStreamAllocator {
   static void ByTopological(DAGGraph& graph, StreamAllocConfig& config);
   // 自定义回调：用于新算法验证
   static void Apply(DAGGraph& graph, StreamAllocFunc func, StreamAllocConfig& config);
+  static void ByPathCover(DAGGraph& graph, StreamAllocConfig& config);
   DagStreamAllocator() = delete;
  private:
   // 判断是否为Data或NetOutput节点（固定分配stream 0）
