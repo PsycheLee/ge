@@ -5224,7 +5224,7 @@ Status GraphManager::DoSubgraphPartitionWithMode(const GraphNodePtr &graph_node,
 }
 
 Status GraphManager::SetDefaultHcclOptions() const {
-  if (!HcclOfflineOptionBuilder::Instance().GetIsOffline()) {
+  if (!HcclOfflineOptionBuilder::Instance().IsInitialized()) {
     GELOGI("Online mode need not to set these option before generate hccl task");
     return SUCCESS;
   }
@@ -5236,7 +5236,7 @@ Status GraphManager::SetDefaultHcclOptions() const {
 
   graph_options[OPTION_EXEC_HCOM_GROUPLIST_V2] = HcclOfflineOptionBuilder::Instance().GetHcomGrouplist();
   GEEVENT("Get hcom grouplist:%s", graph_options[OPTION_EXEC_HCOM_GROUPLIST_V2].c_str());
-  graph_options[OPTION_HCCL_COMPILER_OFFLINE] = HcclOfflineOptionBuilder::Instance().GetIsOffline() ? "1" : "0";
+  graph_options[OPTION_HCCL_COMPILER_OFFLINE] = HcclOfflineOptionBuilder::Instance().IsInitialized() ? "1" : "0";
   if (graph_options[SOC_VERSION].empty()) {
     graph_options[SOC_VERSION] = HcclOfflineOptionBuilder::Instance().GetSocVersion();
   }
