@@ -38,7 +38,7 @@ class VFLoop {
   void SetMaxDtypeSize(std::string dtype);
 
   void CollectMaskRegTempTensors(const TPipe& tpipe, const TensorManager& tensor_mgr,
-                                  std::vector<std::pair<std::string, std::string>>& temp_tensors) const;
+                                  std::vector<std::string>& temp_tensors) const;
 
  private:
   ascir::AxisId axis_id_;

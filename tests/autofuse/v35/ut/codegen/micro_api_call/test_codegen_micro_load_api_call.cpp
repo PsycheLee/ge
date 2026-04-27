@@ -17,6 +17,7 @@
 #include "codegen_kernel.h"
 #include "micro_api_call_factory.h"
 #include "micro_load_api_call.h"
+#include "micro_where_api_call.h"
 
 using namespace std;
 using namespace ascir;
@@ -698,8 +699,12 @@ TEST(CodegenKernel, LoadMicroApiCall_MaskReg_Load_ToUint16) {
   auto z1 = graph.CreateAxis("z1", s1);
 
   Data x_op("x", graph);
+  Data t1_op("t1", graph);
+  Data t2_op("t2", graph);
   Load load_op("load");
+  Where where_op("where");
   graph.AddNode(load_op);
+  graph.AddNode(where_op);
 
   load_op.x = x_op.y;
   load_op.attr.sched.axis = {z0.id, z1.id};
@@ -707,10 +712,24 @@ TEST(CodegenKernel, LoadMicroApiCall_MaskReg_Load_ToUint16) {
   *load_op.y.repeats = {s0, s1};
   *load_op.y.strides = {s1, One};
 
+  where_op.x1 = load_op.y;  // mask 输入（第一个输入）
+  where_op.x2 = t1_op.y;
+  where_op.x3 = t2_op.y;
+
   auto x = graph.FindNode("x");
   x->outputs[0].attr.dtype = ge::DT_UINT8;
   x->outputs[0].attr.mem.tensor_id = 0;
   x->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+
+  auto t1 = graph.FindNode("t1");
+  t1->outputs[0].attr.dtype = ge::DT_UINT16;
+  t1->outputs[0].attr.mem.tensor_id = 2;
+  t1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+
+  auto t2 = graph.FindNode("t2");
+  t2->outputs[0].attr.dtype = ge::DT_UINT16;
+  t2->outputs[0].attr.mem.tensor_id = 3;
+  t2->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
 
   auto load = graph.FindNode("load");
   load->attr.api.compute_type = ge::ComputeType::kComputeLoad;
@@ -726,39 +745,105 @@ TEST(CodegenKernel, LoadMicroApiCall_MaskReg_Load_ToUint16) {
   load->outputs[0].attr.que.id = 1;
   load->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 
+  auto where = graph.FindNode("where");
+  where->attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  where->attr.api.type = ge::ApiType::kAPITypeCompute;
+  where->attr.api.unit = ge::ComputeUnit::kUnitVector;
+  where->attr.sched.loop_axis = z0.id;
+  where->outputs[0].attr.vectorized_axis = {z1.id};
+  where->outputs[0].attr.vectorized_strides = {One};
+  where->outputs[0].attr.dtype = ge::DT_UINT16;
+  where->outputs[0].attr.mem.position = ge::Position::kPositionVecCalc;
+  where->outputs[0].attr.mem.tensor_id = 1;
+  where->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  where->outputs[0].attr.que.id = 2;
+  where->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
   tpipe.AddTensor(load->outputs[0]);
+  tpipe.AddTensor(where->outputs[0]);
 
   tiler.AddAxis(z0);
   tiler.AddAxis(z1);
   tiler.AddSizeVar(ge::SizeVar(s0));
   tiler.AddSizeVar(ge::SizeVar(s1));
 
-  codegen::ApiTensor x1;
-  x1.id = load->inputs[0].attr.mem.tensor_id;
-  codegen::ApiTensor y1;
-  y1.id = load->outputs[0].attr.mem.tensor_id;
+  codegen::ApiTensor load_input;
+  load_input.id = 0;
+  codegen::ApiTensor load_output;
+  load_output.id = load->outputs[0].attr.mem.tensor_id;
+  codegen::ApiTensor where_output;
+  where_output.id = 1;
 
   codegen::CallParam cp = {"p_reg", "offset"};
+  // Load 输出作为 Where 的 mask 输入，Load 不是 Compare，所以不是 MaskReg
   auto tensor_load = load->GetName() + "_" + load->GetOpDesc()->GetOutputNameByIndex(0);
-  MicroApiTensor tensor(load->outputs[0], tensor_load);
-  tensor.init_as_mask_reg_ = true;  // 设置为 MaskReg
+  MicroApiTensor load_tensor(load->outputs[0], tensor_load);
+  load_tensor.init_as_mask_reg_ = false;  // Load 输出不是 MaskReg（生产者不是 Compare）
+  load_tensor.dtype_ = ge::DT_UINT8;
+
+  // Where 的 T1 和 T2 输入以及输出（需要添加到 tensor_mng）
+  uint64_t t1_id = 2;
+  uint64_t t2_id = 3;
+  auto tensor_t1 = t1->GetName() + "_" + t1->GetOpDesc()->GetOutputNameByIndex(0);
+  MicroApiTensor t1_tensor(t1->outputs[0], tensor_t1);
+  t1_tensor.id_ = t1_id;
+  t1_tensor.init_as_mask_reg_ = false;
+  t1_tensor.dtype_ = ge::DT_UINT16;
+
+  auto tensor_t2 = t2->GetName() + "_" + t2->GetOpDesc()->GetOutputNameByIndex(0);
+  MicroApiTensor t2_tensor(t2->outputs[0], tensor_t2);
+  t2_tensor.id_ = t2_id;
+  t2_tensor.init_as_mask_reg_ = false;
+  t2_tensor.dtype_ = ge::DT_UINT16;
+
+  // Where 输出 tensor（使用之前已定义的 where 节点）
+  auto tensor_where = where->GetName() + "_" + where->GetOpDesc()->GetOutputNameByIndex(0);
+  MicroApiTensor where_tensor(where->outputs[0], tensor_where);
+  where_tensor.id_ = where_output.id;
+  where_tensor.init_as_mask_reg_ = false;
+  where_tensor.dtype_ = ge::DT_UINT16;
 
   TensorManager tensor_mng;
-  tensor_mng.AddTensor(tensor);
+  tensor_mng.AddTensor(load_tensor);
+  tensor_mng.AddTensor(t1_tensor);
+  tensor_mng.AddTensor(t2_tensor);
+  tensor_mng.AddTensor(where_tensor);
 
-  codegen::MicroLoadApiCall call_0("Load");
-  EXPECT_EQ(call_0.Init(load), 0);
-  call_0.AddInput(x1.id);
-  call_0.AddOutput(y1.id);
+  // 先调用 Load API
+  codegen::MicroLoadApiCall load_call("Load");
+  EXPECT_EQ(load_call.Init(load), 0);
+  load_call.AddInput(load_input.id);
+  load_call.AddOutput(load_output.id);
 
-  std::string result;
+  std::string load_result;
   cp.max_dtype_size = "uint16_t";
-  call_0.Generate(tensor_mng, tpipe, cp, result);
-  EXPECT_TRUE(result.find("AscendC::MicroAPI::LoadAlign") != std::string::npos);
+  load_call.Generate(tensor_mng, tpipe, cp, load_result);
   // LoadAlign 使用 DIST_UNPACK_B8 模式完成 uint8 → uint16 转换，不需要额外 UnPack
-  EXPECT_TRUE(result.find("AscendC::Reg::CompareScalar") != std::string::npos);
+  EXPECT_TRUE(load_result.find("AscendC::MicroAPI::LoadAlign") != std::string::npos);
+  size_t pos = 0;
+  int unpack_count = 0;
+  std::string unpack_str = "UnPack";
+  while ((pos = load_result.find(unpack_str, pos)) != std::string::npos) {
+    unpack_count++;
+    pos += unpack_str.length();
+  }
+  EXPECT_EQ(unpack_count, 0);
+
+  // 再调用 Where API
+  codegen::MicroWhereApiCall where_call("Select");
+  EXPECT_EQ(where_call.Init(where), 0);
+  where_call.AddInput(load_output.id);  // mask 输入
+  where_call.AddInput(t1_id);           // T1 输入
+  where_call.AddInput(t2_id);           // T2 输入
+  where_call.AddOutput(where_output.id);
+
+  std::string where_result;
+  where_call.Generate(tensor_mng, tpipe, cp, where_result);
+  // Where 的 mask 输入不是 MaskReg（生产者是 Load），需要 CompareScalar 转换
+  EXPECT_TRUE(where_result.find("AscendC::Reg::CompareScalar") != std::string::npos);
+  EXPECT_TRUE(where_result.find("AscendC::MicroAPI::Select") != std::string::npos);
 }
 
 TEST(CodegenKernel, LoadMicroApiCall_MaskReg_Load_ToUint32) {
@@ -770,8 +855,12 @@ TEST(CodegenKernel, LoadMicroApiCall_MaskReg_Load_ToUint32) {
   auto z1 = graph.CreateAxis("z1", s1);
 
   Data x_op("x", graph);
+  Data t1_op("t1", graph);
+  Data t2_op("t2", graph);
   Load load_op("load");
+  Where where_op("where");
   graph.AddNode(load_op);
+  graph.AddNode(where_op);
 
   load_op.x = x_op.y;
   load_op.attr.sched.axis = {z0.id, z1.id};
@@ -779,10 +868,24 @@ TEST(CodegenKernel, LoadMicroApiCall_MaskReg_Load_ToUint32) {
   *load_op.y.repeats = {s0, s1};
   *load_op.y.strides = {s1, One};
 
+  where_op.x1 = load_op.y;  // mask 输入（第一个输入）
+  where_op.x2 = t1_op.y;
+  where_op.x3 = t2_op.y;
+
   auto x = graph.FindNode("x");
   x->outputs[0].attr.dtype = ge::DT_UINT8;
   x->outputs[0].attr.mem.tensor_id = 0;
   x->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+
+  auto t1 = graph.FindNode("t1");
+  t1->outputs[0].attr.dtype = ge::DT_UINT32;
+  t1->outputs[0].attr.mem.tensor_id = 2;
+  t1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+
+  auto t2 = graph.FindNode("t2");
+  t2->outputs[0].attr.dtype = ge::DT_UINT32;
+  t2->outputs[0].attr.mem.tensor_id = 3;
+  t2->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
 
   auto load = graph.FindNode("load");
   load->attr.api.compute_type = ge::ComputeType::kComputeLoad;
@@ -798,47 +901,105 @@ TEST(CodegenKernel, LoadMicroApiCall_MaskReg_Load_ToUint32) {
   load->outputs[0].attr.que.id = 1;
   load->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 
+  auto where = graph.FindNode("where");
+  where->attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  where->attr.api.type = ge::ApiType::kAPITypeCompute;
+  where->attr.api.unit = ge::ComputeUnit::kUnitVector;
+  where->attr.sched.loop_axis = z0.id;
+  where->outputs[0].attr.vectorized_axis = {z1.id};
+  where->outputs[0].attr.vectorized_strides = {One};
+  where->outputs[0].attr.dtype = ge::DT_UINT32;
+  where->outputs[0].attr.mem.position = ge::Position::kPositionVecCalc;
+  where->outputs[0].attr.mem.tensor_id = 1;
+  where->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  where->outputs[0].attr.que.id = 2;
+  where->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
   tpipe.AddTensor(load->outputs[0]);
+  tpipe.AddTensor(where->outputs[0]);
 
   tiler.AddAxis(z0);
   tiler.AddAxis(z1);
   tiler.AddSizeVar(ge::SizeVar(s0));
   tiler.AddSizeVar(ge::SizeVar(s1));
 
-  codegen::ApiTensor x1;
-  x1.id = load->inputs[0].attr.mem.tensor_id;
-  codegen::ApiTensor y1;
-  y1.id = load->outputs[0].attr.mem.tensor_id;
+  codegen::ApiTensor load_input;
+  load_input.id = 0;
+  codegen::ApiTensor load_output;
+  load_output.id = load->outputs[0].attr.mem.tensor_id;
+  codegen::ApiTensor where_output;
+  where_output.id = 1;
 
   codegen::CallParam cp = {"p_reg", "offset"};
+  // Load 输出作为 Where 的 mask 输入，Load 不是 Compare，所以不是 MaskReg
   auto tensor_load = load->GetName() + "_" + load->GetOpDesc()->GetOutputNameByIndex(0);
-  MicroApiTensor tensor(load->outputs[0], tensor_load);
-  tensor.init_as_mask_reg_ = true;
+  MicroApiTensor load_tensor(load->outputs[0], tensor_load);
+  load_tensor.init_as_mask_reg_ = false;  // Load 输出不是 MaskReg（生产者不是 Compare）
+  load_tensor.dtype_ = ge::DT_UINT8;
+
+  // Where 的 T1 和 T2 输入以及输出（需要添加到 tensor_mng）
+  uint64_t t1_id = 2;
+  uint64_t t2_id = 3;
+  auto tensor_t1 = t1->GetName() + "_" + t1->GetOpDesc()->GetOutputNameByIndex(0);
+  MicroApiTensor t1_tensor(t1->outputs[0], tensor_t1);
+  t1_tensor.id_ = t1_id;
+  t1_tensor.init_as_mask_reg_ = false;
+  t1_tensor.dtype_ = ge::DT_UINT32;
+
+  auto tensor_t2 = t2->GetName() + "_" + t2->GetOpDesc()->GetOutputNameByIndex(0);
+  MicroApiTensor t2_tensor(t2->outputs[0], tensor_t2);
+  t2_tensor.id_ = t2_id;
+  t2_tensor.init_as_mask_reg_ = false;
+  t2_tensor.dtype_ = ge::DT_UINT32;
+
+  // Where 输出 tensor
+  auto tensor_where = where->GetName() + "_" + where->GetOpDesc()->GetOutputNameByIndex(0);
+  MicroApiTensor where_tensor(where->outputs[0], tensor_where);
+  where_tensor.id_ = where_output.id;
+  where_tensor.init_as_mask_reg_ = false;
+  where_tensor.dtype_ = ge::DT_UINT32;
 
   TensorManager tensor_mng;
-  tensor_mng.AddTensor(tensor);
+  tensor_mng.AddTensor(load_tensor);
+  tensor_mng.AddTensor(t1_tensor);
+  tensor_mng.AddTensor(t2_tensor);
+  tensor_mng.AddTensor(where_tensor);
 
-  codegen::MicroLoadApiCall call_0("Load");
-  EXPECT_EQ(call_0.Init(load), 0);
-  call_0.AddInput(x1.id);
-  call_0.AddOutput(y1.id);
+  // 先调用 Load API
+  codegen::MicroLoadApiCall load_call("Load");
+  EXPECT_EQ(load_call.Init(load), 0);
+  load_call.AddInput(load_input.id);
+  load_call.AddOutput(load_output.id);
 
-  std::string result;
+  std::string load_result;
   cp.max_dtype_size = "uint32_t";
-  call_0.Generate(tensor_mng, tpipe, cp, result);
-  EXPECT_TRUE(result.find("AscendC::MicroAPI::LoadAlign") != std::string::npos);
-  EXPECT_TRUE(result.find("AscendC::Reg::CompareScalar") != std::string::npos);
+  load_call.Generate(tensor_mng, tpipe, cp, load_result);
+  // LoadAlign 使用 DIST_UNPACK4_B8 模式完成 uint8 → uint32 转换，不需要额外 UnPack
+  EXPECT_TRUE(load_result.find("AscendC::MicroAPI::LoadAlign") != std::string::npos);
   size_t pos = 0;
   int unpack_count = 0;
   std::string unpack_str = "UnPack";
-  while ((pos = result.find(unpack_str, pos)) != std::string::npos) {
+  while ((pos = load_result.find(unpack_str, pos)) != std::string::npos) {
     unpack_count++;
     pos += unpack_str.length();
   }
-  // LoadAlign 使用 DIST_UNPACK4_B8 模式完成 uint8 → uint32 转换，不需要额外 UnPack
   EXPECT_EQ(unpack_count, 0);
+
+  // 再调用 Where API
+  codegen::MicroWhereApiCall where_call("Select");
+  EXPECT_EQ(where_call.Init(where), 0);
+  where_call.AddInput(load_output.id);  // mask 输入
+  where_call.AddInput(t1_id);           // T1 输入
+  where_call.AddInput(t2_id);           // T2 输入
+  where_call.AddOutput(where_output.id);
+
+  std::string where_result;
+  where_call.Generate(tensor_mng, tpipe, cp, where_result);
+  // Where 的 mask 输入不是 MaskReg（生产者是 Load），需要 CompareScalar 转换
+  EXPECT_TRUE(where_result.find("AscendC::Reg::CompareScalar") != std::string::npos);
+  EXPECT_TRUE(where_result.find("AscendC::MicroAPI::Select") != std::string::npos);
 }
 
 TEST(CodegenKernel, LoadMicroApiCall_MaskReg_Load_ToUint64) {
@@ -850,8 +1011,12 @@ TEST(CodegenKernel, LoadMicroApiCall_MaskReg_Load_ToUint64) {
   auto z1 = graph.CreateAxis("z1", s1);
 
   Data x_op("x", graph);
+  Data t1_op("t1", graph);
+  Data t2_op("t2", graph);
   Load load_op("load");
+  Where where_op("where");
   graph.AddNode(load_op);
+  graph.AddNode(where_op);
 
   load_op.x = x_op.y;
   load_op.attr.sched.axis = {z0.id, z1.id};
@@ -859,10 +1024,24 @@ TEST(CodegenKernel, LoadMicroApiCall_MaskReg_Load_ToUint64) {
   *load_op.y.repeats = {s0, s1};
   *load_op.y.strides = {s1, One};
 
+  where_op.x1 = load_op.y;  // mask 输入（第一个输入）
+  where_op.x2 = t1_op.y;
+  where_op.x3 = t2_op.y;
+
   auto x = graph.FindNode("x");
   x->outputs[0].attr.dtype = ge::DT_UINT8;
   x->outputs[0].attr.mem.tensor_id = 0;
   x->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+
+  auto t1 = graph.FindNode("t1");
+  t1->outputs[0].attr.dtype = ge::DT_UINT64;
+  t1->outputs[0].attr.mem.tensor_id = 2;
+  t1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+
+  auto t2 = graph.FindNode("t2");
+  t2->outputs[0].attr.dtype = ge::DT_UINT64;
+  t2->outputs[0].attr.mem.tensor_id = 3;
+  t2->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
 
   auto load = graph.FindNode("load");
   load->attr.api.compute_type = ge::ComputeType::kComputeLoad;
@@ -878,45 +1057,103 @@ TEST(CodegenKernel, LoadMicroApiCall_MaskReg_Load_ToUint64) {
   load->outputs[0].attr.que.id = 1;
   load->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 
+  auto where = graph.FindNode("where");
+  where->attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  where->attr.api.type = ge::ApiType::kAPITypeCompute;
+  where->attr.api.unit = ge::ComputeUnit::kUnitVector;
+  where->attr.sched.loop_axis = z0.id;
+  where->outputs[0].attr.vectorized_axis = {z1.id};
+  where->outputs[0].attr.vectorized_strides = {One};
+  where->outputs[0].attr.dtype = ge::DT_UINT64;
+  where->outputs[0].attr.mem.position = ge::Position::kPositionVecCalc;
+  where->outputs[0].attr.mem.tensor_id = 1;
+  where->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  where->outputs[0].attr.que.id = 2;
+  where->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
   tpipe.AddTensor(load->outputs[0]);
+  tpipe.AddTensor(where->outputs[0]);
 
   tiler.AddAxis(z0);
   tiler.AddAxis(z1);
   tiler.AddSizeVar(ge::SizeVar(s0));
   tiler.AddSizeVar(ge::SizeVar(s1));
 
-  codegen::ApiTensor x1;
-  x1.id = load->inputs[0].attr.mem.tensor_id;
-  codegen::ApiTensor y1;
-  y1.id = load->outputs[0].attr.mem.tensor_id;
+  codegen::ApiTensor load_input;
+  load_input.id = 0;
+  codegen::ApiTensor load_output;
+  load_output.id = load->outputs[0].attr.mem.tensor_id;
+  codegen::ApiTensor where_output;
+  where_output.id = 1;
 
   codegen::CallParam cp = {"p_reg", "offset"};
+  // Load 输出作为 Where 的 mask 输入，Load 不是 Compare，所以不是 MaskReg
   auto tensor_load = load->GetName() + "_" + load->GetOpDesc()->GetOutputNameByIndex(0);
-  MicroApiTensor tensor(load->outputs[0], tensor_load);
-  tensor.init_as_mask_reg_ = true;
+  MicroApiTensor load_tensor(load->outputs[0], tensor_load);
+  load_tensor.init_as_mask_reg_ = false;  // Load 输出不是 MaskReg（生产者不是 Compare）
+  load_tensor.dtype_ = ge::DT_UINT8;
+
+  // Where 的 T1 和 T2 输入以及输出（需要添加到 tensor_mng）
+  uint64_t t1_id = 2;
+  uint64_t t2_id = 3;
+  auto tensor_t1 = t1->GetName() + "_" + t1->GetOpDesc()->GetOutputNameByIndex(0);
+  MicroApiTensor t1_tensor(t1->outputs[0], tensor_t1);
+  t1_tensor.id_ = t1_id;
+  t1_tensor.init_as_mask_reg_ = false;
+  t1_tensor.dtype_ = ge::DT_UINT64;
+
+  auto tensor_t2 = t2->GetName() + "_" + t2->GetOpDesc()->GetOutputNameByIndex(0);
+  MicroApiTensor t2_tensor(t2->outputs[0], tensor_t2);
+  t2_tensor.id_ = t2_id;
+  t2_tensor.init_as_mask_reg_ = false;
+  t2_tensor.dtype_ = ge::DT_UINT64;
+
+  // Where 输出 tensor
+  auto tensor_where = where->GetName() + "_" + where->GetOpDesc()->GetOutputNameByIndex(0);
+  MicroApiTensor where_tensor(where->outputs[0], tensor_where);
+  where_tensor.id_ = where_output.id;
+  where_tensor.init_as_mask_reg_ = false;
+  where_tensor.dtype_ = ge::DT_UINT64;
 
   TensorManager tensor_mng;
-  tensor_mng.AddTensor(tensor);
+  tensor_mng.AddTensor(load_tensor);
+  tensor_mng.AddTensor(t1_tensor);
+  tensor_mng.AddTensor(t2_tensor);
+  tensor_mng.AddTensor(where_tensor);
 
-  codegen::MicroLoadApiCall call_0("Load");
-  EXPECT_EQ(call_0.Init(load), 0);
-  call_0.AddInput(x1.id);
-  call_0.AddOutput(y1.id);
+  // 先调用 Load API
+  codegen::MicroLoadApiCall load_call("Load");
+  EXPECT_EQ(load_call.Init(load), 0);
+  load_call.AddInput(load_input.id);
+  load_call.AddOutput(load_output.id);
 
-  std::string result;
+  std::string load_result;
   cp.max_dtype_size = "uint64_t";
-  call_0.Generate(tensor_mng, tpipe, cp, result);
-  EXPECT_TRUE(result.find("AscendC::MicroAPI::LoadAlign") != std::string::npos);
-  EXPECT_TRUE(result.find("AscendC::Reg::CompareScalar") != std::string::npos);
+  load_call.Generate(tensor_mng, tpipe, cp, load_result);
+  // LoadAlign 使用 DIST_UNPACK4_B8 完成 uint8 → uint32，再 UnPack uint32 → uint64
+  EXPECT_TRUE(load_result.find("AscendC::MicroAPI::LoadAlign") != std::string::npos);
   size_t pos = 0;
   int unpack_count = 0;
   std::string unpack_str = "UnPack";
-  while ((pos = result.find(unpack_str, pos)) != std::string::npos) {
+  while ((pos = load_result.find(unpack_str, pos)) != std::string::npos) {
     unpack_count++;
     pos += unpack_str.length();
   }
-  // LoadAlign 使用 DIST_UNPACK4_B8 完成 uint8 → uint32，再 UnPack uint32 → uint64
   EXPECT_EQ(unpack_count, 1);
+
+  // 再调用 Where API
+  codegen::MicroWhereApiCall where_call("Select");
+  EXPECT_EQ(where_call.Init(where), 0);
+  where_call.AddInput(load_output.id);  // mask 输入
+  where_call.AddInput(t1_id);           // T1 输入
+  where_call.AddInput(t2_id);           // T2 输入
+  where_call.AddOutput(where_output.id);
+
+  std::string where_result;
+  where_call.Generate(tensor_mng, tpipe, cp, where_result);
+  // Where 的 mask 输入不是 MaskReg（生产者是 Load），需要 CompareScalar 转换
+  EXPECT_TRUE(where_result.find("AscendC::Reg::CompareScalar") != std::string::npos);
+  EXPECT_TRUE(where_result.find("AscendC::MicroAPI::Select") != std::string::npos);
 }
