@@ -18,8 +18,8 @@
 namespace ge {
 
 HcclOfflineOptionBuilder &HcclOfflineOptionBuilder::Instance() {
-  static HcclOfflineOptionBuilder hccl_offlie_option_builder;
-  return hccl_offlie_option_builder;
+  static HcclOfflineOptionBuilder hccl_offline_option_builder;
+  return hccl_offline_option_builder;
 }
 
 Status HcclOfflineOptionBuilder::Initialize(const std::string &soc_version,
