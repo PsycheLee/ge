@@ -14,6 +14,7 @@
 #include <sstream>
 #include <cstdio>
 #include <cstdlib>
+#include <sys/wait.h>
 #include <unistd.h>
 #include "common/share_graph.h"
 #include "es_ge_test_ops.h"
@@ -50,6 +51,7 @@ std::string GetCodeDir() {
 }
 
 constexpr const char *kEnvPythonPassPath = "ASCEND_GE_PY_PASS_PATH";
+constexpr const char *kEnvCurrentPybindSubprocessTest = "GE_CURRENT_PYBIND_SUBPROCESS_TEST";
 
 class PythonPassProcessShutdownEnvironment final : public ::testing::Environment {
  public:
@@ -135,6 +137,55 @@ std::string ReadFile(const std::string &file_path) {
   std::stringstream buffer;
   buffer << file.rdbuf();
   return buffer.str();
+}
+
+std::string GetCurrentExecutablePath() {
+  char executable_path[MMPA_MAX_PATH] = {'\0'};
+  const auto length = readlink("/proc/self/exe", executable_path, sizeof(executable_path) - 1);
+  EXPECT_GT(length, 0);
+  if (length <= 0) {
+    return "";
+  }
+  executable_path[length] = '\0';
+  return executable_path;
+}
+
+std::string GetCurrentTestFullName() {
+  const auto *test_info = ::testing::UnitTest::GetInstance()->current_test_info();
+  EXPECT_NE(test_info, nullptr);
+  if (test_info == nullptr) {
+    return "";
+  }
+  return std::string(test_info->test_suite_name()) + "." + test_info->name();
+}
+
+bool IsCurrentTestRunningInSubprocess() {
+  const auto *target_test = getenv(kEnvCurrentPybindSubprocessTest);
+  if (target_test == nullptr) {
+    return false;
+  }
+  return GetCurrentTestFullName() == target_test;
+}
+
+void ExpectRunCurrentTestInSubprocess() {
+  const auto executable_path = GetCurrentExecutablePath();
+  const auto test_filter = GetCurrentTestFullName();
+  ASSERT_FALSE(executable_path.empty());
+  ASSERT_FALSE(test_filter.empty());
+
+  const pid_t pid = fork();
+  ASSERT_NE(pid, -1);
+  if (pid == 0) {
+    (void)setenv(kEnvCurrentPybindSubprocessTest, test_filter.c_str(), 1);
+    const std::string filter_arg = "--gtest_filter=" + test_filter;
+    execl(executable_path.c_str(), executable_path.c_str(), filter_arg.c_str(), "--gtest_color=no", nullptr);
+    _exit(127);
+  }
+
+  int status = 0;
+  ASSERT_EQ(waitpid(pid, &status, 0), pid);
+  ASSERT_TRUE(WIFEXITED(status));
+  EXPECT_EQ(WEXITSTATUS(status), 0);
 }
 
 ScopedTempDir &GetSharedPybindPassDir() {
@@ -1123,6 +1174,10 @@ TEST_F(UtestFusionPassExecutor, PythonFusionBasePass_Run_Failed) {
 }
 
 TEST_F(UtestFusionPassExecutor, PythonFusionBasePass_PybindBridge_RunSuccess) {
+  if (!IsCurrentTestRunningInSubprocess()) {
+    ExpectRunCurrentTestInSubprocess();
+    return;
+  }
   EnsureSharedPybindPassFile();
   const auto &marker_file = GetSharedPybindMarkerFilePath();
   (void)remove(marker_file.c_str());
@@ -1149,6 +1204,10 @@ TEST_F(UtestFusionPassExecutor, PythonFusionBasePass_PybindBridge_RunFailedOnPyt
 }
 
 TEST_F(UtestFusionPassExecutor, PythonPatternFusionPass_PybindBridge_RunSuccess) {
+  if (!IsCurrentTestRunningInSubprocess()) {
+    ExpectRunCurrentTestInSubprocess();
+    return;
+  }
   EnsureSharedPybindPatternPassFile();
   const auto &marker_file = GetSharedPybindPatternMarkerFilePath();
   (void)remove(marker_file.c_str());
@@ -1186,6 +1245,10 @@ TEST_F(UtestFusionPassExecutor, PythonPatternFusionPass_PybindBridge_RunSuccess)
 }
 
 TEST_F(UtestFusionPassExecutor, PythonPatternFusionPass_PybindBridge_MatcherConfigTakesEffect) {
+  if (!IsCurrentTestRunningInSubprocess()) {
+    ExpectRunCurrentTestInSubprocess();
+    return;
+  }
   EnsureSharedPybindPatternMatcherConfigPassFile();
   const auto &marker_file = GetSharedPybindPatternMatcherConfigMarkerFilePath();
   (void)remove(marker_file.c_str());
@@ -1222,6 +1285,10 @@ TEST_F(UtestFusionPassExecutor, PythonPatternFusionPass_PybindBridge_MatcherConf
 }
 
 TEST_F(UtestFusionPassExecutor, PythonDecomposePass_PybindBridge_RunSuccess) {
+  if (!IsCurrentTestRunningInSubprocess()) {
+    ExpectRunCurrentTestInSubprocess();
+    return;
+  }
   EnsureSharedPybindDecomposePassFile();
   const auto &marker_file = GetSharedPybindDecomposeMarkerFilePath();
   (void)remove(marker_file.c_str());
