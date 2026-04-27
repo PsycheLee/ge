@@ -247,15 +247,16 @@ Status VfCall::ParseAttr(const ascir::NodeView &node) {
 }
 
 bool VfCall::ShouldInitAsMaskReg(const ascir::NodeView &node, const ge::AscTensor *output) const {
-  // compare的输出需要初始化为mask_reg, where的第一个输入对应的输出需要初始化为mask_reg
+  // compare的输出需要初始化为mask_reg, where/select的第一个输入对应的输出需要初始化为mask_reg
   if (IsOps<Ge>(node) || IsOps<Eq>(node) || IsOps<Le>(node) || IsOps<Ne>(node) || IsOps<Gt>(node) || IsOps<Lt>(node)) {
     return true;
   }
-  // 目前Compare输出多引用、Where第一个输入对应的输出多引用场景暂不支持VF融合，因此下面直接取第一个anchor
-  auto peer_input = output->anchor.GetPeerInDataAnchors().at(0);
-  auto output_node = std::dynamic_pointer_cast<ge::AscNode>(peer_input->GetOwnerNode());
-  if (IsOps<Where>(output_node) && (peer_input->GetIdx() == 0)) {
-    return true;
+  // 遍历所有anchor，如果任何一个anchor是Where/Select的mask输入(idx=0)，则需要初始化为mask_reg
+  for (const auto &peer_input : output->anchor.GetPeerInDataAnchors()) {
+    auto output_node = std::dynamic_pointer_cast<ge::AscNode>(peer_input->GetOwnerNode());
+    if ((IsOps<Where>(output_node) || IsOps<Select>(output_node)) && (peer_input->GetIdx() == 0)) {
+      return true;
+    }
   }
   return false;
 }
@@ -452,6 +453,12 @@ Status VfCall::GenerateFuncDefinition(const TPipe &tpipe, const Tiler &tiler, st
   std::string reg_tensor_def;
   tensor_mgr_.GenerateVreg(reg_tensor_def);
   vf_body << reg_tensor_def;
+
+  std::vector<std::pair<std::string, std::string>> mask_reg_temp_tensors;
+  root_loop_.CollectMaskRegTempTensors(tpipe, tensor_mgr_, mask_reg_temp_tensors);
+  for (const auto &[tensor_name, dtype] : mask_reg_temp_tensors) {
+    vf_body << "AscendC::MicroAPI::RegTensor<" << dtype << "> " << tensor_name << "_temp_reg;" << std::endl;
+  }
 
   // define preg_main and preg_vl1
   vf_body << "\nAscendC::MicroAPI::MaskReg preg_main = AscendC::MicroAPI::CreateMask<" << max_dtype_size_
