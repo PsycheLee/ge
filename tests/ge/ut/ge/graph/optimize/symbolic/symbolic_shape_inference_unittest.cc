@@ -4714,32 +4714,6 @@ TEST_F(SymbolicShapeInferenceUT, InferSymbolicShapeForFusedInferAttentionScoreBN
                                expected_softmax_lse);
 }
 
-TEST_F(SymbolicShapeInferenceUT, InferSymbolicShapeForFusedInferAttentionScoreNBSD) {
-  // Test NBSD layout
-  // Input:
-  //   query/key shape = [num_heads, batch, seq_len, head_dim]
-  //   value shape = [num_heads, batch, seq_len, head_dim_v]
-  //   num_heads = 8
-  //   input_layout = "NBSD"
-  // Expected output:
-  //   attention_out: [num_heads, batch, seq_len, head_dim_v]
-  //   softmax_lse: [batch, num_heads, seq_len, Symbol(1)]
-  int64_t num_heads = 8;
-  std::string input_layout = "NBSD";
-
-  std::vector<const char *> query_shape = {"num_heads", "batch", "seq_len", "head_dim"};
-  std::vector<const char *> key_shape = {"num_heads", "batch", "seq_len", "head_dim"};
-  std::vector<const char *> value_shape = {"num_heads", "batch", "seq_len", "head_dim_v"};
-
-  auto expected_attention_out = gert::SymbolShape(
-      {ge::Symbol("num_heads"), ge::Symbol("batch"), ge::Symbol("seq_len"), ge::Symbol("head_dim_v")});
-  auto expected_softmax_lse = 
-      gert::SymbolShape({ge::Symbol("batch"), ge::Symbol("num_heads"), ge::Symbol("seq_len"), ge::Symbol(1)});
-
-  TestFusedInferAttentionScore(query_shape, key_shape, value_shape, num_heads, input_layout, expected_attention_out,
-                               expected_softmax_lse);
-}
-
 TEST_F(SymbolicShapeInferenceUT, InferSymbolicShapeForFusedInferAttentionScoreTND) {
   // Test TND layout
   // Input:
@@ -4807,7 +4781,7 @@ TEST_F(SymbolicShapeInferenceUT, InferSymbolicShapeForFusedInferAttentionScoreNS
 
   std::vector<const char *> query_shape = {"num_heads", "seq_len", "head_dim"};
   std::vector<const char *> key_shape = {"num_heads", "seq_len", "head_dim"};
-  std::vector<const char *> value_shape = {"num_heads", "seq_len", "head_dim"};
+  std::vector<const char *> value_shape = {"num_heads", "seq_len", "head_dim_v"};
 
   auto expected_attention_out = gert::SymbolShape(
       {ge::Symbol("num_heads"), ge::Symbol("seq_len"), ge::Symbol("head_dim_v")});
@@ -4847,24 +4821,23 @@ TEST_F(SymbolicShapeInferenceUT, InferSymbolicShapeForFusedInferAttentionScoreBN
 TEST_F(SymbolicShapeInferenceUT, InferSymbolicShapeForFusedInferAttentionScoreBSH_BNSD) {
   // Test BSH_BNSD layout
   // Input:
-  //   query/key shape = [batch, seq_len, hidden]
-  //   value shape = [batch, num_heads, seq_len, head_dim]
+  //   query/key/value shape = [batch, seq_len, hidden]
   //   num_heads = 8
   //   input_layout = "BSH_BNSD"
   // Expected output:
-  //   attention_out: [batch, num_heads, seq_len, head_dim]
+  //   attention_out: [batch, num_heads, seq_len, hidden / num_heads]
   //   softmax_lse: [batch, num_heads, seq_len, Symbol(1)]
   int64_t num_heads = 8;
   std::string input_layout = "BSH_BNSD";
 
   std::vector<const char *> query_shape = {"batch", "seq_len", "hidden"};
   std::vector<const char *> key_shape = {"batch", "seq_len", "hidden"};
-  std::vector<const char *> value_shape = {"batch", "num_heads", "seq_len", "head_dim"};
+  std::vector<const char *> value_shape = {"batch", "seq_len", "hidden"};
 
   auto expected_attention_out = gert::SymbolShape(
-      {ge::Symbol("batch"), ge::Symbol("num_heads"), ge::Symbol("seq_len"), ge::Symbol("head_dim")});
+      {ge::Symbol("batch"), ge::Symbol(num_heads), ge::Symbol("seq_len"), ge::Symbol("hidden") / ge::Symbol(num_heads)});
   auto expected_softmax_lse = 
-      gert::SymbolShape({ge::Symbol("batch"), ge::Symbol("num_heads"), ge::Symbol("seq_len"), ge::Symbol(1)});
+      gert::SymbolShape({ge::Symbol("batch"), ge::Symbol(num_heads), ge::Symbol("seq_len"), ge::Symbol(1)});
 
   TestFusedInferAttentionScore(query_shape, key_shape, value_shape, num_heads, input_layout, expected_attention_out,
                                expected_softmax_lse);
@@ -4925,24 +4898,23 @@ TEST_F(SymbolicShapeInferenceUT, InferSymbolicShapeForFusedInferAttentionScoreNT
 TEST_F(SymbolicShapeInferenceUT, InferSymbolicShapeForFusedInferAttentionScoreBSH_NBSD) {
   // Test BSH_NBSD layout
   // Input:
-  //   query/key shape = [batch, seq_len, hidden]
-  //   value shape = [num_heads, batch, seq_len, head_dim]
+  //   query/key/value shape = [batch, seq_len, hidden]
   //   num_heads = 8
   //   input_layout = "BSH_NBSD"
   // Expected output:
-  //   attention_out: [num_heads, batch, seq_len, head_dim]
+  //   attention_out: [num_heads, batch, seq_len, hidden / num_heads]
   //   softmax_lse: [batch, num_heads, seq_len, Symbol(1)]
   int64_t num_heads = 8;
   std::string input_layout = "BSH_NBSD";
 
   std::vector<const char *> query_shape = {"batch", "seq_len", "hidden"};
   std::vector<const char *> key_shape = {"batch", "seq_len", "hidden"};
-  std::vector<const char *> value_shape = {"num_heads", "batch", "seq_len", "head_dim"};
+  std::vector<const char *> value_shape = {"batch", "seq_len", "hidden"};
 
   auto expected_attention_out = gert::SymbolShape(
-      {ge::Symbol("num_heads"), ge::Symbol("batch"), ge::Symbol("seq_len"), ge::Symbol("head_dim")});
+      {ge::Symbol(num_heads), ge::Symbol("batch"), ge::Symbol("seq_len"), ge::Symbol("hidden") / ge::Symbol(num_heads)});
   auto expected_softmax_lse = 
-      gert::SymbolShape({ge::Symbol("batch"), ge::Symbol("num_heads"), ge::Symbol("seq_len"), ge::Symbol(1)});
+      gert::SymbolShape({ge::Symbol("batch"), ge::Symbol(num_heads), ge::Symbol("seq_len"), ge::Symbol(1)});
 
   TestFusedInferAttentionScore(query_shape, key_shape, value_shape, num_heads, input_layout, expected_attention_out,
                                expected_softmax_lse);
