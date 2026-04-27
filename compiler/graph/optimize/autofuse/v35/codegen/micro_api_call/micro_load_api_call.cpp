@@ -21,9 +21,8 @@ using codegen::DTYPE_SIZE_8BYTE;
 using codegen::GetDtypeSizeByName;
 using codegen::GetUintDtypeNameBySize;
 
-// 根据dtype转换比例确定LoadDist模式，并计算剩余需要的UnPack序列
-// 支持的LoadDist UNPACK模式：DIST_UNPACK_B8(1→2), DIST_UNPACK_B16(2→4), DIST_UNPACK_B32(4→8), DIST_UNPACK4_B8(1→4)
-// UnPack只支持三种路径：uint8→uint16、uint16→uint32、uint32→uint64
+// 根据 dtype 转换比例确定 LoadDist UnPack 模式，并计算剩余 UnPack API 序列
+// BRC 模式优先级高于 UnPack，dist 已有值时不使用 LoadDist UnPack
 void DetermineLoadDistAndUnPackSequence(uint32_t input_dtype_size, uint32_t max_dtype_size, std::string &dist,
                                         int &remaining_unpack_times, std::vector<std::string> &remaining_dtype_sequence,
                                         std::string &load_result_dtype) {
@@ -49,7 +48,6 @@ void DetermineLoadDistAndUnPackSequence(uint32_t input_dtype_size, uint32_t max_
     }
   }
 
-  // LoadDist 处理后的 dtype 名称
   load_result_dtype = GetUintDtypeNameBySize(load_result_size);
 
   // 计算从 load_result_size 到 max_dtype_size 需要的 UnPack 序列
@@ -74,6 +72,8 @@ void DetermineLoadDistAndUnPackSequence(uint32_t input_dtype_size, uint32_t max_
 namespace codegen {
 Status MicroLoadApiCall::Generate(const TensorManager &tensor_mng, const TPipe &tpipe, CallParam &param,
                                   string &result) {
+  (void)UpdateDistModeByStrideInfo(tpipe);
+
   std::stringstream ss;
   auto tensor_id = GetOutputTensorIdByIndex(0);
   GE_ASSERT_NOTNULL(tensor_mng.GetTensor(tensor_id));
@@ -104,7 +104,7 @@ Status MicroLoadApiCall::Generate(const TensorManager &tensor_mng, const TPipe &
   ss << "AscendC::MicroAPI::LoadAlign" << load_template_params << "(" << tensor_ptr->name << ", "
      << *(tpipe.GetTensor(this->GetInputTensorIdByIndex(0))) << " + " << param.offset << ");" << std::endl;
 
-  // UnPack
+  // UnPack：将 dtype 扩展到 max_dtype_size
   for (int i = 0; i < remaining_unpack_times && i < static_cast<int>(remaining_dtype_sequence.size()); ++i) {
     if (remaining_dtype_sequence[i] == load_result_dtype) {
       continue;
@@ -112,6 +112,12 @@ Status MicroLoadApiCall::Generate(const TensorManager &tensor_mng, const TPipe &
     ss << "AscendC::Reg::UnPack<" << remaining_dtype_sequence[i] << ", " << load_result_dtype << ">("
        << tensor_ptr->name << ", " << tensor_ptr->name << ");" << std::endl;
     load_result_dtype = remaining_dtype_sequence[i];
+  }
+
+  // 8字节广播通过 Duplicate API 处理
+  if (this->need_duplicate_for_broadcast_) {
+    ss << "AscendC::Reg::Duplicate(" << tensor_ptr->name << ", " << tensor_ptr->name << ", " << param.p_reg << ");"
+       << std::endl;
   }
 
   result = ss.str();
@@ -123,33 +129,46 @@ Status MicroLoadApiCall::Init(const ascir::NodeView &node) {
   return ge::SUCCESS;
 }
 
-// 对于DIST_BRC_XXX属性，由于Init函数入参不包含TPipe字段，导致无法拿到输入tensor的stride信息，去判断是否需要使用DIST_BRC_XXX模式
-// 因此需要在Generate函数中额外判断一次
-// 典型场景: src0 (A0, B1) + src(A0, A1)
-// src0在Load时，随路完成尾轴brc, 根据尾轴stride是否为0，判断是否采用尾轴brc
+// 根据尾轴 stride 判断是否需要广播模式，Init 函数入参不含 TPipe 无法获取 stride 信息
 Status MicroLoadApiCall::UpdateDistModeByStrideInfo(const TPipe &tpipe) {
   auto tensor_id = GetInputTensorIdByIndex(0);
   const Tensor *tensor_ptr = tpipe.GetTensor(tensor_id);
   GE_ASSERT_NOTNULL(tensor_ptr);
+
+  // 检查尾轴 stride 是否为 0（广播条件）
   ascir::SizeExpr last_dim_stride = tensor_ptr->vectorized_strides.back();
   if (ge::SymbolicUtils::StaticCheckEq(last_dim_stride.Simplify(), ge::sym::kSymbolZero) != ge::TriBool::kTrue) {
-    // 尾轴stride不为0，默认采用DIST_NORM加载
     return ge::SUCCESS;
   }
 
+  // 检查是否所有 stride 都为 0（全部 scalar）
   bool is_all_zero = std::all_of(
       tensor_ptr->vectorized_strides.begin(), tensor_ptr->vectorized_strides.end(), [](const ascir::SizeExpr &stride) {
         return ge::SymbolicUtils::StaticCheckEq(stride.Simplify(), ge::sym::kSymbolZero) == ge::TriBool::kTrue;
       });
   if (is_all_zero) {
-    // 如果stride全部为0，也是用DIST_NORM模式进行加载
+    // scalar 场景不处理
     return ge::SUCCESS;
   }
 
-  std::map<int, string> LOAD_BRC_DIST_MODE = {
-      {DTYPE_SIZE_1BYTE, "DIST_BRC_B8"}, {DTYPE_SIZE_2BYTE, "DIST_BRC_B16"}, {DTYPE_SIZE_4BYTE, "DIST_BRC_B32"}};
   auto dtype_size = ge::GetSizeByDataType(tensor_ptr->dtype);
-  this->dist_ = LOAD_BRC_DIST_MODE[dtype_size];
+  switch (dtype_size) {
+    case DTYPE_SIZE_1BYTE:
+      this->dist_ = "DIST_BRC_B8";
+      break;
+    case DTYPE_SIZE_2BYTE:
+      this->dist_ = "DIST_BRC_B16";
+      break;
+    case DTYPE_SIZE_4BYTE:
+      this->dist_ = "DIST_BRC_B32";
+      break;
+    case DTYPE_SIZE_8BYTE:
+      // LoadDist 不支持 DIST_BRC_B64，设置标志位通过 Duplicate API 处理
+      this->need_duplicate_for_broadcast_ = true;
+      break;
+    default:
+      break;
+  }
   return ge::SUCCESS;
 }
 
