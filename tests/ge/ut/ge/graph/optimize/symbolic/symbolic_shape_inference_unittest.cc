@@ -4818,7 +4818,7 @@ TEST_F(SymbolicShapeInferenceUT, InferSymbolicShapeForFusedInferAttentionScoreNS
   auto expected_attention_out = gert::SymbolShape(
       {ge::Symbol("num_heads"), ge::Symbol("seq_len"), ge::Symbol("head_dim_v")});
   auto expected_softmax_lse = 
-      gert::SymbolShape({ge::Symbol(10), ge::Symbol("num_heads"), ge::Symbol("seq_len"), ge::Symbol(1)});
+      gert::SymbolShape({ge::Symbol(1), ge::Symbol("num_heads"), ge::Symbol("seq_len"), ge::Symbol(1)});
 
   TestFusedInferAttentionScore(query_shape, key_shape, value_shape, num_heads, input_layout, expected_attention_out,
                                expected_softmax_lse);
@@ -4867,7 +4867,7 @@ TEST_F(SymbolicShapeInferenceUT, InferSymbolicShapeForFusedInferAttentionScoreBS
   std::vector<const char *> value_shape = {"batch", "seq_len", "hidden"};
 
   auto expected_attention_out = gert::SymbolShape(
-      {ge::Symbol("batch"), ge::Symbol(num_heads), ge::Symbol("seq_len"), ge::Symbol("hidden")});
+      {ge::Symbol("batch"), ge::Symbol(num_heads), ge::Symbol("seq_len"), ge::Symbol("hidden") / ge::Symbol(num_heads)});
   auto expected_softmax_lse = 
       gert::SymbolShape({ge::Symbol("batch"), ge::Symbol(num_heads), ge::Symbol("seq_len"), ge::Symbol(1)});
 
