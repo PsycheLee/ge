@@ -143,7 +143,7 @@ void InterfaceFileCodeGenerator::DealParamForOm2ModelClass(std::vector<DeclNode 
       items.push_back(ast_.Field("std::map<uint32_t, aclrtLabelList>", "label_goto_ex_label_list_"));
     }
     items.push_back(ast_.Field("std::map<uint32_t, void *>", "mem_event_id_mem_map_"));
-    items.push_back(ast_.Field("void *", "overflow_addr_"));
+    items.push_back(ast_.Field("void *", "hardware_sync_addr_"));
   }
 }
 
