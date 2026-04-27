@@ -4557,34 +4557,28 @@ TEST_F(SymbolicShapeInferenceUT, test_matrixdiagv2_row_less_than_min) {
   ASSERT_NE(RunSymbolInferenceTest(cg, expect_node_vec, {}), SUCCESS);
 }
 
-void TestFusedInferAttentionScoreCommon(const std::vector<const char *> &query_shape,
-                                        const std::vector<const char *> &key_shape,
-                                        const std::vector<const char *> &value_shape, 
-                                        int64_t num_heads,
-                                        const std::string &input_layout,
-                                        int64_t num_key_value_heads,
-                                        bool softmax_lse_flag,
-                                        const std::vector<const char *> &block_table_shape, 
-                                        bool expect_success,
-                                        const gert::SymbolShape *expected_attention_out_shape = nullptr,
-                                        const gert::SymbolShape *expected_softmax_lse_shape = nullptr) {
-  auto builder = std::unique_ptr<es::EsGraphBuilder>(new es::EsGraphBuilder("cpp_graph"));
-
-  auto query = builder->CreateInput(0, "query");
-  auto key = builder->CreateInput(1, "key");
-  auto value = builder->CreateInput(2, "value");
-  auto pse_shift = builder->CreateInput(3, "pse_shift");
-  auto atten_mask = builder->CreateInput(4, "atten_mask");
-  auto actual_seq_lengths = builder->CreateInput(5, "actual_seq_lengths");
-  auto actual_seq_lengths_kv = builder->CreateInput(6, "actual_seq_lengths_kv");
-  auto dequant_scale1 = builder->CreateInput(7, "dequant_scale1");
-  auto quant_scale1 = builder->CreateInput(8, "quant_scale1");
-  auto dequant_scale2 = builder->CreateInput(9, "dequant_scale2");
-  auto quant_scale2 = builder->CreateInput(10, "quant_scale2");
-  auto quant_offset2 = builder->CreateInput(11, "quant_offset2");
-  auto antiquant_scale2 = builder->CreateInput(12, "antiquant_scale2");
-  auto antiquant_offset2 = builder->CreateInput(13, "antiquant_offset2");
-  auto block_table = builder->CreateInput(14, "block_table");
+// Helper function to create FusedInferAttentionScore node
+ge::es::FusedInferAttentionScoreOutput CreateFusedInferAttentionScoreNode(
+    es::EsGraphBuilder &builder, const std::vector<const char *> &query_shape,
+    const std::vector<const char *> &key_shape, const std::vector<const char *> &value_shape,
+    const std::vector<const char *> &block_table_shape, int64_t num_heads, const std::string &input_layout,
+    int64_t num_key_value_heads, bool softmax_lse_flag) {
+  // Create input tensors
+  auto query = builder.CreateInput(0, "query");
+  auto key = builder.CreateInput(1, "key");
+  auto value = builder.CreateInput(2, "value");
+  auto pse_shift = builder.CreateInput(3, "pse_shift");
+  auto atten_mask = builder.CreateInput(4, "atten_mask");
+  auto actual_seq_lengths = builder.CreateInput(5, "actual_seq_lengths");
+  auto actual_seq_lengths_kv = builder.CreateInput(6, "actual_seq_lengths_kv");
+  auto dequant_scale1 = builder.CreateInput(7, "dequant_scale1");
+  auto quant_scale1 = builder.CreateInput(8, "quant_scale1");
+  auto dequant_scale2 = builder.CreateInput(9, "dequant_scale2");
+  auto quant_scale2 = builder.CreateInput(10, "quant_scale2");
+  auto quant_offset2 = builder.CreateInput(11, "quant_offset2");
+  auto antiquant_scale2 = builder.CreateInput(12, "antiquant_scale2");
+  auto antiquant_offset2 = builder.CreateInput(13, "antiquant_offset2");
+  auto block_table = builder.CreateInput(14, "block_table");
 
   // Set symbolic shapes
   query.SetOriginSymbolShape(query_shape);
@@ -4597,25 +4591,60 @@ void TestFusedInferAttentionScoreCommon(const std::vector<const char *> &query_s
   // Create FusedInferAttentionScore node
   std::vector<ge::es::EsTensorHolder> key_array = {key};
   std::vector<ge::es::EsTensorHolder> value_array = {value};
-  auto fused_attention = es::FusedInferAttentionScore(
+  return es::FusedInferAttentionScore(
       query, key_array, value_array, pse_shift, atten_mask, actual_seq_lengths, actual_seq_lengths_kv, dequant_scale1,
       quant_scale1, dequant_scale2, quant_scale2, quant_offset2, antiquant_scale2, antiquant_offset2, block_table,
-      builder->CreateInput(15, "query_padding_size"), builder->CreateInput(16, "kv_padding_size"),
-      builder->CreateInput(17, "key_antiquant_scale"), builder->CreateInput(18, "key_antiquant_offset"),
-      builder->CreateInput(19, "value_antiquant_scale"), builder->CreateInput(20, "value_antiquant_offset"),
-      builder->CreateInput(21, "key_shared_prefix"), builder->CreateInput(22, "value_shared_prefix"),
-      builder->CreateInput(23, "actual_shared_prefix_len"), builder->CreateInput(24, "query_rope"),
-      builder->CreateInput(25, "key_rope"), builder->CreateInput(26, "key_rope_antiquant_scale"),
-      builder->CreateInput(27, "dequant_scale_query"), builder->CreateInput(28, "learnable_sink"),
-      builder->CreateInput(29, "q_start_idx"), builder->CreateInput(30, "kv_start_idx"), num_heads, 1.0f, 0, 0,
+      builder.CreateInput(15, "query_padding_size"), builder.CreateInput(16, "kv_padding_size"),
+      builder.CreateInput(17, "key_antiquant_scale"), builder.CreateInput(18, "key_antiquant_offset"),
+      builder.CreateInput(19, "value_antiquant_scale"), builder.CreateInput(20, "value_antiquant_offset"),
+      builder.CreateInput(21, "key_shared_prefix"), builder.CreateInput(22, "value_shared_prefix"),
+      builder.CreateInput(23, "actual_shared_prefix_len"), builder.CreateInput(24, "query_rope"),
+      builder.CreateInput(25, "key_rope"), builder.CreateInput(26, "key_rope_antiquant_scale"),
+      builder.CreateInput(27, "dequant_scale_query"), builder.CreateInput(28, "learnable_sink"),
+      builder.CreateInput(29, "q_start_idx"), builder.CreateInput(30, "kv_start_idx"), num_heads, 1.0f, 0, 0,
       input_layout.c_str(), num_key_value_heads, 0, 0, 128, 0, softmax_lse_flag, 0, 0, 0, 0, 0);
+}
+
+// Helper function to verify output shapes
+void VerifyFusedInferAttentionScoreOutputShape(const ge::ComputeGraphPtr &cg,
+                                               const gert::SymbolShape *expected_attention_out_shape,
+                                               const gert::SymbolShape *expected_softmax_lse_shape) {
+  auto fused_attention_node = cg->FindFirstNodeMatchType("FusedInferAttentionScore");
+  ASSERT_NE(fused_attention_node, nullptr);
+  auto op_desc = fused_attention_node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+
+  auto attention_out_attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attention_out_attr, nullptr);
+  EXPECT_EQ(attention_out_attr->symbolic_tensor.GetOriginSymbolShape().GetDims(),
+            expected_attention_out_shape->GetDims());
+
+  auto softmax_lse_attr = op_desc->GetOutputDesc(1).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(softmax_lse_attr, nullptr);
+  EXPECT_EQ(softmax_lse_attr->symbolic_tensor.GetOriginSymbolShape().GetDims(), expected_softmax_lse_shape->GetDims());
+}
+
+void TestFusedInferAttentionScoreCommon(const std::vector<const char *> &query_shape,
+                                        const std::vector<const char *> &key_shape,
+                                        const std::vector<const char *> &value_shape, int64_t num_heads,
+                                        const std::string &input_layout, int64_t num_key_value_heads,
+                                        bool softmax_lse_flag, const std::vector<const char *> &block_table_shape,
+                                        bool expect_success,
+                                        const gert::SymbolShape *expected_attention_out_shape = nullptr,
+                                        const gert::SymbolShape *expected_softmax_lse_shape = nullptr) {
+  es::EsGraphBuilder builder("cpp_graph");
+
+  // Create FusedInferAttentionScore node
+  auto fused_attention =
+      CreateFusedInferAttentionScoreNode(builder, query_shape, key_shape, value_shape, block_table_shape, num_heads,
+                                         input_layout, num_key_value_heads, softmax_lse_flag);
 
   // Set graph output
   ASSERT_EQ(es::EsGraphBuilder::SetOutput(fused_attention.attention_out, 0), 0);
   ASSERT_EQ(es::EsGraphBuilder::SetOutput(fused_attention.softmax_lse, 1), 0);
 
   // Build graph and get compute graph
-  auto graph = builder->BuildAndReset();
+  auto graph = builder.BuildAndReset();
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
 
@@ -4623,51 +4652,33 @@ void TestFusedInferAttentionScoreCommon(const std::vector<const char *> &query_s
   SymbolicShapeInference ssi;
   if (expect_success) {
     ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
-
-    // Verify output shape
-    auto fused_attention_node = cg->FindFirstNodeMatchType("FusedInferAttentionScore");
-    ASSERT_NE(fused_attention_node, nullptr);
-    auto op_desc = fused_attention_node->GetOpDesc();
-    ASSERT_NE(op_desc, nullptr);
-
-    auto attention_out_attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
-    ASSERT_NE(attention_out_attr, nullptr);
-    EXPECT_EQ(attention_out_attr->symbolic_tensor.GetOriginSymbolShape().GetDims(),
-              expected_attention_out_shape->GetDims());
-
-    auto softmax_lse_attr = op_desc->GetOutputDesc(1).GetAttrsGroup<SymbolicDescAttr>();
-    ASSERT_NE(softmax_lse_attr, nullptr);
-    EXPECT_EQ(softmax_lse_attr->symbolic_tensor.GetOriginSymbolShape().GetDims(), expected_softmax_lse_shape->GetDims());
+    VerifyFusedInferAttentionScoreOutputShape(cg, expected_attention_out_shape, expected_softmax_lse_shape);
   } else {
-    ASSERT_NE(ssi.Infer(cg), ge::FAILED);
+    ASSERT_NE(ssi.Infer(cg), ge::SUCCESS);
   }
 }
 
 void TestFusedInferAttentionScore(const std::vector<const char *> &query_shape,
                                   const std::vector<const char *> &key_shape,
-                                  const std::vector<const char *> &value_shape, 
-                                  int64_t num_heads,
+                                  const std::vector<const char *> &value_shape, int64_t num_heads,
                                   const std::string &input_layout,
                                   const gert::SymbolShape &expected_attention_out_shape,
-                                  const gert::SymbolShape &expected_softmax_lse_shape, 
-                                  int64_t num_key_value_heads = 8,
+                                  const gert::SymbolShape &expected_softmax_lse_shape, int64_t num_key_value_heads = 8,
                                   bool softmax_lse_flag = true,
                                   const std::vector<const char *> &block_table_shape = {}) {
-  TestFusedInferAttentionScoreCommon(query_shape, key_shape, value_shape, num_heads, input_layout,
-                                     num_key_value_heads, softmax_lse_flag, block_table_shape, true,
-                                     &expected_attention_out_shape, &expected_softmax_lse_shape);
+  TestFusedInferAttentionScoreCommon(query_shape, key_shape, value_shape, num_heads, input_layout, num_key_value_heads,
+                                     softmax_lse_flag, block_table_shape, true, &expected_attention_out_shape,
+                                     &expected_softmax_lse_shape);
 }
 
 void TestFusedInferAttentionScoreException(const std::vector<const char *> &query_shape,
-                                            const std::vector<const char *> &key_shape,
-                                            const std::vector<const char *> &value_shape, 
-                                            int64_t num_heads,
-                                            const std::string &input_layout,
-                                            int64_t num_key_value_heads = 8,
-                                            bool softmax_lse_flag = true,
-                                            const std::vector<const char *> &block_table_shape = {}) {
-  TestFusedInferAttentionScoreCommon(query_shape, key_shape, value_shape, num_heads, input_layout,
-                                     num_key_value_heads, softmax_lse_flag, block_table_shape, false);
+                                           const std::vector<const char *> &key_shape,
+                                           const std::vector<const char *> &value_shape, int64_t num_heads,
+                                           const std::string &input_layout, int64_t num_key_value_heads = 8,
+                                           bool softmax_lse_flag = true,
+                                           const std::vector<const char *> &block_table_shape = {}) {
+  TestFusedInferAttentionScoreCommon(query_shape, key_shape, value_shape, num_heads, input_layout, num_key_value_heads,
+                                     softmax_lse_flag, block_table_shape, false);
 }
 
 TEST_F(SymbolicShapeInferenceUT, InferSymbolicShapeForFusedInferAttentionScoreBSH) {
