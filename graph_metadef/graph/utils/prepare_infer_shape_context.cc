@@ -13,7 +13,6 @@
 #include <limits>
 #include <memory>
 #include <vector>
-
 #include "base/registry/op_impl_space_registry_v2.h"
 #include "common/checker.h"
 #include "exe_graph/lowering/kernel_run_context_builder.h"
