@@ -80,7 +80,7 @@ CustomOpSoLoader &CustomOpSoLoader::GetInstance() {
 }
 
 CustomOpSoLoader::~CustomOpSoLoader() {
-  // TODO 待后续添加CustomOpFactory资源清理
+  // todo 待后续添加CustomOpFactory资源清理
   if (!loaded_states_.empty()) {
     const auto release_ops_reg_info = GetReleaseOpsRegInfoFunc();
     if (release_ops_reg_info != nullptr) {
