@@ -118,13 +118,7 @@ void KernelTaskCodeBuilder::AppendOrderedArgValue(const AddrSemantic &semantic) 
   semantic_.ordered_arg_values.push_back(semantic);
 }
 
-void KernelTaskCodeBuilder::AppendOrderedArgValueForCommon(const AddrSemantic &semantic, const uint64_t addr_offset) {
-  if (args_table_entry_ == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Args table entry is required before append ordered arg.");
-    GELOGE(FAILED, "[OM2] Args table entry is required before append ordered arg.");
-    return;
-  }
-
+Status KernelTaskCodeBuilder::AppendOrderedArgValueForCommon(const AddrSemantic &semantic, const uint64_t addr_offset) {
   if (semantic.memory_app == MemoryAppType::kModelIo) {
   io_addr_refresh_records_.push_back(
         IoAddrRefreshRecord{static_cast<uint64_t>(semantic.compile_state_io_addr_offset), addr_offset});
@@ -132,6 +126,7 @@ void KernelTaskCodeBuilder::AppendOrderedArgValueForCommon(const AddrSemantic &s
       semantic.compile_state_io_addr_offset, addr_offset);
   }
   semantic_.ordered_arg_values.push_back(semantic);
+  return SUCCESS;
 }
 
 Status KernelTaskCodeBuilder::FillLevel1DescTargetOffsets() {
@@ -692,7 +687,7 @@ FunctionDef *KernelTaskCodeBuilder::BuildGetEventIdAddr() const {
       }),
       ChkStatus(ast_.Call("MallocDynamicMemory", {event_addr, mem_event_size, 2})),
       ChkStatus(ast_.Call("aclrtMemset", {event_addr, mem_event_size, 0, mem_event_size})),
-      ast_.Assign(event_id_mem_map.Attr("operator[]")(event_id), event_addr),
+      ast_.Assign(event_id_mem_map[event_id], event_addr),
       ast_.Return("ACL_SUCCESS"),
   });
 }
@@ -1470,45 +1465,45 @@ Status KernelTaskCodeBuilder::BuildOrderedArgValuesForAicore(const TaskSemanticC
 
 Status KernelTaskCodeBuilder::BuildOrderedArgValuesWithoutArgsFormat(const TaskSemanticContributeContext &context)
 {
-  uint32_t args_size = 0U;
+  uint32_t args_addr_num = 0U;
   uint64_t addr_offset = *context.next_host_args_offset;
   for (const auto &input_addr : semantic_.input_addrs) {
-    AppendOrderedArgValueForCommon(input_addr, addr_offset);
+    GE_ASSERT_SUCCESS(AppendOrderedArgValueForCommon(input_addr, addr_offset));
     addr_offset += kAddressLen;
-    args_size++;
+    args_addr_num++;
   }
   for (const auto &output_addr : semantic_.output_addrs) {
     if (!IsMaterializedOutput(output_addr)) {
       continue;
     }
-    AppendOrderedArgValueForCommon(output_addr, addr_offset);
+    GE_ASSERT_SUCCESS(AppendOrderedArgValueForCommon(output_addr, addr_offset));
     addr_offset += kAddressLen;
-    args_size++;
+    args_addr_num++;
   }
   for (const auto &workspace_addr : semantic_.workspace_addrs) {
-    AppendOrderedArgValueForCommon(workspace_addr, addr_offset);
+    GE_ASSERT_SUCCESS(AppendOrderedArgValueForCommon(workspace_addr, addr_offset));
     addr_offset += kAddressLen;
-    args_size++;
+    args_addr_num++;
   }
   if (has_tiling_) {
     AddrSemantic tiling_semantic;
     tiling_semantic.kind = AddrValueKind::kTiling;
     tiling_semantic.symbol_hint = "op" + std::to_string(context.op_index) + "_tiling";
-    AppendOrderedArgValueForCommon(tiling_semantic, addr_offset);
+    GE_ASSERT_SUCCESS(AppendOrderedArgValueForCommon(tiling_semantic, addr_offset));
     addr_offset += kAddressLen;
-    args_size++;
+    args_addr_num++;
   }
   if (AttrUtils::HasAttr(context.op_desc, GLOBALWORKSPACE_TYPE)) {
     AddrSemantic overflow_addr_semantic;
     overflow_addr_semantic.kind = AddrValueKind::kOverflowAddr;
     overflow_addr_semantic.symbol_hint = "hardware_sync_addr_";
-    AppendOrderedArgValueForCommon(overflow_addr_semantic, addr_offset);
+    GE_ASSERT_SUCCESS(AppendOrderedArgValueForCommon(overflow_addr_semantic, addr_offset));
     addr_offset += kAddressLen;
-    args_size++;
+    args_addr_num++;
   }
   semantic_.args_table_entry.emplace();
   semantic_.args_table_entry->table_index = *context.next_args_table_index;
-  semantic_.args_table_entry->args_size = args_size;
+  semantic_.args_table_entry->args_size = args_addr_num * kAddressLen;
   semantic_.args_table_entry->host_offset = *context.next_host_args_offset;
   args_table_entry_ = &(*semantic_.args_table_entry);
   return SUCCESS;
@@ -1528,14 +1523,14 @@ Status KernelTaskCodeBuilder::BuildOrderedArgValuesForAicpu(const TaskSemanticCo
   args_table_entry_ = &(*semantic_.args_table_entry);
   uint64_t addr_offset = *context.next_host_args_offset + kAicpuArgsioAddrOffset;
   for (const auto &input_addr : semantic_.input_addrs) {
-    AppendOrderedArgValueForCommon(input_addr, addr_offset);
+    GE_ASSERT_SUCCESS(AppendOrderedArgValueForCommon(input_addr, addr_offset));
     addr_offset += kAddressLen;
   }
   for (const auto &output_addr : semantic_.output_addrs) {
     if (!IsMaterializedOutput(output_addr)) {
       continue;
     }
-    AppendOrderedArgValueForCommon(output_addr, addr_offset);
+    GE_ASSERT_SUCCESS(AppendOrderedArgValueForCommon(output_addr, addr_offset));
     addr_offset += kAddressLen;
   }
   return SUCCESS;
