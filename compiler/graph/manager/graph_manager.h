@@ -61,7 +61,6 @@ class GraphManager {
   /// @return Status result of function
   Status SetDefaultHcclOptions() const;
 
-
   /// @ingroup ge_graph
   /// @brief add specific graph
   /// @param [in] graph_id graph id

@@ -653,7 +653,9 @@ Status GeGenerator::GenerateModel(const Graph &graph, const std::string &file_na
   GeRootModelPtr ge_root_model = nullptr;
   GE_CHECK_NOTNULL_EXEC(impl_, return PARAM_INVALID);
   impl_->is_offline_ = is_offline;
-  std::string soc_version, hccl_sub_comm_config, cluster_config;
+  std::string soc_version;
+  std::string hccl_sub_comm_config;
+  std::string cluster_config;
   (void)GetContext().GetOption(SOC_VERSION, soc_version);
   (void)GetContext().GetOption("ge.hccl_sub_comm_config", hccl_sub_comm_config);
   (void)GetContext().GetOption(CLUSTER_CONFIG, cluster_config);
