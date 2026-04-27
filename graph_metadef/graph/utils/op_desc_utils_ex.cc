@@ -159,7 +159,7 @@ graphStatus CallShapeInferOp(ShapeInferOp *shape_infer_op, const OpDescPtr &op_d
   gert::ConstructDataTypeContextOutputs(op_desc, outputs);
   const auto kernel_context_holder1 = gert::KernelRunContextBuilder().Inputs(inputs).Outputs(outputs).Build(op_desc);
   const auto kernel_context = reinterpret_cast<gert::InferDataTypeContext *>(kernel_context_holder1.context_);
-  const graphStatus infer_shape_type_ret  = shape_infer_op->InferDataType(kernel_context);
+  const graphStatus infer_shape_type_ret = shape_infer_op->InferDataType(kernel_context);
   GE_CHK_STATUS_RET(infer_shape_type_ret, "[Check][InferDataType] result failed, op_desc[%s], ret[%d]", op_desc->GetName().c_str(), infer_shape_type_ret);
   for (size_t i = 0UL; i < op_desc->GetOutputsSize(); i++) {
     const auto &out_desc = op_desc->MutableOutputDesc(static_cast<size_t>(i));
