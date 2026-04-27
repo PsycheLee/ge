@@ -5230,12 +5230,12 @@ Status GraphManager::SetDefaultHcclOptions() const {
   }
   auto graph_options = GetThreadLocalContext().GetAllGraphOptions();
   graph_options[OPTION_EXEC_RANK_TABLE] = HcclOfflineOptionBuilder::Instance().GetLogicRankTable();
-  GEEVENT("Get rank table:%s", graph_options[OPTION_EXEC_RANK_TABLE].c_str());
+  GELOGI("Get rank table:%s", graph_options[OPTION_EXEC_RANK_TABLE].c_str());
   graph_options[OPTION_EXEC_GLOBAL_HCCL_COMM_CONFIG] = HcclOfflineOptionBuilder::Instance().GetHcclCommConfig();
-  GEEVENT("Get hccl comm config:%s", graph_options[OPTION_EXEC_GLOBAL_HCCL_COMM_CONFIG].c_str());
+  GELOGI("Get hccl comm config:%s", graph_options[OPTION_EXEC_GLOBAL_HCCL_COMM_CONFIG].c_str());
 
   graph_options[OPTION_EXEC_HCOM_GROUPLIST_V2] = HcclOfflineOptionBuilder::Instance().GetHcomGrouplist();
-  GEEVENT("Get hcom grouplist:%s", graph_options[OPTION_EXEC_HCOM_GROUPLIST_V2].c_str());
+  GELOGI("Get hcom grouplist:%s", graph_options[OPTION_EXEC_HCOM_GROUPLIST_V2].c_str());
   graph_options[OPTION_HCCL_COMPILER_OFFLINE] = HcclOfflineOptionBuilder::Instance().IsInitialized() ? "1" : "0";
   if (graph_options[SOC_VERSION].empty()) {
     graph_options[SOC_VERSION] = HcclOfflineOptionBuilder::Instance().GetSocVersion();
