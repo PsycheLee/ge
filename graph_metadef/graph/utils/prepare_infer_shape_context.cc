@@ -9,13 +9,10 @@
  */
 
 #include "graph/utils/prepare_infer_shape_context.h"
-#include "register/shape_inference.h"
-
 #include <cstddef>
 #include <limits>
 #include <memory>
 #include <vector>
-
 #include "base/registry/op_impl_space_registry_v2.h"
 #include "common/checker.h"
 #include "exe_graph/lowering/kernel_run_context_builder.h"
