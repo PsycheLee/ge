@@ -24,7 +24,6 @@
 #include "framework/common/debug/log.h"
 #include "graph/utils/file_utils.h"
 #include "mmpa/mmpa_api.h"
-#include "graph/operator_factory.h"
 
 /*
  * 文件职责：
