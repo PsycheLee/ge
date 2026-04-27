@@ -83,6 +83,8 @@ class SinkableOpKernelArgs {
   void *workspace_addr{nullptr};
   std::shared_ptr<const uint8_t[]> kernel_bin_addr;
   uint32_t kernel_bin_size{0U};
+  std::string custom_kernel_name;
+  std::string stub_func_name;
 };
 }  // namespace ge
 #endif  //  INC_GRAPH_GE_CONTEXT_H_

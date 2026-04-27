@@ -170,6 +170,12 @@ class SinkableOpExecutionContext : public ExtendedKernelContext {
   uint32_t GetKernelBinSize() const;
   std::vector<uint64_t> GetIoAddrs() const;
 
+  ge::graphStatus SetCustomKernelName(std::string custom_kernel_name);
+  std::string GetCustomKernelName();
+
+  ge::graphStatus SetStubFuncName(std::string stub_func_name);
+  std::string GetStubFuncName();
+
  private:
   enum class AdditionalInputIndex : uint32_t {
     kDeviceAllocator = 0,

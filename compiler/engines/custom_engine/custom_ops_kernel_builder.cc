@@ -15,6 +15,7 @@
 #include <limits>
 #include <memory>
 #include <string>
+#include <type_traits>
 #include <vector>
 #include "framework/common/ge_inner_error_codes.h"
 #include "framework/common/debug/ge_log.h"
@@ -254,9 +255,12 @@ Status CustomOpsKernelBuilder::GenerateTask(const Node &node,
 
   const auto *kernel_bin_addr = sinkable_context->GetKernelBinAddr();
   const auto kernel_bin_size = sinkable_context->GetKernelBinSize();
+  auto kernel_name = sinkable_context->GetCustomKernelName();
+  kernel_name = kernel_name.empty() ? op_desc->GetType() : kernel_name;
+  auto stub_func_name = sinkable_context->GetStubFuncName();
+  stub_func_name = stub_func_name.empty() ? op_desc->GetType() : stub_func_name;
   const bool has_kernel_bin = (kernel_bin_addr != nullptr) && (kernel_bin_size > 0U);
   if (has_kernel_bin) {
-    const std::string kernel_name = op_desc->GetType();
     std::vector<char> kernel_data(kernel_bin_addr, kernel_bin_addr + kernel_bin_size);
     auto tbe_kernel = std::make_shared<OpKernelBin>(kernel_name, std::move(kernel_data));
     GE_ASSERT_NOTNULL(tbe_kernel);
@@ -316,8 +320,9 @@ Status CustomOpsKernelBuilder::GenerateTask(const Node &node,
 
   const auto block_dim = sinkable_context->GetBlockDim();
   kernel_def->set_block_dim((block_dim == 0U) ? 1U : block_dim);
-  kernel_def->set_stub_func(op_desc->GetType());
-  kernel_def->set_kernel_name(op_desc->GetType());
+  GELOGI("stub func name is %s, kernel name is %s", stub_func_name.c_str(), kernel_name.c_str());
+  kernel_def->set_stub_func(stub_func_name);
+  kernel_def->set_kernel_name(kernel_name);
 
   tasks.push_back(task_def);
   GELOGI(
