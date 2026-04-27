@@ -180,11 +180,31 @@ std::unique_ptr<ge::Graph> ModelInference::ParseGraph() {
     }
     return graph;
   }
+  /*
+  if (model_type_ == ModelType::kEpAir) {
+    td::EpairArchive archive(model_path_.c_str());
+    td::DelegateSession session;
+    td::ModelHandle model = 0;
+    auto td_status = session.LoadEpair(archive, &model);
+    if (!td_status.ok()) {
+      std::cout << "load epair failed, error message: " << td_status.message() << std::endl;
+      return nullptr;
+    }
+    td_status = session.GetDelegateGraph(model, graph.get());
+    if (!td_status.ok()) {
+      std::cout << "get delegate graph failed, error message: " << td_status.message() <<std::endl;
+      return nullptr;
+    } 
+  }
+    */
   return nullptr;
 }
 
 ge::Status ModelInference::Compile() {
   auto graph = ParseGraph();
+  if (graph == nullptr) {
+    return ge::FAILED;
+  }
   uint32_t graph_id_ = 0;
   auto ret = session_->AddGraph(graph_id_, *graph);
   if (ret != ge::SUCCESS) {

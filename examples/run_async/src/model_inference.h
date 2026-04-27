@@ -29,6 +29,7 @@ enum class ModelType {
   kTensorflow,
   kAir,
   kOnnx,
+  kEpAir,
   kEnd
 };
 
