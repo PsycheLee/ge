@@ -67,7 +67,7 @@ MethodDef *ResourcesFileCodeGenerator::BuildInitResourcesMethod(
       ChkStatus(AclmdlRIBuildBegin(model_handle_.Addr(), 0)),
       ast_.BlankLine(),
       ast_.Comment("2. 获取overflow地址"),
-      ChkStatus(AclrtGetHardwareSyncAddr(overflow_addr_.Addr())),
+      ChkStatus(AclrtGetHardwareSyncAddr(hardware_sync_addr_.Addr())),
       ast_.BlankLine(),
       ast_.Comment("3. 创建其他资源"),
   };

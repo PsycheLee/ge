@@ -750,9 +750,6 @@ Status KernelTaskCodeBuilder::BuildAddrGenInfoFromSemantic(const AddrSemantic &s
     case AddrValueKind::kShapeInfoBuffer:
       return BuildAddrGenInfoForShapeInfoBuffer(semantic, addr_gen_info);
     case AddrValueKind::kFftsAddr: {
-      auto ffts_addr_op = ast_.Var("void *", semantic.symbol_hint);
-      addr_gen_info.nodes.emplace_back(ast_.VarDecl(ffts_addr_op, nullptr));
-      addr_gen_info.nodes.emplace_back(ChkStatus(AclrtGetHardwareSyncAddr(ffts_addr_op.Addr())));
       return SUCCESS;
     }
     case AddrValueKind::kEventAddr: {
@@ -1327,7 +1324,6 @@ Status KernelTaskCodeBuilder::AppendOrderedArgsByFormat(
     std::vector<ArgDesc> &dynamic_args_desc) {
   place_holder_var_index_ = 0;
   cust_value_var_index_ = 0;
-  uint32_t ffts_addr_index = 0;
   uint32_t event_addr_index = 0;
   for (const auto &arg_format : args_format_holder.arg_descs) {
     switch (arg_format.addr_type) {
@@ -1362,9 +1358,7 @@ Status KernelTaskCodeBuilder::AppendOrderedArgsByFormat(
       case AddrType::FFTS_ADDR: {
         AddrSemantic ffts_addr_semantic;
         ffts_addr_semantic.kind = AddrValueKind::kFftsAddr;
-        ffts_addr_semantic.symbol_hint = "op" + std::to_string(context.op_index) + "_ffts_desc" +
-                                         std::to_string(ffts_addr_index);
-        ffts_addr_index++;
+        ffts_addr_semantic.symbol_hint = "hardware_sync_addr_";
         AppendOrderedArgValue(ffts_addr_semantic);
         break;
       }
@@ -1382,7 +1376,7 @@ Status KernelTaskCodeBuilder::AppendOrderedArgsByFormat(
         if (AttrUtils::HasAttr(context.op_desc, GLOBALWORKSPACE_TYPE)) {
           AddrSemantic overflow_addr_semantic;
           overflow_addr_semantic.kind = AddrValueKind::kOverflowAddr;
-          overflow_addr_semantic.symbol_hint = "op" + std::to_string(context.op_index) + "_overflow_addr";
+          overflow_addr_semantic.symbol_hint = "hardware_sync_addr_";
           AppendOrderedArgValue(overflow_addr_semantic);
         }
         break;
@@ -1508,7 +1502,7 @@ Status KernelTaskCodeBuilder::BuildOrderedArgValuesWithoutArgsFormat(const TaskS
   if (AttrUtils::HasAttr(context.op_desc, GLOBALWORKSPACE_TYPE)) {
     AddrSemantic overflow_addr_semantic;
     overflow_addr_semantic.kind = AddrValueKind::kOverflowAddr;
-    overflow_addr_semantic.symbol_hint = "op" + std::to_string(context.op_index) + "_overflow_addr";
+    overflow_addr_semantic.symbol_hint = "hardware_sync_addr_";
     AppendOrderedArgValueForCommon(overflow_addr_semantic, addr_offset);
     addr_offset += kAddressLen;
     args_size++;
