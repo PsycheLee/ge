@@ -29,16 +29,12 @@ if not os.path.exists(ASCEND_PATH):
 class ExtractError(Exception):
     """Extract host stub base exception."""
 
-
 class ArgumentError(ExtractError):
     """Argument error."""
 
-class CompileError(ExtractError):
-    """Compile error."""
 
-
-class CompileError(ExtractError):
-    """Compile error."""
+class CompileError(Exception):
+    """Compile failed exception."""
 
 
 def get_soc_type(args):
@@ -64,6 +60,14 @@ def run_compile_command(cmd: List[str], stage_name):
         print(f"[{stage_name}] {result.stdout}")
 
 
+def link_shared(target_file, obj_files, stage_name):
+    link_command = [f"{ASCEND_PATH}/tools/bisheng_compiler/bin/bisheng"]
+    link_command.extend(obj_files)
+    link_command.extend(["-fPIC", "--shared", "-o", target_file])
+    run_compile_command(link_command, stage_name)
+    return target_file
+
+
 def compile_host_only(args: argparse.Namespace, temp_dir):
     base_host_file = os.path.basename(args.host_files)
     soc_version = get_soc_type(args)
@@ -78,7 +82,6 @@ def compile_host_only(args: argparse.Namespace, temp_dir):
         "-I", f"{ASCEND_PATH}/{machine}-linux/ascendc/include/highlevel_api/tiling/platform",
         "-fPIC", f"--npu-arch={soc_version}", "-O2", "-fno-common", "-Wextra", "-Wfloat-equal", "-fvisibility=default",
         f"{args.compile_options}",
-        "-D", "_GLIBCXX_USE_CXX11_ABI=0",
         "-D", "LOG_CPP", "-o",
         f"{temp_dir}/host/{base_host_file}.o", "-c", "-x", "asc",
         f"{temp_dir}/host/{base_host_file}"]
@@ -99,40 +102,10 @@ def compile_device_only(args: argparse.Namespace, temp_dir):
     return f"{temp_dir}/device/{base_device_file}.o"
 
 
-def link_host_device(args: argparse.Namespace, host_obj_path, device_obj_path):
-    target_path = os.path.dirname(os.path.dirname(device_obj_path))
-    target_file = os.path.join(target_path, os.path.basename(args.output_file))
-    link_command = [
-        f"{ASCEND_PATH}/tools/bisheng_compiler/bin/bisheng",
-        host_obj_path,
-        device_obj_path,
-        "-fPIC", "--shared",
-        "-o", f"{target_file}"]
-    run_compile_command(link_command, "Link")
-    return target_file
-
-
-def link_host_only(args: argparse.Namespace, host_obj_path):
-    host_dir = os.path.dirname(host_obj_path)
-    target_file = os.path.join(os.path.dirname(host_dir), os.path.basename(args.output_file))
-    link_command = [
-        f"{ASCEND_PATH}/tools/bisheng_compiler/bin/bisheng",
-        host_obj_path,
-        "-fPIC", "--shared",
-        "-o", f"{target_file}"]
-    run_compile_command(link_command, "LinkHost")
-    dst_file = os.path.realpath(args.output_file)
-    dst_dir_path = os.path.dirname(dst_file)
-    if not os.path.exists(dst_dir_path):
-        os.makedirs(dst_dir_path)
-    shutil.copy(target_file, dst_file)
-    print(f'copy file {target_file} to {dst_dir_path}')
-    return target_file
-
-
 def compile_kernel_and_target(args: argparse.Namespace, host_obj_path, temp_dir):
     device_obj_path = compile_device_only(args, temp_dir)
-    return link_host_device(args, host_obj_path, device_obj_path)
+    target_file = os.path.join(temp_dir, os.path.basename(args.output_file))
+    return link_shared(target_file, [host_obj_path, device_obj_path], "Link")
 
 
 def clean_before_modify(temp_dir):
@@ -232,7 +205,8 @@ def main(args):
 
     if args.stage == 'host':
         host_obj_path = compile_host_only(args, args.temp_dir)
-        link_host_only(args, host_obj_path)
+        target_file = f"{args.temp_dir}/host/{os.path.basename(args.host_files)}.so"
+        link_shared(target_file, [host_obj_path], "LinkHost")
         return
 
     if args.stage == 'device':
