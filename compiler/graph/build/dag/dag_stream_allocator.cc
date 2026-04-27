@@ -72,8 +72,9 @@ bool DagStreamAllocator::IsDataOrOutputNode(const std::shared_ptr<DAGNode>& node
 }
 
 void DagStreamAllocator::ByPathCover(DAGGraph& graph, StreamAllocConfig& config) {
-  MINIDAG_LOG_INFO("ByPathCover start: graph=%s, nodes=%zu, max_stream_id=%ld",
-                   graph.GetName().c_str(), graph.GetNodeCount(), config.max_stream_id);
+  MINIDAG_LOG_INFO("ByPathCover start: graph=%s, nodes=%zu, max_stream_id=%ld, base_stream_id=%ld",
+                   graph.GetName().c_str(), graph.GetNodeCount(),
+                   config.max_stream_id, config.base_stream_id);
 
   // 1. 构建节点ID映射（1-based索引，适配Hopcroft_Karp）
   auto all_nodes = graph.GetAllNodes();
@@ -128,27 +129,33 @@ void DagStreamAllocator::ByPathCover(DAGGraph& graph, StreamAllocConfig& config)
     return;
   }
 
-  // 6. 设置节点的stream_id
-  for (size_t i = 0; i < routes.size(); ++i) {
-    int32_t physical_stream = logical_to_physical[i];
-    for (auto& node_id : routes[i]) {
+  // 6. 分配stream_id（base_stream_id + physical_stream_idx）+ 详细日志
+  for (size_t logical_stream_idx = 0; logical_stream_idx < routes.size(); ++logical_stream_idx) {
+    int32_t physical_stream_idx = logical_to_physical[logical_stream_idx];
+    int64_t new_stream_id = config.base_stream_id + physical_stream_idx;
+
+    std::string node_ids_str = "";
+    for (auto& node_id : routes[logical_stream_idx]) {
       auto node = id_to_node[node_id];
+      node_ids_str += (std::to_string(node->GetTopoId()) + " ");
       if (!IsDataOrOutputNode(node)) {
-        node->SetStreamId(physical_stream);
+        node->SetStreamId(new_stream_id);
       } else {
         node->SetStreamId(0);  // Data/NetOutput固定stream 0
       }
     }
+    MINIDAG_LOG_INFO("logical stream %zu merged to physical stream %d, set as %ld, nodes: %s",
+           logical_stream_idx, physical_stream_idx, new_stream_id, node_ids_str.c_str());
   }
 
-  // 7. 计算使用的stream数量
+  // 7. 计算required_streams
   int32_t max_stream = 0;
   for (auto stream : logical_to_physical) {
     max_stream = std::max(max_stream, stream + 1);
   }
   config.required_streams = max_stream;
 
-  MINIDAG_LOG_INFO("ByPathCover done: required_streams=%ld, logical_streams=%zu",
-                   config.required_streams, routes.size());
+  MINIDAG_LOG_INFO("cv logical stream num:%zu, merged physical stream num:%ld",
+         routes.size(), config.required_streams);
 }
 }  // namespace minidag
