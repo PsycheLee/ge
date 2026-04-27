@@ -10,6 +10,8 @@
 
 #include "graph/build/dag/dag_stream_allocator.h"
 #include "graph/build/dag/dag_log.h"
+#include "graph/build/dag/stream_devide.h"
+#include "graph/build/dag/cv_stream_merger.h"
 
 namespace minidag {
 void DagStreamAllocator::ByTopological(DAGGraph& graph, StreamAllocConfig& config) {
@@ -67,5 +69,86 @@ bool DagStreamAllocator::IsDataOrOutputNode(const std::shared_ptr<DAGNode>& node
   }
   auto type = node->GetType();
   return (type == "Data" || type == "NetOutput");
+}
+
+void DagStreamAllocator::ByPathCover(DAGGraph& graph, StreamAllocConfig& config) {
+  MINIDAG_LOG_INFO("ByPathCover start: graph=%s, nodes=%zu, max_stream_id=%ld",
+                   graph.GetName().c_str(), graph.GetNodeCount(), config.max_stream_id);
+
+  // 1. 构建节点ID映射（1-based索引，适配Hopcroft_Karp）
+  auto all_nodes = graph.GetAllNodes();
+  int32_t node_num = static_cast<int32_t>(all_nodes.size());
+
+  std::map<int32_t, std::shared_ptr<DAGNode>> id_to_node;
+  std::map<std::shared_ptr<DAGNode>, int32_t> node_to_id;
+  int32_t id = 1;  // Hopcroft_Karp使用1-based索引
+  for (auto& node : all_nodes) {
+    id_to_node[id] = node;
+    node_to_id[node] = id++;
+  }
+
+  // 2. 构建Hopcroft_Karp算法并添加边
+  Hopcroft_Karp hk(node_num);
+  for (auto& src : all_nodes) {
+    int32_t u = node_to_id[src];
+    for (auto& dst : src->GetOutputNodes()) {
+      int32_t v = node_to_id[dst];
+      // 适配说明：Hopcroft_Karp内部使用 u -> v+node_num 的拆点表示
+      hk.add_edge(u, v + node_num, 1);
+    }
+  }
+
+  // 3. 计算最小路径覆盖
+  hk.min_stream();
+  auto routes = hk.get_route();  // 返回1-based节点索引路由
+
+  // 4. 转换为0-based节点索引路由（适配CvStreamMerger）
+  std::vector<std::vector<int32_t>> index_routes;
+  for (auto& route : routes) {
+    std::vector<int32_t> converted_route;
+    for (auto& node_id : route) {
+      // 适配说明：Hopcroft_Karp返回1-based索引，转换为0-based
+      converted_route.push_back(node_id - 1);
+    }
+    index_routes.push_back(converted_route);
+  }
+
+  // 5. 配置并运行CvStreamMerger
+  CvStreamMergeOptions options;
+  options.physical_stream_limit = (config.max_stream_id >= 0)
+                                   ? static_cast<int32_t>(config.max_stream_id + 1)
+                                   : 8;  // 默认8个物理流
+  CvStreamMerger merger(options);
+  std::vector<int32_t> logical_to_physical;
+  auto status = merger.Merge(graph, index_routes, logical_to_physical);
+
+  if (status != graphStatus::SUCCESS) {
+    MINIDAG_LOG_WARN("CvStreamMerger failed, fallback to ByTopological");
+    ByTopological(graph, config);
+    return;
+  }
+
+  // 6. 设置节点的stream_id
+  for (size_t i = 0; i < routes.size(); ++i) {
+    int32_t physical_stream = logical_to_physical[i];
+    for (auto& node_id : routes[i]) {
+      auto node = id_to_node[node_id];
+      if (!IsDataOrOutputNode(node)) {
+        node->SetStreamId(physical_stream);
+      } else {
+        node->SetStreamId(0);  // Data/NetOutput固定stream 0
+      }
+    }
+  }
+
+  // 7. 计算使用的stream数量
+  int32_t max_stream = 0;
+  for (auto stream : logical_to_physical) {
+    max_stream = std::max(max_stream, stream + 1);
+  }
+  config.required_streams = max_stream;
+
+  MINIDAG_LOG_INFO("ByPathCover done: required_streams=%ld, logical_streams=%zu",
+                   config.required_streams, routes.size());
 }
 }  // namespace minidag
