@@ -8,6 +8,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include <cstdlib>
+
 #include "graph/build/stream/dag_adapter.h"
 #include "graph/build/dag/dag_stream_allocator.h"
 #include "register/register_custom_pass.h"
@@ -34,19 +36,38 @@ REGISTER_CUSTOM_PASS("MiniDAGStreamPass")
             return ge::SUCCESS;  // 跳过，继续后续 pass
         }
 
+        // 2. 环境变量读取（MINIDAG_STREAM_LIMIT）
+        const char* stream_limit_str = std::getenv("MINIDAG_STREAM_LIMIT");
+        int64_t max_stream_id_param = -1;
+        int64_t effective_max_stream_id = max_stream_id_param;
+
+        if (stream_limit_str != nullptr) {
+            // MINIDAG_STREAM_LIMIT=8 表示8个物理流，对应max_stream_id=7（0-based）
+            effective_max_stream_id = atoi(stream_limit_str) - 1;
+            GELOGI("Environment variable MINIDAG_STREAM_LIMIT=%d detected, override max_stream_id to %ld",
+                   atoi(stream_limit_str), effective_max_stream_id);
+        }
+
+        // 3. 获取base_stream_id（对齐pr_2126）
+        const int64_t base_stream_id = context.GetNextStreamId();
+
+        // 4. 构建DAG（已改为GetDirectNode）
         auto dag = minidag::DAGAdapter::FromGEGraph(graph);
         if (dag == nullptr) {
             GELOGE(ge::FAILED, "MiniDAGStreamPass failed: FromGEGraph returned nullptr");
             return ge::FAILED;
         }
 
-        minidag::StreamAllocConfig config{-1, 0};
+        // 5. 执行ByPathCover
+        minidag::StreamAllocConfig config{effective_max_stream_id, 0, base_stream_id};  // 注意字段顺序：max, required, base
         minidag::DagStreamAllocator::Apply(*dag, PathCoverStreamAllocation, config);
 
+        // 6. 分配物理流并更新context
         for (int64_t i = 0; i < config.required_streams; ++i) {
             (void)context.AllocateNextStreamId();
         }
 
+        // 7. 写回GE图（保持不变）
         auto ret = minidag::DAGAdapter::RefreshStreamIdsToGE(*dag, graph, context);
         return (ret == ge::GRAPH_SUCCESS) ? ge::SUCCESS : ge::FAILED;
     })
