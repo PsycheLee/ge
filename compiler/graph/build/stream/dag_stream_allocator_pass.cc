@@ -38,14 +38,14 @@ REGISTER_CUSTOM_PASS("MiniDAGStreamPass")
 
         // 2. 环境变量读取（MINIDAG_STREAM_LIMIT）
         const char* stream_limit_str = std::getenv("MINIDAG_STREAM_LIMIT");
-        int64_t max_stream_id_param = -1;
-        int64_t effective_max_stream_id = max_stream_id_param;
+        int64_t effective_max_stream_id = -1;  // 默认无上限
 
         if (stream_limit_str != nullptr) {
             // MINIDAG_STREAM_LIMIT=8 表示8个物理流，对应max_stream_id=7（0-based）
-            effective_max_stream_id = atoi(stream_limit_str) - 1;
+            int stream_limit_val = atoi(stream_limit_str);
+            effective_max_stream_id = stream_limit_val - 1;
             GELOGI("Environment variable MINIDAG_STREAM_LIMIT=%d detected, override max_stream_id to %ld",
-                   atoi(stream_limit_str), effective_max_stream_id);
+                   stream_limit_val, effective_max_stream_id);
         }
 
         // 3. 获取base_stream_id（对齐pr_2126）
