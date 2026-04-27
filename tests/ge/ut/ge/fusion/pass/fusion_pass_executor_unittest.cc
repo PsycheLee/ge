@@ -13,7 +13,6 @@
 #include <mutex>
 #include <sstream>
 #include <cstdio>
-#include <cstdlib>
 #include <unistd.h>
 #include "common/share_graph.h"
 #include "es_ge_test_ops.h"

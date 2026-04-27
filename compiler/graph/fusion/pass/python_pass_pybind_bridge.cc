@@ -142,14 +142,6 @@ class PythonFusionPassPybindBridge {
     if (Py_IsInitialized() != 0) {
       py::gil_scoped_acquire gil;
       ResetBridgeStateUnlocked();
-      // 先释放 bridge 持有的 Python 对象引用，再决定是否回收解释器。
-      bridge_module_ = py::object();
-      // 打破 Python 对象循环引用，让 finalize 前尽可能多的对象可回收。
-      try {
-        (void)py::module_::import("gc").attr("collect")();
-      } catch (const py::error_already_set &err) {
-        GELOGW("Python gc.collect() during shutdown failed: %s", err.what());
-      }
     }
     if (owns_interpreter_ && (Py_IsInitialized() != 0)) {
       try {
@@ -267,6 +259,12 @@ class PythonFusionPassPybindBridge {
       (void)py::module_::import(kPassModuleName).attr("clear_registered_passes")();
     } catch (const py::error_already_set &err) {
       GELOGW("Reset python pybind bridge state failed: %s", err.what());
+    }
+    bridge_module_ = py::object();
+    try {
+      (void)py::module_::import("gc").attr("collect")();
+    } catch (const py::error_already_set &err) {
+      GELOGW("Python gc.collect() during reset failed: %s", err.what());
     }
   }
 
