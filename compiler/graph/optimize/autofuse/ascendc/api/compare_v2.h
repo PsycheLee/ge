@@ -26,7 +26,12 @@ inline __aicore__ void CompareNormalNoLoop(const AscendC::LocalTensor<uint8_t> &
   tmp_offset += (repeat_times * 256 / sizeof(T)) * sizeof(uint8_t) / 8;
   LocalTensor<half> select_out = tmp_buf[KernelUtils::BlkAlign<uint8_t>(tmp_offset)].template ReinterpretCast<half>();
   uint32_t select_repeat_times = DivCeil(repeat_times * 2, sizeof(T));
-  select_out.SetSize(128 * select_repeat_times); // == ONE_REPEAT_BYTE_SIZE / sizeof(half) * DivCeil(repeat_times * sizeof(half), sizeof(T))
+  // NE模式下需要2倍half空间（half_buf0 + half_buf1各128个half元素/每repeat）
+  if constexpr ((AscendC::IsSameType<T, float>::value || AscendC::IsSameType<T, half>::value) && mode == CMPMODE::NE) {
+    select_out.SetSize(2 * ONE_REPEAT_BYTE_SIZE / sizeof(half) * select_repeat_times);
+  } else {
+    select_out.SetSize(128 * select_repeat_times); // == ONE_REPEAT_BYTE_SIZE / sizeof(half) * DivCeil(repeat_times * sizeof(half), sizeof(T))
+  }
 
   // 由于轴内是连续的， mask直接使用last_axis
   const uint64_t mask = last_axis;
@@ -36,60 +41,75 @@ inline __aicore__ void CompareNormalNoLoop(const AscendC::LocalTensor<uint8_t> &
     repeat_params = {1, 1, 0, 8, src_repeat_stride, 0};
   }
   // 处理 float/half 数据类型输入tensor存在NaN场景
-  // NE模式下，Compare对NaN总是返回0，需要先将NaN替换后再做Compare
+  // NE模式下，Compare对NaN总是返回0，但期望NaN与任何数做NE比较返回1
+  // 使用后处理修正法：result = NE * both_not_nan + (1 - both_not_nan)
+  // 其中 both_not_nan = is_not_nan0 * is_not_nan1
   if constexpr ((AscendC::IsSameType<T, float>::value || AscendC::IsSameType<T, half>::value) && mode == CMPMODE::NE) {
-    // 逐repeat处理，复用select_out存储处理后的数据
     uint32_t elements_per_repeat = ONE_REPEAT_BYTE_SIZE / sizeof(T);
-    // 计算Select每次处理的bit数（128个half = 128个bit）
-    uint32_t select_bits_per_repeat = ONE_REPEAT_BYTE_SIZE / sizeof(half);
-    // 计算Cast的dst repeat stride（以32字节为单位）
+    uint32_t half_elements_per_repeat = ONE_REPEAT_BYTE_SIZE / sizeof(half);
     uint8_t cast_dst_blk_stride = dst_repeat_stride;
+    BinaryRepeatParams src1_repeat_params = {1, 1, 1, 8, src_repeat_stride, src_repeat_stride};
+    if (src1.GetSize() * sizeof(T) == 32) {
+      src1_repeat_params = {1, 1, 0, 8, src_repeat_stride, 0};
+    }
+
+    // bit_buf: Compare输出（复用3次），half_buf0/half_buf1: 中间计算
+    LocalTensor<uint8_t> bit_buf = compare_out;
+    LocalTensor<half> half_buf0 = select_out;
+    LocalTensor<half> half_buf1 = select_out[half_elements_per_repeat];
 
     for (uint8_t r = 0; r < repeat_times; r++) {
-      // select_out前半部分存储处理后的src0，后半部分存储处理后的src1
-      LocalTensor<T> src0_processed = select_out.ReinterpretCast<T>();
-      LocalTensor<T> src1_processed = src0_processed[elements_per_repeat];
-      LocalTensor<uint8_t> nan_mask = select_out.ReinterpretCast<uint8_t>();
-
-      // Step 1: 检测src0的NaN并替换
-      // Compare(src0, src0, EQ): NaN位置返回0，非NaN位置返回1
+      // Step 1: Compare(src0, src0, EQ) -> nan_mask0 (非NaN=1, NaN=0)
       AscendC::PipeBarrier<PIPE_V>();
-      Compare(nan_mask, src0[r * elements_per_repeat], src0[r * elements_per_repeat], CMPMODE::EQ, 
+      Compare(bit_buf, src0[r * elements_per_repeat], src0[r * elements_per_repeat], CMPMODE::EQ, 
               mask, 1, {1, 1, 1, 8, src_repeat_stride, src_repeat_stride});
+      // Step 2: Duplicate(half_buf1, 1) + Select -> is_not_nan0 (非NaN=1.0h, NaN=0.0h)
       AscendC::PipeBarrier<PIPE_V>();
-      // Select: 当selMask为1时选src0，为0时选scalar(1)，将NaN替换为1
-      Select(src0_processed, nan_mask, src0[r * elements_per_repeat], (T)1, 
-             SELMODE::VSEL_TENSOR_SCALAR_MODE, mask, 1, {1, 1, 1, 8, src_repeat_stride, src_repeat_stride});
+      Duplicate<half, true>(half_buf1, (half)1, half_elements_per_repeat, 1, 1, 8);
+      AscendC::PipeBarrier<PIPE_V>();
+      Select<half, uint8_t, true>(half_buf1, bit_buf, half_buf1, (half)0, 
+                                  SELMODE::VSEL_TENSOR_SCALAR_MODE, half_elements_per_repeat, 1, {1, 1, 1, 8, 8, 8});
 
-      // Step 2: 检测src1的NaN并替换
-      BinaryRepeatParams src1_repeat_params = {1, 1, 1, 8, src_repeat_stride, src_repeat_stride};
-      if (src1.GetSize() * sizeof(T) == 32) {
-        src1_repeat_params = {1, 1, 0, 8, src_repeat_stride, 0};
-      }
+      // Step 3: Compare(src1, src1, EQ) -> nan_mask1
       AscendC::PipeBarrier<PIPE_V>();
-      Compare(nan_mask, src1[r * elements_per_repeat], src1[r * elements_per_repeat], CMPMODE::EQ, 
+      Compare(bit_buf, src1[r * elements_per_repeat], src1[r * elements_per_repeat], CMPMODE::EQ, 
               mask, 1, src1_repeat_params);
+      // Step 4: Duplicate(half_buf0, 1) + Select -> is_not_nan1
       AscendC::PipeBarrier<PIPE_V>();
-      Select(src1_processed, nan_mask, src1[r * elements_per_repeat], (T)1, 
-             SELMODE::VSEL_TENSOR_SCALAR_MODE, mask, 1, src1_repeat_params);
+      Duplicate<half, true>(half_buf0, (half)1, half_elements_per_repeat, 1, 1, 8);
+      AscendC::PipeBarrier<PIPE_V>();
+      Select<half, uint8_t, true>(half_buf0, bit_buf, half_buf0, (half)0, 
+                                  SELMODE::VSEL_TENSOR_SCALAR_MODE, half_elements_per_repeat, 1, {1, 1, 1, 8, 8, 8});
 
-      // Step 3: 用处理后的数据重新做Compare
+      // Step 5: Mul -> both_not_nan = is_not_nan0 * is_not_nan1
       AscendC::PipeBarrier<PIPE_V>();
-      Compare(compare_out, src0_processed, src1_processed, mode, mask, 1, {1, 1, 1, 8, src_repeat_stride, src_repeat_stride});
+      Mul<half, true>(half_buf0, half_buf0, half_buf1, half_elements_per_repeat, 1, {1, 1, 1, 8, 8, 8});
 
-      // Step 4: 将compare_out的bit结果转换为half格式，然后转换为uint8_t写入dst
-      // 先初始化select_out为1（用于Select的src1）
+      // Step 6: Compare(src0, src1, NE) -> ne_mask
       AscendC::PipeBarrier<PIPE_V>();
-      Duplicate<half, true>(select_out, (half)1, select_bits_per_repeat, 1, 1, 8);
-      // Select: compare_out的bit为1时选1，为0时选0
+      Compare(bit_buf, src0[r * elements_per_repeat], src1[r * elements_per_repeat], mode, 
+              mask, 1, repeat_params);
+      // Step 7: Duplicate(half_buf1, 1) + Select -> ne_half (NE=1.0h, 否则=0.0h)
       AscendC::PipeBarrier<PIPE_V>();
-      Select<half, uint8_t, true>(select_out, compare_out, select_out, (half)0, 
-                                  SELMODE::VSEL_TENSOR_SCALAR_MODE, select_bits_per_repeat, 1, {1, 1, 1, 8, 8, 8});
-      // Cast: 将half转换为uint8_t，写入dst的正确位置
-      // dst偏移：每次repeat移动dst_repeat_stride个block（32字节）
-      // dst_repeat_stride单位是block，需要转换为uint8_t元素个数
+      Duplicate<half, true>(half_buf1, (half)1, half_elements_per_repeat, 1, 1, 8);
       AscendC::PipeBarrier<PIPE_V>();
-      Cast<uint8_t, half, true>(dst[r * dst_repeat_stride * ONE_BLK_SIZE], select_out, RoundMode::CAST_NONE, mask, 1, {1, 1, cast_dst_blk_stride, 8});
+      Select<half, uint8_t, true>(half_buf1, bit_buf, half_buf1, (half)0, 
+                                  SELMODE::VSEL_TENSOR_SCALAR_MODE, half_elements_per_repeat, 1, {1, 1, 1, 8, 8, 8});
+
+      // Step 8: Mul -> ne_half * both_not_nan
+      AscendC::PipeBarrier<PIPE_V>();
+      Mul<half, true>(half_buf1, half_buf1, half_buf0, half_elements_per_repeat, 1, {1, 1, 1, 8, 8, 8});
+      // Step 9: Sub -> ne_half*both - both
+      AscendC::PipeBarrier<PIPE_V>();
+      Sub<half, true>(half_buf1, half_buf1, half_buf0, half_elements_per_repeat, 1, {1, 1, 1, 8, 8, 8});
+      // Step 10: Adds -> ne_half*both - both + 1 = result
+      AscendC::PipeBarrier<PIPE_V>();
+      AscendC::Adds(half_buf1, half_buf1, (half)1, mask, 1, {1, 1, 8});
+
+      // Step 11: Cast -> uint8_t 写入dst
+      AscendC::PipeBarrier<PIPE_V>();
+      Cast<uint8_t, half, true>(dst[r * dst_repeat_stride * ONE_BLK_SIZE], half_buf1, RoundMode::CAST_NONE, 
+                                mask, 1, {1, 1, cast_dst_blk_stride, 8});
     }
   } else {
     AscendC::PipeBarrier<PIPE_V>();
@@ -135,60 +155,94 @@ inline __aicore__ void CompareNormal(const AscendC::LocalTensor<uint8_t> &dst,  
       tmp_offset += (repeat_times * elem_in_one_repeat) * sizeof(uint8_t) / 8;
       LocalTensor<half> select_out =
           tmp_buf[KernelUtils::BlkAlign<uint8_t>(tmp_offset)].template ReinterpretCast<half>();
-      select_out.SetSize(ONE_REPEAT_BYTE_SIZE / sizeof(half) * repeat_times);
+      // NE模式下需要2倍half空间（half_buf0 + half_buf1各128个half元素/每repeat）
+      if constexpr ((AscendC::IsSameType<T, float>::value || AscendC::IsSameType<T, half>::value) && mode == CMPMODE::NE) {
+        select_out.SetSize(2 * ONE_REPEAT_BYTE_SIZE / sizeof(half) * repeat_times);
+      } else {
+        select_out.SetSize(ONE_REPEAT_BYTE_SIZE / sizeof(half) * repeat_times);
+      }
 
       for (uint32_t outer_for = 0; outer_for < element_extent; outer_for++) {
         uint32_t mask = elem_in_one_repeat;
         // 处理 T = float/half, mode = NE 存在NaN场景
-        // NE模式下，Compare对NaN总是返回0，需要先将NaN替换后再做Compare
+        // NE模式下，Compare对NaN总是返回0，但期望NaN与任何数做NE比较返回1
+        // 使用后处理修正法：result = NE * both_not_nan + (1 - both_not_nan)
         if constexpr ((AscendC::IsSameType<T, float>::value || AscendC::IsSameType<T, half>::value) && mode == CMPMODE::NE) {
-          // 逐repeat处理，复用select_out存储处理后的数据
-          uint32_t select_bits_per_repeat = ONE_REPEAT_BYTE_SIZE / sizeof(half);
-          for (uint8_t r = 0; r < repeat_times; r++) {
-            LocalTensor<T> src0_processed = select_out.ReinterpretCast<T>();
-            LocalTensor<T> src1_processed = src0_processed[elem_in_one_repeat];
-            LocalTensor<uint8_t> nan_mask = select_out.ReinterpretCast<uint8_t>();
+          uint32_t half_elements_per_repeat = ONE_REPEAT_BYTE_SIZE / sizeof(half);
+          BinaryRepeatParams src1_repeat_params = {1, 1, 1, 8, src_repeat_stride, src_repeat_stride};
+          if (src1.GetSize() * sizeof(T) == 32) {
+            src1_repeat_params = {1, 1, 0, 8, src_repeat_stride, 0};
+          }
 
-            // Step 1: 检测src0的NaN并替换
+          // bit_buf: Compare输出（复用3次），half_buf0/half_buf1: 中间计算
+          LocalTensor<uint8_t> bit_buf = compare_out;
+          LocalTensor<half> half_buf0 = select_out;
+          LocalTensor<half> half_buf1 = select_out[half_elements_per_repeat];
+
+          for (uint8_t r = 0; r < repeat_times; r++) {
+            // Step 1: Compare(src0, src0, EQ) -> nan_mask0
             AscendC::PipeBarrier<PIPE_V>();
-            Compare(nan_mask, src0[outer_for * elem_in_one_repeat + r * elem_in_one_repeat],
+            Compare(bit_buf, src0[outer_for * elem_in_one_repeat + r * elem_in_one_repeat],
                     src0[outer_for * elem_in_one_repeat + r * elem_in_one_repeat],
                     CMPMODE::EQ, mask, 1, {1, 1, 1, 8, src_repeat_stride, src_repeat_stride});
+            // Step 2: Duplicate + Select -> is_not_nan0
             AscendC::PipeBarrier<PIPE_V>();
-            Select(src0_processed, nan_mask, src0[outer_for * elem_in_one_repeat + r * elem_in_one_repeat],
-                   (T)1, SELMODE::VSEL_TENSOR_SCALAR_MODE, mask, 1, {1, 1, 1, 8, src_repeat_stride, src_repeat_stride});
+            Duplicate<half, true>(half_buf1, (half)1, half_elements_per_repeat, 1, 1, 8);
+            AscendC::PipeBarrier<PIPE_V>();
+            Select<half, uint8_t, true>(half_buf1, bit_buf, half_buf1, (half)0,
+                                        SELMODE::VSEL_TENSOR_SCALAR_MODE, half_elements_per_repeat, 1, {1, 1, 1, 8, 8, 8});
 
-            // Step 2: 检测src1的NaN并替换
-            BinaryRepeatParams src1_repeat_params = {1, 1, 1, 8, src_repeat_stride, src_repeat_stride};
+            // Step 3: Compare(src1, src1, EQ) -> nan_mask1
+            AscendC::PipeBarrier<PIPE_V>();
             if (src1.GetSize() * sizeof(T) == 32) {
-              src1_repeat_params = {1, 1, 0, 8, src_repeat_stride, 0};
-              AscendC::PipeBarrier<PIPE_V>();
-              Compare(nan_mask, src1[0], src1[0], CMPMODE::EQ, mask, 1, src1_repeat_params);
-              AscendC::PipeBarrier<PIPE_V>();
-              Select(src1_processed, nan_mask, src1[0], (T)1, SELMODE::VSEL_TENSOR_SCALAR_MODE, mask, 1, src1_repeat_params);
+              Compare(bit_buf, src1[0], src1[0], CMPMODE::EQ, mask, 1, src1_repeat_params);
             } else {
-              AscendC::PipeBarrier<PIPE_V>();
-              Compare(nan_mask, src1[outer_for * elem_in_one_repeat + r * elem_in_one_repeat],
+              Compare(bit_buf, src1[outer_for * elem_in_one_repeat + r * elem_in_one_repeat],
                       src1[outer_for * elem_in_one_repeat + r * elem_in_one_repeat],
                       CMPMODE::EQ, mask, 1, src1_repeat_params);
-              AscendC::PipeBarrier<PIPE_V>();
-              Select(src1_processed, nan_mask, src1[outer_for * elem_in_one_repeat + r * elem_in_one_repeat],
-                     (T)1, SELMODE::VSEL_TENSOR_SCALAR_MODE, mask, 1, src1_repeat_params);
             }
+            // Step 4: Duplicate + Select -> is_not_nan1
+            AscendC::PipeBarrier<PIPE_V>();
+            Duplicate<half, true>(half_buf0, (half)1, half_elements_per_repeat, 1, 1, 8);
+            AscendC::PipeBarrier<PIPE_V>();
+            Select<half, uint8_t, true>(half_buf0, bit_buf, half_buf0, (half)0,
+                                        SELMODE::VSEL_TENSOR_SCALAR_MODE, half_elements_per_repeat, 1, {1, 1, 1, 8, 8, 8});
 
-            // Step 3: 用处理后的数据重新做Compare
+            // Step 5: Mul -> both_not_nan
             AscendC::PipeBarrier<PIPE_V>();
-            Compare(compare_out, src0_processed, src1_processed, mode, mask, 1, {1, 1, 1, 8, src_repeat_stride, src_repeat_stride});
+            Mul<half, true>(half_buf0, half_buf0, half_buf1, half_elements_per_repeat, 1, {1, 1, 1, 8, 8, 8});
 
-            // Step 4: 将compare_out的bit结果转换为half格式，然后转换为uint8_t写入dst
+            // Step 6: Compare(src0, src1, NE) -> ne_mask
             AscendC::PipeBarrier<PIPE_V>();
-            Duplicate<half, true>(select_out, (half)1, select_bits_per_repeat, 1, 1, 8);
+            if (src1.GetSize() * sizeof(T) == 32) {
+              Compare(bit_buf, src0[outer_for * elem_in_one_repeat + r * elem_in_one_repeat],
+                      src1[0], mode, mask, 1, src1_repeat_params);
+            } else {
+              Compare(bit_buf, src0[outer_for * elem_in_one_repeat + r * elem_in_one_repeat],
+                      src1[outer_for * elem_in_one_repeat + r * elem_in_one_repeat],
+                      mode, mask, 1, {1, 1, 1, 8, src_repeat_stride, src_repeat_stride});
+            }
+            // Step 7: Duplicate + Select -> ne_half
             AscendC::PipeBarrier<PIPE_V>();
-            Select<half, uint8_t, true>(select_out, compare_out, select_out, (half)0, 
-                                        SELMODE::VSEL_TENSOR_SCALAR_MODE, select_bits_per_repeat, 1, {1, 1, 1, 8, 8, 8});
+            Duplicate<half, true>(half_buf1, (half)1, half_elements_per_repeat, 1, 1, 8);
+            AscendC::PipeBarrier<PIPE_V>();
+            Select<half, uint8_t, true>(half_buf1, bit_buf, half_buf1, (half)0,
+                                        SELMODE::VSEL_TENSOR_SCALAR_MODE, half_elements_per_repeat, 1, {1, 1, 1, 8, 8, 8});
+
+            // Step 8: Mul -> ne_half * both_not_nan
+            AscendC::PipeBarrier<PIPE_V>();
+            Mul<half, true>(half_buf1, half_buf1, half_buf0, half_elements_per_repeat, 1, {1, 1, 1, 8, 8, 8});
+            // Step 9: Sub -> ne_half*both - both
+            AscendC::PipeBarrier<PIPE_V>();
+            Sub<half, true>(half_buf1, half_buf1, half_buf0, half_elements_per_repeat, 1, {1, 1, 1, 8, 8, 8});
+            // Step 10: Adds -> result
+            AscendC::PipeBarrier<PIPE_V>();
+            AscendC::Adds(half_buf1, half_buf1, (half)1, mask, 1, {1, 1, 8});
+
+            // Step 11: Cast -> uint8_t 写入dst
             AscendC::PipeBarrier<PIPE_V>();
             Cast<uint8_t, half, true>(dst[outer_for * elem_in_one_repeat + r * dst_repeat_stride * ONE_BLK_SIZE], 
-                                      select_out, RoundMode::CAST_NONE, mask, 1, {1, 1, dst_repeat_stride, 8});
+                                      half_buf1, RoundMode::CAST_NONE, mask, 1, {1, 1, dst_repeat_stride, 8});
           }
         } else {
           PipeBarrier<PIPE_V>();
@@ -216,53 +270,80 @@ inline __aicore__ void CompareNormal(const AscendC::LocalTensor<uint8_t> &dst,  
         uint32_t mask = element_reminder;
         // 处理 T = float/half, mode = NE 存在NaN场景
         if constexpr ((AscendC::IsSameType<T, float>::value || AscendC::IsSameType<T, half>::value) && mode == CMPMODE::NE) {
-          // 逐repeat处理，复用select_out存储处理后的数据
-          uint32_t select_bits_per_repeat = ONE_REPEAT_BYTE_SIZE / sizeof(half);
-          for (uint8_t r = 0; r < repeat_times; r++) {
-            LocalTensor<T> src0_processed = select_out.ReinterpretCast<T>();
-            LocalTensor<T> src1_processed = src0_processed[elem_in_one_repeat];
-            LocalTensor<uint8_t> nan_mask = select_out.ReinterpretCast<uint8_t>();
+          uint32_t half_elements_per_repeat = ONE_REPEAT_BYTE_SIZE / sizeof(half);
+          BinaryRepeatParams src1_repeat_params = {1, 1, 1, 8, src_repeat_stride, src_repeat_stride};
+          if (src1.GetSize() * sizeof(T) == 32) {
+            src1_repeat_params = {1, 1, 0, 8, src_repeat_stride, 0};
+          }
 
-            // Step 1: 检测src0的NaN并替换
+          LocalTensor<uint8_t> bit_buf = compare_out;
+          LocalTensor<half> half_buf0 = select_out;
+          LocalTensor<half> half_buf1 = select_out[half_elements_per_repeat];
+
+          for (uint8_t r = 0; r < repeat_times; r++) {
+            // Step 1: Compare(src0, src0, EQ) -> nan_mask0
             AscendC::PipeBarrier<PIPE_V>();
-            Compare(nan_mask, src0[element_extent * elem_in_one_repeat + r * elem_in_one_repeat],
+            Compare(bit_buf, src0[element_extent * elem_in_one_repeat + r * elem_in_one_repeat],
                     src0[element_extent * elem_in_one_repeat + r * elem_in_one_repeat],
                     CMPMODE::EQ, mask, 1, {1, 1, 1, 8, src_repeat_stride, src_repeat_stride});
+            // Step 2: Duplicate + Select -> is_not_nan0
             AscendC::PipeBarrier<PIPE_V>();
-            Select(src0_processed, nan_mask, src0[element_extent * elem_in_one_repeat + r * elem_in_one_repeat],
-                   (T)1, SELMODE::VSEL_TENSOR_SCALAR_MODE, mask, 1, {1, 1, 1, 8, src_repeat_stride, src_repeat_stride});
+            Duplicate<half, true>(half_buf1, (half)1, half_elements_per_repeat, 1, 1, 8);
+            AscendC::PipeBarrier<PIPE_V>();
+            Select<half, uint8_t, true>(half_buf1, bit_buf, half_buf1, (half)0,
+                                        SELMODE::VSEL_TENSOR_SCALAR_MODE, half_elements_per_repeat, 1, {1, 1, 1, 8, 8, 8});
 
-            // Step 2: 检测src1的NaN并替换
-            BinaryRepeatParams src1_repeat_params = {1, 1, 1, 8, src_repeat_stride, src_repeat_stride};
+            // Step 3: Compare(src1, src1, EQ) -> nan_mask1
+            AscendC::PipeBarrier<PIPE_V>();
             if (src1.GetSize() * sizeof(T) == 32) {
-              src1_repeat_params = {1, 1, 0, 8, src_repeat_stride, 0};
-              AscendC::PipeBarrier<PIPE_V>();
-              Compare(nan_mask, src1[0], src1[0], CMPMODE::EQ, mask, 1, src1_repeat_params);
-              AscendC::PipeBarrier<PIPE_V>();
-              Select(src1_processed, nan_mask, src1[0], (T)1, SELMODE::VSEL_TENSOR_SCALAR_MODE, mask, 1, src1_repeat_params);
+              Compare(bit_buf, src1[0], src1[0], CMPMODE::EQ, mask, 1, src1_repeat_params);
             } else {
-              AscendC::PipeBarrier<PIPE_V>();
-              Compare(nan_mask, src1[element_extent * elem_in_one_repeat + r * elem_in_one_repeat],
+              Compare(bit_buf, src1[element_extent * elem_in_one_repeat + r * elem_in_one_repeat],
                       src1[element_extent * elem_in_one_repeat + r * elem_in_one_repeat],
                       CMPMODE::EQ, mask, 1, src1_repeat_params);
-              AscendC::PipeBarrier<PIPE_V>();
-              Select(src1_processed, nan_mask, src1[element_extent * elem_in_one_repeat + r * elem_in_one_repeat],
-                     (T)1, SELMODE::VSEL_TENSOR_SCALAR_MODE, mask, 1, src1_repeat_params);
             }
+            // Step 4: Duplicate + Select -> is_not_nan1
+            AscendC::PipeBarrier<PIPE_V>();
+            Duplicate<half, true>(half_buf0, (half)1, half_elements_per_repeat, 1, 1, 8);
+            AscendC::PipeBarrier<PIPE_V>();
+            Select<half, uint8_t, true>(half_buf0, bit_buf, half_buf0, (half)0,
+                                        SELMODE::VSEL_TENSOR_SCALAR_MODE, half_elements_per_repeat, 1, {1, 1, 1, 8, 8, 8});
 
-            // Step 3: 用处理后的数据重新做Compare
+            // Step 5: Mul -> both_not_nan
             AscendC::PipeBarrier<PIPE_V>();
-            Compare(compare_out, src0_processed, src1_processed, mode, mask, 1, {1, 1, 1, 8, src_repeat_stride, src_repeat_stride});
+            Mul<half, true>(half_buf0, half_buf0, half_buf1, half_elements_per_repeat, 1, {1, 1, 1, 8, 8, 8});
 
-            // Step 4: 将compare_out的bit结果转换为half格式，然后转换为uint8_t写入dst
+            // Step 6: Compare(src0, src1, NE) -> ne_mask
             AscendC::PipeBarrier<PIPE_V>();
-            Duplicate<half, true>(select_out, (half)1, select_bits_per_repeat, 1, 1, 8);
+            if (src1.GetSize() * sizeof(T) == 32) {
+              Compare(bit_buf, src0[element_extent * elem_in_one_repeat + r * elem_in_one_repeat],
+                      src1[0], mode, mask, 1, src1_repeat_params);
+            } else {
+              Compare(bit_buf, src0[element_extent * elem_in_one_repeat + r * elem_in_one_repeat],
+                      src1[element_extent * elem_in_one_repeat + r * elem_in_one_repeat],
+                      mode, mask, 1, {1, 1, 1, 8, src_repeat_stride, src_repeat_stride});
+            }
+            // Step 7: Duplicate + Select -> ne_half
             AscendC::PipeBarrier<PIPE_V>();
-            Select<half, uint8_t, true>(select_out, compare_out, select_out, (half)0, 
-                                        SELMODE::VSEL_TENSOR_SCALAR_MODE, select_bits_per_repeat, 1, {1, 1, 1, 8, 8, 8});
+            Duplicate<half, true>(half_buf1, (half)1, half_elements_per_repeat, 1, 1, 8);
+            AscendC::PipeBarrier<PIPE_V>();
+            Select<half, uint8_t, true>(half_buf1, bit_buf, half_buf1, (half)0,
+                                        SELMODE::VSEL_TENSOR_SCALAR_MODE, half_elements_per_repeat, 1, {1, 1, 1, 8, 8, 8});
+
+            // Step 8: Mul -> ne_half * both_not_nan
+            AscendC::PipeBarrier<PIPE_V>();
+            Mul<half, true>(half_buf1, half_buf1, half_buf0, half_elements_per_repeat, 1, {1, 1, 1, 8, 8, 8});
+            // Step 9: Sub -> ne_half*both - both
+            AscendC::PipeBarrier<PIPE_V>();
+            Sub<half, true>(half_buf1, half_buf1, half_buf0, half_elements_per_repeat, 1, {1, 1, 1, 8, 8, 8});
+            // Step 10: Adds -> result
+            AscendC::PipeBarrier<PIPE_V>();
+            AscendC::Adds(half_buf1, half_buf1, (half)1, mask, 1, {1, 1, 8});
+
+            // Step 11: Cast -> uint8_t 写入dst
             AscendC::PipeBarrier<PIPE_V>();
             Cast<uint8_t, half, true>(dst[element_extent * elem_in_one_repeat + r * dst_repeat_stride * ONE_BLK_SIZE], 
-                                      select_out, RoundMode::CAST_NONE, mask, 1, {1, 1, dst_repeat_stride, 8});
+                                      half_buf1, RoundMode::CAST_NONE, mask, 1, {1, 1, dst_repeat_stride, 8});
           }
         } else {
           AscendC::PipeBarrier<PIPE_V>();
@@ -294,40 +375,79 @@ inline __aicore__ void CompareNormal(const AscendC::LocalTensor<uint8_t> &dst,  
       tmp_offset += (KernelUtils::BlkAlign<uint8_t>(last_axis)) * sizeof(uint8_t) / 8;
       LocalTensor<half> select_out =
           tmp_buf[KernelUtils::BlkAlign<uint8_t>(tmp_offset)].template ReinterpretCast<half>();
-      select_out.SetSize(last_axis);
+      // NE模式下需要2*last_axis的half空间（half_buf0 + half_buf1各last_axis个half元素）
+      if constexpr ((AscendC::IsSameType<T, float>::value || AscendC::IsSameType<T, half>::value) && mode == CMPMODE::NE) {
+        select_out.SetSize(2 * last_axis);
+      } else {
+        select_out.SetSize(last_axis);
+      }
       for (auto outer_for = 0; outer_for < repeat_times; outer_for++) {
         // 处理 T = float/half, mode = NE 存在NaN场景
+        // NE模式下，Compare对NaN总是返回0，但期望NaN与任何数做NE比较返回1
+        // 使用后处理修正法：result = NE * both_not_nan + (1 - both_not_nan)
         if constexpr ((AscendC::IsSameType<T, float>::value || AscendC::IsSameType<T, half>::value) && mode == CMPMODE::NE) {
-          LocalTensor<T> src0_processed = select_out.ReinterpretCast<T>();
-          LocalTensor<T> src1_processed = src0_processed[last_axis];
-          LocalTensor<uint8_t> nan_mask = select_out.ReinterpretCast<uint8_t>();
+          // bit_buf: Compare输出（复用3次），half_buf0/half_buf1: 中间计算
+          LocalTensor<uint8_t> bit_buf = compare_out;
+          LocalTensor<half> half_buf0 = select_out;
+          LocalTensor<half> half_buf1 = select_out[last_axis];
 
-          // Step 1: 检测src0的NaN并替换
+          // Step 1: Compare(src0, src0, EQ) -> nan_mask0
           AscendC::PipeBarrier<PIPE_V>();
-          Compare(nan_mask, src0[outer_for * input_last_dim_stride],
+          Compare(bit_buf, src0[outer_for * input_last_dim_stride],
                   src0[outer_for * input_last_dim_stride], CMPMODE::EQ, last_axis);
+          // Step 2: Duplicate + Select -> is_not_nan0
           AscendC::PipeBarrier<PIPE_V>();
-          Select(src0_processed, nan_mask, src0[outer_for * input_last_dim_stride],
-                 (T)1, SELMODE::VSEL_TENSOR_SCALAR_MODE, last_axis);
+          Duplicate<half>(half_buf1, (half)1, last_axis);
+          AscendC::PipeBarrier<PIPE_V>();
+          Select<half, uint8_t>(half_buf1, bit_buf, half_buf1, (half)0, SELMODE::VSEL_TENSOR_SCALAR_MODE, last_axis);
 
-          // Step 2: 检测src1的NaN并替换
+          // Step 3: Compare(src1, src1, EQ) -> nan_mask1
           AscendC::PipeBarrier<PIPE_V>();
           if (src1.GetSize() * sizeof(T) == 32) {
-            Compare(nan_mask, src1, src1, CMPMODE::EQ, src1.GetSize());
-            AscendC::PipeBarrier<PIPE_V>();
-            Select(src1_processed, nan_mask, src1, (T)1, SELMODE::VSEL_TENSOR_SCALAR_MODE, last_axis);
+            Compare(bit_buf, src1, src1, CMPMODE::EQ, src1.GetSize());
           } else {
-            Compare(nan_mask, src1[outer_for * input_last_dim_stride],
+            Compare(bit_buf, src1[outer_for * input_last_dim_stride],
                     src1[outer_for * input_last_dim_stride], CMPMODE::EQ, last_axis);
-            AscendC::PipeBarrier<PIPE_V>();
-            Select(src1_processed, nan_mask, src1[outer_for * input_last_dim_stride],
-                   (T)1, SELMODE::VSEL_TENSOR_SCALAR_MODE, last_axis);
           }
-
-          // Step 3: 用处理后的数据重新做Compare
-          uint32_t calcount_aligned = (last_axis + elem_in_one_repeat - 1) / elem_in_one_repeat * elem_in_one_repeat;
+          // Step 4: Duplicate + Select -> is_not_nan1
           AscendC::PipeBarrier<PIPE_V>();
-          Compare(compare_out, src0_processed, src1_processed, mode, calcount_aligned);
+          Duplicate<half>(half_buf0, (half)1, last_axis);
+          AscendC::PipeBarrier<PIPE_V>();
+          Select<half, uint8_t>(half_buf0, bit_buf, half_buf0, (half)0, SELMODE::VSEL_TENSOR_SCALAR_MODE, last_axis);
+
+          // Step 5: Mul -> both_not_nan
+          AscendC::PipeBarrier<PIPE_V>();
+          Mul(half_buf0, half_buf0, half_buf1, last_axis);
+
+          // Step 6: Compare(src0, src1, NE) -> ne_mask
+          AscendC::PipeBarrier<PIPE_V>();
+          if (src1.GetSize() * sizeof(T) == 32) {
+            uint32_t calcount_aligned = (last_axis + elem_in_one_repeat - 1) / elem_in_one_repeat * elem_in_one_repeat;
+            Compare(bit_buf, src0[outer_for * input_last_dim_stride], src1, mode, calcount_aligned);
+          } else {
+            uint32_t calcount_aligned = (last_axis + elem_in_one_repeat - 1) / elem_in_one_repeat * elem_in_one_repeat;
+            Compare(bit_buf, src0[outer_for * input_last_dim_stride],
+                    src1[outer_for * input_last_dim_stride], mode, calcount_aligned);
+          }
+          // Step 7: Duplicate + Select -> ne_half
+          AscendC::PipeBarrier<PIPE_V>();
+          Duplicate<half>(half_buf1, (half)1, last_axis);
+          AscendC::PipeBarrier<PIPE_V>();
+          Select<half, uint8_t>(half_buf1, bit_buf, half_buf1, (half)0, SELMODE::VSEL_TENSOR_SCALAR_MODE, last_axis);
+
+          // Step 8: Mul -> ne_half * both_not_nan
+          AscendC::PipeBarrier<PIPE_V>();
+          Mul(half_buf1, half_buf1, half_buf0, last_axis);
+          // Step 9: Sub -> ne_half*both - both
+          AscendC::PipeBarrier<PIPE_V>();
+          Sub(half_buf1, half_buf1, half_buf0, last_axis);
+          // Step 10: Adds -> result
+          AscendC::PipeBarrier<PIPE_V>();
+          Adds(half_buf1, half_buf1, (half)1, last_axis);
+
+          // Step 11: Cast -> uint8_t 写入dst
+          AscendC::PipeBarrier<PIPE_V>();
+          Cast<uint8_t, half>(dst[outer_for * output_last_dim_stride], half_buf1, RoundMode::CAST_NONE, last_axis);
         } else {
           PipeBarrier<PIPE_V>();
           if (src1.GetSize() * sizeof(T) == 32) {
@@ -344,14 +464,14 @@ inline __aicore__ void CompareNormal(const AscendC::LocalTensor<uint8_t> &dst,  
             Compare(compare_out, src0[outer_for * input_last_dim_stride], src1[outer_for * input_last_dim_stride], mode,
                     calcount_aligned);
           }
+          PipeBarrier<PIPE_V>();
+          Duplicate<half>(select_out, static_cast<half>(1), last_axis);
+          AscendC::PipeBarrier<PIPE_V>();
+          Select<half, uint8_t>(select_out, compare_out, select_out, (half)0, SELMODE::VSEL_TENSOR_SCALAR_MODE,
+                                last_axis);
+          AscendC::PipeBarrier<PIPE_V>();
+          Cast<uint8_t, half>(dst[outer_for * output_last_dim_stride], select_out, RoundMode::CAST_NONE, last_axis);
         }
-        PipeBarrier<PIPE_V>();
-        Duplicate<half>(select_out, static_cast<half>(1), last_axis);
-        AscendC::PipeBarrier<PIPE_V>();
-        Select<half, uint8_t>(select_out, compare_out, select_out, (half)0, SELMODE::VSEL_TENSOR_SCALAR_MODE,
-                              last_axis);
-        AscendC::PipeBarrier<PIPE_V>();
-        Cast<uint8_t, half>(dst[outer_for * output_last_dim_stride], select_out, RoundMode::CAST_NONE, last_axis);
       }
     }
   }

@@ -12,13 +12,21 @@
 namespace ge {
 namespace ascir {
 
-Expression GetCompareNormalNoLoopTmpSize(const ge::AscNode &node, const std::vector<uint32_t> &axis_ids) {
+Expression GetCompareNormalNoLoopTmpSize(const ge::AscNode &node, const std::vector<uint32_t> &axis_ids,
+                                          const std::string &mode = "") {
     auto node_inputs = node.inputs;
     uint8_t typeSize = node_inputs[0].attr.dtype == ge::DataType::DT_FLOAT16 ? 2 : 4;
     EXPECT_SYMBOL_NE(ge::Symbol(typeSize), ge::Symbol(0));
     Expression compare_out_size = ge::Symbol(256 / 8 / typeSize) * node_inputs[0].attr.repeats[axis_ids[0]];
     Expression select_out_size = ge::Symbol(128) * 
                                  ((node_inputs[0].attr.repeats[axis_ids[0]] * ge::Symbol(2) + ge::Symbol(typeSize - 1)) / ge::Symbol(typeSize));
+    // NE模式需要额外的tmp_buf：bit_buf(32B对齐) + half_buf0(256B) + half_buf1(256B)
+    // 即至少需要 32 + 256 + 256 = 544 字节，但compare_out_size + select_out_size在小repeat_times时不足
+    if (mode == "NE" && (node_inputs[0].attr.dtype == ge::DataType::DT_FLOAT16 ||
+                         node_inputs[0].attr.dtype == ge::DataType::DT_FLOAT)) {
+        Expression ne_tmp_size = ge::Symbol(32) + ge::Symbol(256) + ge::Symbol(256);
+        return sym::Max(compare_out_size + select_out_size, ne_tmp_size);
+    }
     return compare_out_size + select_out_size;
 }
 
@@ -57,7 +65,19 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> GetCompareNormalTmpSize(const ge::A
                                     node_inputs[0].attr.vectorized_strides[1];
             Expression total_size = input_size + ge::Symbol(32) * node_inputs[0].attr.repeats[axis_ids[1]] *
                                     node_inputs[0].attr.vectorized_strides[1];
-            return GetTmpBuffer(sym::Max(total_size, GetCompareNormalNoLoopTmpSize(node, axis_ids)));
+            // NE模式下，float/half类型需要额外的half_buf空间（2倍select_out）
+            if (mode == "NE" && (node_inputs[0].attr.dtype == ge::DataType::DT_FLOAT16 ||
+                                 node_inputs[0].attr.dtype == ge::DataType::DT_FLOAT)) {
+                // 中轴路径：NE需要2倍select_out空间 = 2 * 128 * repeat_times * sizeof(half)
+                Expression ne_mid_size = ge::Symbol(256) * node_inputs[0].attr.repeats[axis_ids[1]] + ge::Symbol(32);
+                // 大轴路径：NE需要 BlkAlign(last_axis)/8 + 2*last_axis*sizeof(half)
+                Expression last_axis_size = node_inputs[0].attr.repeats[vec_last_axis_pos_in_axis];
+                Expression ne_large_size = sym::Align(last_axis_size, 32) / ge::Symbol(8) +
+                                           ge::Symbol(4) * last_axis_size;
+                total_size = sym::Max(total_size, ne_mid_size);
+                total_size = sym::Max(total_size, ne_large_size);
+            }
+            return GetTmpBuffer(sym::Max(total_size, GetCompareNormalNoLoopTmpSize(node, axis_ids, mode)));
         } else if (node_inputs[0].attr.dtype == ge::DataType::DT_INT32) {
             GELOGD("[GetInputSize] axis id is: %u", axis_ids[1]);
             GELOGD("[GetInputSize] inputs[1].repeat is: %s", node_inputs[0].attr.repeats[axis_ids[0]].Str().get());
