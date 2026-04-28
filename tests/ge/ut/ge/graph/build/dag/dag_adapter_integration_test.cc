@@ -168,9 +168,6 @@ TEST_F(DAGAdapterIntegrationTest, EndToEnd_FullPipeline) {
   // === 打印分配后的 DAG 图 ===
   PrintDAGGraphWithStreamIds(*dag, "DAG after ByTopological");
 
-  // === 打印刷新前的 GE 图（stream_id 应为默认值）===
-  PrintGraphWithStreamIds(compute_graph, "GE Graph BEFORE RefreshStreamIdsToGE");
-
   // Step 5: 创建 StreamPassContext 并刷新到 GE
   ge::StreamPassContext context(config.required_streams);
   ret = DAGAdapter::RefreshStreamIdsToGE(*dag, ge_graph, context);
@@ -184,11 +181,15 @@ TEST_F(DAGAdapterIntegrationTest, EndToEnd_FullPipeline) {
   auto gnodes = ge_graph->GetAllNodes();
   EXPECT_EQ(gnodes.size(), original_node_count);
 
-  // 验证每个节点的 stream_id 与 DAG 中一致
+  // 验证每个节点的 stream_id 与 DAG 中一致（Data/NetOutput 被 Adapter 过滤，保持原值）
   for (const auto& gnode : gnodes) {
     ge::AscendString name;
     gnode.GetName(name);
     std::string node_name(name.GetString());
+
+    ge::AscendString node_type;
+    gnode.GetType(node_type);
+    std::string type_str(node_type.GetString());
 
     auto dag_node = dag->FindNode(node_name);
     ASSERT_NE(dag_node, nullptr);
@@ -197,9 +198,16 @@ TEST_F(DAGAdapterIntegrationTest, EndToEnd_FullPipeline) {
     int64_t ge_stream_id = GetGNodeStreamId(gnode);
     int64_t dag_stream_id = dag_node->GetStreamId();
 
-    EXPECT_EQ(ge_stream_id, dag_stream_id)
-      << "Node " << node_name << ": GE stream_id=" << ge_stream_id
-      << ", DAG stream_id=" << dag_stream_id;
+    // Data/NetOutput 被 Adapter 过滤，GE stream_id 保持原值（0），不与 DAG 同步
+    if (type_str == "Data" || type_str == "NetOutput") {
+      EXPECT_EQ(ge_stream_id, 0)
+        << "Node " << node_name << " (type=" << type_str
+        << "): should keep original stream_id=0, not sync with DAG";
+    } else {
+      EXPECT_EQ(ge_stream_id, dag_stream_id)
+        << "Node " << node_name << ": GE stream_id=" << ge_stream_id
+        << ", DAG stream_id=" << dag_stream_id;
+    }
   }
 
   // 验证 ComputeGraph 节点数量不变
@@ -232,15 +240,25 @@ TEST_F(DAGAdapterIntegrationTest, EndToEnd_MultiNodeGraph) {
   // 验证节点数量不变
   EXPECT_EQ(compute_graph->GetAllNodes().size(), original_node_count);
 
-  // 验证 stream_id 一致性
+  // 验证 stream_id 一致性（Data/NetOutput 被 Adapter 过滤，保持原值）
   auto gnodes = ge_graph->GetAllNodes();
   for (const auto& gnode : gnodes) {
     ge::AscendString name;
     gnode.GetName(name);
     auto dag_node = dag->FindNode(name.GetString());
     if (dag_node != nullptr) {
+      // 获取节点类型
+      ge::AscendString node_type;
+      gnode.GetType(node_type);
+      std::string type_str(node_type.GetString());
+
       int64_t ge_stream_id = GetGNodeStreamId(gnode);
-      EXPECT_EQ(ge_stream_id, dag_node->GetStreamId());
+      // Data/NetOutput 被 Adapter 过滤，GE stream_id 保持原值
+      if (type_str == "Data" || type_str == "NetOutput") {
+        EXPECT_EQ(ge_stream_id, 0);
+      } else {
+        EXPECT_EQ(ge_stream_id, dag_node->GetStreamId());
+      }
     }
   }
 }
@@ -273,15 +291,25 @@ TEST_F(DAGAdapterIntegrationTest, RefreshStreamIdsToGE_StreamIdSet) {
   ret = DAGAdapter::RefreshStreamIdsToGE(*dag, ge_graph, context);
   EXPECT_EQ(ret, ge::GRAPH_SUCCESS);
 
-  // 验证 stream_id 设置成功
+  // 验证 stream_id 设置成功（Data/NetOutput 被 Adapter 过滤，保持原值）
   auto gnodes = ge_graph->GetAllNodes();
   for (const auto& gnode : gnodes) {
     ge::AscendString name;
     gnode.GetName(name);
     auto dag_node = dag->FindNode(name.GetString());
     if (dag_node != nullptr) {
+      // 获取节点类型
+      ge::AscendString node_type;
+      gnode.GetType(node_type);
+      std::string type_str(node_type.GetString());
+
       int64_t ge_stream_id = GetGNodeStreamId(gnode);
-      EXPECT_EQ(ge_stream_id, dag_node->GetStreamId());
+      // Data/NetOutput 被 Adapter 过滤，GE stream_id 保持原值（0）
+      if (type_str == "Data" || type_str == "NetOutput") {
+        EXPECT_EQ(ge_stream_id, 0);
+      } else {
+        EXPECT_EQ(ge_stream_id, dag_node->GetStreamId());
+      }
     }
   }
 }
@@ -323,15 +351,25 @@ TEST_F(DAGAdapterIntegrationTest, RefreshStreamIdsToGE_SkipInvalidStreamId) {
   ret = DAGAdapter::RefreshStreamIdsToGE(*dag, ge_graph, context);
   EXPECT_EQ(ret, ge::GRAPH_SUCCESS);
 
-  // 验证流程不报错，有效节点被正确设置
+  // 验证流程不报错，有效节点被正确设置（Data/NetOutput 被 Adapter 过滤）
   auto gnodes = ge_graph->GetAllNodes();
   for (const auto& gnode : gnodes) {
     ge::AscendString name;
     gnode.GetName(name);
     auto dag_node = dag->FindNode(name.GetString());
     if (dag_node != nullptr && dag_node->GetStreamId() >= 0) {
+      // 获取节点类型
+      ge::AscendString node_type;
+      gnode.GetType(node_type);
+      std::string type_str(node_type.GetString());
+
       int64_t ge_stream_id = GetGNodeStreamId(gnode);
-      EXPECT_EQ(ge_stream_id, dag_node->GetStreamId());
+      // Data/NetOutput 被 Adapter 过滤，GE stream_id 保持原值（0）
+      if (type_str == "Data" || type_str == "NetOutput") {
+        EXPECT_EQ(ge_stream_id, 0);
+      } else {
+        EXPECT_EQ(ge_stream_id, dag_node->GetStreamId());
+      }
     }
   }
 }
@@ -390,8 +428,8 @@ TEST_F(DAGAdapterIntegrationTest, ByTopological_WithLimit) {
   EXPECT_LE(config.required_streams, 3);
 }
 
-// E3: Data/NetOutput 固定 stream 0
-TEST_F(DAGAdapterIntegrationTest, ByTopological_DataNetOutputFixedStream0) {
+// E3: 所有节点统一轮询分配（Data/NetOutput 不再特殊处理）
+TEST_F(DAGAdapterIntegrationTest, ByTopological_AllNodesWithinLimit) {
   auto compute_graph = gert::ShareGraph::BuildTwoAddNodeKnownShapeGraph();
   ASSERT_NE(compute_graph, nullptr);
 
@@ -406,12 +444,11 @@ TEST_F(DAGAdapterIntegrationTest, ByTopological_DataNetOutputFixedStream0) {
   StreamAllocConfig config{1, 0};  // 上限为 1
   DagStreamAllocator::ByTopological(*dag, config);
 
-  // 验证 Data 和 NetOutput 节点始终分配 stream 0
+  // 验证所有节点统一轮询分配，都在 [0, 1] 范围内
   auto all_nodes = dag->GetAllNodes();
   for (auto& node : all_nodes) {
-    if (node->GetType() == "Data" || node->GetType() == "NetOutput") {
-      EXPECT_EQ(node->GetStreamId(), 0);
-    }
+    EXPECT_GE(node->GetStreamId(), 0);
+    EXPECT_LE(node->GetStreamId(), 1);
   }
 }
 
