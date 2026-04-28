@@ -13,7 +13,12 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 #include "acl/acl_base.h"
+#include "graph/tensor.h"
+
+// Forward declaration
+struct aclmdlDesc;
 
 /**
  * @brief Check if a model file is OM2 format by reading file path
@@ -45,5 +50,30 @@ bool IsOm2ModelById(uint32_t modelId);
  * @return true if OM2 format, false otherwise
  */
 bool IsOm2BundleById(uint32_t bundleId);
+
+/**
+ * @brief Fill aclmdlDesc from TensorDescs (v1 and v2 versions)
+ * @param modelDesc Model description to fill
+ * @param inputDesc Input tensor descriptions (v1)
+ * @param outputDesc Output tensor descriptions (v1)
+ * @param inputDescV2 Input tensor descriptions (v2)
+ * @param outputDescV2 Output tensor descriptions (v2)
+ * @return ACL_SUCCESS on success, error code otherwise
+ */
+aclError FillModelDescFromTensorDescs(aclmdlDesc *modelDesc,
+                                      const std::vector<ge::TensorDesc> &inputDesc,
+                                      const std::vector<ge::TensorDesc> &outputDesc,
+                                      const std::vector<ge::TensorDesc> &inputDescV2,
+                                      const std::vector<ge::TensorDesc> &outputDescV2);
+
+/**
+ * @brief Helper function to get dynamic tensor info
+ * @param modelDesc Model description
+ * @param dynamicType Dynamic type
+ * @param batchInfo Batch information
+ * @return ACL_SUCCESS on success, error code otherwise
+ */
+aclError GetDynamicTensorInfoHelp(aclmdlDesc *const modelDesc, const int32_t dynamicType,
+                                  const std::vector<std::vector<int64_t>> &batchInfo);
 
 #endif // ACL_MODEL_SRC_MODEL_MODEL_COMMON_H_
