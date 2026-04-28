@@ -143,7 +143,13 @@ aclError Om2ModelLoadFromFileWithMem(const char *modelPath, uint32_t *modelId,
  */
 aclError Om2ModelLoadFromMemWithMem(const void *model, size_t modelSize, uint32_t *modelId,
                                     const gert::Om2ModelLoadArg &loadArgs);
+
 } // namespace acl
+
+// PopulateDescFromOm2Data is defined in model_common.cpp and used internally
+// Forward declaration for internal use
+namespace ge { class ModelData; }
+aclError PopulateDescFromOm2Data(aclmdlDesc *modelDesc, const ge::ModelData &om2Data);
 
 // PopulateDescFromOm2Data removed - not needed after restoring model.cpp
 

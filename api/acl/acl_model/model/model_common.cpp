@@ -23,7 +23,7 @@
 #include "framework/runtime/gert_api.h"
 #include "types/tensor_desc_internal.h"
 #include "acl/acl_rt.h"
-#include "graph/ge_model.h"
+// #include "common/model/ge_model.h" // Not needed for OM2 implementation
 #include "securec.h"
 
 namespace {

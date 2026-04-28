@@ -12,6 +12,7 @@
 #include "model_desc_internal.h"
 #include "common/prof_api_reg.h"
 #include "common/log_inner.h"
+#include "common/error_codes_inner.h"
 #include "acl_resource_manager.h"
 #include "acl_resource_manager_v2.h"
 #include "framework/runtime/om2_context.h"
@@ -96,7 +97,8 @@ aclError aclmdlGetDescFromFileImplV2(aclmdlDesc *modelDesc, const char *modelPat
     });
 
     // Populate desc from OM2 data
-    ACL_REQUIRES_OK(PopulateDescFromOm2Data(modelDesc, om2Data));
+    // Call the PopulateDescFromOm2Data function from model_common.cpp
+    ACL_REQUIRES_OK(::PopulateDescFromOm2Data(modelDesc, om2Data));
 
     ACL_LOG_INFO("[OM2] successfully execute aclmdlGetDescFromFile, path[%s]", modelPath);
     return ACL_SUCCESS;
@@ -117,7 +119,8 @@ aclError aclmdlGetDescFromMemImplV2(aclmdlDesc *modelDesc, const void *model, si
     om2Data.model_len = static_cast<uint64_t>(modelSize);
 
     // Populate desc from OM2 data
-    ACL_REQUIRES_OK(PopulateDescFromOm2Data(modelDesc, om2Data));
+    // Call the PopulateDescFromOm2Data function from model_common.cpp
+    ACL_REQUIRES_OK(::PopulateDescFromOm2Data(modelDesc, om2Data));
 
     ACL_LOG_INFO("[OM2] successfully execute aclmdlGetDescFromMem, modelSize[%zu]", modelSize);
     return ACL_SUCCESS;
