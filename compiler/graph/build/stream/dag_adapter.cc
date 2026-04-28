@@ -170,6 +170,7 @@ ge::graphStatus DAGAdapter::RefreshStreamIdsToGE(
 
   int64_t success_count = 0;
   int64_t skip_count = 0;
+  int64_t filtered_count = 0;
 
   for (const auto& dag_node : dag.GetAllNodes()) {
     // 通过节点名称查找GE GNode
@@ -180,6 +181,16 @@ ge::graphStatus DAGAdapter::RefreshStreamIdsToGE(
       GELOGD("Node not found in GE graph: %s", dag_node->GetName().c_str());
       ++skip_count;
       continue;  // 节点未找到，可能被优化删除
+    }
+
+    // Adapter 层过滤：跳过 Data/NetOutput 类型节点
+    ge::AscendString node_type;
+    (void)gnode->GetType(node_type);
+    std::string type_str(node_type.GetString());
+    if (type_str == "Data" || type_str == "NetOutput") {
+      GELOGD("Skip Data/NetOutput node: %s", dag_node->GetName().c_str());
+      ++filtered_count;
+      continue;
     }
 
     int64_t stream_id = dag_node->GetStreamId();
@@ -199,8 +210,8 @@ ge::graphStatus DAGAdapter::RefreshStreamIdsToGE(
     ++success_count;
   }
 
-  GELOGI("RefreshStreamIdsToGE done: success=%ld, skip=%ld",
-          success_count, skip_count);
+  GELOGI("RefreshStreamIdsToGE done: success=%ld, skip=%ld, filtered=%ld",
+          success_count, skip_count, filtered_count);
   return ge::GRAPH_SUCCESS;
 }
 }  // namespace minidag
