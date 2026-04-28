@@ -18,12 +18,12 @@
 #include "acl_resource_manager_v2.h"
 #include "acl_resource_manager.h"
 #include "model_desc_internal.h"
+#include "types/data_buffer_internal.h"
 #include "framework/common/types.h"
 #include "framework/runtime/om2_model_executor.h"
 #include "framework/runtime/gert_api.h"
 #include "types/tensor_desc_internal.h"
 #include "acl/acl_rt.h"
-// #include "common/model/ge_model.h" // Not needed for OM2 implementation
 #include "securec.h"
 
 namespace {
@@ -38,7 +38,12 @@ gert::Shape ConstructRtShapeFromShape(const ge::Shape &shape)
     for (size_t i = 0U; i < shape.GetDimNum(); ++i) {
         dims.push_back(shape.GetDim(i));
     }
-    return gert::Shape(dims);
+    // Use the vector constructor for gert::Shape
+    gert::Shape rtShape;
+    for (const auto &dim : dims) {
+        rtShape.AppendDim(dim);
+    }
+    return rtShape;
 }
 
 aclError PrepareOm2Tensor(std::vector<gert::Tensor> &tensor, std::vector<gert::Tensor *> &vec,
@@ -95,9 +100,9 @@ aclError Om2UpdateOutputTensorDesc(aclmdlDataset *const &output, std::vector<ger
 {
     for (size_t i = 0UL; i < output->blobs.size(); ++i) {
         if (output->blobs[i].tensorDesc != nullptr) {
-            aclDestroyTensorDescImpl(output->blobs[i].tensorDesc);
+            aclDestroyTensorDesc(output->blobs[i].tensorDesc);
         }
-        output->blobs[i].tensorDesc = aclCreateTensorDescImpl(ACL_DT_UNDEFINED, 0, nullptr, ACL_FORMAT_UNDEFINED);
+        output->blobs[i].tensorDesc = aclCreateTensorDesc(ACL_DT_UNDEFINED, 0, nullptr, ACL_FORMAT_UNDEFINED);
     }
 
     for (size_t i = 0UL; i < outputTensor.size(); ++i) {
@@ -404,7 +409,9 @@ aclError PopulateDescFromOm2Data(aclmdlDesc *modelDesc, const ge::ModelData &om2
     // Create temporary executor from OM2 data
     gert::Om2ModelLoadArg loadArgs;
     ge::graphStatus ret = ge::GRAPH_SUCCESS;
-    std::unique_ptr<gert::Om2ModelExecutor> executor = gert::LoadOm2ExecutorFromData(om2Data, loadArgs, ret);
+    // Remove const qualifier for LoadOm2ExecutorFromData call
+    ge::ModelData &mutableOm2Data = const_cast<ge::ModelData &>(om2Data);
+    std::unique_ptr<gert::Om2ModelExecutor> executor = gert::LoadOm2ExecutorFromData(mutableOm2Data, loadArgs, ret);
     if (executor == nullptr) {
         ACL_LOG_CALL_ERROR("[Load][Om2Executor]create temporary OM2 executor failed, ge result[%u]", ret);
         return ACL_GET_ERRCODE_GE(static_cast<int32_t>(ret));
