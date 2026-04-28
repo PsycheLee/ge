@@ -281,7 +281,7 @@ extern "C" int64_t AutofuseTiling(AutofuseTilingData* tiling, uint32_t* workspac
 
   return 0;
 }
-extern "C" int64_t AutofuseTilingWithConfig(const char *config_file, AutofuseTilingData *tiling, uint32_t *workspaceSize, uint32_t *blockDim, ResLimit *res_limit = nullptr, int32_t tiling_case_id = -1)
+extern "C" int64_t AutofuseTilingWithConfigFile(const char *config_file, AutofuseTilingData *tiling, uint32_t *workspaceSize, uint32_t *blockDim, ResLimit *res_limit = nullptr, int32_t tiling_case_id = -1)
 {
  const ResLimit *limit = (res_limit == nullptr) ? &g_no_limit_res : res_limit;
   tiling->set_block_dim(limit->aiv_num);
@@ -378,7 +378,7 @@ extern "C" ge::graphStatus TilingFunc(gert::TilingSymbolEvalContext *context)
   ResLimit limit;
   limit.aiv_num = parse->aiv_num;
   limit.ub_size = (uint32_t)parse->ub_size;
-  auto ret = AutofuseTilingWithConfig(config_file, tiling_data, &workspace_size, &block_dim, &limit);
+  auto ret = AutofuseTilingWithConfigFile(config_file, tiling_data, &workspace_size, &block_dim, &limit);
   context->SetBlockDim(block_dim);
   *context->GetWorkspaceSizes(1) = workspace_size;
 
@@ -450,7 +450,7 @@ extern "C" const char* GenConstTilingData(char* config_file, int aiv_num, int ub
   ResLimit limit;
   limit.aiv_num = aiv_num;
   limit.ub_size = ub_size - 256;
-  (void)AutofuseTilingWithConfig(config_file, &TilingDataValue, &workspace_size, &block_dim, &limit);
+  (void)AutofuseTilingWithConfigFile(config_file, &TilingDataValue, &workspace_size, &block_dim, &limit);
   std::string GenTilingDataValue_block_dim_field_DeclareFunc_def = GenTilingDataFieldConstDefFunc("block_dim", TilingDataValue.block_dim);
   std::string GenTilingDataValue_corenum_field_DeclareFunc_def = GenTilingDataFieldConstDefFunc("corenum", TilingDataValue.corenum);
   std::string GenTilingDataValue_ub_size_field_DeclareFunc_def = GenTilingDataFieldConstDefFunc("ub_size", TilingDataValue.ub_size);
@@ -1210,8 +1210,8 @@ int pgo() {
   return 0;
 }
 
-typedef int64_t (*AutofuseTilingWithConfigType)(const char *config_file, AutofuseTilingData *tiling, uint32_t *workspace_size, uint32_t *blockDim, ResLimit *res_limit);
-static AutofuseTilingWithConfigType autofuse_tiling_with_config_fn = reinterpret_cast<AutofuseTilingWithConfigType>(GetFunc("AutofuseTilingWithConfig"));
+typedef int64_t (*AutofuseTilingWithConfigFileType)(const char *config_file, AutofuseTilingData *tiling, uint32_t *workspace_size, uint32_t *blockDim, ResLimit *res_limit);
+static AutofuseTilingWithConfigFileType autofuse_tiling_with_config_fn = reinterpret_cast<AutofuseTilingWithConfigFileType>(GetFunc("AutofuseTilingWithConfigFile"));
 int static_pgo(const char* config_file) {
   if (autofuse_tiling_with_config_fn == nullptr) {
     DLOGE("autofuse tiling with config func not found");
@@ -1538,7 +1538,7 @@ bool PGOGetTilingKey(const char *config_file_path, AutofuseTilingData &tiling_da
   return true;
 }
 
-extern "C" int64_t AutofuseTilingWithConfig(const char *config_file, AutofuseTilingData *tiling, uint32_t *workspaceSize, uint32_t *blockDim, ResLimit *res_limit = nullptr, int32_t tiling_case_id = -1)
+extern "C" int64_t AutofuseTilingWithConfigFile(const char *config_file, AutofuseTilingData *tiling, uint32_t *workspaceSize, uint32_t *blockDim, ResLimit *res_limit = nullptr, int32_t tiling_case_id = -1)
 {
  const ResLimit *limit = (res_limit == nullptr) ? &g_no_limit_res : res_limit;
   tiling->set_block_dim(limit->aiv_num);
@@ -1786,7 +1786,7 @@ extern "C" ge::graphStatus TilingFunc(gert::TilingSymbolEvalContext *context)
   ResLimit limit;
   limit.aiv_num = parse->aiv_num;
   limit.ub_size = (uint32_t)parse->ub_size;
-  auto ret = AutofuseTilingWithConfig(config_file, tiling_data, &workspace_size, &block_dim, &limit);
+  auto ret = AutofuseTilingWithConfigFile(config_file, tiling_data, &workspace_size, &block_dim, &limit);
   context->SetBlockDim(block_dim);
   *context->GetWorkspaceSizes(1) = workspace_size;
 
@@ -1858,7 +1858,7 @@ extern "C" const char* GenConstTilingData(char* config_file, int aiv_num, int ub
   ResLimit limit;
   limit.aiv_num = aiv_num;
   limit.ub_size = ub_size - 256;
-  (void)AutofuseTilingWithConfig(config_file, &TilingDataValue, &workspace_size, &block_dim, &limit);
+  (void)AutofuseTilingWithConfigFile(config_file, &TilingDataValue, &workspace_size, &block_dim, &limit);
   std::string GenTilingDataValue_block_dim_field_DeclareFunc_def = GenTilingDataFieldConstDefFunc("block_dim", TilingDataValue.block_dim);
   std::string GenTilingDataValue_corenum_field_DeclareFunc_def = GenTilingDataFieldConstDefFunc("corenum", TilingDataValue.corenum);
   std::string GenTilingDataValue_ub_size_field_DeclareFunc_def = GenTilingDataFieldConstDefFunc("ub_size", TilingDataValue.ub_size);

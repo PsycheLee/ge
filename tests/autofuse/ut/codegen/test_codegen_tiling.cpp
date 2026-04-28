@@ -1369,6 +1369,38 @@ TEST_F(TestCodegenTiling, GenerateForInductorShouldContainTopnMainOutputAbi) {
   EXPECT_NE(tiling_impl.find("GetTilingDataRepr("), std::string::npos);
 }
 
+TEST_F(TestCodegenTiling, GenerateForInductorShouldContainInternalGetTilingProtocol) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  EXPECT_NE(tiling_impl.find("struct GetTilingRequest"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("struct GetTilingResponse"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("struct CandidateSolution"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("struct ScheduleResultContext"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("struct GroupTilingContext"), std::string::npos);
+}
+
+TEST_F(TestCodegenTiling, GenerateForInductorShouldContainConfigWrapperAndFileVariant) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  EXPECT_NE(tiling_impl.find("AutofuseTilingWithConfigFile("), std::string::npos);
+  EXPECT_NE(tiling_impl.find("AutofuseTilingWithConfig("), std::string::npos);
+  EXPECT_NE(tiling_impl.find("GetTiling(request, response)"), std::string::npos);
+}
+
+TEST_F(TestCodegenTiling, GenerateForInductorShouldContainGetTilingSkeleton) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  EXPECT_NE(tiling_impl.find("int64_t GetTiling(const GetTilingRequest &request, GetTilingResponse &response)"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("ScheduleResultContext"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("GroupTilingContext"), std::string::npos);
+}
+
 TEST_F(TestCodegenTiling, GenerateForInductorShouldUseGetTilingDataReprAsTilingDataValidationAid) {
   auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
   auto tiling_files = this->GenerateForInductor(fused_schedule_result);
@@ -1386,6 +1418,15 @@ TEST_F(TestCodegenTiling, GenerateForInductorTopnAbiShouldNotEmitOutputConfigsMe
   EXPECT_EQ(tiling_impl.find("configs.push_back(solution_config);"), std::string::npos);
   EXPECT_EQ(tiling_impl.find("solution_config[\"canonical_repr\"]"), std::string::npos);
   EXPECT_EQ(tiling_impl.find("solution_config[\"topn_status\"]"), std::string::npos);
+}
+
+TEST_F(TestCodegenTiling, GenerateForInductorTopnAbiShouldBranchOnTopnAndConfigs) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  EXPECT_NE(tiling_impl.find("if (topn == 1 && input_configs.empty())"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("AutofuseTilingWithConfig("), std::string::npos);
 }
 
 TEST_F(TestCodegenTiling, MultiGroupInductorShouldContainTopnMainOutputAbi) {
