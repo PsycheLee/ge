@@ -36,9 +36,17 @@ if(_cmake_targets_defined STREQUAL _cmake_expected_targets)
 endif()
 
 if(NOT _cmake_targets_defined STREQUAL "")
-    string(REPLACE ";" ", " _cmake_targets_defined_text "${_cmake_targets_defined}")
-    string(REPLACE ";" ", " _cmake_targets_not_defined_text "${_cmake_targets_not_defined}")
-    message(FATAL_ERROR "Some (but not all) targets in this export set were already defined.\nTargets Defined: ${_cmake_targets_defined_text}\nTargets not yet defined: ${_cmake_targets_not_defined_text}\n")
+    # If only slog_headers is defined (e.g., from create_headers.cmake),
+    # and unified_dlog is not defined, this is acceptable - proceed to create unified_dlog
+    list(FIND _cmake_targets_defined "unified_dlog" _unified_dlog_idx)
+    if(_unified_dlog_idx EQUAL -1)
+        # unified_dlog not yet defined, this is OK - we'll create it below
+        message(STATUS "unified_dlog not yet defined, will create it (slog_headers may already exist)")
+    else()
+        string(REPLACE ";" ", " _cmake_targets_defined_text "${_cmake_targets_defined}")
+        string(REPLACE ";" ", " _cmake_targets_not_defined_text "${_cmake_targets_not_defined}")
+        message(FATAL_ERROR "Some (but not all) targets in this export set were already defined.\nTargets Defined: ${_cmake_targets_defined_text}\nTargets not yet defined: ${_cmake_targets_not_defined_text}\n")
+    endif()
 endif()
 unset(_cmake_targets_defined)
 unset(_cmake_targets_not_defined)
@@ -78,15 +86,19 @@ if(unified_dlog_FOUND)
         IMPORTED_LOCATION "${unified_dlog_SHARED_LIBRARY}"
     )
 
-    add_library(slog_headers INTERFACE IMPORTED)
-    set_target_properties(slog_headers PROPERTIES
-        INTERFACE_INCLUDE_DIRECTORIES "${unified_dlog_INCLUDE_DIR}"
-    )
+    if(NOT TARGET slog_headers)
+        add_library(slog_headers INTERFACE IMPORTED)
+        set_target_properties(slog_headers PROPERTIES
+            INTERFACE_INCLUDE_DIRECTORIES "${unified_dlog_INCLUDE_DIR}"
+        )
+    endif()
     
-    add_library(unified_dlog_headers INTERFACE IMPORTED)
-    set_target_properties(unified_dlog_headers PROPERTIES
-        INTERFACE_INCLUDE_DIRECTORIES "${unified_dlog_INCLUDE_DIR}"
-    )
+    if(NOT TARGET unified_dlog_headers)
+        add_library(unified_dlog_headers INTERFACE IMPORTED)
+        set_target_properties(unified_dlog_headers PROPERTIES
+            INTERFACE_INCLUDE_DIRECTORIES "${unified_dlog_INCLUDE_DIR}"
+        )
+    endif()
 
     include(CMakePrintHelpers)
     cmake_print_properties(TARGETS unified_dlog

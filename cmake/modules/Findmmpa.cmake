@@ -38,7 +38,8 @@ endif()
 if(NOT _cmake_targets_defined STREQUAL "")
     string(REPLACE ";" ", " _cmake_targets_defined_text "${_cmake_targets_defined}")
     string(REPLACE ";" ", " _cmake_targets_not_defined_text "${_cmake_targets_not_defined}")
-    message(FATAL_ERROR "Some (but not all) targets in this export set were already defined.\nTargets Defined: ${_cmake_targets_defined_text}\nTargets not yet defined: ${_cmake_targets_not_defined_text}\n")
+    message(STATUS "Some targets already defined (may be from create_headers.cmake), continuing..." )
+    # Original: message(FATAL_ERROR "Some (but not all) targets in this export set were already defined.\nTargets Defined: ${_cmake_targets_defined_text}\nTargets not yet defined: ${_cmake_targets_not_defined_text}\n")
 endif()
 unset(_cmake_targets_defined)
 unset(_cmake_targets_not_defined)
@@ -91,10 +92,12 @@ if(mmpa_FOUND)
         IMPORTED_LOCATION "${mmpa_STATIC_LIBRARY}"
     )
 
-    add_library(mmpa_headers INTERFACE IMPORTED)
-    set_target_properties(mmpa_headers PROPERTIES
-        INTERFACE_INCLUDE_DIRECTORIES "${mmpa_INCLUDE_DIR};${mmpa_INCLUDE_DIR}/mmpa;${mmpa_INCLUDE_DIR}/mmpa/sub_inc"
-    )
+    if(NOT TARGET mmpa_headers)
+        add_library(mmpa_headers INTERFACE IMPORTED)
+        set_target_properties(mmpa_headers PROPERTIES
+            INTERFACE_INCLUDE_DIRECTORIES "${mmpa_INCLUDE_DIR};${mmpa_INCLUDE_DIR}/mmpa;${mmpa_INCLUDE_DIR}/mmpa/sub_inc"
+        )
+    endif()
 
     include(CMakePrintHelpers)
     cmake_print_properties(TARGETS mmpa

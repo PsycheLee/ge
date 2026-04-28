@@ -1,0 +1,202 @@
+# PR 2260 流水线状态查询日志
+
+## 查询时间
+2026-04-24
+
+---
+
+## 一、GitCode 流水线 API 接口文档
+
+### 基础信息
+
+| 项目 | 说明 |
+|------|------|
+| Base URL | `https://gitcode.com` |
+| 认证方式 | `access_token`（Query 参数） |
+| 数据格式 | JSON |
+
+### 接口列表
+
+| # | 路径 | 方法 | 功能 |
+|---|------|------|------|
+| 1 | `/api/v5/repos/{owner}/{repo}/merge_requests/{merge_request_iid}/pipeline` | GET | 查询 PR 关联的流水线执行历史 |
+| 2 | `/api/v5/repos/{owner}/{repo}/pipelines/{pipeline_id}/pipeline-runs/detail` | POST | 查询流水线运行详情 |
+| 3 | `/api/v5/repos/{owner}/{repo}/pipelines/{pipeline_id}/pipeline-runs/{pipeline_run_id}/jobs/{job_run_id}/logs` | POST | 查询流水线任务日志 |
+| 4 | `/api/v5/repos/{owner}/{repo}/merge_requests/{merge_request_iid}/pipelines/retry` | POST | 流水线重试 |
+
+---
+
+## 二、PR 2260 流水线状态查询结果
+
+### 2.1 当前流水线状态
+
+| 流水线类型 | ID | 状态 | 更新时间 |
+|-----------|-----|------|---------|
+| MERGE REQUEST | 491278 | **running** | 2026-04-24 15:35:36 |
+| REPORT PIPELINE (最新) | 492043 | **running** | 2026-04-24 15:35:36 |
+| REPORT PIPELINE (历史) | 491279 | **failed** | 2026-04-24 15:35:21 |
+
+### 2.2 基本信息
+
+| 字段 | 值 |
+|------|-----|
+| PR 编号 | 2260 |
+| 分支 | fix_offset_0 |
+| 提交 SHA | 33eb07ab47c10c945f6fd49f0aa45694ecee3ddb |
+| 项目 ID | 8850084 |
+| 代码质量检查 | success |
+
+### 2.3 首次运行失败阶段详情 (Pipeline ID: 491278)
+
+| 阶段名称 | 阶段ID | 状态 |
+|---------|--------|------|
+| 获取pr文件 | 883045 | success |
+| 后处理阶段 | 883046 | **failed** |
+| 子流水线 | 883047 | **failed** |
+
+### 2.4 失败的 Report Pipeline (ID: 491279)
+
+| 字段 | 值 |
+|------|-----|
+| 名称 | cann_ge_all |
+| 状态 | failed |
+| 总耗时 | 3651 秒 |
+| 创建时间 | 2026-04-24 14:34:30 |
+| 更新时间 | 2026-04-24 15:35:21 |
+
+**华为云 DevCloud 链接**: 
+https://devcloud.cn-north-4.huaweicloud.com/cicd/project/8e3ae2e30c3a4cf4a75e4cdc75d41bac/pipeline/detail/c85338dd05464b82b0a098dacc32415d/067d1d8846a7457e824d4137de8e3ad0
+
+### 2.5 重试后运行中的流水线 (Pipeline ID: 491278)
+
+| 阶段名称 | 阶段ID | 状态 |
+|---------|--------|------|
+| 获取pr文件 | 883045 | running |
+| 后处理阶段 | 883046 | running |
+| 子流水线 | 883047 | running |
+
+**流水线链接**: https://gitcode.com/stevenaw0/ge/pipelines/491278
+
+### 2.6 运行中的 Report Pipeline (ID: 492043)
+
+| 字段 | 值 |
+|------|-----|
+| 名称 | cann_ge_all |
+| 状态 | running |
+| 创建时间 | 2026-04-24 15:35:36 |
+
+**华为云 DevCloud 链接**: 
+https://devcloud.cn-north-4.huaweicloud.com/cicd/project/8e3ae2e30c3a4cf4a75e4cdc75d41bac/pipeline/detail/c85338dd05464b82b0a098dacc32415d/c4b4aee091634f2381597feee2bf68ec
+
+---
+
+## 三、API 调用记录
+
+### 3.1 查询 PR 关联的流水线执行历史
+
+**请求**:
+```bash
+curl -s "https://gitcode.com/api/v5/repos/cann/ge/merge_requests/2260/pipeline?access_token=$GITCODE_API_TOKEN"
+```
+
+**响应**: 成功返回流水线列表，包含 MERGE REQUEST 和 REPORT PIPELINE 两种类型
+
+### 3.2 查询 Report Pipeline
+
+**请求**:
+```bash
+curl -s "https://gitcode.com/api/v5/repos/cann/ge/merge_requests/2260/pipeline?access_token=$GITCODE_API_TOKEN&type=report_pipeline"
+```
+
+**响应**: 返回 2 条 report_pipeline 记录（1条 running，1条 failed）
+
+### 3.3 查询流水线运行详情 (接口2)
+
+**请求**:
+```bash
+curl -s -X POST "https://gitcode.com/api/v5/repos/cann/ge/pipelines/491279/pipeline-runs/detail?access_token=$GITCODE_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"pipeline_detail": "...", "pipeline_run_id": "067d1d8846a7457e824d4137de8e3ad0"}'
+```
+
+**响应**: 失败
+```json
+{
+  "error_code": -1,
+  "error_code_name": "FAIL",
+  "error_message": "Connect to 127.0.0.1:80 [/127.0.0.1] failed: Connection refused (Connection refused) executing GET http://127.0.0.1/v5//api/pipelines/491279/pipeline-runs/detail?pipeline_run_id=067d1d8846a7457e824d4137de8e3ad0&_=89d07d61f89744ed101f2e071d097b3c"
+}
+```
+
+**原因**: GitCode 服务端内部代理问题，后端服务 127.0.0.1:80 连接失败
+
+### 3.4 查询流水线任务日志 (接口3)
+
+**请求**:
+```bash
+curl -s -X POST "https://gitcode.com/api/v5/repos/cann/ge/pipelines/491279/pipeline-runs/067d1d8846a7457e824d4137de8e3ad0/jobs/067d1d8846a7457e824d4137de8e3ad0/logs?access_token=$GITCODE_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"pipeline_detail": "..."}'
+```
+
+**响应**: 失败
+```json
+{
+  "error_code": 400,
+  "error_code_name": "error",
+  "error_message": ""
+}
+```
+
+### 3.5 流水线重试 (接口4)
+
+**请求**:
+```bash
+curl -s -X POST "https://gitcode.com/api/v5/repos/cann/ge/merge_requests/2260/pipelines/retry?access_token=$GITCODE_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"pipeline_detail": "{\"id\":491278}"}'
+```
+
+**响应**: 成功
+```json
+{
+  "success": true
+}
+```
+
+---
+
+## 四、问题总结
+
+### 4.1 失败的阶段
+
+| 阶段名称 | 状态 | 说明 |
+|---------|------|------|
+| 后处理阶段 | failed | 具体失败原因需通过 DevCloud 链接查看 |
+| 子流水线 | failed | 具体失败原因需通过 DevCloud 链接查看 |
+
+### 4.2 API 接口限制
+
+- **接口2** (`pipeline-runs/detail`): 服务端内部代理故障，无法使用
+- **接口3** (`jobs/logs`): 返回 400 错误，无法获取日志
+
+### 4.3 替代方案
+
+通过华为云 DevCloud 页面查看失败任务的详细日志：
+- 失败流水线: https://devcloud.cn-north-4.huaweicloud.com/cicd/project/8e3ae2e30c3a4cf4a75e4cdc75d41bac/pipeline/detail/c85338dd05464b82b0a098dacc32415d/067d1d8846a7457e824d4137de8e3ad0
+- 运行中流水线: https://devcloud.cn-north-4.huaweicloud.com/cicd/project/8e3ae2e30c3a4cf4a75e4cdc75d41bac/pipeline/detail/c85338dd05464b82b0a098dacc32415d/c4b4aee091634f2381597feee2bf68ec
+
+---
+
+## 五、调用流程
+
+```
+1. 查询流水线历史 (GET /merge_requests/{iid}/pipeline)
+   └── 获取 pipeline_detail、pipeline_run_id
+        │
+        ├── 查询运行详情 (POST /pipeline-runs/detail) ❌ 服务端故障
+        │
+        ├── 查询任务日志 (POST /pipeline-runs/{run_id}/jobs/{job_id}/logs) ❌ 400 错误
+        │
+        └── 流水线重试 (POST /pipelines/retry) ✅ 成功
+```

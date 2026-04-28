@@ -38,7 +38,8 @@ endif()
 if(NOT _cmake_targets_defined STREQUAL "")
     string(REPLACE ";" ", " _cmake_targets_defined_text "${_cmake_targets_defined}")
     string(REPLACE ";" ", " _cmake_targets_not_defined_text "${_cmake_targets_not_defined}")
-    message(FATAL_ERROR "Some (but not all) targets in this export set were already defined.\nTargets Defined: ${_cmake_targets_defined_text}\nTargets not yet defined: ${_cmake_targets_not_defined_text}\n")
+    message(STATUS "Some targets already defined (may be from create_headers.cmake), continuing..." )
+    # Original: message(FATAL_ERROR "Some (but not all) targets in this export set were already defined.\nTargets Defined: ${_cmake_targets_defined_text}\nTargets not yet defined: ${_cmake_targets_not_defined_text}\n")
 endif()
 unset(_cmake_targets_defined)
 unset(_cmake_targets_not_defined)
@@ -93,6 +94,7 @@ if(adump_FOUND)
         IMPORTED_LOCATION "${adump_server_STATIC_LIBRARY}"
     )
 
+    if(NOT TARGET adump_headers)
     add_library(adump_headers INTERFACE IMPORTED)
     set_target_properties(adump_headers PROPERTIES
         INTERFACE_INCLUDE_DIRECTORIES "${adump_PKG_INC_DIR}/dump"

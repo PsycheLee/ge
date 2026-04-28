@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "skills": {
+    "gitcode-issue": {
+      "source": "cann-agent/skills",
+      "sourceType": "git",
+      "computedHash": "32245497c90aba2f57a533569a8c01e4dbd347b8548afaffc6a7eb15d227f85f"
+    },
+    "gitcode-pr": {
+      "source": "cann-agent/skills",
+      "sourceType": "git",
+      "computedHash": "ff70194a8911e6c146581c452541347017d8d08eb4cafc58f10653aac62ae233"
+    }
+  }
+}

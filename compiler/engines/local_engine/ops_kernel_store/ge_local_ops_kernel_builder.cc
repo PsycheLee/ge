@@ -36,11 +36,6 @@ const char *const kFileConstantOpType = "FileConstant";
 const char *const kConstOpType = "Const";
 const std::unordered_set<std::string> kDependComputeOps = {"StackPop"};
 const int64_t kMemAlignSize = 32;
-const std::set<std::string> kReuseInputOps = {
-  "Bitcast", "Flatten", "FlattenV2", "ExpandDims", "ReFormat",
-  "Squeeze", "Unsqueeze", "SqueezeV2", "UnsqueezeV2",
-  "SqueezeV3", "UnsqueezeV3"
-};
 int64_t AlignOutputMemSize(const int64_t mem_size) {
   const int64_t padding_size = TensorUtilsEx::GetPaddingSize();
   GE_ASSERT_TRUE(mem_size < std::numeric_limits<int64_t>::max() - kMemAlignSize);
@@ -213,19 +208,6 @@ Status GeLocalOpsKernelBuilder::CalcOpRunningParam(Node &node) {
     GE_ASSERT_SUCCESS(calc_op_param_call[node_type](node),
                       "[Call]calc_op_param_call faild, node name: %s, node type: %s.",
                       node_name.c_str(), node_type.c_str());
-  }
-
-  // 为形状变换算子设置 ReuseInput
-  auto owner_graph = node.GetOwnerComputeGraphBarePtr();
-  if (owner_graph != nullptr && !owner_graph->GetGraphUnknownFlag() &&
-      kReuseInputOps.count(node_type) > 0 && output_size > 0) {
-    auto output_desc = op_desc->MutableOutputDesc(0);
-    if (output_desc != nullptr) {
-      ge::TensorUtils::SetReuseInput(*output_desc, true);
-      ge::TensorUtils::SetReuseInputIndex(*output_desc, 0);
-      GELOGI("GeLocal Op %s type %s set reuse input in CalcOpRunningParam.",
-             node_name.c_str(), node_type.c_str());
-    }
   }
 
   GELOGD("Calc op[%s:%s] running param success.", node_name.c_str(), node_type.c_str());

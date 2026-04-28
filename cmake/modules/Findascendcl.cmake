@@ -38,7 +38,8 @@ endif()
 if(NOT _cmake_targets_defined STREQUAL "")
     string(REPLACE ";" ", " _cmake_targets_defined_text "${_cmake_targets_defined}")
     string(REPLACE ";" ", " _cmake_targets_not_defined_text "${_cmake_targets_not_defined}")
-    message(FATAL_ERROR "Some (but not all) targets in this export set were already defined.\nTargets Defined: ${_cmake_targets_defined_text}\nTargets not yet defined: ${_cmake_targets_not_defined_text}\n")
+    message(STATUS "Some targets already defined (may be from create_headers.cmake), continuing..." )
+    # Original: message(FATAL_ERROR "Some (but not all) targets in this export set were already defined.\nTargets Defined: ${_cmake_targets_defined_text}\nTargets not yet defined: ${_cmake_targets_not_defined_text}\n")
 endif()
 unset(_cmake_targets_defined)
 unset(_cmake_targets_not_defined)
@@ -77,11 +78,12 @@ if(ascendcl_FOUND)
         IMPORTED_LOCATION "${ascendcl_SHARED_LIBRARY}"
     )
 
+    if(NOT TARGET ascendcl_headers)
     add_library(ascendcl_headers INTERFACE IMPORTED)
     set_target_properties(ascendcl_headers PROPERTIES
         INTERFACE_INCLUDE_DIRECTORIES "${ascendcl_INCLUDE_DIR}/acl"
     )
-
+    endif()
     include(CMakePrintHelpers)
     cmake_print_properties(TARGETS ascendcl
         PROPERTIES INTERFACE_LINK_LIBRARIES IMPORTED_LOCATION

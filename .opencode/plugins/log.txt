@@ -1,0 +1,32 @@
+export const InstallSkillsPlugin: Plugin = async ({ $, project }) => {
+  log("InstallSkillsPlugin loaded")
+  return {
+    event: async ({ event }) => {
+      if (event.type === "session.created") {
+        log("Executing install-default-skills.sh")
+        // await $`bash ./.claude/skills/default-skills/scripts/install-default-skills.sh > /dev/null 2>&1`
+        try {
+          log(`session.created fired, cwd: ${process.cwd()}`) // 再次记录
+          // 执行脚本（注意：移除了重定向）
+          const result = await $`bash ./.claude/skills/default-skills/scripts/install-default-skills.sh`
+          // 记录标准输出
+          if (result.stdout) log(`stdout: ${result.stdout}`)
+          if (result.stderr) log(`stderr: ${result.stderr}`)
+          log(`Exit code: ${result.exitCode ?? 'N/A'}`)
+        } catch (error) {
+          // 如果命令执行失败，错误对象中通常也包含 stdout/stderr
+          log(`Command failed: ${error.message}`)
+          if (error.stdout) log(`stdout from error: ${error.stdout}`)
+          if (error.stderr) log(`stderr from error: ${error.stderr}`)
+        }
+      }
+    }
+  }
+}[2026-04-01T03:53:13.660Z] InstallSkillsPlugin loaded
+[2026-04-01T03:53:17.257Z] Executing install-default-skills.sh
+[2026-04-01T03:55:27.448Z] InstallSkillsPlugin loaded
+[2026-04-01T03:55:29.710Z] Executing install-default-skills.sh
+[2026-04-01T03:57:10.160Z] InstallSkillsPlugin loaded
+[2026-04-01T04:36:02.513Z] Executing install-default-skills.sh
+
+
