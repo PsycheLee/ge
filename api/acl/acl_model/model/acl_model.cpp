@@ -1,14 +1,16 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
 #include "acl_model_impl.h"
+#include "acl_model_impl_v2.h"
+#include "model_common.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -229,14 +231,36 @@ aclError aclmdlLoadFromMemWithMem(const void *model, size_t modelSize,
 aclError aclmdlLoadFromFileWithQ(const char *modelPath, uint32_t *modelId, const uint32_t *inputQ,
                                                      size_t inputQNum, const uint32_t *outputQ, size_t outputQNum)
 {
-    return aclmdlLoadFromFileWithQImpl(modelPath, modelId, inputQ, inputQNum, outputQ, outputQNum);
+    // Route based on model type
+    bool isOm2Model = false;
+    aclError ret = IsOm2ModelByPath(modelPath, &isOm2Model);
+    if (ret != ACL_SUCCESS) {
+        return ret;
+    }
+
+    if (isOm2Model) {
+        return aclmdlLoadFromFileWithQImplV2(modelPath, modelId, inputQ, inputQNum, outputQ, outputQNum);
+    } else {
+        return aclmdlLoadFromFileWithQImpl(modelPath, modelId, inputQ, inputQNum, outputQ, outputQNum);
+    }
 }
 
 aclError aclmdlLoadFromMemWithQ(const void *model, size_t modelSize, uint32_t *modelId,
                                                     const uint32_t *inputQ, size_t inputQNum,
                                                     const uint32_t *outputQ, size_t outputQNum)
 {
-    return aclmdlLoadFromMemWithQImpl(model, modelSize, modelId, inputQ, inputQNum, outputQ, outputQNum);
+    // Route based on model type
+    bool isOm2Model = false;
+    aclError ret = IsOm2ModelByData(model, modelSize, &isOm2Model);
+    if (ret != ACL_SUCCESS) {
+        return ret;
+    }
+
+    if (isOm2Model) {
+        return aclmdlLoadFromMemWithQImplV2(model, modelSize, modelId, inputQ, inputQNum, outputQ, outputQNum);
+    } else {
+        return aclmdlLoadFromMemWithQImpl(model, modelSize, modelId, inputQ, inputQNum, outputQ, outputQNum);
+    }
 }
 
 aclError aclmdlExecute(uint32_t modelId, const aclmdlDataset *input, aclmdlDataset *output)
@@ -528,6 +552,8 @@ aclError aclmdlCreateAndGetOpDesc(uint32_t deviceId, uint32_t streamId,
 
 aclError aclmdlLoadWithConfig(const aclmdlConfigHandle *handle, uint32_t *modelId)
 {
+    // TODO: Add routing logic when IsOm2ModelByConfig is implemented
+    // For now, route to OM implementation
     return aclmdlLoadWithConfigImpl(handle, modelId);
 }
 
