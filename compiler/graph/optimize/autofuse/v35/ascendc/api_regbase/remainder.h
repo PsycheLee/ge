@@ -32,7 +32,7 @@ __aicore__ inline void RemainderImplVF(__ubuf__ T* dst, __ubuf__ T* src1, __ubuf
         // Calculate x1 / x2
         AscendC::MicroAPI::Div(quotient, srcVreg1, srcVreg2, mask);
 
-        // Truncate to floor (trunc towards zero)
+        // Truncate to floor
         AscendC::MicroAPI::Truncate<T, AscendC::RoundMode::CAST_FLOOR>(truncatedQuotient, quotient, mask);
 
         // Calculate x2 * trunc(x1/x2)
