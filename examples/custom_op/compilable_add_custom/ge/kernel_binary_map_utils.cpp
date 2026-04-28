@@ -9,7 +9,6 @@
  */
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
 #include <iostream>
 #include <limits>
 #include <map>
@@ -26,17 +25,25 @@ namespace kernel_binary_map_utils {
 namespace {
 constexpr uint32_t kKernelBinaryMapMagic = 0x56415231U;
 constexpr uint32_t kKernelBinaryMapVersion = 1U;
+constexpr size_t kUint32ByteCount = sizeof(uint32_t);
+constexpr uint32_t kBitsPerByte = 8U;
 
 void AppendUint32(std::vector<uint8_t> &buffer, uint32_t value) {
-  const auto *const begin = reinterpret_cast<const uint8_t *>(&value);
-  buffer.insert(buffer.end(), begin, begin + sizeof(value));
+  for (size_t i = 0U; i < kUint32ByteCount; ++i) {
+    const auto shift = static_cast<uint32_t>(i) * kBitsPerByte;
+    buffer.push_back(static_cast<uint8_t>((value >> shift) & 0xFFU));
+  }
 }
 
 bool ReadUint32(const std::vector<uint8_t> &buffer, size_t &offset, uint32_t &value) {
   if ((offset > buffer.size()) || (sizeof(value) > (buffer.size() - offset))) {
     return false;
   }
-  (void)std::memcpy(&value, buffer.data() + offset, sizeof(value));
+  value = 0U;
+  for (size_t i = 0U; i < kUint32ByteCount; ++i) {
+    const auto shift = static_cast<uint32_t>(i) * kBitsPerByte;
+    value |= static_cast<uint32_t>(buffer[offset + i]) << shift;
+  }
   offset += sizeof(value);
   return true;
 }

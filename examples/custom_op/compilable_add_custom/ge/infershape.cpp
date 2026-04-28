@@ -13,9 +13,7 @@
 #include "exe_graph/runtime/infer_shape_context.h"
 #include "exe_graph/runtime/shape.h"
 #include "exe_graph/runtime/range.h"
-#define DISABLE_COMPILE_V1
 #include "add_custom.h"
-#undef DISABLE_COMPILE_V1
 
 namespace ge {
 graphStatus AddCustomShapeFn(gert::InferShapeContext *ctx) {
