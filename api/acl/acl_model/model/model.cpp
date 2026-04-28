@@ -2892,9 +2892,7 @@ aclError aclmdlExecuteImpl(uint32_t modelId, const aclmdlDataset *input, aclmdlD
     ACL_PROFILING_REG(acl::AclProfType::AclmdlExecute);
     ACL_LOG_INFO("start to execute aclmdlExecute, modelId[%u]", modelId);
     aclError ret = ACL_SUCCESS;
-    if (acl::AclResourceManager::GetInstance().GetOm2Executor(modelId) != nullptr) {
-        ret = acl::Om2ModelExecute(modelId, input, output, false, nullptr);
-    } else if ((acl::AclResourceManager::GetInstance().IsRuntimeV2Enable(true)) &&
+    if ((acl::AclResourceManager::GetInstance().IsRuntimeV2Enable(true)) &&
         (acl::AclResourceManager::GetInstance().GetExecutor(modelId) != nullptr)) {
         ret = acl::RuntimeV2ModelExecute(modelId, input, output, false, nullptr);
     } else {

@@ -365,10 +365,14 @@ aclError aclmdlLoadFromMemWithQImplV2(const void *model, size_t modelSize, uint3
 
 aclError aclmdlExecuteImplV2(uint32_t modelId, const aclmdlDataset *input, aclmdlDataset *output)
 {
-    (void)modelId;
-    (void)input;
-    (void)output;
-    return ACL_ERROR_API_NOT_SUPPORT;
+    ACL_PROFILING_REG(acl::AclProfType::AclmdlExecute);
+    ACL_LOG_INFO("[OM2] start...");
+
+    const aclError ret = acl::Om2ModelExecute(modelId, input, output, false, nullptr);
+    if (ret == ACL_SUCCESS) {
+        ACL_LOG_INFO("[OM2] aclmdlExecute success...");
+    }
+    return ret;
 }
 
 aclError aclmdlExecuteV2ImplV2(uint32_t modelId, const aclmdlDataset *input, aclmdlDataset *output, aclrtStream stream,
