@@ -468,9 +468,10 @@ get_coverage() {
     mk_dir ${BASEPATH}/cov
     lcov -c \
       -d ${BUILD_RELATIVE_PATH}/ \
+      --ignore-errors mismatch \
       -o cov/tmp.info
     echo ${ASCEND_INSTALL_PATH}
-    lcov -r cov/tmp.info '${ASCEND_INSTALL_PATH}/*' '*/output/*' '*/base/metadef/*' '*/nlohmann/*' '*/${BUILD_RELATIVE_PATH}/opensrc/*' '*/${BUILD_RELATIVE_PATH}/proto/*' '*/third_party/*' '/usr/*' -o cov/coverage.info
+    lcov -r cov/tmp.info '${ASCEND_INSTALL_PATH}/*' '*/output/*' '*/base/metadef/*' '*/nlohmann/*' '*/${BUILD_RELATIVE_PATH}/opensrc/*' '*/${BUILD_RELATIVE_PATH}/proto/*' '*/third_party/*' '/usr/*' --ignore-errors mismatch,unused -o cov/coverage.info
     genhtml cov/coverage.info --output-directory cov/coverage_report
 }
 

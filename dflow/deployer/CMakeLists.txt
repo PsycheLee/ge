@@ -219,6 +219,7 @@ target_link_libraries(model_deployer PRIVATE
         error_manager
         dgw_client
         dl
+        gcc
         -Wl,--as-needed
         json
         ${AIR_COMMON_LINK_OPTION}
