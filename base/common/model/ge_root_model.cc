@@ -53,6 +53,10 @@ bool GetExpectedElfMachine(const std::string &target_cpu, uint16_t &expected_mac
     expected_machine = EM_AARCH64;
     return true;
   }
+  if (normalized_target_cpu == "arm") {
+    expected_machine = EM_ARM;
+    return true;
+  }
   return false;
 }
 
