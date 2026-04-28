@@ -106,16 +106,17 @@ static ge::graphStatus CreateWorkspacesMemory(const ge::FastNode *node, KernelCo
   return ge::GRAPH_SUCCESS;
 }
 
-static void CopyShapeFromTemplateTensors(KernelContext *context, size_t node_input_num, size_t node_output_num) {
+static ge::graphStatus CopyShapeFromTemplateTensors(KernelContext *context, size_t node_input_num, size_t node_output_num) {
   const size_t template_tensor_start = node_input_num + static_cast<size_t>(CustomOpInput::kEnd);
   for (size_t index = 0; index < node_output_num; ++index) {
     auto template_tensor = context->GetInputPointer<Tensor>(template_tensor_start + index);
     auto output_tensor = context->GetOutputPointer<Tensor>(index);
-    if ((template_tensor != nullptr) && (output_tensor != nullptr)) {
-      output_tensor->MutableStorageShape() = template_tensor->GetStorageShape();
-      output_tensor->MutableOriginShape() = template_tensor->GetOriginShape();
-    }
+    GE_ASSERT_NOTNULL(template_tensor);
+    GE_ASSERT_NOTNULL(output_tensor);
+    output_tensor->MutableStorageShape() = template_tensor->GetStorageShape();
+    output_tensor->MutableOriginShape() = template_tensor->GetOriginShape();
   }
+  return ge::GRAPH_SUCCESS;
 }
 
 static ge::graphStatus ExecuteCustomOpImpl(KernelContext *context) {
@@ -141,8 +142,8 @@ ge::graphStatus ExecuteCustomOpFunc(KernelContext *context) {
 ge::graphStatus ExecuteCustomOpWithInferShapeFunc(KernelContext *context) {
   auto *eager_context = reinterpret_cast<EagerOpExecutionContext *>(context);
   GE_ASSERT_NOTNULL(eager_context);
-  CopyShapeFromTemplateTensors(context, eager_context->GetComputeNodeInputNum(),
-                                eager_context->GetComputeNodeOutputNum());
+  GE_ASSERT_SUCCESS(CopyShapeFromTemplateTensors(context, eager_context->GetComputeNodeInputNum(),
+                                                   eager_context->GetComputeNodeOutputNum()));
   return ExecuteCustomOpImpl(context);
 }
 
