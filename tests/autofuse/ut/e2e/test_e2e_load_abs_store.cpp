@@ -219,6 +219,7 @@ TEST_F(E2E_LoadAbsStore, Codegen_Tiling_With_Lambda)
 #include <cinttypes>
 #include <sys/syscall.h>
 #include <unistd.h>
+#include <securec.h>
 #include "toolchain/slog.h"
 #define OP_LOGD(name, fmt, ...)
 #define OP_LOGI(name, fmt, ...)
@@ -598,6 +599,7 @@ TEST_F(E2E_LoadAbsStore, Codegen_PGO_Code)
 #include <cstdint>
 #include <cerrno>
 #include <cstring>
+#include <securec.h>
 #include <fstream>
 #include <map>
 #include <string>
@@ -683,7 +685,7 @@ void PgoSaveTilingKey(const AutofuseTilingData &tiling_data, double best_perf, s
   const size_t tiling_bytes = sizeof(tiling_data);
   const size_t tiling_bytes_align = (tiling_bytes + sizeof(int32_t) - 1) / sizeof(int32_t);
   std::vector<int32_t> tiling_i32(tiling_bytes_align, 0);
-  std::memcpy(tiling_i32.data(), &tiling_data, tiling_bytes);
+  memcpy_s(tiling_i32.data(), tiling_i32.size() * sizeof(int32_t), &tiling_data, tiling_bytes);
   for (size_t idx = 0; idx < tiling_i32.size(); ++idx) {
     out_file << tiling_i32[idx] << " ";
   }
@@ -961,6 +963,13 @@ static const char* GetResultCodeString(msptiResult result) {
 void UserBufferRequest(uint8_t **buffer, size_t *size, size_t *records_num) {
   DLOGD("[mspti] UserBufferRequest...");
   uint8_t *mspti_buffer = reinterpret_cast<uint8_t *>(malloc(mspti_buffer_size + ALIGN_SIZE));
+  if (mspti_buffer == nullptr) {
+    DLOGE("[mspti] malloc mspti_buffer failed");
+    *buffer = nullptr;
+    *size = 0;
+    *records_num = 0;
+    return;
+  }
   *buffer = ALIGN_BUFFER(mspti_buffer, ALIGN_SIZE);
   *size = mspti_buffer_size;
   *records_num = 0;
@@ -1426,6 +1435,7 @@ private:
 #include <cinttypes>
 #include <sys/syscall.h>
 #include <unistd.h>
+#include <securec.h>
 #include "toolchain/slog.h"
 #define OP_LOGD(name, fmt, ...)
 #define OP_LOGI(name, fmt, ...)
@@ -1526,7 +1536,7 @@ bool PGOGetTilingKey(const char *config_file_path, AutofuseTilingData &tiling_da
     }
     const size_t expect_num = (sizeof(tiling_data) + sizeof(int32_t) - 1) / sizeof(int32_t);
     tiling_i32.resize(expect_num, 0);
-    std::memcpy(&tiling_data, tiling_i32.data(), sizeof(tiling_data));
+    memcpy_s(&tiling_data, sizeof(tiling_data), tiling_i32.data(), sizeof(tiling_data));
     config_file.close();
     if (flag == 1) {
       best_tiling = tiling_data;
@@ -1559,7 +1569,7 @@ void PgoSaveTilingKey(const AutofuseTilingData &tiling_data, double best_perf, s
   const size_t tiling_bytes = sizeof(tiling_data);
   const size_t tiling_bytes_align = (tiling_bytes + sizeof(int32_t) - 1) / sizeof(int32_t);
   std::vector<int32_t> tiling_i32(tiling_bytes_align, 0);
-  std::memcpy(tiling_i32.data(), &tiling_data, tiling_bytes);
+  memcpy_s(tiling_i32.data(), tiling_i32.size() * sizeof(int32_t), &tiling_data, tiling_bytes);
   for (size_t idx = 0; idx < tiling_i32.size(); ++idx) {
     out_file << tiling_i32[idx] << " ";
   }
