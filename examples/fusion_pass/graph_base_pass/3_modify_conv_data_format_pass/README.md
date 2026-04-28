@@ -145,3 +145,7 @@
       export ASCEND_SLOG_PRINT_TO_STDOUT=1 #日志打印到屏幕
       export ASCEND_GLOBAL_LOG_LEVEL=0 #日志级别为debug级别
      ```
+
+## Python 版本（可选）
+
+本样例同时提供纯 Python 版本实现，见 `python/README.md`。使用方式同样基于 `ASCEND_GE_PY_PASS_PATH` 让 GE 编译流程发现并加载 Python pass。
