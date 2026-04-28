@@ -228,7 +228,7 @@ graphStatus OperatorFactoryImpl::RegisterOperatorCreator(const std::string &oper
     return GRAPH_FAILED;
   }
   (void)operator_creators_v2_->emplace(operator_type, op_creator);
-  GELOGD("Register creator v2 for %s.", operator_type.c_str());
+  GELOGD("thj Register creator v2 for %s.", operator_type.c_str());
   return GRAPH_SUCCESS;
 }
 
