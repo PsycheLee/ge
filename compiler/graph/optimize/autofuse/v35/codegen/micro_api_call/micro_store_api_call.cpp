@@ -117,8 +117,9 @@ Status MicroStoreApiCall::Generate(const codegen::TensorManager &tensor_mng, con
 
   // Pack
   for (int i = 0; i < pack_times && i < static_cast<int>(pack_sequence.size()); ++i) {
-    ss << "AscendC::Reg::Pack<" << pack_sequence[i] << ", " << current_dtype << ">(" << tensor_ptr->name << ", "
-       << tensor_ptr->name << ");" << std::endl;
+    ss << "AscendC::Reg::Pack<" << pack_sequence[i] << ", " << current_dtype
+       << ">((AscendC::Reg::RegTensor<" << pack_sequence[i] << ">&)" << tensor_ptr->name
+       << ", (AscendC::Reg::RegTensor<" << current_dtype << ">&)" << tensor_ptr->name << ");" << std::endl;
     current_dtype = pack_sequence[i];
   }
 

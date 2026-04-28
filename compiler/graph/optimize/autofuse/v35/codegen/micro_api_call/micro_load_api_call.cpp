@@ -109,8 +109,9 @@ Status MicroLoadApiCall::Generate(const TensorManager &tensor_mng, const TPipe &
     if (remaining_dtype_sequence[i] == load_result_dtype) {
       continue;
     }
-    ss << "AscendC::Reg::UnPack<" << remaining_dtype_sequence[i] << ", " << load_result_dtype << ">("
-       << tensor_ptr->name << ", " << tensor_ptr->name << ");" << std::endl;
+    ss << "AscendC::Reg::UnPack<" << remaining_dtype_sequence[i] << ", " << load_result_dtype
+       << ">((AscendC::Reg::RegTensor<" << remaining_dtype_sequence[i] << ">&)" << tensor_ptr->name
+       << ", (AscendC::Reg::RegTensor<" << load_result_dtype << ">&)" << tensor_ptr->name << ");" << std::endl;
     load_result_dtype = remaining_dtype_sequence[i];
   }
 
