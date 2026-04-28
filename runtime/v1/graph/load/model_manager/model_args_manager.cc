@@ -1517,7 +1517,8 @@ Status ModelArgsManager::ParseModelTaskDef(domi::ModelTaskDef &model_task_def,
   davinci_model_->ResetDumpFsmState();
   for (size_t i = 0UL; i < task_size; ++i) {
     domi::TaskDef *const task_def = model_task_def.mutable_task(static_cast<int32_t>(i));
-    auto &task_info = task_list_ptr_->at(i);  
+    auto &task_info = task_list_ptr_->at(i);
+    GELOGE(INTERNAL_ERROR, "--------------------***************** task_def->type: %d", task_def->type());
     task_info = TaskInfoFactory::Instance().Create(static_cast<ModelTaskType>(task_def->type()));
     GE_ASSERT_NOTNULL(task_info, "Failed to create task info from type %d, task index %zu", task_def->type(), i);
     GE_ASSERT_SUCCESS(task_info->ParseTaskRunParam(*task_def, davinci_model_, task_indexes_to_run_param[i]),

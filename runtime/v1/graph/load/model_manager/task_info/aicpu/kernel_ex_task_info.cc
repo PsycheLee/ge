@@ -294,6 +294,7 @@ void KernelExTaskInfo::InitDumpArgs(void *const addr, const OpDescPtr &op_desc) 
 
 Status KernelExTaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, DavinciModel *const davinci_model,
                                            TaskRunParam &task_run_param) {
+  GELOGE(INTERNAL_ERROR, "--------------------*****************  KernelExTaskInfoXXXXXXXXXX task_def->type: %d", task_def.type());
   (void)task_run_param;
   const auto &kernel_ex_def = task_def.kernel_ex();
   const uint32_t op_index = kernel_ex_def.op_index();
