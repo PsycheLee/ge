@@ -875,12 +875,12 @@ HcclResult HcomOpUtils::GetHcclCommNameFromConfig(std::string &commName) {
       return HCCL_E_PARA;
     }
     
-    const auto &commConfig = clusterConfigJson["HcclCommConfig"];
+    // const auto &commConfig = clusterConfigJson["HcclCommConfig"];
     
-    if (!commConfig.contains("hcclCommName") || !commConfig["hcclCommName"].is_string()) {
-      HCCL_ERROR("[GetHcclCommNameFromConfig] hcclCommName not found or not string");
-      return HCCL_E_PARA;
-    }
+    // if (!commConfig.contains("hcclCommName") || !commConfig["hcclCommName"].is_string()) {
+    //   HCCL_ERROR("[GetHcclCommNameFromConfig] hcclCommName not found or not string");
+    //   return HCCL_E_PARA;
+    // }
     
     commName = commConfig["hcclCommName"].get<std::string>();
     HCCL_DEBUG("get hccl comm name from config: %s", commName.c_str());
