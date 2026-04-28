@@ -13,6 +13,16 @@
 #include "graph/compute_graph.h"
 #include "graph/debug/ge_attr_define.h"
 #include "framework/common/debug/ge_log.h"
+#include "graph/utils/tensor_utils.h"
+#include <set>
+
+namespace {
+const std::set<std::string> kReuseInputOps = {
+    "Bitcast", "Flatten", "FlattenV2", "ExpandDims", "ReFormat",
+    "Squeeze", "Unsqueeze", "SqueezeV2", "UnsqueezeV2",
+    "SqueezeV3", "UnsqueezeV3"
+};
+}  // namespace
 
 namespace ge {
 
@@ -37,7 +47,24 @@ ge::Status GeLocalGraphOptimizer::OptimizeOriginalGraph(ge::ComputeGraph& graph)
 ge::Status GeLocalGraphOptimizer::OptimizeOriginalGraphJudgeInsert(ge::ComputeGraph& graph) {
     GELOGD("GeLocalGraphOptimizer OptimizeOriginalGraphJudgeInsert in.");
 
+    bool is_unknown_shape = graph.GetGraphUnknownFlag();
+
     for (auto &node : graph.GetAllNodes()) {
+        // 为形状变换算子设置 ReuseInput
+        if (!is_unknown_shape && kReuseInputOps.count(node->GetType()) > 0) {
+            ge::OpDescPtr op_desc = node->GetOpDesc();
+            if (op_desc != nullptr && op_desc->GetOutputsSize() > 0) {
+                auto output_desc = op_desc->MutableOutputDesc(0);
+                if (output_desc != nullptr) {
+                    ge::TensorUtils::SetReuseInput(*output_desc, true);
+                    ge::TensorUtils::SetReuseInputIndex(*output_desc, 0);
+                    GELOGI("GeLocal Op %s type %s set reuse input in GraphOptimizer.",
+                           node->GetName().c_str(), node->GetType().c_str());
+                }
+            }
+        }
+
+        // PhonyConcat 处理（保持不变）
         if (node->GetType() == PHONYCONCAT) {
             ge::OpDescPtr op_desc = node->GetOpDesc();
             (void)ge::AttrUtils::SetBool(op_desc, ge::ATTR_NAME_NOTASK, true);
@@ -46,6 +73,7 @@ ge::Status GeLocalGraphOptimizer::OptimizeOriginalGraphJudgeInsert(ge::ComputeGr
             (void)ge::AttrUtils::SetInt(op_desc, ge::ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, 0);
         }
 
+        // PhonySplit 处理（保持不变）
         if (node->GetType() == PHONYSPLIT) {
             ge::OpDescPtr op_desc = node->GetOpDesc();
             (void)ge::AttrUtils::SetBool(op_desc, ge::ATTR_NAME_NOTASK, true);
