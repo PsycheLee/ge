@@ -47,11 +47,11 @@ ge::Status GeLocalGraphOptimizer::OptimizeOriginalGraph(ge::ComputeGraph& graph)
 ge::Status GeLocalGraphOptimizer::OptimizeOriginalGraphJudgeInsert(ge::ComputeGraph& graph) {
   GELOGD("GeLocalGraphOptimizer OptimizeOriginalGraphJudgeInsert in.");
 
-  bool is_unknown_shape = graph.GetGraphUnknownFlag();
-
   for (auto &node : graph.GetAllNodes()) {
     // 为形状变换算子设置 ReuseInput
-    if (!is_unknown_shape && kReuseInputOps.count(node->GetType()) > 0) {
+    auto owner_graph = node->GetOwnerComputeGraphBarePtr();
+    GE_ASSERT_NOTNULL(owner_graph);
+    if (!owner_graph->GetGraphUnknownFlag() && kReuseInputOps.count(node->GetType()) > 0) {
       ge::OpDescPtr op_desc = node->GetOpDesc();
       if (op_desc != nullptr && op_desc->GetOutputsSize() > 0) {
         auto output_desc = op_desc->MutableOutputDesc(0);
