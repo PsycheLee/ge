@@ -179,6 +179,7 @@ target_include_directories(model_deployer PRIVATE
 
 target_compile_options(model_deployer PRIVATE
         ${AIR_COMMON_DYNAMIC_COMPILE_OPTION}
+        $<$<AND:$<CXX_COMPILER_ID:GNU>,$<VERSION_GREATER_EQUAL:${CMAKE_CXX_COMPILER_VERSION},14.0>>:-fno-builtin-memset>
         )
 
 add_dependencies(model_deployer graphengine_protos data_flow_base_proto)
@@ -218,9 +219,9 @@ target_link_libraries(model_deployer PRIVATE
         gert
         error_manager
         dgw_client
-        dl
-        gcc
         -Wl,--as-needed
+        dl
+        gcc_s
         json
         ${AIR_COMMON_LINK_OPTION}
         )
