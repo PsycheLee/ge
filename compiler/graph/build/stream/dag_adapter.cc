@@ -60,9 +60,10 @@ ge::graphStatus DAGAdapter::FromGEGraph(const ge::ConstGraphPtr& ge_graph,
 }
 
 void DAGAdapter::ConvertNodes(const ge::ConstGraphPtr& ge_graph, DAGGraph& dag) {
-  auto gnodes = ge_graph->GetAllNodes();  // GE已按拓扑序返回，返回 std::vector<GNode>
+  auto gnodes = ge_graph->GetAllNodes();
   int64_t topo_id = 0;
-  int64_t skip_count = 0;
+  int64_t success_count = 0;
+  int64_t error_count = 0;
 
   for (const auto& gnode : gnodes) {
     ge::AscendString name, type;
@@ -71,15 +72,18 @@ void DAGAdapter::ConvertNodes(const ge::ConstGraphPtr& ge_graph, DAGGraph& dag) 
 
     auto dag_node = dag.AddNode(name.GetString(), type.GetString());
     if (dag_node == nullptr) {
-      ++skip_count;  // 跳过重复节点
-      continue;
+      GELOGE(ge::GRAPH_FAILED, "ConvertNodes failed: duplicate node name %s, type %s",
+              name.GetString(), type.GetString());
+      ++error_count;
+      continue;  // 同名节点是错误，继续处理其他节点但记录失败
     }
 
-    // 直接使用GE的拓扑序作为topo_id
     dag_node->SetTopoId(topo_id++);
+    ++success_count;
   }
 
-  GELOGD("ConvertNodes done: topo_count=%ld, skip_count=%ld", topo_id, skip_count);
+  GELOGD("ConvertNodes done: total=%zu, success=%ld, errors=%ld",
+         gnodes.size(), success_count, error_count);
 }
 
 void DAGAdapter::ConvertEdges(const ge::ConstGraphPtr& ge_graph, DAGGraph& dag) {
