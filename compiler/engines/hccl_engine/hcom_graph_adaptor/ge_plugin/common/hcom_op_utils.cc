@@ -863,7 +863,7 @@ HcclResult HcomOpUtils::GetHcclCommNameFromConfig(std::string &commName) {
   }
   
   try {
-    nlohmann::json clusterConfigJson;
+    nlohmann::json commmConfigJson;
     HcclResult ret = SalParseInformation(clusterConfigJson, clusterConfig);
     if (ret != HCCL_SUCCESS) {
       HCCL_ERROR("[GetHcclCommNameFromConfig] parse cluster config failed, ret[%d]", ret);
