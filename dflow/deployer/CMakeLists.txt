@@ -179,6 +179,7 @@ target_include_directories(model_deployer PRIVATE
 
 target_compile_options(model_deployer PRIVATE
         ${AIR_COMMON_DYNAMIC_COMPILE_OPTION}
+        $<$<AND:$<CXX_COMPILER_ID:GNU>,$<VERSION_GREATER_EQUAL:${CMAKE_CXX_COMPILER_VERSION},14.0>>:-fno-builtin-memset>
         )
 
 add_dependencies(model_deployer graphengine_protos data_flow_base_proto)
@@ -218,9 +219,9 @@ target_link_libraries(model_deployer PRIVATE
         gert
         error_manager
         dgw_client
-        dl
-        gcc
         -Wl,--as-needed
+        dl
+        gcc_s
         json
         ${AIR_COMMON_LINK_OPTION}
         )
@@ -245,6 +246,11 @@ add_library(deployer_daemon_static STATIC
         daemon/model_deployer_daemon.cc
         daemon/deployer_daemon.cc
         ${GRPC_SERVER_PROTO_HDRS}
+        )
+
+target_compile_options(deployer_daemon_static PRIVATE
+        ${AIR_COMMON_COMPILE_OPTION}
+        $<$<AND:$<CXX_COMPILER_ID:GNU>,$<VERSION_GREATER_EQUAL:${CMAKE_CXX_COMPILER_VERSION},14.0>>:-fno-builtin-memset>
         )
 
 target_compile_definitions(deployer_daemon_static PRIVATE
@@ -290,6 +296,11 @@ target_include_directories(deployer_daemon PRIVATE
         ${TOP_DIR}/runtime/include/external/acl/error_codes
         )
 
+target_compile_options(deployer_daemon PRIVATE
+        ${AIR_COMMON_COMPILE_OPTION}
+        $<$<AND:$<CXX_COMPILER_ID:GNU>,$<VERSION_GREATER_EQUAL:${CMAKE_CXX_COMPILER_VERSION},14.0>>:-fno-builtin-memset>
+        )
+
 target_compile_definitions(deployer_daemon PRIVATE
         google=ascend_private
         )
@@ -322,6 +333,7 @@ target_link_libraries(deployer_daemon PRIVATE
         ge_executor_shared
         acl_rt
         acl_mdl
+        gcc_s
         -Wl,--as-needed
         json
         -Wl,--whole-archive
