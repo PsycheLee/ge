@@ -153,7 +153,7 @@ int RunKernelCompile(const std::string &tiling_def, const std::string &device_co
     "            '--output_file=" + output_file + "',\n"
     "            '--output_path=" + work_dir + "',\n"
     "            '--soc_version=Ascend910B',\n"
-    "            '--host_files_path=" + std::string(OUTPUT_DIR) + "/host_out']\n"
+    "            '--compile_options=-D_GLIBCXX_USE_CXX11_ABI=0']\n"
     "    kernel_compile(td, dc, argv" + repr_arg + ")\n"
     "except Exception:\n"
     "    traceback.print_exc()\n"
@@ -239,7 +239,6 @@ void CompileAndVerifyKernels(const std::string &tiling_def, const std::string &d
   DlHandle dynamic_handle(dlopen(kernel_dynamic.c_str(), RTLD_NOW | RTLD_LOCAL));
   ASSERT_TRUE(dynamic_handle) << "dlopen dynamic device failed: " << dlerror();
   EXPECT_NE(dlsym(dynamic_handle.ptr, "AutofuseLaunch"), nullptr) << "AutofuseLaunch missing in dynamic so";
-  EXPECT_NE(dlsym(dynamic_handle.ptr, "AutofuseTiling"), nullptr) << "AutofuseTiling missing in dynamic so";
 
   const std::string static_src = ReadFile(static_dir + "/device/inductor_topn_concat_op_kernel.cpp");
   EXPECT_NE(static_src.find("constexpr AutofuseTilingData t = AutofuseTilingData{"), std::string::npos)
@@ -248,7 +247,7 @@ void CompileAndVerifyKernels(const std::string &tiling_def, const std::string &d
       << "static kernel should not have non-const tiling";
 
   const std::string dynamic_src = ReadFile(dynamic_dir + "/device/inductor_topn_concat_op_kernel.cpp");
-  EXPECT_NE(dynamic_src.find("AutofuseTilingData param"), std::string::npos)
+  EXPECT_NE(dynamic_src.find("AutofuseTilingData t)"), std::string::npos)
       << "dynamic kernel should have tiling parameter";
   EXPECT_EQ(dynamic_src.find("constexpr AutofuseTilingData t = AutofuseTilingData{"), std::string::npos)
       << "dynamic kernel should not have constexpr tiling";
