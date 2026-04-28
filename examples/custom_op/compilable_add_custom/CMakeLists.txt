@@ -40,8 +40,12 @@ endif()
 
 set(CUSTOM_OP_OUTPUT_DIR "${PROJECT_OUTPUT_DIR}/op_graph/lib/${OPP_OS_TYPE}/${OPP_CPU_TYPE}")
 file(MAKE_DIRECTORY "${CUSTOM_OP_OUTPUT_DIR}")
+set(CUSTOM_OP_INCLUDE_DIR "${PROJECT_OUTPUT_DIR}/op_graph/include")
+file(MAKE_DIRECTORY "${CUSTOM_OP_INCLUDE_DIR}")
 set(KERNEL_SOURCE_FILE "${CMAKE_SOURCE_DIR}/ge/add_custom_kernel.asc")
+set(OP_PROTO_HEADER_SOURCE_FILE "${CMAKE_SOURCE_DIR}/ge/add_custom.h")
 configure_file("${KERNEL_SOURCE_FILE}" "${CUSTOM_OP_OUTPUT_DIR}/add_custom_kernel.asc" COPYONLY)
+configure_file("${OP_PROTO_HEADER_SOURCE_FILE}" "${CUSTOM_OP_INCLUDE_DIR}/add_custom.h" COPYONLY)
 
 # 默认从环境变量读取 CANN 安装路径，也支持通过 cache 变量手动覆盖。
 set(ASCEND_HOME_PATH_OVERRIDE "" CACHE PATH "Optional ASCEND_HOME_PATH override")
@@ -63,7 +67,6 @@ if(COMPILABLE_ADD_BUILD_CUSTOM_OP)
   # 与 shape/type 推导注册（infershape.cpp）
   # 一并编入同一个 libcust_opapi.so，便于按单一交付件给 GE/ATC 使用。
   add_library(cust_opapi SHARED
-    ge/add_custom_op_proto.cpp
     ge/custom_op_compile_context_utils.cpp
     ge/custom_op.cpp
     ge/kernel_binary_map_utils.cpp
@@ -102,6 +105,9 @@ if(COMPILABLE_ADD_BUILD_CUSTOM_OP)
   install(FILES "${KERNEL_SOURCE_FILE}"
     DESTINATION "${CUSTOM_OP_OUTPUT_DIR}"
   )
+  install(FILES "${OP_PROTO_HEADER_SOURCE_FILE}"
+    DESTINATION "${CUSTOM_OP_INCLUDE_DIR}"
+  )
 
 endif()
 
@@ -111,10 +117,14 @@ if(COMPILABLE_ADD_BUILD_GRAPH_BUILD)
     graph_build/main.cc
   )
   target_compile_options(compilable_add_graph_build PRIVATE ${COMMON_COMPILE_OPTIONS})
-  target_compile_definitions(compilable_add_graph_build PRIVATE _GLIBCXX_USE_CXX11_ABI=0)
+  target_compile_definitions(compilable_add_graph_build PRIVATE
+    _GLIBCXX_USE_CXX11_ABI=0
+    DISABLE_COMPILE_V1
+  )
 
   if(ASCEND_HOME_PATH)
     target_include_directories(compilable_add_graph_build PRIVATE
+      "${CUSTOM_OP_INCLUDE_DIR}"
       "${ASCEND_HOME_PATH}/include"
       "${ASCEND_HOME_PATH}/include/graph"
       "${ASCEND_HOME_PATH}/include/ge"
