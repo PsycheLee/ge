@@ -101,16 +101,7 @@ struct BundleSubModelInfo {
   size_t modelSize = 0U;
 };
 
-// OM2 辅助函数声明
-aclError SetOm2ModelLoadArgDevice(gert::Om2ModelLoadArg &loadArgs);
-aclError CheckOm2UserLoadConfigOptValid(const aclmdlConfigHandle* handle);
-aclError ConstructOm2ModelLoadArg(void *workPtr, size_t workSize, void *weightPtr, size_t weightSize,
-    gert::Om2ModelLoadArg &loadArgs, gert::RtSession *rtSession = nullptr,
-    const std::vector<ge::FileConstantMem> &fileConstantMems = {});
-aclError Om2ModelLoadFromFileWithMem(const char_t *const modelPath, uint32_t *const modelId,
-    const gert::Om2ModelLoadArg &loadArgs,
-    const std::shared_ptr<gert::RtSession> &rtSessionExternal = nullptr);
-}
+} // namespace acl
 
 struct aclmdlDataset {
     aclmdlDataset()

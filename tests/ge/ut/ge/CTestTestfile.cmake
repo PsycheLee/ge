@@ -1,0 +1,36 @@
+# CMake generated Testfile for 
+# Source directory: /home/wuzheng/workspace/ge/tests/ge/ut/ge
+# Build directory: /home/wuzheng/workspace/ge/tests/ge/ut/ge
+# 
+# This file includes the relevant testing commands required for 
+# testing this directory and lists subdirectories to be tested as well.
+add_test(ut_libge_multiparts_utest "/home/wuzheng/workspace/ge/tests/ge/ut/ge/ut_libge_multiparts_utest" "--gtest_output=xml:/home/wuzheng/workspace/ge/output/report/ut/ut_libge_multiparts_utest.xml")
+set_tests_properties(ut_libge_multiparts_utest PROPERTIES  DEPENDS "ut_libge_others_utest" LABELS "ut;ge_common;ut_libge_multiparts_utest" _BACKTRACE_TRIPLES "/home/wuzheng/workspace/ge/tests/ge/ut/ge/CMakeLists.txt;726;add_test;/home/wuzheng/workspace/ge/tests/ge/ut/ge/CMakeLists.txt;0;")
+add_test(ut_libge_symbol_infer_utest "/home/wuzheng/workspace/ge/tests/ge/ut/ge/ut_libge_symbol_infer_utest" "--gtest_output=xml:/home/wuzheng/workspace/ge/output/report/ut/ut_libge_symbol_infer_utest.xml")
+set_tests_properties(ut_libge_symbol_infer_utest PROPERTIES  DEPENDS "ut_libge_multiparts_utest" LABELS "ut;ge_common;ut_libge_symbol_infer_utest" _BACKTRACE_TRIPLES "/home/wuzheng/workspace/ge/tests/ge/ut/ge/CMakeLists.txt;785;add_test;/home/wuzheng/workspace/ge/tests/ge/ut/ge/CMakeLists.txt;0;")
+add_test(ut_libge_common_utest "/home/wuzheng/workspace/ge/tests/ge/ut/ge/ut_libge_common_utest" "--gtest_output=xml:/home/wuzheng/workspace/ge/output/report/ut/ut_libge_common_utest.xml")
+set_tests_properties(ut_libge_common_utest PROPERTIES  LABELS "ut;ge_common" _BACKTRACE_TRIPLES "/home/wuzheng/workspace/ge/tests/ge/ut/ge/CMakeLists.txt;851;add_test;/home/wuzheng/workspace/ge/tests/ge/ut/ge/CMakeLists.txt;0;")
+add_test(ut_libge_common_utest_st "/home/wuzheng/workspace/ge/tests/ge/ut/ge/ut_libge_common_utest" "--gtest_output=xml:/home/wuzheng/workspace/ge/output/report/st/ut_libge_common_utest.xml")
+set_tests_properties(ut_libge_common_utest_st PROPERTIES  LABELS "st;st_hetero" _BACKTRACE_TRIPLES "/home/wuzheng/workspace/ge/tests/ge/ut/ge/CMakeLists.txt;853;add_test;/home/wuzheng/workspace/ge/tests/ge/ut/ge/CMakeLists.txt;0;")
+add_test(ut_libge_others_utest "/home/wuzheng/workspace/ge/tests/ge/ut/ge/ut_libge_others_utest" "--gtest_output=xml:/home/wuzheng/workspace/ge/output/report/ut/ut_libge_others_utest.xml")
+set_tests_properties(ut_libge_others_utest PROPERTIES  DEPENDS "ut_libge_distinct_load_utest" LABELS "ut;ge_common;ut_libge_others_utest" _BACKTRACE_TRIPLES "/home/wuzheng/workspace/ge/tests/ge/ut/ge/CMakeLists.txt;912;add_test;/home/wuzheng/workspace/ge/tests/ge/ut/ge/CMakeLists.txt;0;")
+add_test(ut_fusion_pass_executor_utest "/home/wuzheng/workspace/ge/tests/ge/ut/ge/ut_fusion_pass_executor_utest" "--gtest_output=xml:/home/wuzheng/workspace/ge/output/report/ut/ut_fusion_pass_executor_utest.xml")
+set_tests_properties(ut_fusion_pass_executor_utest PROPERTIES  ENVIRONMENT "PYTHONPATH=/home/wuzheng/workspace/ge/tests/ge/ut/ge/fusion_pass_py_install" LABELS "ut;ge_common;ut_fusion_pass_executor_utest" _BACKTRACE_TRIPLES "/home/wuzheng/workspace/ge/tests/ge/ut/ge/CMakeLists.txt;1004;add_test;/home/wuzheng/workspace/ge/tests/ge/ut/ge/CMakeLists.txt;0;")
+add_test(ut_libge_label_maker_utest "/home/wuzheng/workspace/ge/tests/ge/ut/ge/ut_libge_label_maker_utest" "--gtest_output=xml:/home/wuzheng/workspace/ge/output/report/ut/ut_libge_label_maker_utest.xml")
+set_tests_properties(ut_libge_label_maker_utest PROPERTIES  LABELS "ut;ge_common;ut_libge_label_maker_utest" _BACKTRACE_TRIPLES "/home/wuzheng/workspace/ge/tests/ge/ut/ge/CMakeLists.txt;1055;add_test;/home/wuzheng/workspace/ge/tests/ge/ut/ge/CMakeLists.txt;0;")
+add_test(ut_libge_kernel_utest "/home/wuzheng/workspace/ge/tests/ge/ut/ge/ut_libge_kernel_utest" "--gtest_output=xml:/home/wuzheng/workspace/ge/output/report/ut/ut_libge_kernel_utest.xml")
+set_tests_properties(ut_libge_kernel_utest PROPERTIES  LABELS "ut;ge_common" _BACKTRACE_TRIPLES "/home/wuzheng/workspace/ge/tests/ge/ut/ge/CMakeLists.txt;1104;add_test;/home/wuzheng/workspace/ge/tests/ge/ut/ge/CMakeLists.txt;0;")
+add_test(ut_libge_kernel_utest_st "/home/wuzheng/workspace/ge/tests/ge/ut/ge/ut_libge_kernel_utest" "--gtest_output=xml:/home/wuzheng/workspace/ge/output/report/st/ut_libge_kernel_utest.xml")
+set_tests_properties(ut_libge_kernel_utest_st PROPERTIES  LABELS "st;st_hetero" _BACKTRACE_TRIPLES "/home/wuzheng/workspace/ge/tests/ge/ut/ge/CMakeLists.txt;1106;add_test;/home/wuzheng/workspace/ge/tests/ge/ut/ge/CMakeLists.txt;0;")
+add_test(ut_libge_distinct_load_utest "/home/wuzheng/workspace/ge/tests/ge/ut/ge/ut_libge_distinct_load_utest" "--gtest_output=xml:/home/wuzheng/workspace/ge/output/report/ut/ut_libge_distinct_load_utest.xml")
+set_tests_properties(ut_libge_distinct_load_utest PROPERTIES  LABELS "ut;ge_common;ut_libge_distinct_load_utest" _BACKTRACE_TRIPLES "/home/wuzheng/workspace/ge/tests/ge/ut/ge/CMakeLists.txt;1177;add_test;/home/wuzheng/workspace/ge/tests/ge/ut/ge/CMakeLists.txt;0;")
+add_test(ut_jit_execution "/home/wuzheng/workspace/ge/tests/ge/ut/ge/ut_jit_execution" "--gtest_output=xml:/home/wuzheng/workspace/ge/output/report/ut/ut_jit_execution.xml")
+set_tests_properties(ut_jit_execution PROPERTIES  DEPENDS "ut_libge_multiparts_utest" LABELS "ut;ge_common" _BACKTRACE_TRIPLES "/home/wuzheng/workspace/ge/tests/ge/ut/ge/CMakeLists.txt;1282;add_test;/home/wuzheng/workspace/ge/tests/ge/ut/ge/CMakeLists.txt;0;")
+add_test(ut_jit_execution_st "/home/wuzheng/workspace/ge/tests/ge/ut/ge/ut_jit_execution" "--gtest_output=xml:/home/wuzheng/workspace/ge/output/report/st/ut_jit_execution.xml")
+set_tests_properties(ut_jit_execution_st PROPERTIES  LABELS "st;st_hetero" _BACKTRACE_TRIPLES "/home/wuzheng/workspace/ge/tests/ge/ut/ge/CMakeLists.txt;1284;add_test;/home/wuzheng/workspace/ge/tests/ge/ut/ge/CMakeLists.txt;0;")
+add_test(ut_eager_style_builder "/home/wuzheng/workspace/ge/tests/ge/ut/ge/ut_eager_style_builder" "--gtest_output=xml:/home/wuzheng/workspace/ge/output/report/ut/ut_eager_style_builder.xml")
+set_tests_properties(ut_eager_style_builder PROPERTIES  DEPENDS "ut_libge_multiparts_utest" LABELS "ut;ge_common" _BACKTRACE_TRIPLES "/home/wuzheng/workspace/ge/tests/ge/ut/ge/CMakeLists.txt;1330;add_test;/home/wuzheng/workspace/ge/tests/ge/ut/ge/CMakeLists.txt;0;")
+add_test(ut_eager_style_builder_st "/home/wuzheng/workspace/ge/tests/ge/ut/ge/ut_eager_style_builder" "--gtest_output=xml:/home/wuzheng/workspace/ge/output/report/st/ut_eager_style_builder.xml")
+set_tests_properties(ut_eager_style_builder_st PROPERTIES  LABELS "st;st_hetero" _BACKTRACE_TRIPLES "/home/wuzheng/workspace/ge/tests/ge/ut/ge/CMakeLists.txt;1332;add_test;/home/wuzheng/workspace/ge/tests/ge/ut/ge/CMakeLists.txt;0;")
+subdirs("graph/eager_style_graph_builder/graph_construction_test")
+subdirs("graph/pyge_tests")

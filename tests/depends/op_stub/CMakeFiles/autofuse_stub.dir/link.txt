@@ -1,0 +1,1 @@
+/usr/bin/c++ -fPIC -fsanitize=address -fsanitize=leak -fsanitize-recover=address -shared -Wl,-soname,libautofuse_stub.so -o libautofuse_stub.so CMakeFiles/autofuse_stub.dir/autofuse_impl/autofuse_stub.cc.o  -Wl,-rpath,/home/wuzheng/Ascend/cann-9.0.0/lib64 /home/wuzheng/Ascend/cann-9.0.0/lib64/libc_sec.so -lpthread -ldl -lrt 

@@ -1,0 +1,2 @@
+/usr/bin/ar qc libes_ge_test.a CMakeFiles/es_ge_test_obj.dir/build/es_ge_test_build/generated_code/es_ge_test_all_in_one.cpp.o
+/usr/bin/ranlib libes_ge_test.a

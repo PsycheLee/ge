@@ -1,0 +1,2 @@
+/usr/bin/ar qc libes_ut_test.a CMakeFiles/es_ut_test_obj.dir/es_ut_test_build/generated_code/es_ut_test_all_in_one.cpp.o
+/usr/bin/ranlib libes_ut_test.a

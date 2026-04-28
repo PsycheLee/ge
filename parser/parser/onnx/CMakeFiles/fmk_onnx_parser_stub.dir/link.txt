@@ -1,0 +1,1 @@
+/usr/bin/c++ -fPIC -Wl,-z,relro -Wl,-z,now -Wl,-z,noexecstack -fsanitize=address -fsanitize=leak -fsanitize-recover=address -fprofile-arcs -ftest-coverage -shared -Wl,-soname,libfmk_onnx_parser.so -o stub/libfmk_onnx_parser.so CMakeFiles/fmk_onnx_parser_stub.dir/stub_onnx_parser.cc.o  -lgcov -lpthread -lrt -ldl 

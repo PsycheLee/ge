@@ -1,0 +1,1 @@
+/usr/bin/c++ -fPIC -fsanitize=address -fsanitize=leak -fsanitize-recover=address -shared -Wl,-soname,libllm_mmpa_stub.so -o libllm_mmpa_stub.so CMakeFiles/llm_mmpa_stub.dir/src/mmpa_stub.cc.o  -Wl,-rpath,/home/wuzheng/workspace/ge/tests/depends/slog -Wl,-as-needed ../slog/libascendalog.so ../slog/libslog_common.so -lpthread -ldl -lrt 

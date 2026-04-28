@@ -1,0 +1,2 @@
+/usr/bin/ar qc libdeployer_daemon_static.a CMakeFiles/deployer_daemon_static.dir/daemon/daemon_client_manager.cc.o CMakeFiles/deployer_daemon_static.dir/daemon/daemon_service.cc.o CMakeFiles/deployer_daemon_static.dir/daemon/deployer_daemon_client.cc.o CMakeFiles/deployer_daemon_static.dir/daemon/model_deployer_daemon.cc.o CMakeFiles/deployer_daemon_static.dir/daemon/deployer_daemon.cc.o
+/usr/bin/ranlib libdeployer_daemon_static.a

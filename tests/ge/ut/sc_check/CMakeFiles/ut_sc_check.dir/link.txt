@@ -1,0 +1,1 @@
+/usr/bin/c++ CMakeFiles/ut_sc_check.dir/testcase/sc_check_unittest.cc.o -o ut_sc_check  -Wl,-rpath,/home/wuzheng/workspace/ge/output/third_party/gtest_shared/lib64 -lgcov -Wl,--no-as-needed ../../../../output/third_party/gtest_shared/lib64/libgtest_main.so.1.14.0 -lrt -ldl ../../../../output/third_party/gtest_shared/lib64/libgtest.so.1.14.0 

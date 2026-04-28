@@ -1,0 +1,1 @@
+/usr/bin/c++ -fPIC -fsanitize=address -fsanitize=leak -fsanitize-recover=address -shared -Wl,-soname,libslog_common.so -o libslog_common.so CMakeFiles/slog_common.dir/src/slog_stub.cc.o  -lpthread -ldl -lrt 

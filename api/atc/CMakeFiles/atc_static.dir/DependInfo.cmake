@@ -1,0 +1,35 @@
+
+# Consider dependencies only in project.
+set(CMAKE_DEPENDS_IN_PROJECT_ONLY OFF)
+
+# The set of languages for which implicit dependencies are needed:
+set(CMAKE_DEPENDS_LANGUAGES
+  )
+
+# The set of dependency files which are needed:
+set(CMAKE_DEPENDS_DEPENDENCY_FILES
+  "/home/wuzheng/workspace/ge/api/atc/cmd_flag_info.cc" "api/atc/CMakeFiles/atc_static.dir/cmd_flag_info.cc.o" "gcc" "api/atc/CMakeFiles/atc_static.dir/cmd_flag_info.cc.o.d"
+  "/home/wuzheng/workspace/ge/api/atc/main_impl.cc" "api/atc/CMakeFiles/atc_static.dir/main_impl.cc.o" "gcc" "api/atc/CMakeFiles/atc_static.dir/main_impl.cc.o.d"
+  "/home/wuzheng/workspace/ge/api/atc/omg.cc" "api/atc/CMakeFiles/atc_static.dir/omg.cc.o" "gcc" "api/atc/CMakeFiles/atc_static.dir/omg.cc.o.d"
+  )
+
+# Targets to which this target links.
+set(CMAKE_TARGET_LINKED_INFO_FILES
+  "/home/wuzheng/workspace/ge/runtime/v2/CMakeFiles/gert.dir/DependInfo.cmake"
+  "/home/wuzheng/workspace/ge/compiler/CMakeFiles/ge_compiler.dir/DependInfo.cmake"
+  "/home/wuzheng/workspace/ge/parser/parser/common/CMakeFiles/parser_common.dir/DependInfo.cmake"
+  "/home/wuzheng/workspace/ge/runtime/v1/CMakeFiles/davinci_executor.dir/DependInfo.cmake"
+  "/home/wuzheng/workspace/ge/base/CMakeFiles/ge_common.dir/DependInfo.cmake"
+  "/home/wuzheng/workspace/ge/base/CMakeFiles/ge_common_base.dir/DependInfo.cmake"
+  "/home/wuzheng/workspace/ge/graph_metadef/exe_graph/CMakeFiles/lowering.dir/DependInfo.cmake"
+  "/home/wuzheng/workspace/ge/graph_metadef/register/CMakeFiles/register.dir/DependInfo.cmake"
+  "/home/wuzheng/workspace/ge/graph_metadef/graph/CMakeFiles/graph.dir/DependInfo.cmake"
+  "/home/wuzheng/workspace/ge/graph_metadef/graph/CMakeFiles/graph_base.dir/DependInfo.cmake"
+  "/home/wuzheng/workspace/ge/tests/depends/runtime/CMakeFiles/runtime_stub.dir/DependInfo.cmake"
+  "/home/wuzheng/workspace/ge/tests/depends/mmpa/CMakeFiles/mmpa_stub.dir/DependInfo.cmake"
+  "/home/wuzheng/workspace/ge/tests/depends/slog/CMakeFiles/unified_dlog.dir/DependInfo.cmake"
+  "/home/wuzheng/workspace/ge/tests/depends/slog/CMakeFiles/slog_common.dir/DependInfo.cmake"
+  )
+
+# Fortran module output directory.
+set(CMAKE_Fortran_TARGET_MODULE_DIR "")

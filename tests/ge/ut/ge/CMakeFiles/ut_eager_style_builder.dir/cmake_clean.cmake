@@ -1,0 +1,43 @@
+file(REMOVE_RECURSE
+  "CMakeFiles/ut_eager_style_builder.dir/graph/eager_style_graph_builder/es_base_struct/es_c_graph_builder_unittest.cc.o"
+  "CMakeFiles/ut_eager_style_builder.dir/graph/eager_style_graph_builder/es_base_struct/es_c_graph_builder_unittest.cc.o.d"
+  "CMakeFiles/ut_eager_style_builder.dir/graph/eager_style_graph_builder/es_base_struct/es_compliant_node_builder_unittest.cc.o"
+  "CMakeFiles/ut_eager_style_builder.dir/graph/eager_style_graph_builder/es_base_struct/es_compliant_node_builder_unittest.cc.o.d"
+  "CMakeFiles/ut_eager_style_builder.dir/graph/eager_style_graph_builder/es_base_struct/es_graph_builder_unittest.cc.o"
+  "CMakeFiles/ut_eager_style_builder.dir/graph/eager_style_graph_builder/es_base_struct/es_graph_builder_unittest.cc.o.d"
+  "CMakeFiles/ut_eager_style_builder.dir/graph/eager_style_graph_builder/es_base_struct/es_tensor_holder_unittest.cc.o"
+  "CMakeFiles/ut_eager_style_builder.dir/graph/eager_style_graph_builder/es_base_struct/es_tensor_holder_unittest.cc.o.d"
+  "CMakeFiles/ut_eager_style_builder.dir/graph/eager_style_graph_builder/es_base_struct/es_tensor_like_unittest.cc.o"
+  "CMakeFiles/ut_eager_style_builder.dir/graph/eager_style_graph_builder/es_base_struct/es_tensor_like_unittest.cc.o.d"
+  "CMakeFiles/ut_eager_style_builder.dir/graph/eager_style_graph_builder/es_base_struct/esb_func_unittest.cc.o"
+  "CMakeFiles/ut_eager_style_builder.dir/graph/eager_style_graph_builder/es_base_struct/esb_func_unittest.cc.o.d"
+  "CMakeFiles/ut_eager_style_builder.dir/graph/eager_style_graph_builder/es_generator/gen_impl_unittest.cc.o"
+  "CMakeFiles/ut_eager_style_builder.dir/graph/eager_style_graph_builder/es_generator/gen_impl_unittest.cc.o.d"
+  "CMakeFiles/ut_eager_style_builder.dir/graph/eager_style_graph_builder/es_generator/history/ambiguity_checker_unittest.cc.o"
+  "CMakeFiles/ut_eager_style_builder.dir/graph/eager_style_graph_builder/es_generator/history/ambiguity_checker_unittest.cc.o.d"
+  "CMakeFiles/ut_eager_style_builder.dir/graph/eager_style_graph_builder/es_generator/history/cpp_generator_overload_unittest.cc.o"
+  "CMakeFiles/ut_eager_style_builder.dir/graph/eager_style_graph_builder/es_generator/history/cpp_generator_overload_unittest.cc.o.d"
+  "CMakeFiles/ut_eager_style_builder.dir/graph/eager_style_graph_builder/es_generator/history/history_registry_interface_unittest.cc.o"
+  "CMakeFiles/ut_eager_style_builder.dir/graph/eager_style_graph_builder/es_generator/history/history_registry_interface_unittest.cc.o.d"
+  "CMakeFiles/ut_eager_style_builder.dir/graph/eager_style_graph_builder/es_generator/history/history_registry_reader_unittest.cc.o"
+  "CMakeFiles/ut_eager_style_builder.dir/graph/eager_style_graph_builder/es_generator/history/history_registry_reader_unittest.cc.o.d"
+  "CMakeFiles/ut_eager_style_builder.dir/graph/eager_style_graph_builder/es_generator/history/history_registry_types_unittest.cc.o"
+  "CMakeFiles/ut_eager_style_builder.dir/graph/eager_style_graph_builder/es_generator/history/history_registry_types_unittest.cc.o.d"
+  "CMakeFiles/ut_eager_style_builder.dir/graph/eager_style_graph_builder/es_generator/history/history_registry_writer_unittest.cc.o"
+  "CMakeFiles/ut_eager_style_builder.dir/graph/eager_style_graph_builder/es_generator/history/history_registry_writer_unittest.cc.o.d"
+  "CMakeFiles/ut_eager_style_builder.dir/graph/eager_style_graph_builder/es_generator/history/ir_proto_codec_unittest.cc.o"
+  "CMakeFiles/ut_eager_style_builder.dir/graph/eager_style_graph_builder/es_generator/history/ir_proto_codec_unittest.cc.o.d"
+  "CMakeFiles/ut_eager_style_builder.dir/graph/eager_style_graph_builder/es_generator/history/overload_planner_unittest.cc.o"
+  "CMakeFiles/ut_eager_style_builder.dir/graph/eager_style_graph_builder/es_generator/history/overload_planner_unittest.cc.o.d"
+  "CMakeFiles/ut_eager_style_builder.dir/graph/eager_style_graph_builder/es_generator/py_generator_unittest.cc.o"
+  "CMakeFiles/ut_eager_style_builder.dir/graph/eager_style_graph_builder/es_generator/py_generator_unittest.cc.o.d"
+  "CMakeFiles/ut_eager_style_builder.dir/graph/eager_style_graph_builder/es_generator/stub_geir_ops.cc.o"
+  "CMakeFiles/ut_eager_style_builder.dir/graph/eager_style_graph_builder/es_generator/stub_geir_ops.cc.o.d"
+  "ut_eager_style_builder"
+  "ut_eager_style_builder.pdb"
+)
+
+# Per-language clean rules from dependency scanning.
+foreach(lang CXX)
+  include(CMakeFiles/ut_eager_style_builder.dir/cmake_clean_${lang}.cmake OPTIONAL)
+endforeach()

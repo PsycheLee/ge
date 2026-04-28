@@ -1,0 +1,1 @@
+/usr/bin/c++ -fPIC -fsanitize=address -fsanitize=leak -fsanitize-recover=address -shared -Wl,-soname,libplatform.so -o libplatform.so CMakeFiles/platform.dir/src/platform_stub.cc.o  -lpthread -ldl -lrt 

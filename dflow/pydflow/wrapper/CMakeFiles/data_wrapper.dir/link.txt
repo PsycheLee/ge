@@ -1,0 +1,1 @@
+/usr/bin/c++ -fPIC -Wl,-z,relro -Wl,-z,now -Wl,-z,noexecstack -fsanitize=address -fsanitize=leak -fsanitize-recover=address -fprofile-arcs -ftest-coverage -shared  -o data_wrapper.so CMakeFiles/data_wrapper.dir/data_wrapper.cpp.o  -lgcov -lpthread -lrt -ldl 

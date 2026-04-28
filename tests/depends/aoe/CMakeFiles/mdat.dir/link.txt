@@ -1,0 +1,1 @@
+/usr/bin/c++ -fPIC -fsanitize=address -fsanitize=leak -fsanitize-recover=address -shared -Wl,-soname,libmdat.so -o libmdat.so CMakeFiles/mdat.dir/src/aoe_stub.cc.o  -lpthread -ldl -lrt 

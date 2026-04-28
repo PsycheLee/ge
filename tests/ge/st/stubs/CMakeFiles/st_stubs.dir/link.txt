@@ -1,0 +1,2 @@
+/usr/bin/ar qc libst_stubs.a CMakeFiles/st_stubs.dir/src/bench_env.cc.o CMakeFiles/st_stubs.dir/src/data_buffers.cc.o CMakeFiles/st_stubs.dir/src/graph_factory.cc.o CMakeFiles/st_stubs.dir/src/mock_ops_kernel_builder.cc.o CMakeFiles/st_stubs.dir/src/mock_runtime.cc.o CMakeFiles/st_stubs.dir/src/model_data_builder.cc.o CMakeFiles/st_stubs.dir/src/model_factory.cc.o CMakeFiles/st_stubs.dir/src/tensor_descs.cc.o
+/usr/bin/ranlib libst_stubs.a

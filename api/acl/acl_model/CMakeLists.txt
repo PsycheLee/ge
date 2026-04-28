@@ -115,18 +115,38 @@ add_library(acl_mdl_impl_v2 SHARED
     model/model_v2.cpp
     model/acl_aipp_v2.cpp
     model/model_config_v2.cpp
+    model/model_common.cpp
+    model/acl_resource_manager_v2.cpp
     types/tensor_desc_internal_v2.cpp
 )
 
 target_include_directories(acl_mdl_impl_v2 PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}
+    ${CMAKE_CURRENT_LIST_DIR}/..
+    ${CMAKE_CURRENT_LIST_DIR}/../common
+    ${CMAKE_CURRENT_LIST_DIR}/../utils
 
     ${AIR_CODE_DIR}/inc
     ${AIR_CODE_DIR}/inc/external
     ${AIR_CODE_DIR}/inc/external/acl
+    ${AIR_CODE_DIR}/inc/graph_metadef
+    ${AIR_CODE_DIR}/inc/graph_metadef/external
 
+    ${ASCEND_INSTALL_PATH}/pkg_inc/base
+    ${ASCEND_INSTALL_PATH}/pkg_inc/profiling
+    ${ASCEND_INSTALL_PATH}/include/prof
+
+    ${AIR_CODE_DIR}/inc/framework
     ${ASCEND_INSTALL_PATH}/include
     ${ASCEND_INSTALL_PATH}/include/acl
+    ${AIR_CODE_DIR}/base/metadef/pkg_inc
+    ${ASCEND_INSTALL_PATH}/pkg_inc
+    ${ASCEND_INSTALL_PATH}/pkg_inc/runtime
+    ${ASCEND_INSTALL_PATH}/pkg_inc/runtime/runtime
+
+    ${TOP_DIR}/air/inc/external
+    ${TOP_DIR}/runtime/include/external
+    ${TOP_DIR}/runtime/include/external/acl
 )
 
 target_compile_options(acl_mdl_impl_v2 PRIVATE
@@ -148,7 +168,21 @@ target_link_options(acl_mdl_impl_v2 PRIVATE
 
 target_link_libraries(acl_mdl_impl_v2 PRIVATE
     $<BUILD_INTERFACE:intf_pub>
-    -lrt
+    $<$<NOT:$<BOOL:${ENABLE_OPEN_SRC}>>:$<BUILD_INTERFACE:slog_headers>>
+    $<$<NOT:$<BOOL:${ENABLE_OPEN_SRC}>>:$<BUILD_INTERFACE:msprof_headers>>
+    $<$<NOT:$<BOOL:${ENABLE_OPEN_SRC}>>:$<BUILD_INTERFACE:mmpa_headers>>
+    $<$<NOT:$<BOOL:${ENABLE_OPEN_SRC}>>:$<BUILD_INTERFACE:runtime_headers>>
+    -Wl,--whole-archive
+    -Wl,--no-whole-archive
+    -Wl,--no-as-needed
+    gert
+    ge_executor_shared
+    ge_common_base
+    graph_base
+    graph
+    om2_executor
+    -Wl,--as-needed
+    $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
     -ldl
 )
 

@@ -1,0 +1,197 @@
+@startuml
+' 设置样式
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam shadowing false
+
+' 定义类
+class InnerSession {
+  - uint64_t session_id_
+  - std::map<std::string, std::string> options_
+  - GraphManager graph_manager_
+  - ModelExecutor model_executor_
+  - std::mutex resource_mutex_
+  - std::mutex build_run_mutex_
+  - bool is_initialized_
+  - std::shared_ptr<DFlowSessionImpl> dflow_session_impl_
+  --
+  + InnerSession(uint64_t session_id, const std::map<std::string, std::string> &options)
+  + Status Initialize()
+  + Status AddGraph(uint32_t graph_id, const Graph &graph)
+  + Status AddGraph(uint32_t graph_id, const Graph &graph, const std::map<std::string, std::string> &options)
+  + Status LoadGraph(const uint32_t graph_id, const std::map<AscendString, AscendString> &options, void *stream)
+  + Status RunGraph(uint32_t graph_id, const std::vector<Tensor> &inputs, std::vector<Tensor> &outputs)
+  + Status RunGraphWithStreamAsync(uint32_t graph_id, rtStream_t stream, const std::vector<Tensor> &inputs, std::vector<Tensor> &outputs)
+  + Status ExecuteGraphWithStreamAsync(uint32_t graph_id, const rtStream_t stream, const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs)
+  + Status RemoveGraph(uint32_t graph_id)
+  + Status BuildGraph(uint32_t graph_id, const std::vector<InputTensorInfo> &inputs)
+  + Status RunGraphAsync(uint32_t graph_id, const std::vector<ge::Tensor> &inputs, RunAsyncCallback callback)
+  + Status Finalize()
+  + uint64_t GetSessionId()
+}
+
+class GraphManager {
+  - std::map<GraphId, GraphNodePtr> graph_map_
+  - std::vector<GraphId> graph_ids_
+  - std::unordered_map<GraphId, std::unordered_set<GraphId>> graph_ids_to_forked_ids_
+  - bool init_flag_
+  - GraphManagerOptions options_
+  - GraphContextPtr graph_context_
+  - std::map<GraphId, OmgContext> omg_contexts_
+  - std::shared_ptr<GraphRebuildStateCtrl> graph_rebuild_state_ctrl_
+  - ResourceContextMgr resource_context_mgr_
+  - std::map<GraphId, CompilerStages> compiler_stages_
+  - Executor *executor_
+  - std::mutex run_mutex_
+  - mutable std::mutex member_mutex_
+  - std::mutex unload_model_mutex_
+  - std::mutex add_graph_mutex_
+  - std::mutex add_graph_cond_mutex_
+  - std::condition_variable add_graph_cv_
+  - std::map<GraphId, uint32_t> graph_id_to_add_graph_cond_
+  - std::set<GraphId> to_be_deleted_graphs_
+  - std::map<GraphId, uint32_t> graph_count_
+  - std::mutex graph_count_mutex_
+  - uint8_t logLevel_
+  --
+  + Status Initialize(const std::map<std::string, std::string> &options, Executor *executor = nullptr)
+  + Status Finalize()
+  + Status AddGraph(const GraphId &graph_id, const Graph &graph, const std::map<std::string, std::string> &options, const OmgContext &omg_context)
+  + Status RemoveGraph(const GraphId &graph_id)
+  + Status RunGraph(const GraphId &graph_id, const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs)
+  + Status RunGraphWithStreamAsync(const GraphId &graph_id, const rtStream_t stream, uint64_t session_id, const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs)
+  + Status ExecuteGraphWithStreamAsync(const GraphId &graph_id, const rtStream_t stream, const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs)
+  + Status BuildGraph(const GraphId &graph_id, const std::vector<GeTensor> &inputs, GeRootModelPtr &ge_root_model, uint64_t session_id = 0, bool async = false)
+  + Status LoadGraph(const uint32_t graph_id, const GeRootModelPtr &ge_root_model, const GraphNodePtr &graph_node, const rtStream_t stream)
+  + Status InnerLoadGraph(const GeRootModelPtr &ge_root_model, const GraphNodePtr &graph_node, const rtStream_t stream = nullptr) const
+  + bool GetTrainFlag()
+  + bool IsGraphNeedRebuild(uint32_t graph_id)
+  + Status GetGraphNode(const GraphId &graph_id, GraphNodePtr &out) const
+  + const std::vector<GraphId> &GetOrderedGraphIds() const
+}
+
+class Executor {
+  --
+  + virtual ~Executor() = default
+  + virtual Status LoadGraph(const GeRootModelPtr &ge_root_model, const GraphNodePtr &graph_node, const rtStream_t stream = nullptr) = 0
+  + virtual Status UnloadGraph(const GeRootModelPtr &ge_root_model, const uint32_t graph_id) = 0
+  + virtual Status PushRunArgs(const std::shared_ptr<RunArgs> &args) = 0
+  + virtual Status PushRunArgs(const std::shared_ptr<RunArgsV2> &args) = 0
+  + virtual Status RunGraph(const GraphNodePtr &graph_node, const GraphId graph_id, const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs) = 0
+  + virtual Status RunGraph(const GraphNodePtr &graph_node, const GraphId graph_id, const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs) = 0
+  + virtual Status RunGraphWithStream(const GraphNodePtr &graph_node, const GraphId graph_id, rtStream_t const stream, const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs) = 0
+  + virtual Status ExecuteGraphWithStream(const GraphNodePtr &graph_node, const GraphId graph_id, rtStream_t const stream, const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs) = 0
+  + virtual Status UpdateFeatureMemoryBase(const GraphNodePtr &graph_node, const uintptr_t mem_base, const size_t size) = 0
+  + virtual Status PaRemapped(const GraphNodePtr &graph_node, const uint64_t va, const uint64_t new_pa, const uint64_t len, std::vector<std::pair<uint64_t, uint64_t>> &cross_ranges) = 0
+}
+
+class ModelExecutor {
+  - bool init_flag_
+  - uint64_t session_id_
+  - GraphExecutor graph_executor_
+  - std::mutex mutex_
+  - std::map<GraphId, GraphNodePtr> graph_nodes_
+  - std::thread run_thread_
+  - std::thread run_thread_v2_
+  - std::atomic_bool thread_run_flag_
+  - BlockingQueue<std::shared_ptr<RunArgs>> run_args_q_
+  - BlockingQueue<std::shared_ptr<RunArgsV2>> run_args_v2_q_
+  --
+  + Status Initialize(const std::map<std::string, std::string> &options, const uint64_t session_id)
+  + Status Finalize()
+  + Status LoadGraph(const GeRootModelPtr &ge_root_model, const GraphNodePtr &graph_node, const rtStream_t stream = nullptr)
+  + Status UnloadGraph(const GeRootModelPtr &ge_root_model, const uint32_t graph_id)
+  + Status PushRunArgs(const std::shared_ptr<RunArgs> &args)
+  + Status PushRunArgs(const std::shared_ptr<RunArgsV2> &args)
+  + Status RunGraph(const GraphNodePtr &graph_node, const GraphId graph_id, const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs)
+  + Status RunGraph(const GraphNodePtr &graph_node, const GraphId graph_id, const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs)
+  + Status RunGraphWithStream(const GraphNodePtr &graph_node, const GraphId graph_id, rtStream_t const stream, const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs)
+  + Status ExecuteGraphWithStream(const GraphNodePtr &graph_node, const GraphId graph_id, rtStream_t const stream, const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs)
+  + Status UpdateFeatureMemoryBase(const GraphNodePtr &graph_node, const uintptr_t mem_base, const size_t size)
+  + Status PaRemapped(const GraphNodePtr &graph_node, const uint64_t va, const uint64_t new_pa, const uint64_t len, std::vector<std::pair<uint64_t, uint64_t>> &cross_ranges)
+  + void StartRunThread()
+}
+
+class GraphExecutor {
+  --
+  + Status ExecuteGraph(const GraphId graph_id, const GeRootModelPtr &ge_root_model, const std::vector<GeTensor> &input_tensor, std::vector<GeTensor> &output_tensor)
+  + Status ExecuteGraph(const GraphId graph_id, const GeRootModelPtr &ge_root_model, const std::vector<gert::Tensor> &input_tensor, std::vector<gert::Tensor> &output_tensor)
+  + Status ExecuteGraphAsync(const GeRootModelPtr &ge_root_model, const std::shared_ptr<RunArgs> &args)
+  + Status ExecuteGraphAsync(const GeRootModelPtr &ge_root_model, const std::shared_ptr<RunArgsV2> &args)
+  + Status ExecuteGraphWithStream(rtStream_t const stream, const GraphNodePtr &graph_node, const GeRootModelPtr &ge_root_model, const std::vector<GeTensor> &input_tensor, std::vector<GeTensor> &output_tensor) const
+  + Status ExecuteGraphWithStream(rtStream_t const stream, const GraphNodePtr &graph_node, const GeRootModelPtr &ge_root_model, const std::vector<gert::Tensor> &input_tensor, std::vector<gert::Tensor> &output_tensor) const
+  + static Status SetDynamicSize(const uint32_t model_id, const std::vector<uint64_t> &batch_num, const int32_t dynamic_type)
+  + static Status GetInputOutputDescInfo(const uint32_t model_id, std::vector<InputOutputDescInfo> &input_desc, std::vector<InputOutputDescInfo> &output_desc)
+}
+
+class ModelManager {
+  - std::map<uint32_t, std::shared_ptr<DavinciModel>> model_map_
+  - std::map<uint32_t, std::shared_ptr<hybrid::HybridDavinciModel>> hybrid_model_map_
+  - std::map<std::string, std::vector<uint64_t>> model_aicpu_kernel_
+  - uint32_t max_model_id_
+  - std::recursive_mutex map_mutex_
+  - std::map<uint64_t, std::set<uint32_t>> sess_id_to_device_ids_
+  - std::mutex cust_aicpu_mutex_
+  - std::map<uintptr_t, std::map<std::string, AICPUKernelHolder>> cust_aicpu_so_
+  - std::mutex builtin_aicpu_mutex_
+  - std::map<uint32_t, std::map<std::string, AICPUKernelHolder>> builtin_aicpu_so_
+  - std::mutex dump_properties_mutex_
+  - DumpProperties dump_properties_
+  - bool is_socket_close_
+  - std::mutex monitor_mtx_
+  - std::condition_variable monitor_cv_
+  - std::thread monitor_thread_
+  - bool stop_monitor_
+  - static std::string record_file_name_
+  - std::string trigger_file_name_
+  - bool is_dump_registered_
+  - std::mutex dump_regis_mutex_
+  - std::mutex op_master_device_mutex_
+  - std::unordered_map<std::string, OpSoBinPtr> built_in_op_master_so_names_to_bin_
+  - std::unordered_map<std::string, OpSoBinPtr> cust_op_master_so_names_to_bin_
+  - std::unordered_map<std::string, std::string> cust_op_master_so_names_to_unique_name_
+  - std::unordered_map<std::string, std::string> cust_op_master_so_datas_to_name_
+  - static std::mutex weights_mem_mtx_
+  - static std::unordered_map<std::string, SharedWeightAddrInfo> weights_mem_ids_to_addr_info_
+  --
+  + static ModelManager &GetInstance()
+  + Status LoadModelWithoutQ(uint32_t &model_id, const GeRootModelPtr &root_model, const int32_t priority = 0)
+  + Status LoadModelOffline(const ModelData &model, const ModelParam &model_param, uint32_t &model_id, const gert::RtSession *rt_session = nullptr)
+  + Status LoadModelOnline(uint32_t &model_id, const GeRootModelPtr &ge_root_model, const GraphNodePtr &graph_node, const uint32_t device_id, const rtStream_t stream = nullptr)
+  + Status Unload(const uint32_t model_id)
+  + Status SyncExecuteModel(const InputData &input_data, OutputData &output_data, std::vector<GeTensor> &output_tensor)
+  + Status SyncExecuteModel(const uint32_t model_id, const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs)
+  + Status DataInputTensor(const uint32_t model_id, const std::shared_ptr<RunArgs> &args)
+  + Status DataInputTensor(const uint32_t model_id, const std::shared_ptr<RunArgsV2> &args)
+  + Status Start(const uint32_t model_id)
+  + Status ExecuteModel(const uint32_t model_id, const rtStream_t stream, const bool async_mode, const InputData &input_data, const std::vector<GeTensorDesc> &input_desc, OutputData &output_data, std::vector<GeTensorDesc> &output_desc, const std::vector<GeTensor> &input_tensor, const std::vector<GeTensor> &output_tensor)
+  + Status ExecuteModel(const uint32_t model_id, const rtStream_t stream, const bool async_mode, const std::vector<GeTensor> &input_tensor, std::vector<GeTensor> &output_tensor)
+  + Status ExecuteModelAsync(const uint32_t model_id, const rtStream_t stream, const bool async_mode, const std::vector<GeTensor> &input_tensor, std::vector<GeTensor> &output_tensor)
+  + Status ExecuteModelWithStreamAsync(const uint32_t model_id, const GraphNodePtr &graph_node, const std::vector<gert::Tensor> &input_tensor, std::vector<gert::Tensor> &output_tensor, const rtStream_t stream)
+  + Status Stop(const uint32_t model_id)
+  + static Status HandleCommand(const Command &cmd_info)
+  + Status GetMaxUsedMemory(const uint32_t model_id, uint64_t &max_size)
+  + Status GetInputOutputDescInfo(const uint32_t model_id, std::vector<InputOutputDescInfo> &input_desc, std::vector<InputOutputDescInfo> &output_desc)
+  + Status GetDynamicBatchInfo(const uint32_t model_id, std::vector<std::vector<int64_t>> &batch_info, int32_t &dynamic_type)
+  + std::shared_ptr<DavinciModel> GetModel(const uint32_t id)
+  + std::shared_ptr<hybrid::HybridDavinciModel> GetHybridModel(const uint32_t id)
+  + Status ExternalAllocatorMalloc(const GraphId graph_id, const uint32_t model_id, const GraphNodePtr &graph_node, const rtStream_t stream)
+}
+
+class GraphLoader {
+  --
+  + Status LoadGraph(const GraphId &graph_id, const Graph &graph, const std::map<std::string, std::string> &options)
+  + Status UnloadGraph(const GraphId &graph_id)
+}
+
+' 定义关系
+InnerSession *-- GraphManager : contains
+InnerSession *-- ModelExecutor : contains
+ModelExecutor --|> Executor : implements
+ModelExecutor *-- GraphExecutor : contains
+GraphManager ..> Executor : uses
+ModelManager ..> ModelExecutor : uses
+ModelManager ..> GraphManager : uses
+GraphLoader ..> GraphManager : uses
+
+@enduml

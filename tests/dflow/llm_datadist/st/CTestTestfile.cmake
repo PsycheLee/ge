@@ -1,0 +1,7 @@
+# CMake generated Testfile for 
+# Source directory: /home/wuzheng/workspace/ge/tests/dflow/llm_datadist/st
+# Build directory: /home/wuzheng/workspace/ge/tests/dflow/llm_datadist/st
+# 
+# This file includes the relevant testing commands required for 
+# testing this directory and lists subdirectories to be tested as well.
+subdirs("testcase")

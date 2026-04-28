@@ -1,0 +1,2 @@
+/usr/bin/ar qc libcompress.a CMakeFiles/compress_static.dir/compress.cpp.o CMakeFiles/compress_static.dir/compress_weight.cpp.o CMakeFiles/compress_static.dir/data_compressor.cpp.o CMakeFiles/compress_static.dir/log.cpp.o CMakeFiles/compress_static.dir/mode_a_index_generator.cpp.o CMakeFiles/compress_static.dir/mode_b_index_generator.cpp.o
+/usr/bin/ranlib libcompress.a

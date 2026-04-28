@@ -1,0 +1,1 @@
+/usr/bin/cc -fPIC -Wl,-z,relro -Wl,-z,now -Wl,-z,noexecstack -fsanitize=address -fsanitize=leak -fsanitize-recover=address -fprofile-arcs -ftest-coverage -shared -Wl,-soname,libstackcore.so -o libstackcore.so CMakeFiles/stackcore.dir/stackcore_stub.c.o  -lgcov -lpthread -lrt -ldl 

@@ -1,0 +1,2 @@
+/usr/bin/ar qc libgeir_collector.a CMakeFiles/geir_collector.dir/ge_ir_collector.cc.o
+/usr/bin/ranlib libgeir_collector.a

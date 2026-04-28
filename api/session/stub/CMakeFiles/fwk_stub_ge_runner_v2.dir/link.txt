@@ -1,0 +1,1 @@
+/usr/bin/c++ -fPIC -Wl,-z,relro -Wl,-z,now -Wl,-z,noexecstack -fsanitize=address -fsanitize=leak -fsanitize-recover=address -fprofile-arcs -ftest-coverage -shared -Wl,-soname,libge_runner_v2.so -o fwk_stub/libge_runner_v2.so CMakeFiles/fwk_stub_ge_runner_v2.dir/stub_ge_api_v2.cc.o CMakeFiles/fwk_stub_ge_runner_v2.dir/stub_ge_ir_build.cc.o  -lgcov -lpthread -lrt -ldl 

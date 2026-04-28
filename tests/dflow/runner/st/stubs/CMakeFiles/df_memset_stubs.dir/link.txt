@@ -1,0 +1,2 @@
+/usr/bin/ar qc libdf_memset_stubs.a CMakeFiles/df_memset_stubs.dir/src/memset.c.o
+/usr/bin/ranlib libdf_memset_stubs.a

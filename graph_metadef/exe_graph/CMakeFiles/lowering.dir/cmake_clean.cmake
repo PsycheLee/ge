@@ -1,0 +1,43 @@
+file(REMOVE_RECURSE
+  "CMakeFiles/lowering.dir/lowering/bg_ir_attrs.cc.o"
+  "CMakeFiles/lowering.dir/lowering/bg_ir_attrs.cc.o.d"
+  "CMakeFiles/lowering.dir/lowering/bg_kernel_context_extend.cc.o"
+  "CMakeFiles/lowering.dir/lowering/bg_kernel_context_extend.cc.o.d"
+  "CMakeFiles/lowering.dir/lowering/buffer_pool.cc.o"
+  "CMakeFiles/lowering.dir/lowering/buffer_pool.cc.o.d"
+  "CMakeFiles/lowering.dir/lowering/data_dependent_interpreter.cc.o"
+  "CMakeFiles/lowering.dir/lowering/data_dependent_interpreter.cc.o.d"
+  "CMakeFiles/lowering.dir/lowering/dev_mem_value_holder.cc.o"
+  "CMakeFiles/lowering.dir/lowering/dev_mem_value_holder.cc.o.d"
+  "CMakeFiles/lowering.dir/lowering/device_tiling_context_builder.cc.o"
+  "CMakeFiles/lowering.dir/lowering/device_tiling_context_builder.cc.o.d"
+  "CMakeFiles/lowering.dir/lowering/frame_selector.cc.o"
+  "CMakeFiles/lowering.dir/lowering/frame_selector.cc.o.d"
+  "CMakeFiles/lowering.dir/lowering/generate_exe_graph.cc.o"
+  "CMakeFiles/lowering.dir/lowering/generate_exe_graph.cc.o.d"
+  "CMakeFiles/lowering.dir/lowering/getcdim.cc.o"
+  "CMakeFiles/lowering.dir/lowering/getcdim.cc.o.d"
+  "CMakeFiles/lowering.dir/lowering/kernel_run_context_builder.cc.o"
+  "CMakeFiles/lowering.dir/lowering/kernel_run_context_builder.cc.o.d"
+  "CMakeFiles/lowering.dir/lowering/lowering_global_data.cc.o"
+  "CMakeFiles/lowering.dir/lowering/lowering_global_data.cc.o.d"
+  "CMakeFiles/lowering.dir/lowering/shape_utils.cc.o"
+  "CMakeFiles/lowering.dir/lowering/shape_utils.cc.o.d"
+  "CMakeFiles/lowering.dir/lowering/tiling_context_builder.cc.o"
+  "CMakeFiles/lowering.dir/lowering/tiling_context_builder.cc.o.d"
+  "CMakeFiles/lowering.dir/lowering/tiling_parse_context_builder.cc.o"
+  "CMakeFiles/lowering.dir/lowering/tiling_parse_context_builder.cc.o.d"
+  "CMakeFiles/lowering.dir/lowering/value_holder.cc.o"
+  "CMakeFiles/lowering.dir/lowering/value_holder.cc.o.d"
+  "CMakeFiles/lowering.dir/lowering/value_holder_utils.cc.o"
+  "CMakeFiles/lowering.dir/lowering/value_holder_utils.cc.o.d"
+  "CMakeFiles/lowering.dir/runtime/eager_op_execution_context.cc.o"
+  "CMakeFiles/lowering.dir/runtime/eager_op_execution_context.cc.o.d"
+  "liblowering.pdb"
+  "liblowering.so"
+)
+
+# Per-language clean rules from dependency scanning.
+foreach(lang CXX)
+  include(CMakeFiles/lowering.dir/cmake_clean_${lang}.cmake OPTIONAL)
+endforeach()

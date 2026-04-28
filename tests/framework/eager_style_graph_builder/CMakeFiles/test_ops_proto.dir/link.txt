@@ -1,0 +1,1 @@
+/usr/bin/c++ -fPIC -fsanitize=address -fsanitize=leak -fsanitize-recover=address -shared -Wl,-soname,libtest_ops_proto.so -o libtest_ops_proto.so CMakeFiles/test_ops_proto.dir/proto/test_ops.cc.o  -lpthread -ldl -lrt 

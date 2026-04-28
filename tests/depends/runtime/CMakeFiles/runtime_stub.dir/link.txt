@@ -1,0 +1,1 @@
+/usr/bin/c++ -fPIC -fsanitize=address -fsanitize=leak -fsanitize-recover=address -shared -Wl,-soname,libruntime_stub.so -o libruntime_stub.so CMakeFiles/runtime_stub.dir/src/runtime_stub.cc.o  -Wl,-rpath,/home/wuzheng/Ascend/cann-9.0.0/lib64 /home/wuzheng/Ascend/cann-9.0.0/lib64/libc_sec.so -lpthread -ldl -lrt 

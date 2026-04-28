@@ -1,0 +1,41 @@
+file(REMOVE_RECURSE
+  "../../../../proto/hcom_graph_adaptor_proto/proto/task.pb.cc"
+  "../../../../proto/hcom_graph_adaptor_proto/proto/task.pb.h"
+  "CMakeFiles/hcom_executor.dir/ge_plugin/auto_tuning/auto_tuning_hcom_ops_kernel_info_store.cc.o"
+  "CMakeFiles/hcom_executor.dir/ge_plugin/auto_tuning/auto_tuning_hcom_ops_kernel_info_store.cc.o.d"
+  "CMakeFiles/hcom_executor.dir/ge_plugin/auto_tuning/auto_tuning_plugin.cc.o"
+  "CMakeFiles/hcom_executor.dir/ge_plugin/auto_tuning/auto_tuning_plugin.cc.o.d"
+  "CMakeFiles/hcom_executor.dir/ge_plugin/common/adapter_dlhcclfunc.cc.o"
+  "CMakeFiles/hcom_executor.dir/ge_plugin/common/adapter_dlhcclfunc.cc.o.d"
+  "CMakeFiles/hcom_executor.dir/ge_plugin/common/dlhccl_function.cc.o"
+  "CMakeFiles/hcom_executor.dir/ge_plugin/common/dlhccl_function.cc.o.d"
+  "CMakeFiles/hcom_executor.dir/ge_plugin/common/hcom_acl_adapter.cc.o"
+  "CMakeFiles/hcom_executor.dir/ge_plugin/common/hcom_acl_adapter.cc.o.d"
+  "CMakeFiles/hcom_executor.dir/ge_plugin/common/hcom_base_funs.cc.o"
+  "CMakeFiles/hcom_executor.dir/ge_plugin/common/hcom_base_funs.cc.o.d"
+  "CMakeFiles/hcom_executor.dir/ge_plugin/common/hcom_log.cc.o"
+  "CMakeFiles/hcom_executor.dir/ge_plugin/common/hcom_log.cc.o.d"
+  "CMakeFiles/hcom_executor.dir/ge_plugin/common/hcom_op_utils.cc.o"
+  "CMakeFiles/hcom_executor.dir/ge_plugin/common/hcom_op_utils.cc.o.d"
+  "CMakeFiles/hcom_executor.dir/ge_plugin/common/ops_kernel_info_store_base.cc.o"
+  "CMakeFiles/hcom_executor.dir/ge_plugin/common/ops_kernel_info_store_base.cc.o.d"
+  "CMakeFiles/hcom_executor.dir/ge_plugin/hcom/hcom_ops_kernel_info_store.cc.o"
+  "CMakeFiles/hcom_executor.dir/ge_plugin/hcom/hcom_ops_kernel_info_store.cc.o.d"
+  "CMakeFiles/hcom_executor.dir/ge_plugin/hcom/offline_build_config_parse.cc.o"
+  "CMakeFiles/hcom_executor.dir/ge_plugin/hcom/offline_build_config_parse.cc.o.d"
+  "CMakeFiles/hcom_executor.dir/ge_plugin/hcom_plugin.cc.o"
+  "CMakeFiles/hcom_executor.dir/ge_plugin/hcom_plugin.cc.o.d"
+  "CMakeFiles/hcom_executor.dir/ge_plugin/plugin_manager.cc.o"
+  "CMakeFiles/hcom_executor.dir/ge_plugin/plugin_manager.cc.o.d"
+  "CMakeFiles/hcom_executor.dir/hcom_executor/executor_message.cc.o"
+  "CMakeFiles/hcom_executor.dir/hcom_executor/executor_message.cc.o.d"
+  "CMakeFiles/hcom_executor.dir/hcom_executor/hcom_executor.cc.o"
+  "CMakeFiles/hcom_executor.dir/hcom_executor/hcom_executor.cc.o.d"
+  "libhcom_executor.pdb"
+  "libhcom_executor.so"
+)
+
+# Per-language clean rules from dependency scanning.
+foreach(lang CXX)
+  include(CMakeFiles/hcom_executor.dir/cmake_clean_${lang}.cmake OPTIONAL)
+endforeach()

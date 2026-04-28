@@ -1,0 +1,2 @@
+/usr/bin/ar qc libattr_util_stub.a CMakeFiles/attr_util_stub.dir/src/attr_util_stub.cc.o
+/usr/bin/ranlib libattr_util_stub.a

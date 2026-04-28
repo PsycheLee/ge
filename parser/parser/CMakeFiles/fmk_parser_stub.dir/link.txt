@@ -1,0 +1,1 @@
+/usr/bin/c++ -fPIC -Wl,-z,relro -Wl,-z,now -Wl,-z,noexecstack -fsanitize=address -fsanitize=leak -fsanitize-recover=address -fprofile-arcs -ftest-coverage -shared -Wl,-soname,libfmk_parser.so -o stub/libfmk_parser.so CMakeFiles/fmk_parser_stub.dir/stub_tensorflow_parser.cc.o CMakeFiles/fmk_parser_stub.dir/stub_caffe_parser.cc.o  -lgcov -lpthread -lrt -ldl 

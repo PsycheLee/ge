@@ -1,0 +1,2 @@
+/usr/bin/ar qc libgert_op_impl_static.a CMakeFiles/gert_op_impl_static.dir/autofuse_impl/autofuse_stub.cc.o CMakeFiles/gert_op_impl_static.dir/data_flow_op_impl.cc.o CMakeFiles/gert_op_impl_static.dir/less_important_op_impl.cc.o
+/usr/bin/ranlib libgert_op_impl_static.a

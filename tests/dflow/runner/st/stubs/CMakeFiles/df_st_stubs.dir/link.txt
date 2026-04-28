@@ -1,0 +1,2 @@
+/usr/bin/ar qc libdf_st_stubs.a CMakeFiles/df_st_stubs.dir/src/mock_execution_runtime.cc.o
+/usr/bin/ranlib libdf_st_stubs.a

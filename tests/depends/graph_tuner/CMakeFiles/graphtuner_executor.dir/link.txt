@@ -1,0 +1,1 @@
+/usr/bin/c++ -fPIC -fsanitize=address -fsanitize=leak -fsanitize-recover=address -shared -Wl,-soname,libgraphtuner_executor.so -o libgraphtuner_executor.so CMakeFiles/graphtuner_executor.dir/rt2_src/graph_tunner_rt2_stub.cc.o CMakeFiles/graphtuner_executor.dir/src/graph_tunner_stub.cc.o  -lpthread -ldl -lrt 

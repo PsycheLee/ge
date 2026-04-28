@@ -1,0 +1,2 @@
+/usr/bin/ar qc libge_ut_common.a 
+/usr/bin/ranlib libge_ut_common.a

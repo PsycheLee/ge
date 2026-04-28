@@ -1,0 +1,2 @@
+/usr/bin/ar qc libop_tiling_o2.a CMakeFiles/op_tiling_o2.dir/op_tiling/op_tiling.cc.o CMakeFiles/op_tiling_o2.dir/op_tiling/op_tiling_info.cc.o CMakeFiles/op_tiling_o2.dir/op_tiling/op_tiling_utils.cc.o CMakeFiles/op_tiling_o2.dir/op_tiling/op_tiling_attr_utils.cc.o CMakeFiles/op_tiling_o2.dir/op_tiling/op_compile_info_manager.cc.o CMakeFiles/op_tiling_o2.dir/op_tiling/op_tiling_registry.cc.o CMakeFiles/op_tiling_o2.dir/op_tiling/op_tiling_py.cc.o
+/usr/bin/ranlib libop_tiling_o2.a

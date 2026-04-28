@@ -1,0 +1,1 @@
+/usr/bin/c++ -fPIC -fsanitize=address -fsanitize=leak -fsanitize-recover=address -shared -Wl,-soname,libascendalog.so -o libascendalog.so CMakeFiles/ascendalog.dir/src/ascendalog_stub.cc.o  -Wl,-rpath,/home/wuzheng/workspace/ge/tests/depends/slog libslog_common.so -lpthread -ldl -lrt 

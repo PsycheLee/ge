@@ -1,0 +1,1 @@
+/usr/bin/c++ -fPIC -rdynamic -Wl,-Bsymbolic -fsanitize=address -fsanitize=leak -fsanitize-recover=address -shared -Wl,-soname,libhccl_stub.so -o libhccl_stub.so CMakeFiles/hccl_stub.dir/src/hccl_stub.cc.o  -lpthread -ldl -lrt 

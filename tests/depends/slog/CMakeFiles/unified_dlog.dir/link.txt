@@ -1,0 +1,1 @@
+/usr/bin/c++ -fPIC -fsanitize=address -fsanitize=leak -fsanitize-recover=address -shared -Wl,-soname,libunified_dlog.so -o libunified_dlog.so CMakeFiles/unified_dlog.dir/src/unified_dlog_stub.cc.o  -Wl,-rpath,/home/wuzheng/workspace/ge/tests/depends/slog libslog_common.so -lpthread -ldl -lrt 

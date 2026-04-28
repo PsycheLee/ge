@@ -1,0 +1,1 @@
+/usr/bin/c++ -fPIC -fsanitize=address -fsanitize=leak -fsanitize-recover=address -shared -Wl,-soname,libkernel_load_platform.so -o libkernel_load_platform.so CMakeFiles/kernel_load_platform.dir/platform_so_stub.cc.o  -lpthread -ldl -lrt 

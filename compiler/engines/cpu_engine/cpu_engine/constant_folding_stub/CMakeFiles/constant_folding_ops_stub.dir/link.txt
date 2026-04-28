@@ -1,0 +1,1 @@
+/usr/bin/c++ -fPIC -Wl,-z,relro -Wl,-z,now -Wl,-z,noexecstack -fsanitize=address -fsanitize=leak -fsanitize-recover=address -fprofile-arcs -ftest-coverage -shared -Wl,-soname,libconstant_folding_ops.so -o libconstant_folding_ops.so CMakeFiles/constant_folding_ops_stub.dir/constant_folding_ops_stub.cpp.o  -lgcov -lpthread -lrt -ldl 

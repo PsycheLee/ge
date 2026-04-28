@@ -1,0 +1,2 @@
+/usr/bin/ar qc librts_kernel_builder_host_static.a CMakeFiles/rts_kernel_builder_host_static.dir/ops_kernel_store/rts_ops_kernel_builder.cc.o CMakeFiles/rts_kernel_builder_host_static.dir/ops_kernel_store/rts_ffts_plus_ops_kernel_builder.cc.o
+/usr/bin/ranlib librts_kernel_builder_host_static.a

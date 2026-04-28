@@ -1,0 +1,2 @@
+/usr/bin/ar qc libcompressweight.a CMakeFiles/compressweight_static.dir/compress_weight.cpp.o CMakeFiles/compressweight_static.dir/log.cpp.o
+/usr/bin/ranlib libcompressweight.a

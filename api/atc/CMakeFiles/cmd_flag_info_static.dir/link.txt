@@ -1,0 +1,2 @@
+/usr/bin/ar qc libcmd_flag_info_static.a CMakeFiles/cmd_flag_info_static.dir/cmd_flag_info.cc.o
+/usr/bin/ranlib libcmd_flag_info_static.a

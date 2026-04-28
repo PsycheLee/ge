@@ -68,8 +68,10 @@ model_v2.cpp (OM2 实现层)
 | 12 | aclmdlQuerySize | model.cpp:3050 | 模式A |
 | 13 | aclmdlQuerySizeFromMem | model.cpp:3079 | 模式A |
 | 14 | aclmdlGetCurOutputDims | model.cpp:3303 | 模式C |
-| 15 | aclmdlGetOpAttr | 待定位 | 待分析 |
-| 16 | aclmdlCreateAndGetOpDesc | 待定位 | 待分析 |
+| 15 | aclmdlGetOpAttr | 实施时定位分析 | 待分析 |
+| 16 | aclmdlCreateAndGetOpDesc | 实施时定位分析 | 待分析 |
+
+**说明**：序号 15-16 的接口需要在实施阶段通过代码分析定位其 OM2 逻辑位置。
 
 ### 2.2 三种迁移模式
 

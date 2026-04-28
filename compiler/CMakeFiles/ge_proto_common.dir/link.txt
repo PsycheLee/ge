@@ -1,0 +1,2 @@
+/usr/bin/ar qc libge_proto_common.a CMakeFiles/ge_fusion_model_protos_obj.dir/__/proto/graphengine_protos/proto/fusion_model.pb.cc.o CMakeFiles/ge_fusion_model_protos_obj.dir/__/proto/graphengine_protos/proto/optimizer_priority.pb.cc.o
+/usr/bin/ranlib libge_proto_common.a
