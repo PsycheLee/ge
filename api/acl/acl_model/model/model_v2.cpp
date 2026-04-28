@@ -9,6 +9,10 @@
  */
 
 #include "model/acl_model_impl_v2.h"
+#include "model_desc_internal.h"
+#include "common/prof_api_reg.h"
+#include "common/log_inner.h"
+#include "acl_resource_manager.h"
 
 aclmdlDesc *aclmdlCreateDescImplV2()
 {
@@ -143,9 +147,20 @@ aclError aclmdlBundleLoadFromMemImplV2(const void *model,  size_t modelSize, uin
 
 aclError aclmdlLoadFromFileImplV2(const char *modelPath, uint32_t *modelId)
 {
-    (void)modelPath;
-    (void)modelId;
-    return ACL_ERROR_API_NOT_SUPPORT;
+    ACL_PROFILING_REG(acl::AclProfType::AclmdlLoadFromFile);
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelPath);
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelId);
+
+    gert::Om2ModelLoadArg loadArgs;
+    ACL_REQUIRES_OK(acl::ConstructOm2ModelLoadArg(nullptr, 0U, nullptr, 0U, loadArgs));
+
+    const aclError ret = acl::Om2ModelLoadFromFileWithMem(modelPath, modelId, loadArgs);
+    if (ret != ACL_SUCCESS) {
+        ACL_LOG_ERROR("[OM2] Load OM2 model from file failed, path [%s], errorCode [%u]", modelPath, ret);
+    } else {
+        ACL_LOG_INFO("[OM2] Successfully execute aclmdlLoadFromFile, modelId[%u], modelPath[%s]", *modelId, modelPath);
+    }
+    return ret;
 }
 
 aclError aclmdlLoadFromFileWithMemImplV2(const char *modelPath, uint32_t *modelId,

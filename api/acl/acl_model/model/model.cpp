@@ -110,6 +110,9 @@ ge::ModelLoadArg ConstructGeModelLoadArg(void *devPtr, size_t memSize, void *wei
     return loadArgs;
 }
 
+} // namespace
+
+namespace acl {
 aclError SetOm2ModelLoadArgDevice(gert::Om2ModelLoadArg &loadArgs) {
     int32_t deviceId = -1;
     const auto ret = aclrtGetDevice(&deviceId);
@@ -133,8 +136,8 @@ aclError CheckOm2UserLoadConfigOptValid(const aclmdlConfigHandle* handle) {
 }
 
 aclError ConstructOm2ModelLoadArg(void *workPtr, size_t workSize, void *weightPtr, size_t weightSize,
-    gert::Om2ModelLoadArg &loadArgs, gert::RtSession *rtSession = nullptr,
-    const std::vector<ge::FileConstantMem> &fileConstantMems = {}) {
+    gert::Om2ModelLoadArg &loadArgs, gert::RtSession *rtSession,
+    const std::vector<ge::FileConstantMem> &fileConstantMems) {
     loadArgs = {};
     loadArgs.work_ptr = workPtr;
     loadArgs.work_size = workSize;
@@ -144,7 +147,7 @@ aclError ConstructOm2ModelLoadArg(void *workPtr, size_t workSize, void *weightPt
     loadArgs.file_constant_mems = fileConstantMems;
     return SetOm2ModelLoadArgDevice(loadArgs);
 }
-}
+} // namespace acl
 
 aclmdlDesc *aclmdlCreateDescImpl()
 {
@@ -472,9 +475,9 @@ static aclError RuntimeV2ModelLoadFromFileWithMem(const char_t *const modelPath,
 static aclError Om2ModelLoadFromMemWithMem(const void *const model, const size_t modelSize, uint32_t *const modelId,
                                            const gert::Om2ModelLoadArg &loadArgs);
 
-static aclError Om2ModelLoadFromFileWithMem(const char_t *const modelPath, uint32_t *const modelId,
-                                            const gert::Om2ModelLoadArg &loadArgs,
-                                            const std::shared_ptr<gert::RtSession> &rtSessionExternal = nullptr) {
+aclError Om2ModelLoadFromFileWithMem(const char_t *const modelPath, uint32_t *const modelId,
+                                      const gert::Om2ModelLoadArg &loadArgs,
+                                      const std::shared_ptr<gert::RtSession> &rtSessionExternal) {
     auto rtSession = (rtSessionExternal != nullptr) ? rtSessionExternal :
                                                     acl::AclResourceManager::GetInstance().CreateRtSession();
     ACL_REQUIRES_NOT_NULL(rtSession);
@@ -2499,19 +2502,8 @@ aclError aclmdlLoadFromFileImpl(const char *modelPath, uint32_t *modelId)
     ACL_PROFILING_REG(acl::AclProfType::AclmdlLoadFromFile);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelPath);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelId);
-    bool isSupportOm2 = false;
-    ACL_REQUIRES_OK(gert::IsOm2Model(modelPath, isSupportOm2));
-    if (isSupportOm2) {
-        gert::Om2ModelLoadArg loadArgs;
-        ACL_REQUIRES_OK(ConstructOm2ModelLoadArg(nullptr, 0U, nullptr, 0U, loadArgs));
-        const aclError ret = acl::Om2ModelLoadFromFileWithMem(modelPath, modelId, loadArgs);
-        if (ret != ACL_SUCCESS) {
-            ACL_LOG_ERROR("Load OM2 model from file failed, path [%s], errorCode [%u]", modelPath, ret);
-        }
-        ACL_LOG_INFO("Successfully execute aclmdlLoadFromFile, modelId[%u], modelPath[%s]", *modelId, modelPath);
-        return ret;
-    }
 
+    // 移除 OM2 分支，仅保留 OM/RuntimeV2 逻辑
     aclError ret = ACL_SUCCESS;
     bool isSupportRT2 = false;
     ACL_REQUIRES_OK(acl::IsSupportRuntimeV2WithModelPath(modelPath, isSupportRT2));

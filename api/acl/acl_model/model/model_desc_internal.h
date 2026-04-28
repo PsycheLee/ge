@@ -20,6 +20,7 @@
 #include "common/dynamic_aipp.h"
 #include "mmpa/mmpa_api.h"
 #include "common/ge_common/ge_types.h"
+#include "framework/runtime/om2_context.h"
 
 struct aclmdlTensorDesc {
     aclmdlTensorDesc() : name(""), size(0U), format(ACL_FORMAT_UNDEFINED), dataType(ACL_DT_UNDEFINED) {}
@@ -99,6 +100,16 @@ struct BundleSubModelInfo {
   size_t offset = 0U;
   size_t modelSize = 0U;
 };
+
+// OM2 辅助函数声明
+aclError SetOm2ModelLoadArgDevice(gert::Om2ModelLoadArg &loadArgs);
+aclError CheckOm2UserLoadConfigOptValid(const aclmdlConfigHandle* handle);
+aclError ConstructOm2ModelLoadArg(void *workPtr, size_t workSize, void *weightPtr, size_t weightSize,
+    gert::Om2ModelLoadArg &loadArgs, gert::RtSession *rtSession = nullptr,
+    const std::vector<ge::FileConstantMem> &fileConstantMems = {});
+aclError Om2ModelLoadFromFileWithMem(const char_t *const modelPath, uint32_t *const modelId,
+    const gert::Om2ModelLoadArg &loadArgs,
+    const std::shared_ptr<gert::RtSession> &rtSessionExternal = nullptr);
 }
 
 struct aclmdlDataset {
