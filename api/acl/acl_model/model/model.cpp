@@ -40,6 +40,7 @@
 #include "types/tensor_desc_internal.h"
 #include "types/data_buffer_internal.h"
 #include "acl_model_impl.h"
+#include "model_common.h"
 
 namespace ge {
 class JsonFile;
@@ -62,16 +63,6 @@ constexpr const char_t *OPTION_EXEC_REUSE_ZERO_COPY_MEMORY = "ge.exec.reuseZeroC
 
 std::mutex aclmdlGetOpAttrMutex;
 std::mutex aclmdlBundleMutex;
-
-enum class DimsType : std::uint8_t {
-    DIMS_TYPE_V1 = 0,
-    DIMS_TYPE_V2
-};
-
-enum class TensorType : std::uint8_t {
-    INPUT_TENSOR_TYPE = 0,
-    OUTPUT_TENSOR_TYPE
-};
 
 const std::unordered_set<aclmdlConfigAttr> kOm2SupportedLoadConfigOpts = {
     ACL_MDL_LOAD_TYPE_SIZET,
@@ -694,7 +685,95 @@ static void WrapGeShape(gert::Shape &geShape,
     }
 }
 
+static void SetInputData(const std::vector<AclModelTensor> &blobs,
+    std::vector<ge::GeTensorDesc> &inputGeDesc, bool &isDynamic)
+{
+    for (size_t i = 0U; i < blobs.size(); ++i) {
+        if (blobs[i].tensorDesc != nullptr) {
+            isDynamic = true;
+            break;
+        }
+    }
+    if (isDynamic) {
+        for (size_t i = 0U; i < blobs.size(); ++i) {
+            if (blobs[i].tensorDesc != nullptr) {
+                std::vector<int64_t> dims;
+                ConvertSvecToVec(blobs[i].tensorDesc->dims, dims);
+                const ge::GeShape shape(dims);
+                ge::GeTensorDesc geTensorDescTmp(shape);
+                geTensorDescTmp.SetOriginShape(shape);
+                inputGeDesc.push_back(geTensorDescTmp);
+            } else {
+                const ge::GeTensorDesc geTensorDescTmp;
+                inputGeDesc.push_back(geTensorDescTmp);
+            }
+        }
+    }
+    return;
+}
 
+static void SetInputData(const std::vector<AclModelTensor> &blobs,
+    std::vector<gert::Tensor> &inputTensor)
+{
+    for (size_t i = 0U; i < inputTensor.size(); ++i) {
+        if (blobs[i].tensorDesc != nullptr) {
+            WrapGeShape(inputTensor[i].MutableOriginShape(), blobs[i].tensorDesc->dims);
+            WrapGeShape(inputTensor[i].MutableStorageShape(), blobs[i].tensorDesc->dims);
+        }
+    }
+    return;
+}
+
+static bool IsConvertTensorNameLegal(const aclmdlDesc *const modelDesc, const std::string &tensorName)
+{
+    return (GetRealTensorName(modelDesc, tensorName) == nullptr);
+}
+
+static bool TransConvertTensorNameToLegal(const aclmdlDesc *const modelDesc, std::string &tensorName)
+{
+    size_t depth = 0U;
+    tensorName = tensorName + "_";
+    std::queue<std::string> q;
+    q.push(tensorName);
+    constexpr size_t maxDepth = 3U;
+    while (!q.empty()) {
+        if (depth == maxDepth) {
+            ACL_LOG_INFO("reach max depth[%zu], cannot generate legal convert tensor name", maxDepth);
+            tensorName = tensorName.substr(0U, tensorName.size() - 1U);
+            return false;
+        }
+        const size_t len = q.size();
+        for (size_t idx = 0U; idx < len; ++idx) {
+            std::string curTensorName = q.front();
+            q.pop();
+            for (char_t c = 'a'; c <= 'z'; ++c) {
+                curTensorName += c;
+                if (IsConvertTensorNameLegal(modelDesc, curTensorName)) {
+                    tensorName = curTensorName;
+                    return true;
+                }
+                q.push(curTensorName);
+                curTensorName = curTensorName.substr(0U, curTensorName.size() - 1U);
+            }
+        }
+        depth++;
+    }
+    return false;
+}
+
+static void GetConvertTensorName(const aclmdlDesc *const modelDesc, const size_t idx,
+    const TensorType tensorType, std::string &convertName)
+{
+    convertName = std::string(TENSOR_NAME_PREFIX) + "_" +
+        std::string(MODEL_ID_STR) + "_" + std::to_string(modelDesc->modelId);
+    if (tensorType == TensorType::INPUT_TENSOR_TYPE) {
+        convertName += ("_" + std::string(TENSOR_INPUT_STR));
+    } else {
+        convertName += ("_" + std::string(TENSOR_OUTPUT_STR));
+    }
+    convertName += ("_" + std::to_string(idx));
+    ACL_LOG_INFO("convert realname of tensor success, conversion name = %s", convertName.c_str());
+}
 
 // runtime2.0 execute
 static aclError RuntimeV2ModelExecute(const uint32_t modelId, const aclmdlDataset *const input,
