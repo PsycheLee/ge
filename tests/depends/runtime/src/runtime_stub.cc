@@ -18,7 +18,9 @@
 #include "runtime/base.h"
 #include "runtime/rt_preload_task.h"
 #include "aicpu/aicpu_schedule/aicpusd_info.h"
+#include "framework/common/runtime_tensor_desc.h"
 #include "rt_error_codes.h"
+#include "graph/types.h"
 #include <iostream>
 #include "runtime/rts/rts_dqs.h"
 
@@ -337,7 +339,19 @@ rtError_t RuntimeStub::rtMemQueueEnQueueBuff(int32_t device, uint32_t qid, rtMem
     return 0;
 };
 rtError_t RuntimeStub::rtMemQueueDeQueueBuff(int32_t device, uint32_t qid, rtMemQueueBuff_t *outBuf, int32_t timeout) {
-    return 0;
+  if (outBuf->buffInfo->len < sizeof(RuntimeTensorDesc)) {
+    return -1;
+  }
+  RuntimeTensorDesc mbuf_tensor_desc;
+  mbuf_tensor_desc.shape[0] = 0;
+  mbuf_tensor_desc.dtype = static_cast<int64_t>(DT_INT64);
+  mbuf_tensor_desc.data_addr = static_cast<int64_t>(reinterpret_cast<intptr_t>(outBuf->buffInfo->addr));
+  if (memcpy_s(outBuf->buffInfo->addr, sizeof(RuntimeTensorDesc), &mbuf_tensor_desc, sizeof(RuntimeTensorDesc)) !=
+      EOK) {
+    printf("Failed to copy mbuf data, dst size:%zu, src size:%zu\n", outBuf->buffInfo->len, sizeof(RuntimeTensorDesc));
+    return -1;
+  }
+  return 0;
 };
 
 rtError_t RuntimeStub::rtMbufGetBuffAddr(rtMbufPtr_t mbuf, void **databuf) {
