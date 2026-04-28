@@ -632,6 +632,66 @@ class MockRuntimeForClient: public RuntimeStub {
     return 0;
   }
 
+  rtError_t rtMemQueueEnQueueBuff(int32_t device, uint32_t queue_id, rtMemQueueBuff_t *buf, int32_t timeout) override {
+    // Mock实现：将buff数据保存到队列中，供Dequeue时使用
+    std::lock_guard<std::mutex> lk(mu_);
+    if (buf->buffCount > 0 && buf->buffInfo != nullptr) {
+      QueueData queue_data;
+      for (uint32_t i = 0; i < buf->buffCount; ++i) {
+        if (buf->buffInfo[i].addr != nullptr && buf->buffInfo[i].len > 0) {
+          std::vector<uint8_t> buffer_data(buf->buffInfo[i].len);
+          memcpy_s(buffer_data.data(), buf->buffInfo[i].len, buf->buffInfo[i].addr, buf->buffInfo[i].len);
+          queue_data.buffers.push_back(std::move(buffer_data));
+        }
+      }
+      queue_map_[queue_id].push(std::move(queue_data));
+    }
+    return 0;
+  }
+
+  rtError_t rtMemQueueDeQueueBuff(int32_t device, uint32_t queue_id, rtMemQueueBuff_t *buf, int32_t timeout) override {
+    // Mock实现：从队列中取出之前保存的数据
+    std::lock_guard<std::mutex> lk(mu_);
+    auto it = queue_map_.find(queue_id);
+    if (it == queue_map_.end() || it->second.empty()) {
+      return RT_ERROR_INVALID_VALUE;
+    }
+    auto &queue_data = it->second.front();
+    if (buf->buffCount > 0 && buf->buffInfo != nullptr && !queue_data.buffers.empty()) {
+      // 将保存的数据拷贝回输出buffer
+      size_t total_size = 0;
+      for (const auto &buffer : queue_data.buffers) {
+        total_size += buffer.size();
+      }
+      if (buf->buffInfo[0].len >= total_size) {
+        size_t offset = 0;
+        uint8_t *out_ptr = static_cast<uint8_t *>(buf->buffInfo[0].addr);
+        for (const auto &buffer : queue_data.buffers) {
+          memcpy_s(out_ptr + offset, buf->buffInfo[0].len - offset, buffer.data(), buffer.size());
+          offset += buffer.size();
+        }
+        it->second.pop();
+        return 0;
+      }
+    }
+    return RT_ERROR_INVALID_VALUE;
+  }
+
+  rtError_t rtMemQueuePeek(int32_t device, uint32_t queue_id, size_t *size, int32_t timeout) override {
+    // Mock实现：返回队列中第一个数据的大小
+    std::lock_guard<std::mutex> lk(mu_);
+    auto it = queue_map_.find(queue_id);
+    if (it == queue_map_.end() || it->second.empty()) {
+      return RT_ERROR_INVALID_VALUE;
+    }
+    size_t total_size = 0;
+    for (const auto &buffer : it->second.front().buffers) {
+      total_size += buffer.size();
+    }
+    *size = total_size;
+    return 0;
+  }
+
   rtError_t rtMbufGetBuffAddr(rtMbufPtr_t mbuf, void **databuf) override {
     *databuf = data_;
     return 0;
@@ -662,9 +722,13 @@ class MockRuntimeForClient: public RuntimeStub {
   }
 
  private:
+  struct QueueData {
+    std::vector<std::vector<uint8_t>> buffers;
+  };
   std::mutex mu_;
   uint8_t data_[1024] = {};
   std::vector<void *> mem_bufs_;
+  std::map<uint32_t, std::queue<QueueData>> queue_map_;
 };
 
 class MockMmpaUdfClient : public ge::MmpaStubApiGe {
@@ -3794,6 +3858,11 @@ TEST_F(STEST_helper_runtime, TestEnqueueAndDequeueMbufTensorSuccess) {
 }
 
 TEST_F(STEST_helper_runtime, TestEnqueueAndDequeueSuccess) {
+  RuntimeStub::SetInstance(std::make_shared<MockRuntimeForClient>());
+  GE_MAKE_GUARD(runtime_guard, []() { RuntimeStub::Reset(); });
+  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaUdfClient>());
+  GE_MAKE_GUARD(mmpa_guard, []() { MmpaStub::GetInstance().Reset(); });
+
   HeterogeneousExchangeService exchange_service;
   exchange_service.subscribed_enqueues_[0] = false;
   exchange_service.subscribed_dequeues_[0] = false;
@@ -3810,21 +3879,40 @@ TEST_F(STEST_helper_runtime, TestEnqueueAndDequeueSuccess) {
   void *data = nullptr;
   rtMbufGetBuffAddr(m_buf, &data);
 
-  RuntimeTensorDesc runtime_tensor_desc;
+  RuntimeTensorDesc runtime_tensor_desc{};
+  runtime_tensor_desc.shape[0] = 1;
+  runtime_tensor_desc.shape[1] = 1;
+  runtime_tensor_desc.original_shape[0] = 1;
+  runtime_tensor_desc.original_shape[1] = 1;
+  runtime_tensor_desc.dtype = DT_FLOAT;
+  runtime_tensor_desc.data_size = buffer_size;
   const std::vector<ExchangeService::BuffInfo> buffs{
       {.addr = &runtime_tensor_desc, .len = sizeof(runtime_tensor_desc)},
       {.addr = ValueToPtr(PtrToValue(data)), .len = buffer_size},
       {.addr = nullptr, .len = 0}};
   ASSERT_EQ(exchange_service.Enqueue(0, queue_id, buffs, control_info), SUCCESS);
-  // 避免直接使用私有成员，此处queue_id不应复用
-  exchange_service.AddClientQueue(client_queue_id);
-  ASSERT_EQ(exchange_service.Enqueue(0, client_queue_id, buffs, control_info), SUCCESS);
-  rtMbufFree(m_buf);
   // rtQueue中的Mbuf需要释放
   ASSERT_EQ(exchange_service.DequeueMbuf(0, queue_id, &dev_m_buf, control_info.timeout), SUCCESS);
   rtMbufFree(dev_m_buf);
-  RuntimeStub::SetInstance(std::make_shared<MockRuntime>());
-  GE_MAKE_GUARD(recover, []() { MmpaStub::GetInstance().Reset(); });
+  // 避免直接使用私有成员，此处queue_id不应复用
+  exchange_service.AddClientQueue(client_queue_id);
+  // 为客户端队列重新创建数据，使用静态内存确保生命周期
+  // ProcessEnqueueBuff 传递指针引用，需要确保数据在 dequeue 之前有效
+  static RuntimeTensorDesc static_tensor_desc{};
+  static_tensor_desc.shape[0] = 1;
+  static_tensor_desc.shape[1] = 1;
+  static_tensor_desc.original_shape[0] = 1;
+  static_tensor_desc.original_shape[1] = 1;
+  static_tensor_desc.dtype = DT_FLOAT;
+  static_tensor_desc.data_size = buffer_size;
+  static std::vector<uint8_t> static_data_buffer(buffer_size, 0);
+  const std::vector<ExchangeService::BuffInfo> client_buffs{
+      {.addr = &static_tensor_desc, .len = sizeof(static_tensor_desc)},
+      {.addr = static_data_buffer.data(), .len = buffer_size},
+      {.addr = nullptr, .len = 0}};
+  ASSERT_EQ(exchange_service.Enqueue(0, client_queue_id, client_buffs, control_info), SUCCESS);
+  rtMbufFree(m_buf);
+
   g_runtime_stub_mock = "rtCtxGetCurrent";
   GE_MAKE_GUARD(mock, []() { g_runtime_stub_mock = ""; });
   GeTensor output_tensor;
