@@ -89,6 +89,7 @@ compilable_add_custom
 ├── run.sh
 ├── ge
 │   ├── add_custom_kernel.asc // 算子运行时编译时读取的 Ascend C kernel 源码
+│   ├── add_custom.h          // AddCustom 的唯一 proto 定义，供交付件和构图侧共用
 │   ├── custom_op.cpp         // CompilableOp/PortableOp 实现
 │   └── infershape.cpp        // shape/type 推导注册逻辑
 ├── graph_build
@@ -103,6 +104,8 @@ compilable_add_custom
   自定义算子的核心实现，负责算子运行时编译、序列化、反序列化和执行。
 - `ge/infershape.cpp`
   注册 `AddCustom` 的 shape/type 推导逻辑。
+- `ge/add_custom.h`
+  `AddCustom` 的唯一 proto 定义；构图侧使用生成到 `output/op_graph/include/` 下的同名头文件。
 - `ge/add_custom_kernel.asc`
   算子运行时编译阶段读取的 Ascend C kernel 源码。
 - `graph_build/main.cc`
@@ -123,6 +126,8 @@ compilable_add_custom
 
 - `output/op_graph/lib/linux/x86_64/libcust_opapi.so`
   Linux x86_64 环境下 GE/ATC离线编译使用的自定义算子交付件；aarch64 环境对应 `output/op_graph/lib/linux/aarch64/libcust_opapi.so`。
+- `output/op_graph/include/add_custom.h`
+  构图侧可直接使用的 AddCustom proto 头文件，由构建阶段从 `ge/add_custom.h` 复制生成。
 - `output/op_graph/lib/linux/x86_64/add_custom_kernel.asc`
   随交付件一起输出的 kernel 源码文件，供算子运行时编译阶段读取；aarch64 环境对应 `output/op_graph/lib/linux/aarch64/add_custom_kernel.asc`。
 - `output/single_add.air`
@@ -147,7 +152,8 @@ compilable_add_custom
 
 - `ASCEND_HOME_PATH` 是否已设置并已正确 `source` CANN 环境。
 - `atc` 是否可用。
-- `output/op_graph/lib/<os>/<arch>/libcust_opapi.so` 和 `output/op_graph/lib/<os>/<arch>/add_custom_kernel.asc` 是否已生成。
+- `output/op_graph/lib/<os>/<arch>/libcust_opapi.so`、`output/op_graph/lib/<os>/<arch>/add_custom_kernel.asc`
+  以及 `output/op_graph/include/add_custom.h` 是否已生成。
 - 当前 `soc_version` 是否与实际环境一致，`run.sh` 默认使用 `Ascend910B1`。
 
 ## 注意事项 / 限制

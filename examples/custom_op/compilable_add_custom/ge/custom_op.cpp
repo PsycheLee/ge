@@ -15,6 +15,7 @@
 #include <vector>
 #include <sstream>
 #include <string>
+#include "add_custom.h"
 #include "graph/custom_op.h"
 #include "acl/acl_rt.h"
 // 使用aclrtc接口需要包含的头文件
