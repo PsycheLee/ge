@@ -270,7 +270,7 @@ if("ge-executor" IN_LIST BUILD_COMPONENT)
                 LIBRARY DESTINATION ge-executor/lib64/stub/linux/${ARCH} COMPONENT ge-executor
                 ARCHIVE DESTINATION ge-executor/lib64/stub/linux/${ARCH} COMPONENT ge-executor
         )
-        install(TARGETS stub_acl_mdl stub_acl_cblas stub_acl_op_executor
+        install(TARGETS stub_acl_mdl stub_acl_mdl_impl stub_acl_cblas stub_acl_op_executor
                 LIBRARY DESTINATION ge-executor/lib64/stub/linux/${ARCH} COMPONENT ge-executor
                 ARCHIVE DESTINATION ge-executor/lib64/stub/linux/${ARCH} COMPONENT ge-executor
         )
