@@ -393,14 +393,11 @@ TEST_F(DAGAdapterIntegrationTest, ByTopological_DataNetOutputFixedStream0) {
   DagStreamAllocator::ByTopological(*dag, config);
 
   // 验证 Data 和 NetOutput 节点始终分配 stream 0
-  auto data_nodes = dag->GetInputNodes();
-  for (auto& node : data_nodes) {
-    EXPECT_EQ(node->GetStreamId(), 0);
-  }
-
-  auto output_nodes = dag->GetOutputNodes();
-  for (auto& node : output_nodes) {
-    EXPECT_EQ(node->GetStreamId(), 0);
+  auto all_nodes = dag->GetAllNodes();
+  for (auto& node : all_nodes) {
+    if (node->GetType() == "Data" || node->GetType() == "NetOutput") {
+      EXPECT_EQ(node->GetStreamId(), 0);
+    }
   }
 }
 

@@ -82,23 +82,4 @@ std::vector<std::shared_ptr<DAGEdge>> DAGGraph::GetAllEdges() const {
   return edges_;
 }
 
-std::vector<std::shared_ptr<DAGNode>> DAGGraph::GetInputNodes() const {
-  std::vector<std::shared_ptr<DAGNode>> result;
-  for (const auto& node : GetAllNodes()) {
-    if (node->GetType() == "Data") {
-      result.push_back(node);
-    }
-  }
-  return result;
-}
-
-std::vector<std::shared_ptr<DAGNode>> DAGGraph::GetOutputNodes() const {
-  std::vector<std::shared_ptr<DAGNode>> result;
-  for (const auto& node : GetAllNodes()) {
-    if (node->GetType() == "NetOutput") {
-      result.push_back(node);
-    }
-  }
-  return result;
-}
 }  // namespace minidag
