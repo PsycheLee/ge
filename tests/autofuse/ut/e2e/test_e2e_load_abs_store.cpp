@@ -797,7 +797,13 @@ static const char* GetResultCodeString(msptiResult result) {
 void UserBufferRequest(uint8_t **buffer, size_t *size, size_t *records_num) {
   DLOGD("[mspti] UserBufferRequest...");
   uint8_t *mspti_buffer = reinterpret_cast<uint8_t *>(malloc(mspti_buffer_size + ALIGN_SIZE));
-  if (mspti_buffer == nullptr) { DLOGE("[mspti] malloc mspti_buffer failed"); *buffer = nullptr; *size = 0; *records_num = 0; return; }
+  if (mspti_buffer == nullptr) {
+    DLOGE("[mspti] malloc mspti_buffer failed");
+    *buffer = nullptr;
+    *size = 0;
+    *records_num = 0;
+    return;
+  }
   *buffer = ALIGN_BUFFER(mspti_buffer, ALIGN_SIZE);
   *size = mspti_buffer_size;
   *records_num = 0;
