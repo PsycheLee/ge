@@ -106,6 +106,7 @@ ClassDecl *InterfaceFileCodeGenerator::BuildOm2ModelClass(const Om2CodegenModel 
   items.push_back(ast_.Field("std::vector<void *>", "dev_ext_info_mem_ptrs_"));
   items.push_back(ast_.Field("std::map<uint32_t, void *>", "mem_event_id_mem_map_"));
   items.push_back(ast_.Field("void *", "hardware_sync_addr_"));
+  items.push_back(ast_.Field("std::vector<void *>", "dev_dynamic_mem_ptrs_"));
   return ast_.Class("Om2Model", items);
 }
 

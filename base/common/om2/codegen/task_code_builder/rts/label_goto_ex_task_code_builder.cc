@@ -48,17 +48,15 @@ Status LabelGotoExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &ite
   const std::string op_head = "op" + std::to_string(header_.op_index) + "_";
   auto index_value = ast_.Var("void *", op_head + "index_value");
   auto branch_index = ast_.Var("constexpr uint64_t", op_head + "branch_index");
-  auto label_goto_ex_index_values = ast_.Var("auto", "label_goto_ex_index_values_");
   auto label_goto_ex_label_list = ast_.Var("auto", "label_goto_ex_label_list_");
+  items.push_back(ast_.Comment("============================= " + header_.op_name +
+                               " ==============================="));
   items.push_back(ast_.VarDecl(index_value, nullptr));
-  items.push_back(ChkStatus(ast_.Call("MallocDynamicMemory",
-                                      {index_value, ast_.Sizeof("uint64_t"), static_cast<int64_t>(memory_type_)})));
+  items.push_back(ChkStatus(ast_.Call("MallocDeviceMemory",
+                                      {index_value, ast_.Sizeof("uint64_t"), static_cast<int64_t>(memory_type_), dev_dynamic_mem_ptrs_})));
   items.push_back(ast_.VarDecl(branch_index, 0));
   items.push_back(ChkStatus(AclrtMemcpy(index_value, ast_.Sizeof("uint64_t"), branch_index.Addr(),
                                         ast_.Sizeof("uint64_t"), "ACL_MEMCPY_HOST_TO_DEVICE")));
-  items.push_back(label_goto_ex_index_values.PushBack(index_value));
-  items.push_back(ast_.Comment("============================= " + header_.op_name +
-                               " ==============================="));
   items.push_back(ChkStatus(ast_.Call("KernelLabelGotoExDistribute", {
       index_value,
       1,

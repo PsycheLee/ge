@@ -140,13 +140,14 @@ Status LoadAndRunFileCodeGenerator::BuildCommonHelperFunctions(std::vector<DeclN
   auto dev_ptr = ast_.Var("void *&", "dev_ptr");
   auto size = ast_.Var("const size_t", "size");
   auto mem_type = ast_.Var("const uint32_t", "mem_type");
+  auto mem_ptrs = ast_.Var("std::vector<void *> &", "mem_ptrs");
   auto block_size = ast_.Var("uint64_t", "block_size");
   auto aligned_size = ast_.Var("const auto", "aligned_size");
   auto final_block_size = ast_.Var("const auto", "final_block_size");
   auto rt_ret = ast_.Var("const auto", "rt_ret");
 
   items.push_back(ast_.Field("constexpr uint16_t", "GE_MODULE_NAME_U16", GE_MODULE_NAME_U16));
-  items.push_back(ast_.DefineFunction("MallocDynamicMemory", {dev_ptr, size, mem_type}, "aclError", {
+  items.push_back(ast_.DefineFunction("MallocDeviceMemory", {dev_ptr, size, mem_type, mem_ptrs}, "aclError", {
       ast_.VarDecl(block_size, (2 * 1024 * 1024)),
       ast_.If(mem_type == "RT_MEMORY_TS", {
           ast_.Assign(block_size, (4 * 1024)),
@@ -158,6 +159,7 @@ Status LoadAndRunFileCodeGenerator::BuildCommonHelperFunctions(std::vector<DeclN
           ast_.Return("ACL_ERROR_FAILURE"),
       }),
       ChkTrue(RtMemset(dev_ptr, block_size, 0, block_size) == "RT_ERROR_NONE"),
+      mem_ptrs.PushBack(dev_ptr),
       ast_.Return("ACL_SUCCESS"),
   }));
   return SUCCESS;

@@ -675,17 +675,18 @@ FunctionDef *KernelTaskCodeBuilder::BuildGetEventIdAddr() const {
   auto event_addr = ast_.Var("void *&", "event_addr");
   auto event_id_mem_map = ast_.Var("std::map<uint32_t, void *> &", "event_id_mem_map");
   auto event_id = ast_.Var("uint32_t", "event_id");
+  auto mem_ptrs = ast_.Var("std::vector<void *> &", "mem_ptrs");
   auto it = ast_.Var("auto", "it");
 
   constexpr size_t mem_event_size = 8;
 
-  return ast_.DefineFunction("GetEventIdAddr", {event_addr, event_id_mem_map, event_id}, "aclError", {
+  return ast_.DefineFunction("GetEventIdAddr", {event_addr, event_id_mem_map, event_id, mem_ptrs}, "aclError", {
       ast_.VarDecl(it, event_id_mem_map.Attr("find")(event_id)),
       ast_.If(event_id_mem_map.Attr("end")() != "it", {
           ast_.Assign(event_addr, it.Arrow("second")),
           ast_.Return("ACL_SUCCESS"),
       }),
-      ChkStatus(ast_.Call("MallocDynamicMemory", {event_addr, mem_event_size, 2})),
+      ChkStatus(ast_.Call("MallocDeviceMemory", {event_addr, mem_event_size, 2, mem_ptrs})),
       ChkStatus(ast_.Call("aclrtMemset", {event_addr, mem_event_size, 0, mem_event_size})),
       ast_.Assign(event_id_mem_map[event_id], event_addr),
       ast_.Return("ACL_SUCCESS"),
@@ -751,7 +752,7 @@ Status KernelTaskCodeBuilder::BuildAddrGenInfoFromSemantic(const AddrSemantic &s
       addr_gen_info.nodes.emplace_back(ast_.VarDecl(event_addr_op, nullptr));
       addr_gen_info.nodes.emplace_back(ChkStatus(ast_.Call("GetEventIdAddr",
                                                            {event_addr_op.Addr(), mem_event_id_mem_map_,
-                                                            semantic.event_id})));
+                                                            semantic.event_id, dev_dynamic_mem_ptrs_})));
       return SUCCESS;
     }
     case AddrValueKind::kOverflowAddr: {
@@ -766,8 +767,8 @@ Status KernelTaskCodeBuilder::BuildAddrGenInfoFromSemantic(const AddrSemantic &s
       addr_gen_info.nodes.emplace_back(ast_.VarDecl(tiling_data_str_var, Arg::StringLiteral(tiling_data_str)));
       
       addr_gen_info.nodes.emplace_back(ast_.VarDecl(tiling_data_addr_var, nullptr));
-      addr_gen_info.nodes.emplace_back(ChkStatus(ast_.Call("MallocDynamicMemory",
-                                                           {tiling_data_addr_var, tiling_data_.size(), 2})));
+      addr_gen_info.nodes.emplace_back(ChkStatus(ast_.Call("MallocDeviceMemory",
+                                                           {tiling_data_addr_var, tiling_data_.size(), 2, dev_dynamic_mem_ptrs_})));
       addr_gen_info.nodes.emplace_back(ChkStatus(AclrtMemcpy(tiling_data_addr_var, tiling_data_.size(),
                                                              tiling_data_str_var, tiling_data_.size(),
                                                              "ACL_MEMCPY_HOST_TO_DEVICE")));
