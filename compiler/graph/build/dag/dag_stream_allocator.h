@@ -35,9 +35,6 @@ class DagStreamAllocator {
   // 自定义回调：用于新算法验证
   static void Apply(DAGGraph& graph, StreamAllocFunc func, StreamAllocConfig& config);
   DagStreamAllocator() = delete;
- private:
-  // 判断是否为Data或NetOutput节点（固定分配stream 0）
-  static bool IsDataOrOutputNode(const std::shared_ptr<DAGNode>& node);
 };
 }  // namespace minidag
 #endif  // GE_GRAPH_BUILD_DAG_MINIDAG_DAG_STREAM_ALLOCATOR_H_

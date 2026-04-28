@@ -235,16 +235,15 @@ TEST_F(DagStreamAllocatorTest, ByTopological) {
   pool_node->SetTopoId(3);
   output_node->SetTopoId(4);
 
-  StreamAllocConfig config{2, 0};  // max_stream_id = 2
+  StreamAllocConfig config{2, 0};
   DagStreamAllocator::ByTopological(*graph_, config);
 
+  // 所有节点统一轮询分配 0, 1, 2（不再区分）
   EXPECT_EQ(data_node->GetStreamId(), 0);
-  EXPECT_EQ(output_node->GetStreamId(), 0);
-
-  // 计算节点循环分配 0, 1, 2
-  EXPECT_EQ(conv_node->GetStreamId(), 0);
-  EXPECT_EQ(relu_node->GetStreamId(), 1);
-  EXPECT_EQ(pool_node->GetStreamId(), 2);
+  EXPECT_EQ(conv_node->GetStreamId(), 1);
+  EXPECT_EQ(relu_node->GetStreamId(), 2);
+  EXPECT_EQ(pool_node->GetStreamId(), 0);
+  EXPECT_EQ(output_node->GetStreamId(), 1);
 
   EXPECT_EQ(config.required_streams, 3);
 }
@@ -265,6 +264,7 @@ TEST_F(DagStreamAllocatorTest, ByTopologicalSingleStream) {
   StreamAllocConfig config{0, 0};
   DagStreamAllocator::ByTopological(*graph_, config);
 
+  // 所有节点统一分配 stream 0（max_allowed=0，取模结果都是0）
   EXPECT_EQ(data_node->GetStreamId(), 0);
   EXPECT_EQ(conv_node->GetStreamId(), 0);
   EXPECT_EQ(output_node->GetStreamId(), 0);
@@ -311,14 +311,14 @@ TEST_F(DagStreamAllocatorTest, ByTopologicalNoLimit) {
   StreamAllocConfig config{-1, 0};
   DagStreamAllocator::ByTopological(*graph_, config);
 
+  // 所有节点统一分配 0, 1, 2, 3, 4
   EXPECT_EQ(data_node->GetStreamId(), 0);
-  EXPECT_EQ(output_node->GetStreamId(), 0);
-
   EXPECT_EQ(conv_node->GetStreamId(), 1);
   EXPECT_EQ(relu_node->GetStreamId(), 2);
   EXPECT_EQ(pool_node->GetStreamId(), 3);
+  EXPECT_EQ(output_node->GetStreamId(), 4);
 
-  EXPECT_EQ(config.required_streams, 4);
+  EXPECT_EQ(config.required_streams, 5);
 }
 
 }  // namespace minidag
