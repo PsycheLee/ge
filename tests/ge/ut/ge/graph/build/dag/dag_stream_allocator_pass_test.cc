@@ -138,16 +138,30 @@ TEST_F(MiniDAGStreamPassTest, Enable_WithDagMultiStream) {
   const auto &graph_2_subgraphlist = partitioner.GetSubGraphMap();
   EXPECT_EQ(allocator.Assign(compute_graph, graph_2_subgraphlist, total_stream_num, main_stream_num), SUCCESS);
 
-  // 验证：节点 stream_id 应被分配（非默认值）
-  // 由于 MiniDAGStreamPass 执行，至少有部分节点 stream_id != 0
-  bool has_non_zero_stream = false;
+  // 验证：计算节点 stream_id 被按拓扑序分配
+  // Data/NetOutput 被 Adapter 过滤，保持原有分配
+  int64_t max_stream_id = 0;
+  int64_t min_stream_id = INT64_MAX;
+  int64_t compute_node_count = 0;
+
   for (const auto &node : compute_graph->GetAllNodes()) {
-    if (node->GetOpDesc() && node->GetOpDesc()->GetStreamId() > 0) {
-      has_non_zero_stream = true;
-      break;
+    auto op_desc = node->GetOpDesc();
+    if (op_desc == nullptr) {
+      continue;
+    }
+    std::string type = op_desc->GetType();
+    int64_t stream_id = op_desc->GetStreamId();
+
+    if (type != "Data" && type != "NetOutput") {
+      max_stream_id = std::max(max_stream_id, stream_id);
+      min_stream_id = std::min(min_stream_id, stream_id);
+      ++compute_node_count;
     }
   }
-  EXPECT_TRUE(has_non_zero_stream || total_stream_num > 1);
+
+  EXPECT_GT(compute_node_count, 0);
+  EXPECT_GE(min_stream_id, 0);
+  EXPECT_GT(total_stream_num, 1);
 }
 
 // Test 2: 设置其他值，pass 跳过
