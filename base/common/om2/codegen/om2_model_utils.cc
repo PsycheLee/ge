@@ -410,8 +410,8 @@ Status Om2ModelUtils::GetRtAddress(const TaskSemanticContributeContext &context,
     }
     return SUCCESS;
   } else {
-    REPORT_INNER_ERR_MSG("E19999", "Unsupport scenario in GetRtAddress");
-    GELOGE(ge::FAILED, "Unsupport scenario in GetRtAddress");
+    REPORT_INNER_ERR_MSG("E19999", "Unsupported scenario in GetRtAddress");
+    GELOGE(ge::FAILED, "Unsupported scenario in GetRtAddress");
     return FAILED;
   }
   return SUCCESS;
