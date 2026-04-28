@@ -115,27 +115,70 @@ aclError aclmdlLoadFromFile(const char *modelPath, uint32_t *modelId)
 
 aclError aclmdlBundleLoadFromFile(const char *modelPath, uint32_t *bundleId)
 {
-    return aclmdlBundleLoadFromFileImpl(modelPath, bundleId);
+    // Route based on model type
+    bool isOm2Model = false;
+    aclError ret = IsOm2ModelByPath(modelPath, &isOm2Model);
+    if (ret != ACL_SUCCESS) {
+        return ret;
+    }
+
+    if (isOm2Model) {
+        return aclmdlBundleLoadFromFileImplV2(modelPath, bundleId);
+    } else {
+        return aclmdlBundleLoadFromFileImpl(modelPath, bundleId);
+    }
 }
 
 aclError aclmdlBundleLoadFromMem(const void *model,  size_t modelSize, uint32_t *bundleId)
 {
-    return aclmdlBundleLoadFromMemImpl(model, modelSize, bundleId);
+    // Route based on model type
+    bool isOm2Model = false;
+    aclError ret = IsOm2ModelByData(model, modelSize, &isOm2Model);
+    if (ret != ACL_SUCCESS) {
+        return ret;
+    }
+
+    if (isOm2Model) {
+        return aclmdlBundleLoadFromMemImplV2(model, modelSize, bundleId);
+    } else {
+        return aclmdlBundleLoadFromMemImpl(model, modelSize, bundleId);
+    }
 }
 
 aclError aclmdlBundleUnload(uint32_t bundleId)
 {
-    return aclmdlBundleUnloadImpl(bundleId);
+    // Route based on bundle ID
+    bool isOm2Bundle = IsOm2BundleById(bundleId);
+
+    if (isOm2Bundle) {
+        return aclmdlBundleUnloadImplV2(bundleId);
+    } else {
+        return aclmdlBundleUnloadImpl(bundleId);
+    }
 }
 
 aclError aclmdlBundleGetModelNum(uint32_t bundleId, size_t *modelNum)
 {
-    return aclmdlBundleGetModelNumImpl(bundleId, modelNum);
+    // Route based on bundle ID
+    bool isOm2Bundle = IsOm2BundleById(bundleId);
+
+    if (isOm2Bundle) {
+        return aclmdlBundleGetModelNumImplV2(bundleId, modelNum);
+    } else {
+        return aclmdlBundleGetModelNumImpl(bundleId, modelNum);
+    }
 }
 
 aclError aclmdlBundleGetModelId(uint32_t bundleId, size_t index, uint32_t *modelId)
 {
-    return aclmdlBundleGetModelIdImpl(bundleId, index, modelId);
+    // Route based on bundle ID
+    bool isOm2Bundle = IsOm2BundleById(bundleId);
+
+    if (isOm2Bundle) {
+        return aclmdlBundleGetModelIdImplV2(bundleId, index, modelId);
+    } else {
+        return aclmdlBundleGetModelIdImpl(bundleId, index, modelId);
+    }
 }
 
 aclmdlBundleQueryInfo *aclmdlBundleCreateQueryInfo()
@@ -150,12 +193,34 @@ aclError aclmdlBundleDestroyQueryInfo(aclmdlBundleQueryInfo *queryInfo)
 
 aclError aclmdlBundleQueryInfoFromFile(const char* fileName, aclmdlBundleQueryInfo *queryInfo)
 {
-  return aclmdlBundleQueryInfoFromFileImpl(fileName, queryInfo);
+    // Route based on model type
+    bool isOm2Model = false;
+    aclError ret = IsOm2ModelByPath(fileName, &isOm2Model);
+    if (ret != ACL_SUCCESS) {
+        return ret;
+    }
+
+    if (isOm2Model) {
+        return aclmdlBundleQueryInfoFromFileImplV2(fileName, queryInfo);
+    } else {
+        return aclmdlBundleQueryInfoFromFileImpl(fileName, queryInfo);
+    }
 }
 
 aclError aclmdlBundleQueryInfoFromMem(const void *model, size_t modelSize, aclmdlBundleQueryInfo *queryInfo)
 {
-  return aclmdlBundleQueryInfoFromMemImpl(model, modelSize, queryInfo);
+    // Route based on model type
+    bool isOm2Model = false;
+    aclError ret = IsOm2ModelByData(model, modelSize, &isOm2Model);
+    if (ret != ACL_SUCCESS) {
+        return ret;
+    }
+
+    if (isOm2Model) {
+        return aclmdlBundleQueryInfoFromMemImplV2(model, modelSize, queryInfo);
+    } else {
+        return aclmdlBundleQueryInfoFromMemImpl(model, modelSize, queryInfo);
+    }
 }
 
 aclError aclmdlBundleGetQueryModelNum(const aclmdlBundleQueryInfo *queryInfo, size_t *modelNum)
@@ -177,25 +242,61 @@ aclError aclmdlBundleGetSize(const aclmdlBundleQueryInfo *queryInfo, size_t inde
 aclError aclmdlBundleInitFromFile(const char* modelPath, void *varWeightPtr,
                                   size_t varWeightSize, uint32_t *bundleId)
 {
-  return aclmdlBundleInitFromFileImpl(modelPath, varWeightPtr, varWeightSize, bundleId);
+    // Route based on model type
+    bool isOm2Model = false;
+    aclError ret = IsOm2ModelByPath(modelPath, &isOm2Model);
+    if (ret != ACL_SUCCESS) {
+        return ret;
+    }
+
+    if (isOm2Model) {
+        return aclmdlBundleInitFromFileImplV2(modelPath, varWeightPtr, varWeightSize, bundleId);
+    } else {
+        return aclmdlBundleInitFromFileImpl(modelPath, varWeightPtr, varWeightSize, bundleId);
+    }
 }
 
 aclError aclmdlBundleInitFromMem(const void* model, size_t modelSize, void *varWeightPtr,
                                  size_t varWeightSize, uint32_t *bundleId)
 {
-  return aclmdlBundleInitFromMemImpl(model, modelSize, varWeightPtr, varWeightSize, bundleId);
+    // Route based on model type
+    bool isOm2Model = false;
+    aclError ret = IsOm2ModelByData(model, modelSize, &isOm2Model);
+    if (ret != ACL_SUCCESS) {
+        return ret;
+    }
+
+    if (isOm2Model) {
+        return aclmdlBundleInitFromMemImplV2(model, modelSize, varWeightPtr, varWeightSize, bundleId);
+    } else {
+        return aclmdlBundleInitFromMemImpl(model, modelSize, varWeightPtr, varWeightSize, bundleId);
+    }
 }
 
 aclError aclmdlBundleLoadModel(uint32_t bundleId, size_t index, uint32_t *modelId)
 {
-  return aclmdlBundleLoadModelImpl(bundleId, index, modelId);
+    // Route based on bundle ID
+    bool isOm2Bundle = IsOm2BundleById(bundleId);
+
+    if (isOm2Bundle) {
+        return aclmdlBundleLoadModelImplV2(bundleId, index, modelId);
+    } else {
+        return aclmdlBundleLoadModelImpl(bundleId, index, modelId);
+    }
 }
 
 aclError aclmdlBundleLoadModelWithMem(uint32_t bundleId, size_t index, void *workPtr,
                                       size_t workSize, void *weightPtr,
                                       size_t weightSize, uint32_t *modelId)
 {
-  return aclmdlBundleLoadModelWithMemImpl(bundleId, index, workPtr, workSize, weightPtr, weightSize, modelId);
+    // Route based on bundle ID
+    bool isOm2Bundle = IsOm2BundleById(bundleId);
+
+    if (isOm2Bundle) {
+        return aclmdlBundleLoadModelWithMemImplV2(bundleId, index, workPtr, workSize, weightPtr, weightSize, modelId);
+    } else {
+        return aclmdlBundleLoadModelWithMemImpl(bundleId, index, workPtr, workSize, weightPtr, weightSize, modelId);
+    }
 }
 
 aclError aclmdlBundleLoadModelWithConfig(uint32_t bundleId, size_t index,
@@ -206,7 +307,14 @@ aclError aclmdlBundleLoadModelWithConfig(uint32_t bundleId, size_t index,
 
 aclError aclmdlBundleUnloadModel(uint32_t bundleId, uint32_t modelId)
 {
-  return aclmdlBundleUnloadModelImpl(bundleId, modelId);
+    // Route based on bundle ID
+    bool isOm2Bundle = IsOm2BundleById(bundleId);
+
+    if (isOm2Bundle) {
+        return aclmdlBundleUnloadModelImplV2(bundleId, modelId);
+    } else {
+        return aclmdlBundleUnloadModelImpl(bundleId, modelId);
+    }
 }
 
 aclError aclmdlLoadFromMem(const void *model,  size_t modelSize, uint32_t *modelId)
@@ -299,19 +407,40 @@ aclError aclmdlQuerySizeFromMem(const void *model, size_t modelSize, size_t *wor
 aclError aclmdlSetDynamicBatchSize(uint32_t modelId, aclmdlDataset *dataset, size_t index,
                                                        uint64_t batchSize)
 {
-    return aclmdlSetDynamicBatchSizeImpl(modelId, dataset, index, batchSize);
+    // Route based on model ID
+    bool isOm2Model = IsOm2ModelById(modelId);
+
+    if (isOm2Model) {
+        return aclmdlSetDynamicBatchSizeImplV2(modelId, dataset, index, batchSize);
+    } else {
+        return aclmdlSetDynamicBatchSizeImpl(modelId, dataset, index, batchSize);
+    }
 }
 
 aclError aclmdlSetDynamicHWSize(uint32_t modelId, aclmdlDataset *dataset, size_t index,
                                                     uint64_t height, uint64_t width)
 {
-    return aclmdlSetDynamicHWSizeImpl(modelId, dataset, index, height, width);
+    // Route based on model ID
+    bool isOm2Model = IsOm2ModelById(modelId);
+
+    if (isOm2Model) {
+        return aclmdlSetDynamicHWSizeImplV2(modelId, dataset, index, height, width);
+    } else {
+        return aclmdlSetDynamicHWSizeImpl(modelId, dataset, index, height, width);
+    }
 }
 
 aclError aclmdlSetInputDynamicDims(uint32_t modelId, aclmdlDataset *dataset, size_t index,
                                                        const aclmdlIODims *dims)
 {
-    return aclmdlSetInputDynamicDimsImpl(modelId, dataset, index, dims);
+    // Route based on model ID
+    bool isOm2Model = IsOm2ModelById(modelId);
+
+    if (isOm2Model) {
+        return aclmdlSetInputDynamicDimsImplV2(modelId, dataset, index, dims);
+    } else {
+        return aclmdlSetInputDynamicDimsImpl(modelId, dataset, index, dims);
+    }
 }
 
 aclError aclmdlGetInputDims(const aclmdlDesc *modelDesc, size_t index, aclmdlIODims *dims)
@@ -519,7 +648,14 @@ aclError aclmdlSetInputAIPP(uint32_t modelId,
                                                 size_t index,
                                                 const aclmdlAIPP *aippParmsSet)
 {
-    return aclmdlSetInputAIPPImpl(modelId, dataset, index, aippParmsSet);
+    // Route based on model ID
+    bool isOm2Model = IsOm2ModelById(modelId);
+
+    if (isOm2Model) {
+        return aclmdlSetInputAIPPImplV2(modelId, dataset, index, aippParmsSet);
+    } else {
+        return aclmdlSetInputAIPPImpl(modelId, dataset, index, aippParmsSet);
+    }
 }
 
 aclError aclmdlSetAIPPByInputIndex(uint32_t modelId,
@@ -527,7 +663,14 @@ aclError aclmdlSetAIPPByInputIndex(uint32_t modelId,
                                                        size_t index,
                                                        const aclmdlAIPP *aippParmsSet)
 {
-    return aclmdlSetAIPPByInputIndexImpl(modelId, dataset, index, aippParmsSet);
+    // Route based on model ID
+    bool isOm2Model = IsOm2ModelById(modelId);
+
+    if (isOm2Model) {
+        return aclmdlSetAIPPByInputIndexImplV2(modelId, dataset, index, aippParmsSet);
+    } else {
+        return aclmdlSetAIPPByInputIndexImpl(modelId, dataset, index, aippParmsSet);
+    }
 }
 
 aclError aclmdlGetAippType(uint32_t modelId,
@@ -535,12 +678,26 @@ aclError aclmdlGetAippType(uint32_t modelId,
                                                aclmdlInputAippType *type,
                                                size_t *dynamicAttachedDataIndex)
 {
-    return aclmdlGetAippTypeImpl(modelId, index, type, dynamicAttachedDataIndex);
+    // Route based on model ID
+    bool isOm2Model = IsOm2ModelById(modelId);
+
+    if (isOm2Model) {
+        return aclmdlGetAippTypeImplV2(modelId, index, type, dynamicAttachedDataIndex);
+    } else {
+        return aclmdlGetAippTypeImpl(modelId, index, type, dynamicAttachedDataIndex);
+    }
 }
 
 aclError aclmdlGetFirstAippInfo(uint32_t modelId, size_t index, aclAippInfo *aippInfo)
 {
-    return aclmdlGetFirstAippInfoImpl(modelId, index, aippInfo);
+    // Route based on model ID
+    bool isOm2Model = IsOm2ModelById(modelId);
+
+    if (isOm2Model) {
+        return aclmdlGetFirstAippInfoImplV2(modelId, index, aippInfo);
+    } else {
+        return aclmdlGetFirstAippInfoImpl(modelId, index, aippInfo);
+    }
 }
 
 aclError aclmdlCreateAndGetOpDesc(uint32_t deviceId, uint32_t streamId,
@@ -592,7 +749,18 @@ const char *aclmdlGetTensorRealName(const aclmdlDesc *modelDesc, const char *nam
 
 aclError aclRecoverAllHcclTasks(int32_t deviceId)
 {
-    return aclRecoverAllHcclTasksImpl(deviceId);
+    // Special handling: call both OM and OM2 implementations
+    aclError ret1 = aclRecoverAllHcclTasksImpl(deviceId);    // OM path
+    aclError ret2 = aclRecoverAllHcclTasksImplV2(deviceId);  // OM2 path
+
+    // Return failure if either path fails
+    if (ret1 != ACL_SUCCESS) {
+        return ret1;
+    }
+    if (ret2 != ACL_SUCCESS) {
+        return ret2;
+    }
+    return ACL_SUCCESS;
 }
 
 aclTensorDesc *aclCreateTensorDesc(aclDataType dataType,
