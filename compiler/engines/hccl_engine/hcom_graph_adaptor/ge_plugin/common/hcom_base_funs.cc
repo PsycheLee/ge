@@ -393,10 +393,10 @@ HcclResult IsUsingOpenSource(bool &openSource) {
 
   if (socVersion.find("Ascend950") == std::string::npos) {
     openSource = false;
-  } else if (indOp != nullptr && strcmp(indOp, "") != 0) {
-    openSource = true;
-  } else {
+  } else if (indOp != nullptr && strcmp(indOp, "0") != 0) {
     openSource = false;
+  } else {
+    openSource = true;
   }
   return HCCL_SUCCESS;
 }
