@@ -12,7 +12,6 @@
 #define GE_GRAPH_BUILD_DAG_MINIDAG_DAG_STREAM_ALLOCATOR_H_
 
 #include <cstdint>
-#include <functional>
 #include <memory>
 
 #include "graph/build/dag/dag_graph.h"
@@ -23,17 +22,12 @@ struct StreamAllocConfig {
     int64_t required_streams = 0;    // 出参：策略实际使用的 stream 数量
 };
 
-// 流分配回调类型（用于自定义算法验证）
-using StreamAllocFunc = std::function<void(DAGGraph&, StreamAllocConfig&)>;
-
 class DagStreamAllocator {
  public:
   // 内置策略：拓扑序轮询分配
   // config.max_stream_id: -1 表示无上限，>=0 表示上限
   // config.required_streams: 出参，返回实际使用的 stream 数量
   static void ByTopological(DAGGraph& graph, StreamAllocConfig& config);
-  // 自定义回调：用于新算法验证
-  static void Apply(DAGGraph& graph, StreamAllocFunc func, StreamAllocConfig& config);
   DagStreamAllocator() = delete;
 };
 }  // namespace minidag
