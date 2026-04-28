@@ -3810,7 +3810,7 @@ TEST_F(STEST_helper_runtime, TestEnqueueAndDequeueSuccess) {
   void *data = nullptr;
   rtMbufGetBuffAddr(m_buf, &data);
 
-  RuntimeTensorDesc runtime_tensor_desc;
+  RuntimeTensorDesc runtime_tensor_desc = {};
   const std::vector<ExchangeService::BuffInfo> buffs{
       {.addr = &runtime_tensor_desc, .len = sizeof(runtime_tensor_desc)},
       {.addr = ValueToPtr(PtrToValue(data)), .len = buffer_size},
