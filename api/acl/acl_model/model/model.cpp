@@ -2826,17 +2826,6 @@ aclError aclmdlLoadFromMemWithMemImpl(const void *model, size_t modelSize,
         modelSize, workSize, weightSize);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(model);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelId);
-    bool isSupportOm2 = false;
-    ACL_REQUIRES_OK(gert::IsOm2Model(model, modelSize, isSupportOm2));
-    if (isSupportOm2) {
-        gert::Om2ModelLoadArg loadArgs;
-        ACL_REQUIRES_OK(ConstructOm2ModelLoadArg(workPtr, workSize, weightPtr, weightSize, loadArgs));
-        const auto ret = acl::Om2ModelLoadFromMemWithMem(model, modelSize, modelId, loadArgs);
-        if (ret != ACL_SUCCESS) {
-            ACL_LOG_ERROR("Load OM2 model from memory with mem failed, errorCode is %u", ret);
-        }
-        return ret;
-    }
     bool isSupportRT2 = false;
     ACL_REQUIRES_OK(acl::IsSupportRuntimeV2WithModelData(model, modelSize, isSupportRT2));
     aclError ret = ACL_SUCCESS;

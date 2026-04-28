@@ -321,14 +321,21 @@ aclError aclmdlLoadFromMemWithMemImplV2(const void *model, size_t modelSize,
                                         uint32_t *modelId, void *workPtr, size_t workSize,
                                         void *weightPtr, size_t weightSize)
 {
-    (void)model;
-    (void)modelSize;
-    (void)modelId;
-    (void)workPtr;
-    (void)workSize;
-    (void)weightPtr;
-    (void)weightSize;
-    return ACL_ERROR_API_NOT_SUPPORT;
+    ACL_PROFILING_REG(acl::AclProfType::AclmdlLoadFromMemWithMem);
+    ACL_LOG_INFO("[OM2] start...");
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(model);
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelId);
+
+    gert::Om2ModelLoadArg loadArgs;
+    ACL_REQUIRES_OK(acl::ConstructOm2ModelLoadArg(workPtr, workSize, weightPtr, weightSize, loadArgs));
+
+    const aclError ret = acl::Om2ModelLoadFromMemWithMem(model, modelSize, modelId, loadArgs);
+    if (ret != ACL_SUCCESS) {
+        ACL_LOG_ERROR("[OM2] Load OM2 model from memory with mem failed, errorCode [%u]", ret);
+    } else {
+        ACL_LOG_INFO("[OM2] Successfully execute aclmdlLoadFromMemWithMem, modelId[%u]", *modelId);
+    }
+    return ret;
 }
 
 aclError aclmdlLoadFromFileWithQImplV2(const char *modelPath, uint32_t *modelId, const uint32_t *inputQ,
