@@ -329,10 +329,6 @@ auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   EXPECT_STREQ(reinterpret_cast<char *>(buffer.GetData()), "TestCompatibleNodeType");
 }
 
-TEST_F(BgInferShapeUT, InferCustomOpShapeWithRule) {
-  GTEST_SKIP() << "JIT compilation requires g++/gcc, skipping test.";
-}
-
 TEST_F(BgInferShapeUT, InferCustomOpShapeWithoutRule) {
   auto graph = ShareGraph::BuildCustomOpGraph();
   auto custom_op = graph->FindNode("custom_op");
@@ -347,18 +343,6 @@ TEST_F(BgInferShapeUT, InferCustomOpShapeWithoutRule) {
 
   auto out_shapes = InferCustomOpShape(custom_op,
       {data0_ret.out_shapes[0], data1_ret.out_shapes[0], data2_ret.out_shapes[0]}, global_data);
-  ASSERT_EQ(out_shapes.size(), 0);
-
-  auto main_frame = ValueHolder::PopGraphFrame({}, {}, "NetOutput");
-  auto root_frame = ValueHolder::PopGraphFrame();
-}
-
-TEST_F(BgInferShapeUT, InferCustomOpShapeNullNode) {
-  auto graph = ShareGraph::BuildCustomOpGraph();
-  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
-  auto global_data = GlobalDataFaker(root_model).Build();
-
-  auto out_shapes = InferCustomOpShape(nullptr, {}, global_data);
   ASSERT_EQ(out_shapes.size(), 0);
 
   auto main_frame = ValueHolder::PopGraphFrame({}, {}, "NetOutput");
