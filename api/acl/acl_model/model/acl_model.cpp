@@ -11,6 +11,8 @@
 #include "acl_model_impl.h"
 #include "acl_model_impl_v2.h"
 #include "model_common.h"
+#include "model_desc_internal.h"
+#include "common/log_inner.h"
 
 #ifdef __cplusplus
 extern "C" {
