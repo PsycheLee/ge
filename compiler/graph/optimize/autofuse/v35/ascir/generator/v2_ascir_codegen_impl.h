@@ -1369,23 +1369,6 @@ class NeAscIrCodegenImplV2 : public CompareAscIrCodegenImplV2 {
     GE_ASSERT_EQ(is_scalar_list.size(), 2UL);
     return OnlySecondInputSupportScalar({is_scalar_list[1], is_scalar_list[0]});
   }
-  [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> GetConversionDtype(
-      const ge::AscNode &node) {
-    std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> conversion_dtype;
-    AscNodeInputs node_inputs = node.inputs;
-    AscNodeOutputs node_outputs = node.outputs;
-    for (size_t i = 0; i < node_inputs().size(); i++) {
-      if (node_inputs[i].attr.dtype == ge::DataType::DT_UINT8) {
-        conversion_dtype.first.emplace_back(ge::DataType::DT_INT16);
-      } else {
-        conversion_dtype.first.emplace_back(node_inputs[i].attr.dtype);
-      }
-    }
-    for (size_t i = 0; i < node_outputs().size(); i++) {
-      conversion_dtype.second.emplace_back(node_outputs[i].attr.dtype);
-    }
-    return conversion_dtype;
-  }
   [[nodiscard]] std::string GetApiName() const override {
     return "NE";
   }

@@ -1300,11 +1300,11 @@ TEST_F(TestOptimizerV2, ScalarBroadcastOptimization_UbScalar_Unsupported_Add) {
   Status res = optimize::autoschedule::PassRunnerHandler::RunPasses(graph);
   EXPECT_EQ(res, ge::SUCCESS);
   auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);
-  // UbScalar场景：不支持scalar broadcast优化，brc节点保留
-  EXPECT_EQ(compute_graph->GetAllNodesSize(), 8);
+  // UbScalar场景：支持scalar broadcast优化，brc节点移除
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 7);
   EXPECT_EQ(compute_graph->FindNode("brc1"), nullptr);
   EXPECT_EQ(compute_graph->FindNode("brc2"), nullptr);
-  EXPECT_NE(compute_graph->FindNode("brc3"), nullptr);
+  EXPECT_EQ(compute_graph->FindNode("brc3"), nullptr);
   EXPECT_NE(compute_graph->FindNode("add"), nullptr);
 }
 
@@ -1526,11 +1526,11 @@ TEST_F(TestOptimizerV2, ScalarBroadcastOptimization_UbScalar_Unsupported_Min) {
   Status res = optimize::autoschedule::PassRunnerHandler::RunPasses(graph);
   EXPECT_EQ(res, ge::SUCCESS);
   auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);
-  // UbScalar场景：不支持scalar broadcast优化，brc节点保留
-  EXPECT_EQ(compute_graph->GetAllNodesSize(), 8);
+  // UbScalar场景：支持scalar broadcast优化，brc节点移除
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 7);
   EXPECT_EQ(compute_graph->FindNode("brc1"), nullptr);
   EXPECT_EQ(compute_graph->FindNode("brc2"), nullptr);
-  EXPECT_NE(compute_graph->FindNode("brc3"), nullptr);
+  EXPECT_EQ(compute_graph->FindNode("brc3"), nullptr);
   EXPECT_NE(compute_graph->FindNode("minimum"), nullptr);
 }
 
@@ -1752,11 +1752,11 @@ TEST_F(TestOptimizerV2, ScalarBroadcastOptimization_UbScalar_Unsupported_Max) {
   Status res = optimize::autoschedule::PassRunnerHandler::RunPasses(graph);
   EXPECT_EQ(res, ge::SUCCESS);
   auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);
-  // UbScalar场景：不支持scalar broadcast优化，brc节点保留
-  EXPECT_EQ(compute_graph->GetAllNodesSize(), 8);
+  // UbScalar场景：支持scalar broadcast优化，brc节点移除
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 7);
   EXPECT_EQ(compute_graph->FindNode("brc1"), nullptr);
   EXPECT_EQ(compute_graph->FindNode("brc2"), nullptr);
-  EXPECT_NE(compute_graph->FindNode("brc3"), nullptr);
+  EXPECT_EQ(compute_graph->FindNode("brc3"), nullptr);
   EXPECT_NE(compute_graph->FindNode("maximum"), nullptr);
 }
 
