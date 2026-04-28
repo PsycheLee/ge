@@ -20,7 +20,8 @@ namespace minidag {
 class DAGAdapter {
  public:
   static ge::graphStatus ToGEStatus(graphStatus status);
-  static std::shared_ptr<DAGGraph> FromGEGraph(const ge::ConstGraphPtr& ge_graph);
+  static ge::graphStatus FromGEGraph(const ge::ConstGraphPtr& ge_graph,
+                                      std::shared_ptr<DAGGraph>& dag);
   static ge::graphStatus RefreshStreamIdsToGE(
       const DAGGraph& dag,
       const ge::ConstGraphPtr& ge_graph,

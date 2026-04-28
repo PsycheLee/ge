@@ -30,10 +30,11 @@ ge::graphStatus DAGAdapter::ToGEStatus(graphStatus status) {
   }
 }
 
-std::shared_ptr<DAGGraph> DAGAdapter::FromGEGraph(const ge::ConstGraphPtr& ge_graph) {
+ge::graphStatus DAGAdapter::FromGEGraph(const ge::ConstGraphPtr& ge_graph,
+                                         std::shared_ptr<DAGGraph>& dag) {
   if (ge_graph == nullptr) {
-    GE_LOGE("FromGEGraph failed: ge_graph is null");
-    return nullptr;
+    GELOGE(ge::GRAPH_FAILED, "FromGEGraph failed: ge_graph is null");
+    return ge::GRAPH_FAILED;
   }
 
   // 1. 获取图名称
@@ -41,7 +42,11 @@ std::shared_ptr<DAGGraph> DAGAdapter::FromGEGraph(const ge::ConstGraphPtr& ge_gr
   (void)ge_graph->GetName(name);
   GELOGI("FromGEGraph start: graph name=%s", name.GetString());
 
-  auto dag = std::make_shared<DAGGraph>(name.GetString());
+  dag = std::make_shared<DAGGraph>(name.GetString());
+  if (dag == nullptr) {
+    GELOGE(ge::GRAPH_FAILED, "FromGEGraph failed: create DAGGraph failed");
+    return ge::GRAPH_FAILED;
+  }
 
   // 2. 转换节点（并设置topo_id）
   ConvertNodes(ge_graph, *dag);
@@ -51,7 +56,7 @@ std::shared_ptr<DAGGraph> DAGAdapter::FromGEGraph(const ge::ConstGraphPtr& ge_gr
 
   GELOGI("FromGEGraph done: nodes=%zu, edges=%zu",
           dag->GetNodeCount(), dag->GetEdgeCount());
-  return dag;
+  return ge::GRAPH_SUCCESS;
 }
 
 void DAGAdapter::ConvertNodes(const ge::ConstGraphPtr& ge_graph, DAGGraph& dag) {
