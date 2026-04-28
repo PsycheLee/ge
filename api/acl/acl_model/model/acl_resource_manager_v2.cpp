@@ -1,0 +1,148 @@
+/**
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * CANN Open Software License Agreement Version 2.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
+
+#include "acl_resource_manager_v2.h"
+#include "common/log_inner.h"
+
+namespace acl {
+
+AclResourceManagerV2::AclResourceManagerV2() {}
+
+AclResourceManagerV2::~AclResourceManagerV2() {}
+
+AclResourceManagerV2 &AclResourceManagerV2::GetInstance()
+{
+    static AclResourceManagerV2 instance;
+    return instance;
+}
+
+void AclResourceManagerV2::AddOm2Executor(uint32_t &modelId,
+                                          std::unique_ptr<gert::Om2ModelExecutor> &&executor,
+                                          const std::shared_ptr<gert::RtSession> &rtSession)
+{
+    const std::lock_guard<std::mutex> locker(mutex_);
+    ++modelIdGenerator_;
+    modelId = modelIdGenerator_.load();
+    om2ExecutorMap_[modelId] = std::move(executor);
+    if (rtSession != nullptr) {
+        rtSessionMap_[modelId] = rtSession;
+    }
+}
+
+std::shared_ptr<gert::Om2ModelExecutor> AclResourceManagerV2::GetOm2Executor(const uint32_t modelId)
+{
+    const std::lock_guard<std::mutex> locker(mutex_);
+    const auto iter = om2ExecutorMap_.find(modelId);
+    if (iter == om2ExecutorMap_.end()) {
+        return nullptr;
+    }
+    return iter->second;
+}
+
+aclError AclResourceManagerV2::DeleteOm2Executor(const uint32_t modelId)
+{
+    const std::lock_guard<std::mutex> locker(mutex_);
+    const auto iter = om2ExecutorMap_.find(modelId);
+    if (iter == om2ExecutorMap_.end()) {
+        ACL_LOG_ERROR("model is not loaded, modelId is %u", modelId);
+        return ACL_ERROR_GE_EXEC_MODEL_ID_INVALID;
+    }
+    (void)om2ExecutorMap_.erase(iter);
+
+    const auto it = rtSessionMap_.find(modelId);
+    if (it != rtSessionMap_.end()) {
+        (void)rtSessionMap_.erase(it);
+    }
+    return ACL_SUCCESS;
+}
+
+bool AclResourceManagerV2::IsOm2ModelById(const uint32_t modelId) const
+{
+    const std::lock_guard<std::mutex> locker(mutex_);
+    return (modelId != 0U) && (om2ExecutorMap_.count(modelId) > 0U);
+}
+
+void AclResourceManagerV2::AddBundleSubmodelId(const uint32_t bundleId, uint32_t modelId)
+{
+    const std::lock_guard<std::mutex> locker(mutex_);
+    bundleInfos_[bundleId].loadedSubModelIdSet.insert(modelId);
+    (void)bundleInnerIds_.insert(modelId);
+}
+
+void AclResourceManagerV2::DeleteBundleSubmodelId(const uint32_t bundleId, uint32_t modelId)
+{
+    const std::lock_guard<std::mutex> locker(mutex_);
+    bundleInfos_[bundleId].loadedSubModelIdSet.erase(modelId);
+    (void)bundleInnerIds_.erase(modelId);
+}
+
+aclError AclResourceManagerV2::SetBundleInfo(const uint32_t bundleId, const BundleModelInfo &bundleInfos)
+{
+    const std::lock_guard<std::mutex> locker(mutex_);
+    bundleInfos_[bundleId] = bundleInfos;
+    for (const auto &modelId : bundleInfos.loadedSubModelIdSet) {
+        (void)bundleInnerIds_.insert(modelId);
+    }
+    return ACL_SUCCESS;
+}
+
+aclError AclResourceManagerV2::GetBundleInfo(const uint32_t bundleId, BundleModelInfo &bundleInfos)
+{
+    const std::lock_guard<std::mutex> locker(mutex_);
+    const auto it = bundleInfos_.find(bundleId);
+    if (it == bundleInfos_.end()) {
+        ACL_LOG_ERROR("This model %u is not bundle model, can not get bundle info.", bundleId);
+        return ACL_ERROR_INVALID_BUNDLE_MODEL_ID;
+    }
+    bundleInfos = it->second;
+    return ACL_SUCCESS;
+}
+
+void AclResourceManagerV2::DeleteBundleInfo(const uint32_t bundleId)
+{
+    const std::lock_guard<std::mutex> locker(mutex_);
+    const auto it = bundleInfos_.find(bundleId);
+    if (it != bundleInfos_.end()) {
+        for (const auto &id : it->second.loadedSubModelIdSet) {
+            (void)bundleInnerIds_.erase(id);
+        }
+        (void)bundleInfos_.erase(it);
+    }
+}
+
+bool AclResourceManagerV2::IsBundleInnerId(const uint32_t modelId) const
+{
+    const std::lock_guard<std::mutex> locker(mutex_);
+    return (bundleInnerIds_.count(modelId) > 0U);
+}
+
+bool AclResourceManagerV2::IsOm2BundleById(const uint32_t bundleId) const
+{
+    const std::lock_guard<std::mutex> locker(mutex_);
+    return bundleInfos_.find(bundleId) != bundleInfos_.end();
+}
+
+std::shared_ptr<gert::RtSession> AclResourceManagerV2::CreateRtSession()
+{
+    // TODO: Implement RtSession creation
+    return nullptr;
+}
+
+std::shared_ptr<gert::RtSession> AclResourceManagerV2::GetRtSession(const uint64_t rtSessionId)
+{
+    const std::lock_guard<std::mutex> locker(mutex_);
+    const auto it = rtSessionMap_.find(rtSessionId);
+    if (it == rtSessionMap_.end()) {
+        return nullptr;
+    }
+    return it->second;
+}
+
+} // namespace acl
