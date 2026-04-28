@@ -12,15 +12,12 @@
 #define METADEF_CXX_INC_EXE_GRAPH_RUNTIME_SHAPE_INFERENCE_H_
 
 #include "graph/op_desc.h"
-#include "graph/operator.h"
-#include <memory>
-#include <vector>
 
 namespace gert {
-  extern ge::graphStatus InferDataTypeOnCompile(const ge::OpDescPtr &op_desc);
-  extern ge::graphStatus InferShapeRangeOnCompile(const ge::Operator &op, const ge::OpDescPtr &op_desc);
-  extern ge::graphStatus InferShapeOnCompile(const ge::Operator &op, const ge::OpDescPtr &op_desc);
-  extern ge::graphStatus InferFormatOnCompile(const ge::Operator &op, const ge::OpDescPtr &op_desc);
-  extern bool IsInferFormatV2Registered(const ge::OpDescPtr &op_desc);
+extern ge::graphStatus InferDataTypeOnCompile(const ge::OpDescPtr &op_desc);
+extern ge::graphStatus InferShapeRangeOnCompile(const ge::Operator &op, const ge::OpDescPtr &op_desc);
+extern ge::graphStatus InferShapeOnCompile(const ge::Operator &op, const ge::OpDescPtr &op_desc);
+extern ge::graphStatus InferFormatOnCompile(const ge::Operator &op, const ge::OpDescPtr &op_desc);
+extern bool IsInferFormatV2Registered(const ge::OpDescPtr &op_desc);
 }  // namespace gert
 #endif  // METADEF_CXX_INC_EXE_GRAPH_RUNTIME_SHAPE_INFERENCE_H_
