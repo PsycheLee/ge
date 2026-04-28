@@ -3794,6 +3794,7 @@ TEST_F(STEST_helper_runtime, TestEnqueueAndDequeueMbufTensorSuccess) {
 }
 
 TEST_F(STEST_helper_runtime, TestEnqueueAndDequeueSuccess) {
+  RuntimeStub::SetInstance(std::make_shared<MockRuntime>());
   HeterogeneousExchangeService exchange_service;
   exchange_service.subscribed_enqueues_[0] = false;
   exchange_service.subscribed_dequeues_[0] = false;
