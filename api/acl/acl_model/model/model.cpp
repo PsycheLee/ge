@@ -2529,17 +2529,6 @@ aclError aclmdlLoadFromFileWithMemImpl(const char *modelPath, uint32_t *modelId,
     ACL_LOG_INFO("start to execute aclmdlLoadFromFileWithMem, workSize[%zu], weightSize[%zu]", workSize, weightSize);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelPath);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelId);
-    bool isSupportOm2 = false;
-    ACL_REQUIRES_OK(gert::IsOm2Model(modelPath, isSupportOm2));
-    if (isSupportOm2) {
-        gert::Om2ModelLoadArg loadArgs;
-        ACL_REQUIRES_OK(ConstructOm2ModelLoadArg(workPtr, workSize, weightPtr, weightSize, loadArgs));
-        const auto ret = acl::Om2ModelLoadFromFileWithMem(modelPath, modelId, loadArgs);
-        if (ret != ACL_SUCCESS) {
-            ACL_LOG_ERROR("Load OM2 model from file with mem failed, path [%s], errorCode [%u]", modelPath, ret);
-        }
-        return ret;
-    }
     aclError ret = ACL_SUCCESS;
     bool isSupportRT2 = false;
     ACL_REQUIRES_OK(acl::IsSupportRuntimeV2WithModelPath(modelPath, isSupportRT2));

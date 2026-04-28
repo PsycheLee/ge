@@ -167,13 +167,22 @@ aclError aclmdlLoadFromFileWithMemImplV2(const char *modelPath, uint32_t *modelI
                                          void *workPtr, size_t workSize,
                                          void *weightPtr, size_t weightSize)
 {
-    (void)modelPath;
-    (void)modelId;
-    (void)workPtr;
-    (void)workSize;
-    (void)weightPtr;
-    (void)weightSize;
-    return ACL_ERROR_API_NOT_SUPPORT;
+    ACL_PROFILING_REG(acl::AclProfType::AclmdlLoadFromFileWithMem);
+    ACL_LOG_INFO("[OM2] start to execute aclmdlLoadFromFileWithMem, workSize[%zu], weightSize[%zu]",
+                 workSize, weightSize);
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelPath);
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelId);
+
+    gert::Om2ModelLoadArg loadArgs;
+    ACL_REQUIRES_OK(acl::ConstructOm2ModelLoadArg(workPtr, workSize, weightPtr, weightSize, loadArgs));
+
+    const auto ret = acl::Om2ModelLoadFromFileWithMem(modelPath, modelId, loadArgs);
+    if (ret != ACL_SUCCESS) {
+        ACL_LOG_ERROR("[OM2] Load OM2 model from file with mem failed, path [%s], errorCode [%u]", modelPath, ret);
+    } else {
+        ACL_LOG_INFO("[OM2] Load model from file[%s] with memory success, modelId[%u]", modelPath, *modelId);
+    }
+    return ret;
 }
 
 aclError aclmdlLoadFromMemImplV2(const void *model, size_t modelSize, uint32_t *modelId)
