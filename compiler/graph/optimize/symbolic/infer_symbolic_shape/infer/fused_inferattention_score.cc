@@ -249,6 +249,25 @@ ge::graphStatus InferLseOutShape(const std::string &inputLayout, gert::SymbolSha
   return ge::GRAPH_SUCCESS;
 }
 
+/**
+ * FusedInferAttentionScore 算子的符号化shape推导
+ * 【算子功能】计算融合推理注意力分数，支持多种输入输出布局格式，支持Page Attention优化
+ *            输入：query、key、value等张量
+ *            输出：attention_out(注意力输出)、softmax_lse(softmax对数和)两个张量
+ * 【算子约束】
+ *      1. 支持的输入布局：BSH、BSND、BNSD、TND、NTD、NSD、BNSD_BSND等多种布局组合
+ *      2. numHeads属性指定注意力头数，不能为0
+ *      3. numKeyValueHeads属性指定KV头数，为0时等于numHeads
+ *      4. softmaxLseFlag属性决定是否输出softmax_lse
+ * 【推导逻辑】
+ *      1. 获取输入张量形状，区分Page Attention和非Page Attention场景
+ *      2. 根据input_layout确定query布局和output布局
+ *      3. 计算value张量的深度维度valueD
+ *      4. 根据输出布局类型推导attention_out形状
+ *      5. 根据softmaxLseFlag推导softmax_lse形状
+ *      举例：输入query_shape=(2,32,8,64)，value_shape=(2,48,8,128)，input_layout=BSND，
+ *            numHeads=8，则attention_out_shape=(2,32,8,128)，softmax_lse_shape=(2,8,32,1)
+ */
 ge::graphStatus InferShape4FusedInferAttentionScore(gert::InferSymbolShapeContext *context) {
   // Get input symbol shapes
   auto query_shape = context->GetInputSymbolShape(kQueryIdx);

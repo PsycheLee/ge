@@ -154,6 +154,26 @@ graphStatus ComputeOutputShape(gert::InferSymbolShapeContext *context, const ger
   return GRAPH_SUCCESS;
 }
 
+/**
+ * Index 算子的符号化shape推导
+ * 【算子功能】根据索引从输入张量中提取元素，支持多维索引和广播
+ *            输入：x(输入张量)、sizes(索引维度标识)、strides(步长)、indices(索引张量列表)
+ *            输出：y(输出张量)
+ * 【算子约束】
+ *      1. sizes张量中值为1的位置表示对应维度需要索引，非1表示保持原维度
+ *      2. 索引张量需要进行广播统一形状
+ *      3. 支持索引维度连续和不连续两种情况
+ * 【推导逻辑】
+ *      1. 获取输入x的形状和sizes张量的值
+ *      2. 收集所有需要索引的维度对应的索引张量形状
+ *      3. 若无索引张量，输出形状等于输入形状
+ *      4. 计算所有索引张量的广播形状
+ *      5. 根据索引维度是否连续，计算输出形状：
+ *         - 索引不连续：先添加广播形状，再添加非索引维度
+ *         - 索引连续：在第一个索引维度位置插入广播形状，跳过所有连续索引维度
+ *      举例：输入x_shape=(2,3,4,5)，sizes=(1,0,1,0)，indices_shape=(2,3)和(3,)，
+ *            广播后=(2,3)，输出=(2,3,3,5)
+ */
 graphStatus InferShape4Index(gert::InferSymbolShapeContext *context) {
   GELOGD("index symbol infershape is begin");
 

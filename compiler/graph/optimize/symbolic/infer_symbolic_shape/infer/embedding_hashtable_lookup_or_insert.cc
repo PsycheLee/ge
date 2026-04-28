@@ -17,6 +17,20 @@
 
 namespace ge {
 namespace {
+
+/**
+ * EmbeddingHashTableLookupOrInsert 算子的符号化shape推导
+ * 【算子功能】根据输入的keys从embedding哈希表中查找对应的embedding向量，
+ *            若key不存在则插入新的embedding向量
+ * 【算子约束】
+ *      1. 输入0为embedding表，输入1为查询keys
+ *      2. embedding_dim属性指定每个embedding向量的维度
+ * 【推导逻辑】
+ *      1. 获取输入embedding表形状、keys形状和embedding_dim属性
+ *      2. 计算keys的总元素数量（将所有维度相乘）
+ *      3. 输出shape为[keys总元素数, embedding_dim]
+ *      举例：输入keys_shape=(2,3)，embedding_dim=128，则输出=(6,128)
+ */
 graphStatus InferShape4EmbeddingHashTableLookupOrInsert(gert::InferSymbolShapeContext *context) {
   const auto in_table_shape = context->GetInputSymbolShape(0);
   GE_UNSUPPORTED_IF_NULL(in_table_shape);
@@ -31,7 +45,7 @@ graphStatus InferShape4EmbeddingHashTableLookupOrInsert(gert::InferSymbolShapeCo
   const int64_t embedding_dim = *embedding_dim_attr;
 
   const int64_t keys_dim = in_keys_shape->GetDimNum();
-  auto product = Expression(Symbol(1));
+  auto product = kSymbolOne;
   for (int64_t i = 0; i < keys_dim; i++) {
     product = product * in_keys_shape->GetDim(i);
   }

@@ -199,6 +199,22 @@ graphStatus InferShape4LayerNormV3(gert::InferSymbolShapeContext *context) {
   return ge::GRAPH_SUCCESS;
 }
 
+/**
+ * LayerNormV4 算子的符号化shape推导
+ * 【算子功能】对输入张量进行层归一化操作，输出归一化后的值、均值和反向标准差
+ *            输入：x(输入张量)、norm_shape(归一化维度形状)
+ *            输出：y(归一化后的张量)、mean(均值)、rstd(反向标准差)
+ * 【算子约束】
+ *      1. norm_shape的长度必须 <= 输入张量的维度数
+ *      2. 归一化从倒数第norm_shape_len个维度开始到最后一个维度
+ * 【推导逻辑】
+ *      1. 获取输入x的形状和norm_shape的值
+ *      2. y的形状与输入x相同
+ *      3. 计算归一化起始轴begin_norm_axis = x_dim_num - norm_shape_len
+ *      4. 从begin_norm_axis到最后一个维度进行reduce操作(keep_dims=True)得到mean和rstd的形状
+ *      举例：输入x_shape=(2,3,4,5)，norm_shape=(4,5)，则y_shape=(2,3,4,5)，
+ *            mean_shape=(2,3,1,1)，rstd_shape=(2,3,1,1)
+ */
 graphStatus InferShape4LayerNormV4(gert::InferSymbolShapeContext *context) {
   auto x_shape = context->GetInputSymbolShape(0);
   GE_UNSUPPORTED_IF_NULL(x_shape);

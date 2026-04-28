@@ -147,13 +147,13 @@ ge::graphStatus SetAttentionOutShape(gert::InferSymbolShapeContext *context, con
     auto n1 = Symbol(head_num);
 
     auto d1 = query_shape->GetDim(kTwo) / n1;
-    if (d1 == kSymbolZero) {
+    if (EXPECT_SYMBOL_EQ(d1, kSymbolZero)) {
       attention_out_shape->MutableDim(kTwo) = Symbol(0);
       return ge::GRAPH_SUCCESS;
     }
 
     auto n2 = key_shape->GetDim(kTwo) / d1;
-    if (n2 == kSymbolZero) {
+    if (EXPECT_SYMBOL_EQ(n2, kSymbolZero)) {
       attention_out_shape->MutableDim(kTwo) = d1 * n1;
       return ge::GRAPH_SUCCESS;
     }
@@ -164,6 +164,26 @@ ge::graphStatus SetAttentionOutShape(gert::InferSymbolShapeContext *context, con
   return ge::GRAPH_SUCCESS;
 }
 
+/**
+ * FlashAttentionScore 算子的符号化shape推导
+ * 【算子功能】计算Flash注意力分数，支持多种输入布局格式
+ *            输入：query、key、value三个张量
+ *            输出：softmax_max、softmax_sum、softmax_out、attention_out四个张量
+ * 【算子约束】
+ *      1. 支持的输入布局：BSH、SBH、BSND、BNSD、TND
+ *      2. head_num属性指定注意力头数
+ *      3. input_layout属性指定输入张量的布局格式
+ * 【推导逻辑】
+ *      1. 获取输入张量形状和属性参数(head_num, input_layout)
+ *      2. 验证输入布局的有效性
+ *      3. 根据输入布局计算维度B(批次)、S(序列长度)、T(时间步)
+ *      4. 根据输入数据类型和布局设置softmax相关输出形状
+ *      5. 根据布局类型设置attention_out输出形状
+ *      举例：输入query_shape=(2,32,8,64)，key_shape=(2,48,8,64)，value_shape=(2,48,8,128)，
+ *            input_layout=BSND，head_num=8，则
+ *            softmax_max_shape=(2,8,32,8)，softmax_sum_shape=(2,8,32,8)，
+ *            softmax_out_shape=(0,0,0,0)，attention_out_shape=(2,32,8,128)
+ */
 ge::graphStatus InferShape4FlashAttentionScore(gert::InferSymbolShapeContext *context) {
   // Get input symbol shapes
   auto query_shape = context->GetInputSymbolShape(kQueryIdx);

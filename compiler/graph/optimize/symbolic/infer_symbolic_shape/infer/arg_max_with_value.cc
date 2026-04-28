@@ -17,7 +17,25 @@
 namespace ge {
 namespace {
 
-// ArgMaxWithValue 符号化形状推断
+/**
+ * ArgMaxWithValue 和 ArgMinWithValue 算子的符号化shape推导
+ * 【算子功能】在指定维度上找到最大值(ArgMaxWithValue)或最小值(ArgMinWithValue)及其索引
+ *            输出两个张量：索引张量(indices)和值张量(values)
+ * 【算子约束】
+ *      1. dimension参数指定操作维度，范围为[-dim_num, dim_num)
+ *      2. keep_dims参数决定是否保留操作维度
+ *      举例：输入=(2,3,4)，dimension=1，keep_dims=true，则输出=(2,1,4)
+ *            输入=(2,3,4)，dimension=1，keep_dims=false，则输出=(2,4)
+ * 【推导逻辑】
+ *      1. 获取输入shape和属性参数(dimension, keep_dims)
+ *      2. 处理负数维度，转换为正数索引
+ *      3. 遍历输入shape的每个维度：
+ *         - 如果是操作维度且keep_dims=true，输出维度大小为1
+ *         - 如果是操作维度且keep_dims=false，移除该维度
+ *         - 其他维度保持不变
+ *      4. 索引张量和值张量具有相同的输出shape
+ *      举例：输入shape=(2,3,4)，dimension=-2，keep_dims=false，则输出=(2,4)
+ */
 graphStatus InferShape4ArgWithValue(gert::InferSymbolShapeContext *context) {
   // 获取输入形状
   auto shape_x = context->GetInputSymbolShape(0);

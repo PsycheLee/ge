@@ -17,7 +17,21 @@
 namespace ge {
 namespace {
 
-// TopKV2 符号化形状推断
+/**
+ * TopKV2 算子的符号化shape推导
+ * 【算子功能】在指定维度上找到前K个最大元素及其索引
+ *            输入：x(输入张量)、k(要选择的元素个数)
+ *            输出：values(前K个值)、indices(前K个值的索引)
+ * 【算子约束】
+ *      1. k必须是标量，且k <= 指定维度的大小
+ *      2. dim参数指定操作维度，范围为[-dim_num, dim_num)
+ * 【推导逻辑】
+ *      1. 获取输入x的形状和k的值
+ *      2. 获取并处理dim属性，转换为正数索引
+ *      3. 校验k的值不能大于指定维度的大小
+ *      4. 构建输出形状：将操作维度替换为k，其他维度保持不变
+ *      举例：输入x_shape=(2,5,4)，k=3，dim=1，则values_shape=(2,3,4)，indices_shape=(2,3,4)
+ */
 graphStatus InferShape4TopKV2(gert::InferSymbolShapeContext *context) {
   // 获取输入形状
   auto shape_x = context->GetInputSymbolShape(0);
