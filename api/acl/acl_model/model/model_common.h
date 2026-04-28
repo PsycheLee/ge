@@ -16,9 +16,29 @@
 #include <vector>
 #include "acl/acl_base.h"
 #include "graph/tensor.h"
+#include "graph/ge_model.h"
 
-// Forward declaration
+// Forward declarations
 struct aclmdlDesc;
+struct aclmdlDataset;
+struct aclrtStream;
+struct aclmdlIODims;
+
+// Common enums for tensor/dims operations
+enum class TensorType : std::uint8_t {
+    INPUT_TENSOR_TYPE = 0,
+    OUTPUT_TENSOR_TYPE
+};
+
+enum class DimsType : std::uint8_t {
+    DIMS_TYPE_V1 = 0,
+    DIMS_TYPE_V2
+};
+
+namespace gert {
+struct Om2ModelLoadArg;
+class Om2ModelExecutor;
+}
 
 /**
  * @brief Check if a model file is OM2 format by reading file path
@@ -75,5 +95,37 @@ aclError FillModelDescFromTensorDescs(aclmdlDesc *modelDesc,
  */
 aclError GetDynamicTensorInfoHelp(aclmdlDesc *const modelDesc, const int32_t dynamicType,
                                   const std::vector<std::vector<int64_t>> &batchInfo);
+
+/**
+ * @brief OM2 model execute function
+ * @param modelId Model ID
+ * @param input Input dataset
+ * @param output Output dataset
+ * @param isAsync Async flag
+ * @param stream ACL stream
+ * @return ACL_SUCCESS on success, error code otherwise
+ */
+aclError Om2ModelExecuteCommon(uint32_t modelId, const aclmdlDataset *input, aclmdlDataset *output,
+                               bool isAsync, aclrtStream stream);
+
+/**
+ * @brief Populate aclmdlDesc from OM2 model data
+ * @param modelDesc Model description to populate
+ * @param om2Data OM2 model data
+ * @return ACL_SUCCESS on success, error code otherwise
+ */
+aclError PopulateDescFromOm2Data(aclmdlDesc *modelDesc, const ge::ModelData &om2Data);
+
+/**
+ * @brief Get dims from model description
+ * @param modelDesc Model description
+ * @param tensorType Tensor type (input/output)
+ * @param dimsType Dims type (v1/v2)
+ * @param idx Index
+ * @param dims Output dims
+ * @return ACL_SUCCESS on success, error code otherwise
+ */
+aclError GetDimsFromModelDesc(const aclmdlDesc *const modelDesc, const TensorType tensorType,
+                              const DimsType dimsType, const size_t idx, aclmdlIODims *const dims);
 
 #endif // ACL_MODEL_SRC_MODEL_MODEL_COMMON_H_
