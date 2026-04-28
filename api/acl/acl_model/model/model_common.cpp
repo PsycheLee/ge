@@ -192,7 +192,7 @@ static aclError ParseBatchInfoInline(aclmdlDesc * const modelDesc, const int32_t
 }
 } // namespace acl
 
-aclError IsOm2ModelByPath(const char *modelPath, bool *isOm2)
+bool IsOm2ModelByPath(const char *modelPath, bool *isOm2)
 {
     if (modelPath == nullptr || isOm2 == nullptr) {
         ACL_LOG_ERROR("[Check][Param] Invalid param, modelPath or isOm2 is nullptr.");
@@ -221,7 +221,7 @@ aclError IsOm2ModelByPath(const char *modelPath, bool *isOm2)
     return ACL_SUCCESS;
 }
 
-aclError IsOm2ModelByData(const void *modelData, size_t modelSize, bool *isOm2)
+bool IsOm2ModelByData(const void *modelData, size_t modelSize, bool *isOm2)
 {
     if (modelData == nullptr || isOm2 == nullptr) {
         ACL_LOG_ERROR("[Check][Param] Invalid param, modelData or isOm2 is nullptr.");
@@ -492,3 +492,4 @@ aclError GetDimsFromModelDesc(const aclmdlDesc *const modelDesc, const TensorTyp
 
     return ACL_SUCCESS;
 }
+
