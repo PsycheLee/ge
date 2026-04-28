@@ -5225,10 +5225,15 @@ Status GraphManager::DoSubgraphPartitionWithMode(const GraphNodePtr &graph_node,
 
 Status GraphManager::SetDefaultHcclOptions() const {
   if (!HcclOfflineOptionBuilder::Instance().IsInitialized()) {
-    GELOGI("Online mode need not to set these option before generate hccl task");
+    GELOGI("[GraphManager] HcclOfflineOptionBuilder not initialized, skip SetDefaultHcclOptions.");
     return SUCCESS;
   }
   auto graph_options = GetThreadLocalContext().GetAllGraphOptions();
+  if (graph_options.find(OPTION_EXEC_HCOM_GROUPLIST) != graph_options.end()) {
+    GELOGE(FAILED, "[Check][HcomGrouplist] OPTION_EXEC_HCOM_GROUPLIST conflicts with"
+      "OPTION_EXEC_HCOM_GROUPLIST_V2, cannot coexist.");
+    return FAILED;
+  }
   graph_options[OPTION_EXEC_RANK_TABLE] = HcclOfflineOptionBuilder::Instance().GetLogicRankTable();
   GELOGI("Get rank table:%s", graph_options[OPTION_EXEC_RANK_TABLE].c_str());
   graph_options[OPTION_EXEC_GLOBAL_HCCL_COMM_CONFIG] = HcclOfflineOptionBuilder::Instance().GetHcclCommConfig();
