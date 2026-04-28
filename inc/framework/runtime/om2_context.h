@@ -12,7 +12,7 @@
 #define AIR_CXX_RUNTIME_V2_CORE_OM2_CONTEXT_H_
 
 #include <cstdint>
-#include "common/ge_visibility.h"
+#include "framework/common/ge_visibility.h"
 
 namespace gert {
 

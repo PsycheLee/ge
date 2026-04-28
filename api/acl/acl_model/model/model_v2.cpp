@@ -269,7 +269,10 @@ aclError aclmdlLoadFromMemImplV2(const void *model, size_t modelSize, uint32_t *
     ACL_REQUIRES_POSITIVE_WITH_INPUT_REPORT(modelSize);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelId);
 
-    return acl::Om2ModelLoadFromMemWithMem(model, modelSize, modelId);
+    gert::Om2ModelLoadArg loadArgs;
+    ACL_REQUIRES_OK(acl::ConstructOm2ModelLoadArg(nullptr, 0U, nullptr, 0U, loadArgs));
+
+    return acl::Om2ModelLoadFromMemWithMem(model, modelSize, modelId, loadArgs);
 }
 
 aclError aclmdlBundleGetModelNumImplV2(uint32_t bundleId, size_t *modelNum)

@@ -11,8 +11,6 @@
 #include "acl_model_impl.h"
 #include "acl_model_impl_v2.h"
 #include "model_common.h"
-#include "model_desc_internal.h"
-#include "common/log_inner.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -584,25 +582,11 @@ aclError aclmdlGetOutputDims(const aclmdlDesc *modelDesc, size_t index, aclmdlIO
 
 aclError aclmdlGetCurOutputDims(const aclmdlDesc *modelDesc, size_t index, aclmdlIODims *dims)
 {
-    // Route based on model ID
-    bool isOm2Model = IsOm2ModelById(modelDesc->modelId);
-
-    if (isOm2Model) {
-        return aclmdlGetCurOutputDimsImplV2(modelDesc, index, dims);
-    } else {
-        return aclmdlGetCurOutputDimsImpl(modelDesc, index, dims);
-    }
+    return aclmdlGetCurOutputDimsImpl(modelDesc, index, dims);
 }
 
 const char *aclmdlGetOpAttr(aclmdlDesc *modelDesc, const char *opName, const char *attr)
 {
-    // OM2 does not support OpAttr
-    bool isOm2Model = IsOm2ModelById(modelDesc->modelId);
-
-    if (isOm2Model) {
-        ACL_LOG_ERROR("[OM2] aclmdlGetOpAttr not supported for OM2 models");
-        return nullptr;
-    }
     return aclmdlGetOpAttrImpl(modelDesc, opName, attr);
 }
 
@@ -836,8 +820,6 @@ aclError aclmdlCreateAndGetOpDesc(uint32_t deviceId, uint32_t streamId,
     uint32_t taskId, char *opName, size_t opNameLen, aclTensorDesc **inputDesc, size_t *numInputs,
     aclTensorDesc **outputDesc, size_t *numOutputs)
 {
-    // OM2 does not support this API
-    ACL_LOG_ERROR("[OM2] aclmdlCreateAndGetOpDesc not supported for OM2");
     return aclmdlCreateAndGetOpDescImpl(deviceId, streamId, taskId, opName, opNameLen, inputDesc, numInputs, outputDesc, numOutputs);
 }
 

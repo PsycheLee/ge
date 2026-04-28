@@ -34,3 +34,6 @@ __pycache__
 
 # Log files
 *.log
+.cache/
+.serena/
+.claude/
