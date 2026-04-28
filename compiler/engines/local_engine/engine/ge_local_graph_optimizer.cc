@@ -9,6 +9,7 @@
  */
 
 #include "ge_local_graph_optimizer.h"
+#include "common/checker.h"
 #include "graph/debug/ge_op_types.h"
 #include "graph/compute_graph.h"
 #include "graph/debug/ge_attr_define.h"
