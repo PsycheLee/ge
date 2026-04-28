@@ -15,6 +15,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "framework/common/debug/ge_log.h"
 #include "graph/utils/tensor_utils.h"
+#include "graph/utils/node_utils.h"
 #include <set>
 
 namespace {
@@ -50,9 +51,9 @@ ge::Status GeLocalGraphOptimizer::OptimizeOriginalGraphJudgeInsert(ge::ComputeGr
 
   for (auto &node : graph.GetAllNodes()) {
     // 为形状变换算子设置 ReuseInput
-    auto owner_graph = node->GetOwnerComputeGraphBarePtr();
-    GE_ASSERT_NOTNULL(owner_graph);
-    if (!owner_graph->GetGraphUnknownFlag() && kReuseInputOps.count(node->GetType()) > 0) {
+    bool is_shape_unknown = false;
+    (void)ge::NodeUtils::GetNodeUnknownShapeStatus(*node, is_shape_unknown);
+    if (!is_shape_unknown && kReuseInputOps.count(node->GetType()) > 0) {
       ge::OpDescPtr op_desc = node->GetOpDesc();
       if (op_desc != nullptr && op_desc->GetOutputsSize() > 0) {
         auto output_desc = op_desc->MutableOutputDesc(0);
