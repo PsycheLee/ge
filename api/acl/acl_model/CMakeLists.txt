@@ -175,6 +175,7 @@ target_link_libraries(acl_mdl_impl_v2 PRIVATE
     -Wl,--whole-archive
     -Wl,--no-whole-archive
     -Wl,--no-as-needed
+    acl_mdl_impl
     gert
     ge_executor_shared
     ge_common_base
@@ -244,6 +245,7 @@ target_link_libraries(acl_mdl PRIVATE
     -Wl,--no-as-needed
 
     acl_mdl_impl
+    acl_mdl_impl_v2
 
     -Wl,--as-needed
     $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
