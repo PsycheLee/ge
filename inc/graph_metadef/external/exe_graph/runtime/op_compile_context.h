@@ -12,12 +12,20 @@
 #define CANN_GRAPH_ENGINE_OP_COMPILE_CONTEXT_H
 
 #include "exe_graph/runtime/extended_kernel_context.h"
+#include "exe_graph/runtime/storage_shape.h"
 #include "platform/platform_infos_def.h"
 
 namespace gert {
 
 class OpCompileContext : public ExtendedKernelContext {
  public:
+  /**
+   * 根据输入index，获取输入shape指针，shape中包含原始shape与运行时shape
+   * @param index 输入index
+   * @return 输入shape指针，index非法时返回空指针
+   */
+  const StorageShape *GetInputShape(size_t index) const;
+
   ge::graphStatus GetOption(const ge::AscendString &option_key, ge::AscendString &option) const;
   ge::graphStatus GetPlatformInfos(fe::PlatFormInfos &platform_info, fe::OptionalInfos& optional_infos) const;
 };

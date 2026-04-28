@@ -8,10 +8,14 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include <memory>
+#include <vector>
 #include <gtest/gtest.h>
 #include "exe_graph/runtime/op_compile_context.h"
+#include "lowering/kernel_run_context_builder.h"
 #include "graph/ge_context.h"
 #include "graph/ge_local_context.h"
+#include "graph/op_desc.h"
 #include "platform/platform_infos_def.h"
 
 namespace {
@@ -159,6 +163,42 @@ TEST_F(OpCompileContextUT, OpCompileContextMultipleCalls) {
   AscendString option_value2;
   EXPECT_EQ(context.GetOption(option_key2, option_value2), ge::GRAPH_SUCCESS);
   EXPECT_STREQ(option_value2.GetString(), "context2_value");
+}
+
+TEST_F(OpCompileContextUT, GetInputShapeSuccess) {
+  ge::OpDescPtr op_desc = std::make_shared<ge::OpDesc>("test0", "test1");
+  op_desc->AddInputDesc("x", ge::GeTensorDesc());
+  op_desc->AddOutputDesc("y", ge::GeTensorDesc());
+
+  gert::StorageShape input_shape({8, 32}, {8, 32});
+  std::vector<void *> inputs = {&input_shape};
+  ge::graphStatus ret = ge::GRAPH_FAILED;
+  auto holder = KernelRunContextBuilder().Inputs(inputs).Build(op_desc, ret);
+  ASSERT_EQ(ret, ge::GRAPH_SUCCESS);
+
+  auto *context = reinterpret_cast<OpCompileContext *>(holder.GetKernelContext());
+  ASSERT_NE(context, nullptr);
+  const auto *shape = context->GetInputShape(0U);
+  ASSERT_NE(shape, nullptr);
+  EXPECT_EQ(shape, &input_shape);
+  EXPECT_EQ(shape->GetStorageShape(), gert::Shape({8, 32}));
+  EXPECT_EQ(shape->GetOriginShape(), gert::Shape({8, 32}));
+}
+
+TEST_F(OpCompileContextUT, GetInputShapeOutOfRange) {
+  ge::OpDescPtr op_desc = std::make_shared<ge::OpDesc>("test0", "test1");
+  op_desc->AddInputDesc("x", ge::GeTensorDesc());
+  op_desc->AddOutputDesc("y", ge::GeTensorDesc());
+
+  gert::StorageShape input_shape({8, 32}, {8, 32});
+  std::vector<void *> inputs = {&input_shape};
+  ge::graphStatus ret = ge::GRAPH_FAILED;
+  auto holder = KernelRunContextBuilder().Inputs(inputs).Build(op_desc, ret);
+  ASSERT_EQ(ret, ge::GRAPH_SUCCESS);
+
+  auto *context = reinterpret_cast<OpCompileContext *>(holder.GetKernelContext());
+  ASSERT_NE(context, nullptr);
+  EXPECT_EQ(context->GetInputShape(1U), nullptr);
 }
 
 TEST_F(OpCompileContextUT, GetPlatformInfosSuccess) {

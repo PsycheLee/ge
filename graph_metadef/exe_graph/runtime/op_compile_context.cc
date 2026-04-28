@@ -13,6 +13,16 @@
 #include "platform/platform_info.h"
 
 namespace gert {
+const StorageShape *OpCompileContext::GetInputShape(size_t index) const {
+  const auto compute_node_info = GetComputeNodeInfo();
+  if (compute_node_info == nullptr) {
+    return nullptr;
+  }
+  if (index >= compute_node_info->GetInputsNum()) {
+    return nullptr;
+  }
+  return GetInputPointer<StorageShape>(index);
+}
 ge::graphStatus OpCompileContext::GetOption(const ge::AscendString &option_key, ge::AscendString &option) const {
   std::string option_str;
   const auto ret = ge::GetContext().GetOption(option_key.GetString(), option_str);
