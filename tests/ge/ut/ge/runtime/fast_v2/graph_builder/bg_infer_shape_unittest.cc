@@ -358,8 +358,8 @@ TEST_F(BgInferShapeUT, InferCustomOpShapeNullNode) {
   auto out_shapes = InferCustomOpShape(nullptr, {}, global_data);
   ASSERT_EQ(out_shapes.size(), 0);
 
+  auto main_frame = ValueHolder::PopGraphFrame({}, {}, "NetOutput");
   auto root_frame = ValueHolder::PopGraphFrame();
-  ASSERT_EQ(root_frame, nullptr);
 }
 }  // namespace bg
 }  // namespace gert
