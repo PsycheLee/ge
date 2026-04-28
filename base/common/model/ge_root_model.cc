@@ -110,6 +110,10 @@ void FallbackHostEnvByCompileTime(std::string &host_env_os, std::string &host_en
     host_env_cpu = "aarch64";
 #elif defined(__x86_64__) || defined(__amd64__)
     host_env_cpu = "x86_64";
+#elif defined(__arm__)
+    host_env_cpu = "arm";
+#else
+    GELOGW("[CustomOp] Unknown CPU architecture, unable to determine host env CPU, will use empty string.");
 #endif
   }
 }
