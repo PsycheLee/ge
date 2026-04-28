@@ -16,12 +16,10 @@
 #include <vector>
 #include "acl/acl_base.h"
 #include "graph/tensor.h"
-#include "graph/ge_model.h"
 
 // Forward declarations
 struct aclmdlDesc;
 struct aclmdlDataset;
-struct aclrtStream;
 struct aclmdlIODims;
 
 // Common enums for tensor/dims operations
@@ -121,8 +119,7 @@ namespace acl {
  * @return ACL_SUCCESS on success, error code otherwise
  */
 aclError ConstructOm2ModelLoadArg(void *workPtr, size_t workSize, void *weightPtr, size_t weightSize,
-                                  gert::Om2ModelLoadArg &loadArgs, gert::RtSession *rtSession = nullptr,
-                                  const std::vector<ge::FileConstantMem> &fileConstantMems = {});
+                                  gert::Om2ModelLoadArg &loadArgs);
 
 /**
  * @brief OM2 model load from file with memory
@@ -133,8 +130,7 @@ aclError ConstructOm2ModelLoadArg(void *workPtr, size_t workSize, void *weightPt
  * @return ACL_SUCCESS on success, error code otherwise
  */
 aclError Om2ModelLoadFromFileWithMem(const char *modelPath, uint32_t *modelId,
-                                     const gert::Om2ModelLoadArg &loadArgs,
-                                     const std::shared_ptr<gert::RtSession> &rtSessionExternal = nullptr);
+                                     const gert::Om2ModelLoadArg &loadArgs);
 
 /**
  * @brief OM2 model load from memory with memory
@@ -146,17 +142,10 @@ aclError Om2ModelLoadFromFileWithMem(const char *modelPath, uint32_t *modelId,
  * @return ACL_SUCCESS on success, error code otherwise
  */
 aclError Om2ModelLoadFromMemWithMem(const void *model, size_t modelSize, uint32_t *modelId,
-                                    const gert::Om2ModelLoadArg &loadArgs,
-                                    const std::shared_ptr<gert::RtSession> &rtSessionExternal = nullptr);
+                                    const gert::Om2ModelLoadArg &loadArgs);
 } // namespace acl
 
-/**
- * @brief Populate aclmdlDesc from OM2 model data
- * @param modelDesc Model description to populate
- * @param om2Data OM2 model data
- * @return ACL_SUCCESS on success, error code otherwise
- */
-aclError PopulateDescFromOm2Data(aclmdlDesc *modelDesc, const ge::ModelData &om2Data);
+// PopulateDescFromOm2Data removed - not needed after restoring model.cpp
 
 /**
  * @brief Get dims from model description
