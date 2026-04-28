@@ -63,6 +63,8 @@ if(COMPILABLE_ADD_BUILD_CUSTOM_OP)
   # 与 shape/type 推导注册（infershape.cpp）
   # 一并编入同一个 libcust_opapi.so，便于按单一交付件给 GE/ATC 使用。
   add_library(cust_opapi SHARED
+    ge/add_custom_op_proto.cpp
+    ge/custom_op_compile_context_utils.cpp
     ge/custom_op.cpp
     ge/kernel_binary_map_utils.cpp
     ge/infershape.cpp

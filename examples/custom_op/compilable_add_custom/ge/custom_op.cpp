@@ -30,6 +30,13 @@ graphStatus Serialize(const KernelBinaryMap &kernel_binary_map, std::vector<uint
 graphStatus Deserialize(const std::vector<uint8_t> &buffer, KernelBinaryMap &kernel_binary_map);
 }  // namespace kernel_binary_map_utils
 
+namespace custom_op_compile_context_utils {
+graphStatus BuildRtcCompileOptionFromContext(gert::OpCompileContext *ctx, std::string &rtc_compile_option);
+void DumpComputeNodeInfo(gert::OpCompileContext *ctx);
+void DumpCompileOption(gert::OpCompileContext *ctx, const char *option_key);
+void DumpPlatformInfos(gert::OpCompileContext *ctx);
+}  // namespace custom_op_compile_context_utils
+
 #define CHECK_ACL(x)                                                                  \
   do {                                                                                \
     aclError __ret = x;                                                               \
@@ -43,116 +50,6 @@ namespace {
 constexpr const char *kKernelSourceFileName = "add_custom_kernel.asc";
 constexpr const char *kCompileOptionDeviceId = "ge.exec.deviceId";
 constexpr const char *kCompileOptionJitCompile = "ge.jit_compile";
-constexpr const char *kPlatformInfoVersionGroup = "version";
-constexpr const char *kPlatformInfoNpuArch = "NpuArch";
-constexpr const char *kRtcNpuArchPrefix = "dav-";
-
-bool GetNpuArch(fe::PlatFormInfos &platform_infos, std::string &npu_arch) {
-  if (!platform_infos.GetPlatformResWithLock(kPlatformInfoVersionGroup, kPlatformInfoNpuArch, npu_arch)) {
-    npu_arch.clear();
-    return false;
-  }
-  return !npu_arch.empty();
-}
-
-std::string NormalizeRtcNpuArch(const std::string &npu_arch) {
-  if (npu_arch.rfind(kRtcNpuArchPrefix, 0U) == 0U) {
-    return npu_arch;
-  }
-  return std::string(kRtcNpuArchPrefix) + npu_arch;
-}
-
-graphStatus BuildRtcCompileOptionFromContext(gert::OpCompileContext *ctx, std::string &rtc_compile_option) {
-  if (ctx == nullptr) {
-    std::cerr << __FILE__ << ":" << __LINE__ << " Compile context is null, can not build rtc compile option"
-              << std::endl;
-    return GRAPH_FAILED;
-  }
-  fe::PlatFormInfos platform_infos;
-  fe::OptionalInfos optional_infos;
-  const auto ret = ctx->GetPlatformInfos(platform_infos, optional_infos);
-  if (ret != GRAPH_SUCCESS) {
-    std::cerr << __FILE__ << ":" << __LINE__ << " GetPlatformInfos failed, ret: " << ret << std::endl;
-    return ret;
-  }
-  std::string npu_arch;
-  if (!GetNpuArch(platform_infos, npu_arch)) {
-    std::cerr << __FILE__ << ":" << __LINE__
-              << " failed to get NpuArch from platform infos, optional soc_version: "
-              << optional_infos.GetSocVersion() << std::endl;
-    return GRAPH_FAILED;
-  }
-  rtc_compile_option = std::string("--npu-arch=") + NormalizeRtcNpuArch(npu_arch);
-  std::cout << __FILE__ << ":" << __LINE__ << " build rtc compile option from " << kPlatformInfoNpuArch
-            << ", optional soc_version: " << optional_infos.GetSocVersion()
-            << ", option: " << rtc_compile_option << std::endl;
-  return GRAPH_SUCCESS;
-}
-
-void DumpComputeNodeInfo(gert::OpCompileContext *ctx) {
-  if (ctx == nullptr) {
-    std::cout << __FILE__ << ":" << __LINE__ << " skip GetComputeNodeInfo because ctx is null" << std::endl;
-    return;
-  }
-  const auto *const compute_node_info = ctx->GetComputeNodeInfo();
-  if (compute_node_info == nullptr) {
-    std::cout << __FILE__ << ":" << __LINE__ << " compute_node_info is null" << std::endl;
-    return;
-  }
-
-  const auto inputs_num = compute_node_info->GetInputsNum();
-  const auto outputs_num = compute_node_info->GetOutputsNum();
-  std::cout << __FILE__ << ":" << __LINE__ << " compute_node_info node_name: "
-            << ((compute_node_info->GetNodeName() == nullptr) ? "<null>" : compute_node_info->GetNodeName())
-            << ", node_type: "
-            << ((compute_node_info->GetNodeType() == nullptr) ? "<null>" : compute_node_info->GetNodeType())
-            << ", ir_inputs_num: " << compute_node_info->GetIrInputsNum()
-            << ", inputs_num: " << inputs_num
-            << ", outputs_num: " << outputs_num << std::endl;
-}
-
-void DumpCompileOption(gert::OpCompileContext *ctx, const char *option_key) {
-  if ((ctx == nullptr) || (option_key == nullptr)) {
-    std::cout << __FILE__ << ":" << __LINE__ << " skip GetOption because ctx or option_key is null" << std::endl;
-    return;
-  }
-  AscendString option_key_str(option_key);
-  AscendString option_value;
-  const auto ret = ctx->GetOption(option_key_str, option_value);
-  if (ret != GRAPH_SUCCESS) {
-    std::cout << __FILE__ << ":" << __LINE__ << " ctx->GetOption(" << option_key << ") ret: " << ret << std::endl;
-    return;
-  }
-  const auto *const value_str = option_value.GetString();
-  std::cout << __FILE__ << ":" << __LINE__ << " ctx->GetOption(" << option_key << ") ret: " << ret
-            << ", value: " << ((value_str == nullptr) ? "<null>" : value_str) << std::endl;
-}
-
-void DumpPlatformInfos(gert::OpCompileContext *ctx) {
-  if (ctx == nullptr) {
-    std::cout << __FILE__ << ":" << __LINE__ << " skip GetPlatformInfos because ctx is null" << std::endl;
-    return;
-  }
-  fe::PlatFormInfos platform_infos;
-  fe::OptionalInfos optional_infos;
-  const auto ret = ctx->GetPlatformInfos(platform_infos, optional_infos);
-  std::cout << __FILE__ << ":" << __LINE__ << " ctx->GetPlatformInfos ret: " << ret << std::endl;
-  if (ret != GRAPH_SUCCESS) {
-    return;
-  }
-
-  const auto core_num = platform_infos.GetCoreNum();
-  std::string npu_arch;
-  const bool got_npu_arch = GetNpuArch(platform_infos, npu_arch);
-  std::cout << __FILE__ << ":" << __LINE__ << " platform_infos core_num: " << core_num
-            << ", got_npu_arch: " << got_npu_arch
-            << ", npu_arch_key: " << kPlatformInfoNpuArch
-            << ", npu_arch: " << (got_npu_arch ? npu_arch : "<unavailable>")
-            << std::endl;
-
-  std::cout << __FILE__ << ":" << __LINE__ << " optional_infos soc_version: " << optional_infos.GetSocVersion()
-            << ", ai_core_num: " << optional_infos.GetAICoreNum() << std::endl;
-}
 
 std::string LoadTextFromFile(const std::string &filePath) {
   std::ifstream file(filePath, std::ios::in);
@@ -322,10 +219,10 @@ class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp 
       std::cerr << __FILE__ << ":" << __LINE__ << " Compile context is null" << std::endl;
       return GRAPH_FAILED;
     }
-    DumpCompileOption(ctx, kCompileOptionDeviceId);
-    DumpCompileOption(ctx, kCompileOptionJitCompile);
-    DumpComputeNodeInfo(ctx);
-    DumpPlatformInfos(ctx);
+    custom_op_compile_context_utils::DumpCompileOption(ctx, kCompileOptionDeviceId);
+    custom_op_compile_context_utils::DumpCompileOption(ctx, kCompileOptionJitCompile);
+    custom_op_compile_context_utils::DumpComputeNodeInfo(ctx);
+    custom_op_compile_context_utils::DumpPlatformInfos(ctx);
     const auto key = BuildCompileBinaryKey(ctx);
     if (key.empty()) {
       std::cerr << __FILE__ << ":" << __LINE__ << " failed to build compile binary key" << std::endl;
@@ -339,7 +236,8 @@ class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp 
     }
     std::cout << __FILE__ << ":" << __LINE__ << " Compile started" << std::endl;
     std::string rtc_compile_option;
-    const auto build_option_ret = BuildRtcCompileOptionFromContext(ctx, rtc_compile_option);
+    const auto build_option_ret = custom_op_compile_context_utils::BuildRtcCompileOptionFromContext(ctx,
+                                                                                                     rtc_compile_option);
     if (build_option_ret != GRAPH_SUCCESS) {
       std::cerr << __FILE__ << ":" << __LINE__ << " failed to build rtc compile option, ret: "
                 << build_option_ret << std::endl;
