@@ -63,9 +63,10 @@ void RegisterMiniDAGStreamPass() {
             return ge::SUCCESS;
         }
 
-        auto dag = minidag::DAGAdapter::FromGEGraph(graph);
-        if (dag == nullptr) {
-            GELOGE(ge::FAILED, "MiniDAGStreamPass failed: FromGEGraph returned nullptr");
+        std::shared_ptr<minidag::DAGGraph> dag;
+        auto ret = minidag::DAGAdapter::FromGEGraph(graph, dag);
+        if (ret != ge::GRAPH_SUCCESS || dag == nullptr) {
+            GELOGE(ge::FAILED, "MiniDAGStreamPass failed: FromGEGraph failed, ret=%d", ret);
             return ge::FAILED;
         }
 
@@ -76,7 +77,7 @@ void RegisterMiniDAGStreamPass() {
             (void)context.AllocateNextStreamId();
         }
 
-        auto ret = minidag::DAGAdapter::RefreshStreamIdsToGE(*dag, graph, context);
+        ret = minidag::DAGAdapter::RefreshStreamIdsToGE(*dag, graph, context);
         return (ret == ge::GRAPH_SUCCESS) ? ge::SUCCESS : ge::FAILED;
     }).Stage(ge::CustomPassStage::kAfterAssignLogicStream);
 
