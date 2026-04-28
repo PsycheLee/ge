@@ -14,7 +14,6 @@
 #include <memory>
 #include <mutex>
 #include "graph/custom_op_factory.h"
-#include <mutex>
 
 namespace ge {
 class CustomOpFactoryImpl {
