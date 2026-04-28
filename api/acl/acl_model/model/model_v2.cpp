@@ -187,10 +187,13 @@ aclError aclmdlLoadFromFileWithMemImplV2(const char *modelPath, uint32_t *modelI
 
 aclError aclmdlLoadFromMemImplV2(const void *model, size_t modelSize, uint32_t *modelId)
 {
-    (void)model;
-    (void)modelSize;
-    (void)modelId;
-    return ACL_ERROR_API_NOT_SUPPORT;
+    ACL_PROFILING_REG(acl::AclProfType::AclmdlLoadFromMem);
+    ACL_LOG_INFO("[OM2] start to execute aclmdlLoadFromMem, modelSize[%zu]", modelSize);
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(model);
+    ACL_REQUIRES_POSITIVE_WITH_INPUT_REPORT(modelSize);
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelId);
+
+    return acl::Om2ModelLoadFromMemWithMem(model, modelSize, modelId);
 }
 
 aclError aclmdlBundleGetModelNumImplV2(uint32_t bundleId, size_t *modelNum)
