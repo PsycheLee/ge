@@ -68,7 +68,7 @@ def link_shared(target_file, obj_files, stage_name):
     return target_file
 
 
-def compile_host_only(args: argparse.Namespace, temp_dir):
+def compile_host_obj(args: argparse.Namespace, temp_dir):
     base_host_file = os.path.basename(args.host_files)
     soc_version = get_soc_type(args)
     host_compile_cmd = [
@@ -105,7 +105,10 @@ def compile_device_only(args: argparse.Namespace, temp_dir):
 def compile_kernel_and_target(args: argparse.Namespace, host_obj_path, temp_dir):
     device_obj_path = compile_device_only(args, temp_dir)
     target_file = os.path.join(temp_dir, os.path.basename(args.output_file))
-    return link_shared(target_file, [host_obj_path, device_obj_path], "Link")
+    obj_files = [device_obj_path]
+    if host_obj_path is not None:
+        obj_files.insert(0, host_obj_path)
+    return link_shared(target_file, obj_files, "Link")
 
 
 def clean_before_modify(temp_dir):
@@ -173,7 +176,8 @@ def static_shape_kernel_proc(args: argparse.Namespace, temp_dir, tiling_repr=Non
 def try_static_shape_compile(args: argparse.Namespace, temp_dir, so_path):
     if args.force_unknown:
         return False
-    lib = ctypes.CDLL(so_path)
+    detect_so_path = args.host_so_path if args.host_so_path else so_path
+    lib = ctypes.CDLL(detect_so_path)
     lib.AutofuseIsStaticShape.argtypes = []
     lib.AutofuseIsStaticShape.restype = ctypes.c_bool
     if not bool(lib.AutofuseIsStaticShape()):
@@ -182,7 +186,6 @@ def try_static_shape_compile(args: argparse.Namespace, temp_dir, so_path):
     static_shape_kernel_proc(args, temp_dir)
     lib.GenConstTilingData.argtypes = [ctypes.c_char_p]
     lib.GenConstTilingData.restype = ctypes.c_char_p
-    # 传入PGO Tiling调优结果文件
     config_file = ctypes.c_char_p(args.config_file.encode('utf-8'))
     result = lib.GenConstTilingData(config_file)
     const_tiling_data = result.decode('utf-8')
@@ -194,35 +197,41 @@ def try_static_shape_compile(args: argparse.Namespace, temp_dir, so_path):
     return True
 
 
-def main(args):
-    print("compile args:", args)
-    src_directory = os.getcwd()
-    print("current work dir: ", src_directory)
+def link_host_target(args, temp_dir):
+    # 处理 host 编译阶段
+    host_obj_path = compile_host_obj(args, temp_dir)
+    so_file = args.host_files.replace('.cpp', '.so')
+    link_shared(so_file, [host_obj_path], "Link")
+    return so_file
 
-    # 切换到临时工作目录
-    os.chdir(args.temp_dir)
-    print("change work dir:", os.getcwd())
 
-    if args.stage == 'host':
-        host_obj_path = compile_host_only(args, args.temp_dir)
-        target_file = f"{args.temp_dir}/host/{os.path.basename(args.host_files)}.so"
-        link_shared(target_file, [host_obj_path], "LinkHost")
-        return
+def link_kernel_target(args, host_obj_path, temp_dir):
+    # 如果设置了tiling_repr，需要对kernel代码进行预处理
+    if args.tiling_repr is not None:
+        print("process static shape kernel with tiling_repr")
+        static_shape_kernel_proc(args, temp_dir, args.tiling_repr)
+        host_obj_path = None
 
-    if args.stage == 'device':
-        if args.tiling_repr is not None:
-            print("process static shape kernel with tiling_repr")
-            static_shape_kernel_proc(args, args.temp_dir, args.tiling_repr)
-        host_obj_path = f"{args.host_files}.o"
-    else: # all
-        host_obj_path = compile_host_only(args, args.temp_dir)
+    # 首次编译，stage='all'时需要host_obj用于静态shape检测，其余场景host_obj_path是None
+    so_file = compile_kernel_and_target(args, host_obj_path, temp_dir)
 
-    so_file = compile_kernel_and_target(args, host_obj_path, args.temp_dir)
-    if args.tiling_repr is None:
-        re_compile = try_static_shape_compile(args, args.temp_dir, so_file)
-        if re_compile:
-            compile_kernel_and_target(args, host_obj_path, args.temp_dir)
+    # 如果配置了tiling_repr不需要重编译
+    if args.tiling_repr is not None:
+        return so_file
 
+    # 如果单独编译device，但是未指定host_so_path，则无法重编译
+    if args.stage == 'device' and args.host_so_path is None:
+        return so_file
+
+    # 检测是否为静态shape，如果不是则不重编译
+    re_compile = try_static_shape_compile(args, temp_dir, so_file)
+    if not re_compile:
+        return so_file
+
+    return compile_kernel_and_target(args, None, temp_dir)
+
+
+def copy_so_to_output(so_file, args, src_directory):
     # 拷贝so到目标目录
     dst_file = os.path.realpath(args.output_file)
     dst_dir_path = os.path.dirname(dst_file)
@@ -232,7 +241,23 @@ def main(args):
     shutil.copy(so_file, dst_file)
     print(f'copy file {so_file} to {dst_dir_path}')
     os.chdir(src_directory)
-    return
+
+
+def main(args):
+    print("compile args:", args)
+    src_directory = os.getcwd()
+    os.chdir(args.temp_dir)
+    print("change work dir:", os.getcwd())
+
+    if args.stage == 'host':
+        so_file = link_host_target(args, args.temp_dir)
+    elif args.stage == 'device':
+        so_file = link_kernel_target(args, None, args.temp_dir)
+    else:  # all
+        host_obj_path = compile_host_obj(args, args.temp_dir)
+        so_file = link_kernel_target(args, host_obj_path, args.temp_dir)
+
+    copy_so_to_output(so_file, args, src_directory)
 
 def main_with_except(argv: List[str]):
     """Main process with except exceptions."""

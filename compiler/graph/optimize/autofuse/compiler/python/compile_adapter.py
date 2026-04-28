@@ -70,7 +70,7 @@ def parse_compile_args(argv):
     parser.add_argument('--config_file', default='', type=str, help='PGO tiling config file after turning.')
     parser.add_argument('--soc_version', default='Ascend910B', type=str, help='chip soc version.')
     parser.add_argument('--compile_options', default='', type=str, help='Compile options of tiling and kernel.')
-    parser.add_argument('--host_files_path', default=None, type=str, help='Specify the directory of host outputs.')
+    parser.add_argument('--host_so_path', default=None, type=str, help='Precompiled host .so path for static shape detection.')
     return parser.parse_args(argv)
 
 
@@ -127,11 +127,7 @@ def prepare_compile_context(argv, stage, tiling_repr):
     args.stage = stage
     args.tiling_repr = tiling_repr
     if stage == 'host':
-        if not args.output_path:
-            raise ValueError("host_compile requires --output_path argument")
         args.compile_options = (args.compile_options + " -D_GLIBCXX_USE_CXX11_ABI=0").strip()
-    if stage == 'device' and not args.host_files_path:
-        raise ValueError("device_compile requires --host_files_path argument")
 
     args.graph_name = camel_to_snake(gen_valid_name(args.graph_name))
     auto_cleanup = not args.output_path and not get_debug_flag()
@@ -153,8 +149,6 @@ def execute_compile(sources, args):
         generate_file(host_file_path, tiling_def_file, sources['tiling_struct_code'])
         generate_file(host_file_path, base_host_file, sources['host_impl_code'])
         args.host_files = os.path.join(host_file_path, base_host_file)
-    else:
-        args.host_files = os.path.join(args.host_files_path, "host", base_host_file)
     if args.stage in ['all', 'device']:
         device_file_path = os.path.join(args.temp_dir, "device")
         generate_file(device_file_path, tiling_def_file, sources['tiling_struct_code'])
