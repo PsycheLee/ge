@@ -119,4 +119,58 @@ TEST_F(UtestGeLocalEngine, GeLocalGraphOptimizer_JudegInsert) {
   EXPECT_EQ(int_attr, 0);
 }
 
+TEST_F(UtestGeLocalEngine, GeLocalGraphOptimizer_ReuseInput) {
+  DEF_GRAPH(test_reuse) {
+    CHAIN(NODE("data", "Data")->NODE("flatten", "Flatten")->NODE("netoutput", "NetOutput"));
+  };
+  auto graph = ToGeGraph(test_reuse);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+
+  compute_graph->SetGraphUnknownFlag(false);
+
+  GeLocalGraphOptimizer optimizer;
+  EXPECT_EQ(optimizer.OptimizeOriginalGraphJudgeInsert(*compute_graph.get()), SUCCESS);
+
+  auto node_flatten = compute_graph->FindNode("flatten");
+  ASSERT_NE(node_flatten, nullptr);
+  auto op_desc = node_flatten->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+  auto output_desc = op_desc->MutableOutputDesc(0);
+  ASSERT_NE(output_desc, nullptr);
+
+  bool reuse_input = false;
+  EXPECT_EQ(ge::TensorUtils::GetReuseInput(*output_desc, reuse_input), GRAPH_SUCCESS);
+  EXPECT_EQ(reuse_input, true);
+
+  uint32_t reuse_index = 999;
+  EXPECT_EQ(ge::TensorUtils::GetReuseInputIndex(*output_desc, reuse_index), GRAPH_SUCCESS);
+  EXPECT_EQ(reuse_index, 0);
+}
+
+TEST_F(UtestGeLocalEngine, GeLocalGraphOptimizer_ReuseInput_UnknownShape) {
+  DEF_GRAPH(test_unknown) {
+    CHAIN(NODE("data", "Data")->NODE("squeeze", "Squeeze")->NODE("netoutput", "NetOutput"));
+  };
+  auto graph = ToGeGraph(test_unknown);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+
+  compute_graph->SetGraphUnknownFlag(true);
+
+  GeLocalGraphOptimizer optimizer;
+  EXPECT_EQ(optimizer.OptimizeOriginalGraphJudgeInsert(*compute_graph.get()), SUCCESS);
+
+  auto node_squeeze = compute_graph->FindNode("squeeze");
+  ASSERT_NE(node_squeeze, nullptr);
+  auto op_desc = node_squeeze->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+  auto output_desc = op_desc->MutableOutputDesc(0);
+  ASSERT_NE(output_desc, nullptr);
+
+  bool reuse_input = true;
+  auto ret = ge::TensorUtils::GetReuseInput(*output_desc, reuse_input);
+  if (ret == GRAPH_SUCCESS) {
+    EXPECT_EQ(reuse_input, false);
+  }
+}
+
 } // namespace ge
