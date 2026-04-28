@@ -580,6 +580,19 @@ graphStatus LowerSplitToStridedSlices(const NodePtr &node, const vector<Expressi
 }
 
 bool InputIsConditionNode(const NodePtr &node) {
+ 	   bool node_peerin_node_is_branch = false;
+ 	   for (auto in_node : node->GetInNodesPtr()) {  
+ 	     GE_ASSERT_NOTNULL(in_node);
+ 	     if (find(branch_types.begin(), branch_types.end(), in_node->GetType()) != branch_types.end()) {
+ 	       node_peerin_node_is_branch = true;
+ 	       GELOGI("peerin nodes is branch type: %s", node->GetName().c_str());
+ 	       break;
+ 	     }
+ 	   }
+ 	   return node_peerin_node_is_branch;
+}
+
+bool InputIsConditionNode(const NodePtr &node) {
   bool node_peerin_node_is_branch = false;
   for (auto in_node : node->GetInNodesPtr()) {  
     GE_ASSERT_NOTNULL(in_node);
