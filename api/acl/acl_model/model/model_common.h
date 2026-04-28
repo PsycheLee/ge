@@ -108,6 +108,48 @@ aclError GetDynamicTensorInfoHelp(aclmdlDesc *const modelDesc, const int32_t dyn
 aclError Om2ModelExecuteCommon(uint32_t modelId, const aclmdlDataset *input, aclmdlDataset *output,
                                bool isAsync, aclrtStream stream);
 
+namespace acl {
+/**
+ * @brief Construct OM2 model load argument
+ * @param workPtr Work memory pointer
+ * @param workSize Work memory size
+ * @param weightPtr Weight memory pointer
+ * @param weightSize Weight memory size
+ * @param loadArgs Output load argument
+ * @param rtSession Runtime session (optional)
+ * @param fileConstantMems File constant memories
+ * @return ACL_SUCCESS on success, error code otherwise
+ */
+aclError ConstructOm2ModelLoadArg(void *workPtr, size_t workSize, void *weightPtr, size_t weightSize,
+                                  gert::Om2ModelLoadArg &loadArgs, gert::RtSession *rtSession = nullptr,
+                                  const std::vector<ge::FileConstantMem> &fileConstantMems = {});
+
+/**
+ * @brief OM2 model load from file with memory
+ * @param modelPath Model file path
+ * @param modelId Model ID output
+ * @param loadArgs Load argument
+ * @param rtSessionExternal External runtime session (optional)
+ * @return ACL_SUCCESS on success, error code otherwise
+ */
+aclError Om2ModelLoadFromFileWithMem(const char *modelPath, uint32_t *modelId,
+                                     const gert::Om2ModelLoadArg &loadArgs,
+                                     const std::shared_ptr<gert::RtSession> &rtSessionExternal = nullptr);
+
+/**
+ * @brief OM2 model load from memory with memory
+ * @param model Model data
+ * @param modelSize Model data size
+ * @param modelId Model ID output
+ * @param loadArgs Load argument
+ * @param rtSessionExternal External runtime session (optional)
+ * @return ACL_SUCCESS on success, error code otherwise
+ */
+aclError Om2ModelLoadFromMemWithMem(const void *model, size_t modelSize, uint32_t *modelId,
+                                    const gert::Om2ModelLoadArg &loadArgs,
+                                    const std::shared_ptr<gert::RtSession> &rtSessionExternal = nullptr);
+} // namespace acl
+
 /**
  * @brief Populate aclmdlDesc from OM2 model data
  * @param modelDesc Model description to populate
