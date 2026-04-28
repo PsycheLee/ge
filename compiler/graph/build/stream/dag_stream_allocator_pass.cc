@@ -15,60 +15,35 @@
 #include "framework/common/debug/ge_log.h"
 
 namespace {
-// 负载均衡策略：轮询分配计算节点到 stream
-void BalancedStreamAllocation(minidag::DAGGraph& g, minidag::StreamAllocConfig& cfg) {
-    int64_t stream_counter = 0;
-    int64_t max_used = 0;
-
-    for (auto& node : g.GetAllNodes()) {
-        if (node->GetType() == "Data" || node->GetType() == "NetOutput") {
-            node->SetStreamId(0);
-        } else {
-            int64_t stream_id;
-            if (cfg.max_stream_id < 0) {
-                // 无上限：自由分配
-                stream_id = stream_counter + 1;
-            } else {
-                // 有上限：收敛到允许范围
-                stream_id = (stream_counter % (cfg.max_stream_id + 1));
-            }
-            node->SetStreamId(stream_id);
-            max_used = std::max(max_used, stream_id);
-            stream_counter++;
-        }
-    }
-    cfg.required_streams = max_used + 1;
-}
-
 }  // namespace
 
 REGISTER_CUSTOM_PASS("MiniDAGStreamPass")
     .CustomAllocateStreamPassFn([](const ge::ConstGraphPtr& graph,
                                     ge::StreamPassContext& context) -> ge::Status {
-        // 开关控制：检查 option
+        // 开关控制
         std::string multi_stream_mode;
         if (ge::GetContext().GetOption("ge.autoMultistreamParallelMode", multi_stream_mode) != ge::GRAPH_SUCCESS ||
             multi_stream_mode != "dag_multi_stream") {
-            GELOGI("MiniDAGStreamPass skipped: ge.autoMultistreamParallelMode=%s (require dag_multi_stream)",
+            GELOGI("MiniDAGStreamPass skipped: mode=%s",
                    multi_stream_mode.empty() ? "not set" : multi_stream_mode.c_str());
-            return ge::SUCCESS;  // 跳过，继续后续 pass
+            return ge::SUCCESS;
         }
 
         std::shared_ptr<minidag::DAGGraph> dag;
         auto ret = minidag::DAGAdapter::FromGEGraph(graph, dag);
         if (ret != ge::GRAPH_SUCCESS || dag == nullptr) {
-            GELOGE(ge::FAILED, "MiniDAGStreamPass failed: FromGEGraph failed, ret=%d", ret);
+            GELOGE(ge::FAILED, "MiniDAGStreamPass failed: FromGEGraph returned %d", ret);
             return ge::FAILED;
         }
 
         minidag::StreamAllocConfig config{-1, 0};
-        minidag::DagStreamAllocator::Apply(*dag, BalancedStreamAllocation, config);
+        minidag::DagStreamAllocator::ByTopological(*dag, config);
 
         for (int64_t i = 0; i < config.required_streams; ++i) {
             (void)context.AllocateNextStreamId();
         }
 
-        ret = minidag::DAGAdapter::RefreshStreamIdsToGE(*dag, graph, context);
-        return (ret == ge::GRAPH_SUCCESS) ? ge::SUCCESS : ge::FAILED;
+        auto refresh_ret = minidag::DAGAdapter::RefreshStreamIdsToGE(*dag, graph, context);
+        return (refresh_ret == ge::GRAPH_SUCCESS) ? ge::SUCCESS : ge::FAILED;
     })
     .Stage(ge::CustomPassStage::kAfterAssignLogicStream);
