@@ -104,7 +104,7 @@ inline __aicore__ void CompareNormalNoLoop(const AscendC::LocalTensor<uint8_t> &
       Sub<half, true>(half_buf1, half_buf1, half_buf0, half_elements_per_repeat, 1, {1, 1, 1, 8, 8, 8});
       // Step 10: Adds -> ne_half*both - both + 1 = result
       AscendC::PipeBarrier<PIPE_V>();
-      AscendC::Adds<half>(half_buf1, half_buf1, (half)1, mask, 1, {1, 1, 8});
+      AscendC::Adds(half_buf1, half_buf1, (half)1, mask, 1, {1, 1, 8});
 
       // Step 11: Cast -> uint8_t 写入dst
       AscendC::PipeBarrier<PIPE_V>();
@@ -237,7 +237,7 @@ inline __aicore__ void CompareNormal(const AscendC::LocalTensor<uint8_t> &dst,  
             Sub<half, true>(half_buf1, half_buf1, half_buf0, half_elements_per_repeat, 1, {1, 1, 1, 8, 8, 8});
             // Step 10: Adds -> result
             AscendC::PipeBarrier<PIPE_V>();
-            AscendC::Adds<half>(half_buf1, half_buf1, (half)1, mask, 1, {1, 1, 8});
+            AscendC::Adds(half_buf1, half_buf1, (half)1, mask, 1, {1, 1, 8});
 
             // Step 11: Cast -> uint8_t 写入dst
             AscendC::PipeBarrier<PIPE_V>();
@@ -338,7 +338,7 @@ inline __aicore__ void CompareNormal(const AscendC::LocalTensor<uint8_t> &dst,  
             Sub<half, true>(half_buf1, half_buf1, half_buf0, half_elements_per_repeat, 1, {1, 1, 1, 8, 8, 8});
             // Step 10: Adds -> result
             AscendC::PipeBarrier<PIPE_V>();
-            AscendC::Adds<half>(half_buf1, half_buf1, (half)1, mask, 1, {1, 1, 8});
+            AscendC::Adds(half_buf1, half_buf1, (half)1, mask, 1, {1, 1, 8});
 
             // Step 11: Cast -> uint8_t 写入dst
             AscendC::PipeBarrier<PIPE_V>();
