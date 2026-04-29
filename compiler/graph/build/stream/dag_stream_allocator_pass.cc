@@ -9,17 +9,45 @@
  */
 
 #include <cstdlib>
+#include <set>
 
 #include "graph/build/stream/dag_adapter.h"
 #include "graph/build/dag/dag_stream_allocator.h"
 #include "register/register_custom_pass.h"
 #include "graph/ge_context.h"
 #include "framework/common/debug/ge_log.h"
+#include "graph/utils/node_utils.h"
 
 namespace {
 // 路径覆盖策略：使用ByPathCover算法进行流分配
 void PathCoverStreamAllocation(minidag::DAGGraph& g, minidag::StreamAllocConfig& cfg) {
     minidag::DagStreamAllocator::ByPathCover(g, cfg);
+}
+
+// 对齐pr_2126：判断是否是动态while body的NetOutput节点
+// 动态图上的while算子的静态body子图的NetOutput需要在stream id 0上
+bool IsDynamicWhileBodyNetOutput(const ge::NodePtr& node) {
+    if (node == nullptr || node->GetType() != "NetOutput") {
+        return false;
+    }
+    const auto owner_graph = node->GetOwnerComputeGraph();
+    if (owner_graph == nullptr) {
+        return false;
+    }
+    const auto parent_node = owner_graph->GetParentNode();
+    if (parent_node == nullptr || parent_node->GetType() != "While") {
+        return false;
+    }
+    // index of body_subgraph is 1
+    constexpr uint32_t kWhileBodyIndex = 1;
+    auto body_graph = ge::NodeUtils::GetSubgraph(*parent_node, kWhileBodyIndex);
+    ge::ComputeGraphPtr origin_owner_graph = owner_graph->TryGetExtAttr("part_src_graph", ge::ComputeGraphPtr());
+    auto while_owner_graph = parent_node->GetOwnerComputeGraph();
+    if (while_owner_graph == nullptr) {
+        return false;
+    }
+    // 动态图且来源是body子图
+    return while_owner_graph->GetGraphUnknownFlag() && (origin_owner_graph == body_graph);
 }
 
 }  // namespace
@@ -67,8 +95,26 @@ REGISTER_CUSTOM_PASS("MiniDAGStreamPass")
             (void)context.AllocateNextStreamId();
         }
 
-        // 7. 写回GE图（保持不变）
+        // 7. 写回GE图
         auto ret = minidag::DAGAdapter::RefreshStreamIdsToGE(*dag, graph, context);
-        return (ret == ge::GRAPH_SUCCESS) ? ge::SUCCESS : ge::FAILED;
+        if (ret != ge::GRAPH_SUCCESS) {
+            return ge::FAILED;
+        }
+
+        // 8. 对齐pr_2126：处理动态while body的NetOutput节点（强制stream 0）
+        // 动态图上的while算子的静态body子图的NetOutput需要在stream id 0上
+        for (const auto& node : graph->GetDirectNode()) {
+            if (IsDynamicWhileBodyNetOutput(node)) {
+                auto op_desc = node->GetOpDesc();
+                if (op_desc != nullptr) {
+                    int64_t old_stream_id = op_desc->GetStreamId();
+                    op_desc->SetStreamId(0);  // 强制设置到main stream (stream 0)
+                    GELOGI("Dynamic while body NetOutput %s: stream_id changed from %ld to 0",
+                           node->GetNamePtr(), old_stream_id);
+                }
+            }
+        }
+
+        return ge::SUCCESS;
     })
     .Stage(ge::CustomPassStage::kAfterAssignLogicStream);
