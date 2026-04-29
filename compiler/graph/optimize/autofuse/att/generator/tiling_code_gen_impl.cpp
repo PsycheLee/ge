@@ -3526,6 +3526,44 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
     return ge::SUCCESS;
   }
 
+
+ ge::Status TilingCodeGenImpl::GenStage2GetTilingChain(const FusedGraphNamespaceMap &namespace_map) {
+   auto tiling_type_name = config_.tiling_data_type_name.empty()
+                               ? std::string("AutofuseTilingData") : config_.tiling_data_type_name;
+
+   // Root-level: GetTiling(request, response)
+   // 当前阶段：直接调旧 GetTiling(tiling_data, -1) 获取默认候选，填充 response
+   tiling_func_.AddLine("int64_t GetTiling(const GetTilingRequest &request, GetTilingResponse &response) {");
+   tiling_func_.AddLine("  response.candidate_solutions.clear();");
+   tiling_func_.AddLine("  if (request.topn <= 0) { return -1; }");
+   tiling_func_.AddLine("  " + tiling_type_name + " tiling_data = {};");
+   tiling_func_.AddLine("  std::unordered_map<int64_t, uint64_t> workspace_map;");
+   tiling_func_.AddLine("  const ResLimit *limit = (request.res_limit == nullptr || request.res_limit->aiv_num == 0)"
+                        " ? &g_no_limit_res : request.res_limit;");
+   tiling_func_.AddLine("  for (size_t i = 0; i < request.symbol_values.size(); i++) {");
+   tiling_func_.AddLine("    tiling_data.set_s(i, static_cast<uint32_t>(request.symbol_values[i]));");
+   tiling_func_.AddLine("  }");
+   tiling_func_.AddLine("  tiling_data.set_block_dim(limit->aiv_num);");
+   tiling_func_.AddLine("  tiling_data.set_ub_size(limit->ub_size - 256);");
+   tiling_func_.AddLine("  if (!GetTiling(tiling_data, -1)) {");
+   tiling_func_.AddLine("    return -1;");
+   tiling_func_.AddLine("  }");
+   tiling_func_.AddLine("  CandidateSolution sol;");
+   tiling_func_.AddLine("  sol.tiling_data = tiling_data;");
+   tiling_func_.AddLine("  sol.block_dim = static_cast<int64_t>(tiling_data.get_block_dim());");
+   tiling_func_.AddLine("  int64_t ws = 0;");
+   tiling_func_.AddLine("  for (const auto &kv : workspace_map) { ws += static_cast<int64_t>(kv.second); }");
+   tiling_func_.AddLine("  sol.workspace = ws;");
+   tiling_func_.AddLine("  sol.is_default = true;");
+   tiling_func_.AddLine("  if (request.input_config != nullptr) { sol.input_config = *request.input_config; }");
+   tiling_func_.AddLine("  response.candidate_solutions.push_back(sol);");
+   tiling_func_.AddLine("  return 0;");
+   tiling_func_.AddLine("}");
+   tiling_head_.AddLine("int64_t GetTiling(const GetTilingRequest &request, GetTilingResponse &response);");
+
+   return ge::SUCCESS;
+ }
+
   ge::Status TilingCodeGenImpl::GenPGOByCoreNumFusedScheduleResultsGetTilingDefine(const FusedGraphNamespaceMap &namespace_map) {
     tiling_func_.AddLine("bool PGOByCoreNumSearchTilingKey(std::vector<AutofuseTilingData>& tiling_data_list, AutofuseTilingData* tiling_data, uint32_t max_block_dim) {");
     tiling_func_.AddLine("  OP_LOGI(OP_NAME, \"Start PGOSearchTilingKey root.\");");
@@ -3706,6 +3744,9 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
    }
    GE_ASSERT_SUCCESS(GenEnableGroupParallelFunctions(namespace_map));
    GE_ASSERT_SUCCESS(GenFusedScheduleResultsGetTilingDefine(namespace_map));
+   if (config_.enable_autofuse_pgo) {
+     GE_ASSERT_SUCCESS(GenStage2GetTilingChain(namespace_map));
+   }
    GE_ASSERT_SUCCESS(GenIsStaticShape());
    return ge::SUCCESS;
  }

@@ -94,6 +94,7 @@ class TilingCodeGenImpl {
   ge::Status GenGetTilingForAllSchedulesResults(const uint32_t asc_graph_id,
                                                 const AscGraphNamepspaceMap &asc_graph_map);
   ge::Status GenFusedScheduleResultsGetTilingDefine(const FusedGraphNamespaceMap &namespace_map);
+  ge::Status GenStage2GetTilingChain(const FusedGraphNamespaceMap &namespace_map);
   ge::Status GenEnableGroupParallelFunctions(const FusedGraphNamespaceMap &namespace_map);
   ge::Status GenEnableGroupParallelInvoke(size_t asc_graph_id, const AscGraphNamepspaceMap &asc_graph_namespace_map);
   ge::Status GenEnableGroupParallelPgoInvoke(const std::string &tiling_name, bool is_pointer,
