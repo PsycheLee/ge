@@ -2020,4 +2020,23 @@ TEST_F(UtestStreamAllocator, RefreshTaskDefStreamId_AttachedStream_success) {
   ASSERT_EQ(task_defs[2].stream_id(), 2);
   ASSERT_EQ(task_defs[3].stream_id(), 3);
 }
+
+TEST_F(UtestStreamAllocator, SplitStreams_PrintHardwareSpecLog) {
+  const auto &graph = std::make_shared<ComputeGraph>("test_print_hw_spec_log");
+  EXPECT_NE(graph, nullptr);
+  make_graph_active(graph);
+  
+  StreamAllocator allocator(graph, Graph2SubGraphInfoList());
+  allocator.stream_num_ = 3;
+  std::vector<std::set<int64_t>> split_stream(3);
+  auto node_id_to_node_tasks = MakeTaskDefsByGraph(graph, 3);
+  
+  dlog_setlevel(0, 1, 0);
+  
+  EXPECT_EQ(allocator.SplitStreams(node_id_to_node_tasks, split_stream), SUCCESS);
+  
+  EXPECT_EQ(allocator.SplitStreams(node_id_to_node_tasks, split_stream), SUCCESS);
+  
+  EXPECT_EQ(allocator.stream_num_, 3);
+}
 }  // namespace ge
