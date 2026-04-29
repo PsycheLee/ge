@@ -721,7 +721,7 @@ HcclResult HcomOpUtils::CalcCommonCount(const ge::OpDescPtr &op, const std::stri
     u64 blockSize = 0;
     if (sCollectiveType == HCCL_KERNEL_OP_TYPE_REDUCESCATTER) {
       u64 reduceSize = inputSize / rankSize;
-      blockSize = is_continuous_input ? (reduceSize + ALIGNED_SIZE - 1) / ALIGNED_SIZE * ALINED_SIZE : reduceSize;
+      blockSize = is_continuous_input ? (reduceSize + ALIGNED_SIZE - 1) / ALIGNED_SIZE * ALIGNED_SIZE : reduceSize;
     } else if (sCollectiveType == HCCL_KERNEL_OP_TYPE_ALLGATHER) {
       // ALLGATHER算子判断是否连续内存，连续内存需要对齐，非连续内存不需要对齐
       blockSize = is_continuous_input ? (inputSize + ALIGNED_SIZE - 1) / ALIGNED_SIZE * ALIGNED_SIZE : inputSize;
@@ -861,7 +861,7 @@ HcclResult HcomOpUtils::GetHcclCommNameFromConfig(std::string &commName) {
   }
   
   try {
-    nlohmann::json commmConfigJsomhaod;
+    nlohmann::json commConfigJsom;
     HcclResult ret = SalParseInformation(commConfigJsom, commConfig);
     if (ret != HCCL_SUCCESS) {
       HCCL_ERROR("[GetHcclCommNameFromConfig] parse commConfig failed, ret[%d]", ret);
