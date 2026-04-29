@@ -21,6 +21,8 @@
 #include "base_types_printer.h"
 #include "base/att_const_values.h"
 #include "generator_utils/tilingdata_gen_utils.h"
+#include "generator_utils/topn_solution_generator.h"
+#include "generator_utils/topn_solution_selector.h"
 #include "tiling_data_gen/tiling_data_generator.h"
 #include "autofuse_config/auto_fuse_config.h"
 #include "symbolizer/symbolic_utils.h"
@@ -2622,6 +2624,21 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
                            "AutofuseTilingData* tiling_data, uint32_t max_block_dim);");
    }
    tiling_head_.AddLine("using namespace std;");
+   // Stage2 协议类型：生成到共享头，供 ATT namespace 和 host ABI 共用
+   if (config_.enable_autofuse_pgo) {
+     auto tiling_type_name = config_.tiling_data_type_name.empty()
+                                 ? std::string("AutofuseTilingData") : config_.tiling_data_type_name;
+     tiling_head_.AddLine(TopnSolutionGenerator::GenGetTilingRequestStruct());
+     tiling_head_.AddLine(TopnSolutionGenerator::GenCandidateSolutionStruct());
+     tiling_head_.AddLine(TopnSolutionGenerator::GenGetTilingResponseStruct());
+     tiling_head_.AddLine(TopnSolutionGenerator::GenScheduleResultContextStruct());
+     tiling_head_.AddLine(TopnSolutionGenerator::GenGroupTilingContextStruct());
+     tiling_head_.AddLine(TopnSolutionGenerator::GenGroupCandidateSolutionStruct(tiling_type_name));
+     tiling_head_.AddLine(TopnSolutionGenerator::GenGetTilingDataReprFunc(tiling_type_name, is_uniq_group_));
+     tiling_head_.AddLine(TopnSolutionSelector::GenCompareCandidateSolutionAcrossScheduleResults());
+     tiling_head_.AddLine(TopnSolutionSelector::GenDeduplicateCandidateSolutions());
+     tiling_head_.AddLine(TopnSolutionSelector::GenSelectTopnCandidateSolutions());
+   }
    // 生成ArrangeBlockOffsets函数声明
    GenArrangeBlockOffsetsDeclarations(namespace_map);
    GE_ASSERT_SUCCESS(GenCommonFrameWork(), "Generate common framework failed.");

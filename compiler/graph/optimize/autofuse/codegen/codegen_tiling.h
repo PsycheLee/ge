@@ -93,7 +93,6 @@ const std::string kCubeTilingHeadInclude = "#include \"autofuse_cube_tiling_data
                                                    const std::string &tiling) const;
     std::string GenGetTilingDataReprFuncForInductor(const ::ascir::FusedScheduledResult &fused_schedule_result,
                                                     const std::string &tiling) const;
-    std::string GenInternalGetTilingProtocolForInductor() const;
     std::string GenInternalGetTilingHelpersForInductor(
         const ::ascir::FusedScheduledResult &fused_schedule_result,
         const std::string &tiling) const;

@@ -1372,13 +1372,22 @@ TEST_F(TestCodegenTiling, GenerateForInductorShouldContainTopnMainOutputAbi) {
 TEST_F(TestCodegenTiling, GenerateForInductorShouldContainInternalGetTilingProtocol) {
   auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
   auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingHeadIdentify) != tiling_files.end());
   ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_head = tiling_files.at(codegen::kTilingHeadIdentify);
   const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
-  EXPECT_NE(tiling_impl.find("struct GetTilingRequest"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("struct GetTilingResponse"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("struct CandidateSolution"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("struct ScheduleResultContext"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("struct GroupTilingContext"), std::string::npos);
+  EXPECT_NE(tiling_head.find("struct GetTilingRequest"), std::string::npos);
+  EXPECT_NE(tiling_head.find("struct CandidateSolution"), std::string::npos);
+  EXPECT_NE(tiling_head.find("struct GetTilingResponse"), std::string::npos);
+  EXPECT_NE(tiling_head.find("struct ScheduleResultContext"), std::string::npos);
+  EXPECT_NE(tiling_head.find("struct GroupTilingContext"), std::string::npos);
+  EXPECT_NE(tiling_head.find("uint32_t asc_graph_id = 0;"), std::string::npos);
+  EXPECT_NE(tiling_head.find("std::map<std::string, std::string> input_config;"), std::string::npos);
+  EXPECT_EQ(tiling_impl.find("struct GetTilingRequest"), std::string::npos);
+  EXPECT_EQ(tiling_impl.find("struct CandidateSolution"), std::string::npos);
+  EXPECT_EQ(tiling_impl.find("struct GetTilingResponse"), std::string::npos);
+  EXPECT_EQ(tiling_impl.find("struct ScheduleResultContext"), std::string::npos);
+  EXPECT_EQ(tiling_impl.find("struct GroupTilingContext"), std::string::npos);
 }
 
 TEST_F(TestCodegenTiling, GenerateForInductorShouldContainConfigWrapperAndFileVariant) {
@@ -1394,11 +1403,13 @@ TEST_F(TestCodegenTiling, GenerateForInductorShouldContainConfigWrapperAndFileVa
 TEST_F(TestCodegenTiling, GenerateForInductorShouldContainGetTilingSkeleton) {
   auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
   auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingHeadIdentify) != tiling_files.end());
   ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_head = tiling_files.at(codegen::kTilingHeadIdentify);
   const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
   EXPECT_NE(tiling_impl.find("int64_t GetTiling(const GetTilingRequest &request, GetTilingResponse &response)"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("ScheduleResultContext"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("GroupTilingContext"), std::string::npos);
+  EXPECT_NE(tiling_head.find("ScheduleResultContext"), std::string::npos);
+  EXPECT_NE(tiling_head.find("GroupTilingContext"), std::string::npos);
 }
 
 TEST_F(TestCodegenTiling, GenerateForInductorShouldUseGetTilingDataReprAsTilingDataValidationAid) {
@@ -1426,7 +1437,12 @@ TEST_F(TestCodegenTiling, GenerateForInductorTopnAbiShouldBranchOnTopnAndConfigs
   ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
   const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
   EXPECT_NE(tiling_impl.find("if (topn == 1 && input_configs.empty())"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("AutofuseTilingWithConfigFile("), std::string::npos);
   EXPECT_NE(tiling_impl.find("AutofuseTilingWithConfig("), std::string::npos);
+  EXPECT_NE(tiling_impl.find("GetTiling(request, response)"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("SelectTopnCandidateSolutions(all_candidates, topn)"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("for (const auto &input_config : input_configs)"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("request.input_config = &input_config;"), std::string::npos);
 }
 
 TEST_F(TestCodegenTiling, MultiGroupInductorShouldContainTopnMainOutputAbi) {

@@ -23,6 +23,8 @@
 #include "codegen_tiling_data.h"
 #include "common_utils.h"
 #include "gen_tiling_impl.h"
+#include "generator/generator_utils/topn_solution_generator.h"
+#include "generator/generator_utils/topn_solution_selector.h"
 #include "common/ge_common/debug/log.h"
 #include "graph/symbolizer/symbolic_utils.h"
 #include "autofuse_config/auto_fuse_config.h"
@@ -210,6 +212,25 @@ std::map<std::string, std::string> TilingLib::GenerateForInductor(
     const ascir::FusedScheduledResult &fused_schedule_result) const {
   std::map<std::string, std::string> tiling_file_name_to_content = GetTilingHeaders(fused_schedule_result, true);
   GE_CHK_BOOL_RET_STATUS_NOLOG(CheckTilingHeadersValid(tiling_file_name_to_content), tiling_file_name_to_content);
+  // 协议类型追加到共享头（#endif guard 之前）
+  {
+    auto &head = tiling_file_name_to_content[kTilingHeadIdentify];
+    std::string endif_guard = "#endif // __AUTOFUSE_TILING_FUNC_COMMON_H__";
+    auto pos = head.rfind(endif_guard);
+    if (pos != std::string::npos) {
+      std::string protocol_text;
+      protocol_text += att::TopnSolutionGenerator::GenGetTilingRequestStruct();
+      protocol_text += att::TopnSolutionGenerator::GenCandidateSolutionStruct();
+      protocol_text += att::TopnSolutionGenerator::GenGetTilingResponseStruct();
+      protocol_text += att::TopnSolutionGenerator::GenScheduleResultContextStruct();
+      protocol_text += att::TopnSolutionGenerator::GenGroupTilingContextStruct();
+      protocol_text += att::TopnSolutionGenerator::GenGetTilingDataReprFunc("AutofuseTilingData", /*is_uniq_group=*/false);
+      protocol_text += att::TopnSolutionSelector::GenCompareCandidateSolutionAcrossScheduleResults();
+      protocol_text += att::TopnSolutionSelector::GenDeduplicateCandidateSolutions();
+      protocol_text += att::TopnSolutionSelector::GenSelectTopnCandidateSolutions();
+      head.insert(pos, protocol_text);
+    }
+  }
   std::stringstream ss;
   AppendCommonTilingHeaders(ss);
   ss << "extern \"C\" std::string GetTilingDataRepr(const AutofuseTilingData *tiling_data);\n";
@@ -2161,8 +2182,6 @@ std::string TilingLib::GenTilingFuncForInductor(const ascir::FusedScheduledResul
       // 生成 AutofuseTilingWithConfigFile 函数
       ss << GenPgoAutofuseTiling(fused_schedule_result, pgo_shape_dim, tiling, true);
   }
-  // 内部统一协议结构体
-  ss << GenInternalGetTilingProtocolForInductor();
   // GetTiling + AutofuseTilingWithConfig helper
   ss << GenInternalGetTilingHelpersForInductor(fused_schedule_result, tiling);
   return ss.str();
@@ -3211,7 +3230,7 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
     }
   }
 
-  // Stage2: GenerateTopnSolutions with config-driven paths and topn==1 compatibility.
+  // GenerateTopnSolutions: top-level ABI
   ss << "extern \"C\" int64_t GenerateTopnSolutions(";
   ss << pgo_shape_dim.shape_dim_def.str();
   ss << "const std::vector<std::map<std::string, std::string>> &input_configs, int64_t topn, ";
@@ -3238,72 +3257,36 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
   ss << "    block_dims.push_back(static_cast<int64_t>(default_block_dim));" << std::endl;
   ss << "    return 0;" << std::endl;
   ss << "  }" << std::endl;
-  // topn>1 or input_configs non-empty: config-driven path
+  // topn>1 or input_configs non-empty: config-driven path via GetTiling(request, response)
+  ss << "  std::vector<CandidateSolution> all_candidates;" << std::endl;
   ss << "  for (const auto &input_config : input_configs) {" << std::endl;
-  ss << "    std::vector<std::map<std::string, std::string>> single_config = {input_config};" << std::endl;
-  ss << "    " << tiling << " tiling_data = {};" << std::endl;
-  ss << "    uint32_t workspace_size = 0;" << std::endl;
-  ss << "    uint32_t block_dim_val = 0;" << std::endl;
-  ss << "    if (AutofuseTilingWithConfig(" << pgo_shape_dim.shape_dim_use.str()
-     << "single_config, topn, &tiling_data, &workspace_size, &block_dim_val, res_limit) != 0) {" << std::endl;
+  ss << "    GetTilingRequest request;" << std::endl;
+  ss << "    request.symbol_values = {" << pgo_shape_dim.shape_dim_use.str() << "};" << std::endl;
+  ss << "    request.input_config = &input_config;" << std::endl;
+  ss << "    request.res_limit = res_limit;" << std::endl;
+  ss << "    request.topn = topn;" << std::endl;
+  ss << "    GetTilingResponse response;" << std::endl;
+  ss << "    if (GetTiling(request, response) != 0) {" << std::endl;
   ss << "      continue;" << std::endl;
   ss << "    }" << std::endl;
-  ss << "    tiling_datas.push_back(tiling_data);" << std::endl;
-  ss << "    workspaces.push_back(static_cast<int64_t>(workspace_size));" << std::endl;
-  ss << "    block_dims.push_back(static_cast<int64_t>(block_dim_val));" << std::endl;
+  ss << "    for (const auto &candidate : response.candidate_solutions) {" << std::endl;
+  ss << "      all_candidates.push_back(candidate);" << std::endl;
+  ss << "    }" << std::endl;
   ss << "  }" << std::endl;
-  ss << "  if (tiling_datas.empty()) {" << std::endl;
+  ss << "  if (all_candidates.empty()) {" << std::endl;
   ss << "    return -1;" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  SelectTopnCandidateSolutions(all_candidates, topn);" << std::endl;
+  ss << "  for (const auto &candidate : all_candidates) {" << std::endl;
+  ss << "    tiling_datas.push_back(candidate.tiling_data);" << std::endl;
+  ss << "    workspaces.push_back(candidate.workspace);" << std::endl;
+  ss << "    block_dims.push_back(candidate.block_dim);" << std::endl;
   ss << "  }" << std::endl;
   ss << "  return 0;" << std::endl;
   ss << "}" << std::endl;
   return ss.str();
 }
 
-std::string TilingLib::GenInternalGetTilingProtocolForInductor() const {
-  std::stringstream ss;
-  ss << "struct GetTilingRequest {" << std::endl;
-  ss << "  std::vector<int64_t> symbol_values;" << std::endl;
-  ss << "  const std::vector<std::map<std::string, std::string>> *input_configs = nullptr;" << std::endl;
-  ss << "  ResLimit *res_limit = nullptr;" << std::endl;
-  ss << "  int64_t topn = 1;" << std::endl;
-  ss << "};" << std::endl;
-  ss << std::endl;
-
-  ss << "struct CandidateSolution {" << std::endl;
-  ss << "  AutofuseTilingData tiling_data;" << std::endl;
-  ss << "  int64_t workspace = 0;" << std::endl;
-  ss << "  int64_t block_dim = 0;" << std::endl;
-  ss << "  double tiling_case_score = 0.0;" << std::endl;
-  ss << "  double schedule_result_score = 0.0;" << std::endl;
-  ss << "  double modeled_perf = 0.0;" << std::endl;
-  ss << "  bool is_default = false;" << std::endl;
-  ss << "  uint32_t schedule_result_key = 0;" << std::endl;
-  ss << "  std::vector<uint32_t> group_case_ids;" << std::endl;
-  ss << "  std::string canonical_repr;" << std::endl;
-  ss << "};" << std::endl;
-  ss << std::endl;
-
-  ss << "struct GetTilingResponse {" << std::endl;
-  ss << "  std::vector<CandidateSolution> candidate_solutions;" << std::endl;
-  ss << "};" << std::endl;
-  ss << std::endl;
-
-  ss << "struct ScheduleResultContext {" << std::endl;
-  ss << "  const GetTilingRequest *request = nullptr;" << std::endl;
-  ss << "  uint32_t schedule_result_key = 0;" << std::endl;
-  ss << "};" << std::endl;
-  ss << std::endl;
-
-  ss << "struct GroupTilingContext {" << std::endl;
-  ss << "  const ScheduleResultContext *schedule_ctx = nullptr;" << std::endl;
-  ss << "  uint32_t group_id = 0;" << std::endl;
-  ss << "  int32_t tiling_case_id = -1;" << std::endl;
-  ss << "};" << std::endl;
-  ss << std::endl;
-
-  return ss.str();
-}
 
 std::string TilingLib::GenInternalGetTilingHelpersForInductor(
     const ascir::FusedScheduledResult &fused_schedule_result,
@@ -3347,15 +3330,15 @@ std::string TilingLib::GenInternalGetTilingHelpersForInductor(
   ss << "}" << std::endl;
   ss << std::endl;
 
-  // AutofuseTilingWithConfig(...): new wrapper with old-style signature
+  // AutofuseTilingWithConfig(...): single input_config, single solution ABI
   ss << "extern \"C\" int64_t AutofuseTilingWithConfig(";
   ss << pgo_shape_dim.shape_dim_def.str();
-  ss << "const std::vector<std::map<std::string, std::string>> &input_configs, ";
+  ss << "const std::map<std::string, std::string> &input_config, ";
   ss << "int64_t topn, " << tiling << " *tiling, uint32_t *workspaceSize, uint32_t *blockDim, ";
   ss << "ResLimit *res_limit = nullptr) {" << std::endl;
   ss << "  GetTilingRequest request;" << std::endl;
   ss << "  request.symbol_values = {" << pgo_shape_dim.shape_dim_use.str() << "};" << std::endl;
-  ss << "  request.input_configs = &input_configs;" << std::endl;
+  ss << "  request.input_config = &input_config;" << std::endl;
   ss << "  request.res_limit = res_limit;" << std::endl;
   ss << "  request.topn = topn;" << std::endl;
   ss << "  GetTilingResponse response;" << std::endl;
