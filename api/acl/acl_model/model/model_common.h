@@ -50,7 +50,7 @@ class ModelData;
  * @param isOm2 Output parameter, true if OM2 format
  * @return ACL_SUCCESS on success, error code otherwise
  */
-aclError IsOm2ModelByPath(const char *modelPath, bool *isOm2);
+ACL_FUNC_VISIBILITY aclError IsOm2ModelByPath(const char *modelPath, bool *isOm2);
 
 /**
  * @brief Check if model data is OM2 format by reading memory
@@ -59,21 +59,21 @@ aclError IsOm2ModelByPath(const char *modelPath, bool *isOm2);
  * @param isOm2 Output parameter, true if OM2 format
  * @return ACL_SUCCESS on success, error code otherwise
  */
-aclError IsOm2ModelByData(const void *modelData, size_t modelSize, bool *isOm2);
+ACL_FUNC_VISIBILITY aclError IsOm2ModelByData(const void *modelData, size_t modelSize, bool *isOm2);
 
 /**
  * @brief Check if a loaded model is OM2 format by model ID
  * @param modelId Model ID
  * @return true if OM2 format, false otherwise
  */
-bool IsOm2ModelById(uint32_t modelId);
+ACL_FUNC_VISIBILITY bool IsOm2ModelById(uint32_t modelId);
 
 /**
  * @brief Check if a loaded bundle is OM2 format by bundle ID
  * @param bundleId Bundle ID
  * @return true if OM2 format, false otherwise
  */
-bool IsOm2BundleById(uint32_t bundleId);
+ACL_FUNC_VISIBILITY bool IsOm2BundleById(uint32_t bundleId);
 
 /**
  * @brief Fill aclmdlDesc from TensorDescs (v1 and v2 versions)
@@ -168,7 +168,7 @@ aclError ConstructOm2ModelLoadArg(void *workPtr, size_t workSize, void *weightPt
  * @param rtSessionExternal External runtime session (optional)
  * @return ACL_SUCCESS on success, error code otherwise
  */
-aclError Om2ModelLoadFromFileWithMem(const char *modelPath, uint32_t *modelId,
+ACL_FUNC_VISIBILITY aclError Om2ModelLoadFromFileWithMem(const char *modelPath, uint32_t *modelId,
                                      const gert::Om2ModelLoadArg &loadArgs);
 
 /**
@@ -180,8 +180,20 @@ aclError Om2ModelLoadFromFileWithMem(const char *modelPath, uint32_t *modelId,
  * @param rtSessionExternal External runtime session (optional)
  * @return ACL_SUCCESS on success, error code otherwise
  */
-aclError Om2ModelLoadFromMemWithMem(const void *model, size_t modelSize, uint32_t *modelId,
+ACL_FUNC_VISIBILITY aclError Om2ModelLoadFromMemWithMem(const void *model, size_t modelSize, uint32_t *modelId,
                                     const gert::Om2ModelLoadArg &loadArgs);
+
+/**
+ * @brief OM2 model execute
+ * @param modelId Model ID
+ * @param input Input dataset
+ * @param output Output dataset
+ * @param isAsync Async flag
+ * @param stream ACL stream
+ * @return ACL_SUCCESS on success, error code otherwise
+ */
+ACL_FUNC_VISIBILITY aclError Om2ModelExecute(uint32_t modelId, const aclmdlDataset *input, aclmdlDataset *output,
+                             bool isAsync, aclrtStream stream);
 
 } // namespace acl
 

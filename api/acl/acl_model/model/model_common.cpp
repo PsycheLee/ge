@@ -191,10 +191,8 @@ aclError ConstructOm2ModelLoadArg(void *workPtr, size_t workSize, void *weightPt
 }
 
 aclError Om2ModelLoadFromFileWithMem(const char_t *const modelPath, uint32_t *const modelId,
-                                            const gert::Om2ModelLoadArg &loadArgs,
-                                            const std::shared_ptr<gert::RtSession> &rtSessionExternal = nullptr) {
-    auto rtSession = (rtSessionExternal != nullptr) ? rtSessionExternal :
-                                                    acl::AclResourceManager::GetInstance().CreateRtSession();
+                                            const gert::Om2ModelLoadArg &loadArgs) {
+    auto rtSession = acl::AclResourceManager::GetInstance().CreateRtSession();
     ACL_REQUIRES_NOT_NULL(rtSession);
     ge::ModelData modelData;
     auto ret = gert::LoadOm2DataFromFile(modelPath, modelData);
