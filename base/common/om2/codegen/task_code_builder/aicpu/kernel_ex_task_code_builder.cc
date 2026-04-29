@@ -34,6 +34,8 @@ VarRef KernelExTaskCodeBuilder::AppendLaunchConfigSetup(size_t op_index, std::ve
 
 Status KernelExTaskCodeBuilder::Contribute(TaskSemanticContributeContext &context) {
   GE_ASSERT_SUCCESS(TaskCodeBuilder::Contribute(context));
+  GE_ASSERT_NOTNULL(context.next_args_table_index);
+  GE_ASSERT_NOTNULL(context.next_host_args_offset);
   semantic_.launch.block_dim = 1U;
   semantic_.launch.stream_id = context.task_def.stream_id();
   const auto func_handle_it = context.func_handle_indices->find(context.op_desc->GetType());
@@ -55,6 +57,11 @@ Status KernelExTaskCodeBuilder::Contribute(TaskSemanticContributeContext &contex
 
   semantic_.args_table_entry->host_offset = *context.next_host_args_offset;
   args_table_entry_ = &(*semantic_.args_table_entry);
+
+  if (semantic_.args_table_entry.has_value()) {
+    ++(*context.next_args_table_index);
+    *context.next_host_args_offset += Om2ModelUtils::ArgsSizeAlign8(semantic_.args_table_entry->args_size);
+  }
   return SUCCESS;
 }
 
