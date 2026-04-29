@@ -270,9 +270,8 @@ TEST_F(ControlTaskCodeGeneratorUt, GenerateControlTaskFiles_Ok) {
             std::string::npos);
   EXPECT_NE(load_file.find("KernelLabelGotoExDistribute"), std::string::npos);
   EXPECT_NE(load_file.find("OM2_CHK_STATUS(KernelLabelGotoExDistribute("), std::string::npos);
-  EXPECT_NE(load_file.find("MallocDynamicMemory"), std::string::npos);
+  EXPECT_NE(load_file.find("MallocDeviceMemory"), std::string::npos);
   EXPECT_NE(load_file.find("if ((mem_type == RT_MEMORY_TS))"), std::string::npos);
-  EXPECT_NE(load_file.find("label_goto_ex_index_values_.push_back"), std::string::npos);
   EXPECT_NE(load_file.find("OM2_CHK_STATUS(aclrtMemcpy"), std::string::npos);
 
   const std::string expected_header = R"(#include <iostream>
@@ -470,6 +469,9 @@ class Om2Model {
     uint64_t *session_id_;
     uint64_t kernel_id_;
     std::vector<void *> dev_ext_info_mem_ptrs_;
+    std::map<uint32_t, void *> mem_event_id_mem_map_;
+    void *overflow_addr_;
+    std::vector<void *> dev_dynamic_mem_ptrs_;
 };
 } // namespace om2
 #ifdef __cplusplus
@@ -510,7 +512,10 @@ aclError Om2Model::InitResources() {
   // 1. 创建 model
   OM2_CHK_STATUS(aclmdlRIBuildBegin(&model_handle_, 0));
 
-  // 2. 创建其他资源
+  // 2. 获取overflow地址
+  OM2_CHK_STATUS(aclrtCtxGetFloatOverflowAddr(&overflow_addr_));
+
+  // 3. 创建其他资源
   // 创建下沉Stream并绑定模型
   uint32_t stream0_flag = RT_STREAM_PERSISTENT;
   OM2_CHK_RT(rtStreamCreateWithFlags(&stream_list_[0], 0, stream0_flag));
@@ -582,6 +587,11 @@ aclError Om2Model::ReleaseResources() {
   for (int i = 0; (i < dev_ext_info_mem_ptrs_.size()); i++) {
     if ((dev_ext_info_mem_ptrs_[i] != nullptr)) {
       OM2_CHK_STATUS(aclrtFree(dev_ext_info_mem_ptrs_[i]));
+    }
+  }
+  for (int i = 0; (i < dev_dynamic_mem_ptrs_.size()); i++) {
+    if ((dev_dynamic_mem_ptrs_[i] != nullptr)) {
+      OM2_CHK_STATUS(aclrtFree(dev_dynamic_mem_ptrs_[i]));
     }
   }
   return ACL_SUCCESS;

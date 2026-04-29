@@ -536,7 +536,10 @@ aclError Om2Model::InitResources() {
   // 1. 创建 model
   OM2_CHK_STATUS(aclmdlRIBuildBegin(&model_handle_, 0));
 
-  // 2. 创建其他资源
+  // 2. 获取overflow地址
+  OM2_CHK_STATUS(aclrtCtxGetFloatOverflowAddr(&overflow_addr_));
+
+  // 3. 创建其他资源
   // 创建下沉Stream并绑定模型
   uint32_t stream0_flag = RT_STREAM_PERSISTENT;
   OM2_CHK_RT(rtStreamCreateWithFlags(&stream_list_[0], 0, stream0_flag));
@@ -563,6 +566,11 @@ aclError Om2Model::ReleaseResources() {
   for (int i = 0; (i < dev_ext_info_mem_ptrs_.size()); i++) {
     if ((dev_ext_info_mem_ptrs_[i] != nullptr)) {
       OM2_CHK_STATUS(aclrtFree(dev_ext_info_mem_ptrs_[i]));
+    }
+  }
+  for (int i = 0; (i < dev_dynamic_mem_ptrs_.size()); i++) {
+    if ((dev_dynamic_mem_ptrs_[i] != nullptr)) {
+      OM2_CHK_STATUS(aclrtFree(dev_dynamic_mem_ptrs_[i]));
     }
   }
   return ACL_SUCCESS;
@@ -771,6 +779,9 @@ class Om2Model {
     uint64_t *session_id_;
     uint64_t kernel_id_;
     std::vector<void *> dev_ext_info_mem_ptrs_;
+    std::map<uint32_t, void *> mem_event_id_mem_map_;
+    void *overflow_addr_;
+    std::vector<void *> dev_dynamic_mem_ptrs_;
 };
 } // namespace om2
 #ifdef __cplusplus
@@ -956,6 +967,22 @@ TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSource_Ok) {
 
 namespace om2 {
 namespace {
+constexpr uint16_t GE_MODULE_NAME_U16 = 45;
+aclError MallocDeviceMemory(void *&dev_ptr, const size_t size, const uint32_t mem_type, std::vector<void *> &mem_ptrs) {
+  uint64_t block_size = 2097152;
+  if ((mem_type == RT_MEMORY_TS)) {
+    block_size = 4096;
+  }
+  const auto aligned_size = ((((size + 512) - 1) / 512) * 512);
+  const auto final_block_size = ((((aligned_size + block_size) - 1) / block_size) * block_size);
+  const auto rt_ret = rtMalloc(&dev_ptr, final_block_size, mem_type, GE_MODULE_NAME_U16);
+  if (((rt_ret != RT_ERROR_NONE) || (dev_ptr == nullptr))) {
+    return ACL_ERROR_FAILURE;
+  }
+  OM2_CHK_TRUE((rtMemset(dev_ptr, block_size, 0, block_size) == RT_ERROR_NONE));
+  mem_ptrs.push_back(dev_ptr);
+  return ACL_SUCCESS;
+}
 constexpr const size_t max_launch_cfg_num = 8UL;
 constexpr int64_t kDImEndFlag = std::numeric_limits<int64_t>::min();
 struct LaunchKernelCfgHolder {
@@ -1044,6 +1071,18 @@ aclError AicpuKernelTaskDistribute(const std::vector<uint8_t> &args, ArgsInfo *a
   OM2_CHK_NOTNULL(args_info);
   OM2_CHK_STATUS(memcpy_s(args_info->host_addr, args_info->size, args.data(), args.size()));
   OM2_CHK_STATUS(aclrtLaunchKernelV2(func_handle, block_dim, args_info->dev_addr, args_info->size, config, stream));
+  return ACL_SUCCESS;
+}
+
+aclError GetEventIdAddr(void *&event_addr, std::map<uint32_t, void *> &event_id_mem_map, uint32_t event_id, std::vector<void *> &mem_ptrs) {
+  auto it = event_id_mem_map.find(event_id);
+  if ((event_id_mem_map.end() != it)) {
+    event_addr = it->second;
+    return ACL_SUCCESS;
+  }
+  OM2_CHK_STATUS(MallocDeviceMemory(event_addr, 8, 2, mem_ptrs));
+  OM2_CHK_STATUS(aclrtMemset(event_addr, 8, 0, 8));
+  event_id_mem_map[event_id] = event_addr;
   return ACL_SUCCESS;
 }
 } // namespace
@@ -1148,6 +1187,22 @@ TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSource2_Ok) {
 
 namespace om2 {
 namespace {
+constexpr uint16_t GE_MODULE_NAME_U16 = 45;
+aclError MallocDeviceMemory(void *&dev_ptr, const size_t size, const uint32_t mem_type, std::vector<void *> &mem_ptrs) {
+  uint64_t block_size = 2097152;
+  if ((mem_type == RT_MEMORY_TS)) {
+    block_size = 4096;
+  }
+  const auto aligned_size = ((((size + 512) - 1) / 512) * 512);
+  const auto final_block_size = ((((aligned_size + block_size) - 1) / block_size) * block_size);
+  const auto rt_ret = rtMalloc(&dev_ptr, final_block_size, mem_type, GE_MODULE_NAME_U16);
+  if (((rt_ret != RT_ERROR_NONE) || (dev_ptr == nullptr))) {
+    return ACL_ERROR_FAILURE;
+  }
+  OM2_CHK_TRUE((rtMemset(dev_ptr, block_size, 0, block_size) == RT_ERROR_NONE));
+  mem_ptrs.push_back(dev_ptr);
+  return ACL_SUCCESS;
+}
 constexpr const size_t max_launch_cfg_num = 8UL;
 constexpr int64_t kDImEndFlag = std::numeric_limits<int64_t>::min();
 struct LaunchKernelCfgHolder {
@@ -1236,6 +1291,18 @@ aclError AicpuKernelTaskDistribute(const std::vector<uint8_t> &args, ArgsInfo *a
   OM2_CHK_NOTNULL(args_info);
   OM2_CHK_STATUS(memcpy_s(args_info->host_addr, args_info->size, args.data(), args.size()));
   OM2_CHK_STATUS(aclrtLaunchKernelV2(func_handle, block_dim, args_info->dev_addr, args_info->size, config, stream));
+  return ACL_SUCCESS;
+}
+
+aclError GetEventIdAddr(void *&event_addr, std::map<uint32_t, void *> &event_id_mem_map, uint32_t event_id, std::vector<void *> &mem_ptrs) {
+  auto it = event_id_mem_map.find(event_id);
+  if ((event_id_mem_map.end() != it)) {
+    event_addr = it->second;
+    return ACL_SUCCESS;
+  }
+  OM2_CHK_STATUS(MallocDeviceMemory(event_addr, 8, 2, mem_ptrs));
+  OM2_CHK_STATUS(aclrtMemset(event_addr, 8, 0, 8));
+  event_id_mem_map[event_id] = event_addr;
   return ACL_SUCCESS;
 }
 } // namespace
@@ -1340,6 +1407,22 @@ TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSourceForAicpu_Ok) {
 
 namespace om2 {
 namespace {
+constexpr uint16_t GE_MODULE_NAME_U16 = 45;
+aclError MallocDeviceMemory(void *&dev_ptr, const size_t size, const uint32_t mem_type, std::vector<void *> &mem_ptrs) {
+  uint64_t block_size = 2097152;
+  if ((mem_type == RT_MEMORY_TS)) {
+    block_size = 4096;
+  }
+  const auto aligned_size = ((((size + 512) - 1) / 512) * 512);
+  const auto final_block_size = ((((aligned_size + block_size) - 1) / block_size) * block_size);
+  const auto rt_ret = rtMalloc(&dev_ptr, final_block_size, mem_type, GE_MODULE_NAME_U16);
+  if (((rt_ret != RT_ERROR_NONE) || (dev_ptr == nullptr))) {
+    return ACL_ERROR_FAILURE;
+  }
+  OM2_CHK_TRUE((rtMemset(dev_ptr, block_size, 0, block_size) == RT_ERROR_NONE));
+  mem_ptrs.push_back(dev_ptr);
+  return ACL_SUCCESS;
+}
 constexpr const size_t max_launch_cfg_num = 8UL;
 constexpr int64_t kDImEndFlag = std::numeric_limits<int64_t>::min();
 struct LaunchKernelCfgHolder {
@@ -1428,6 +1511,18 @@ aclError AicpuKernelTaskDistribute(const std::vector<uint8_t> &args, ArgsInfo *a
   OM2_CHK_NOTNULL(args_info);
   OM2_CHK_STATUS(memcpy_s(args_info->host_addr, args_info->size, args.data(), args.size()));
   OM2_CHK_STATUS(aclrtLaunchKernelV2(func_handle, block_dim, args_info->dev_addr, args_info->size, config, stream));
+  return ACL_SUCCESS;
+}
+
+aclError GetEventIdAddr(void *&event_addr, std::map<uint32_t, void *> &event_id_mem_map, uint32_t event_id, std::vector<void *> &mem_ptrs) {
+  auto it = event_id_mem_map.find(event_id);
+  if ((event_id_mem_map.end() != it)) {
+    event_addr = it->second;
+    return ACL_SUCCESS;
+  }
+  OM2_CHK_STATUS(MallocDeviceMemory(event_addr, 8, 2, mem_ptrs));
+  OM2_CHK_STATUS(aclrtMemset(event_addr, 8, 0, 8));
+  event_id_mem_map[event_id] = event_addr;
   return ACL_SUCCESS;
 }
 } // namespace
@@ -1552,6 +1647,22 @@ TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSourceForDynamicIo_Ok) {
 
 namespace om2 {
 namespace {
+constexpr uint16_t GE_MODULE_NAME_U16 = 45;
+aclError MallocDeviceMemory(void *&dev_ptr, const size_t size, const uint32_t mem_type, std::vector<void *> &mem_ptrs) {
+  uint64_t block_size = 2097152;
+  if ((mem_type == RT_MEMORY_TS)) {
+    block_size = 4096;
+  }
+  const auto aligned_size = ((((size + 512) - 1) / 512) * 512);
+  const auto final_block_size = ((((aligned_size + block_size) - 1) / block_size) * block_size);
+  const auto rt_ret = rtMalloc(&dev_ptr, final_block_size, mem_type, GE_MODULE_NAME_U16);
+  if (((rt_ret != RT_ERROR_NONE) || (dev_ptr == nullptr))) {
+    return ACL_ERROR_FAILURE;
+  }
+  OM2_CHK_TRUE((rtMemset(dev_ptr, block_size, 0, block_size) == RT_ERROR_NONE));
+  mem_ptrs.push_back(dev_ptr);
+  return ACL_SUCCESS;
+}
 constexpr const size_t max_launch_cfg_num = 8UL;
 constexpr int64_t kDImEndFlag = std::numeric_limits<int64_t>::min();
 struct LaunchKernelCfgHolder {
@@ -1640,6 +1751,18 @@ aclError AicpuKernelTaskDistribute(const std::vector<uint8_t> &args, ArgsInfo *a
   OM2_CHK_NOTNULL(args_info);
   OM2_CHK_STATUS(memcpy_s(args_info->host_addr, args_info->size, args.data(), args.size()));
   OM2_CHK_STATUS(aclrtLaunchKernelV2(func_handle, block_dim, args_info->dev_addr, args_info->size, config, stream));
+  return ACL_SUCCESS;
+}
+
+aclError GetEventIdAddr(void *&event_addr, std::map<uint32_t, void *> &event_id_mem_map, uint32_t event_id, std::vector<void *> &mem_ptrs) {
+  auto it = event_id_mem_map.find(event_id);
+  if ((event_id_mem_map.end() != it)) {
+    event_addr = it->second;
+    return ACL_SUCCESS;
+  }
+  OM2_CHK_STATUS(MallocDeviceMemory(event_addr, 8, 2, mem_ptrs));
+  OM2_CHK_STATUS(aclrtMemset(event_addr, 8, 0, 8));
+  event_id_mem_map[event_id] = event_addr;
   return ACL_SUCCESS;
 }
 } // namespace
