@@ -118,6 +118,7 @@ def check_function_attributes(node_def, op_def):
             if not is_function(fname):
                 raise ValueError("%s function not found." % fname)
 
+
 def build_tensor_name(fdef, default_graph, copied_functions, graph_def):
     """Build tensor name."""
     nested_to_flat_tensor_name = {}
