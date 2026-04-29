@@ -52,7 +52,7 @@ Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items)
   GELOGD("[OM2] start to generate ex task distribute code.");
   const auto op_index = header_.op_index;
   items.emplace_back(ast_.Comment("============================= " + header_.op_name + " ==============================="));
-  auto args_var = ast_.Var("// std::vector<uint8_t>", "op" + std::to_string(op_index) + "_args");
+  auto args_var = ast_.Var("std::vector<uint8_t>", "op" + std::to_string(op_index) + "_args");
   auto cfg_holder = AppendLaunchConfigSetup(op_index, items);
   items.emplace_back(ChkStatus(ast_.Call("AicpuKernelTaskDistribute", {
     args_var,
