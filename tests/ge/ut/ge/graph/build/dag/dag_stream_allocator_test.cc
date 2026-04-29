@@ -65,8 +65,11 @@ TEST_F(StreamAllocatorTest, ByPathCover_SimpleChain) {
 
   // 验证结果
   EXPECT_GT(config.required_streams, 0);
-  EXPECT_EQ(data->GetStreamId(), 0);  // Data固定stream 0
-  EXPECT_EQ(output->GetStreamId(), 0);  // NetOutput固定stream 0
+  // 对齐pr_2126：所有节点（包括Data/NetOutput）都按算法分配stream_id
+  EXPECT_GE(data->GetStreamId(), 0);
+  EXPECT_GE(conv->GetStreamId(), 0);
+  EXPECT_GE(relu->GetStreamId(), 0);
+  EXPECT_GE(output->GetStreamId(), 0);
 }
 
 // Test 2: ByPathCover_EmptyGraph - 空图处理
@@ -133,9 +136,15 @@ TEST_F(StreamAllocatorTest, ByPathCover_ParallelBranches) {
   StreamAllocConfig config{-1, 0};
   DagStreamAllocator::ByPathCover(*graph_, config);
 
+  // 对齐pr_2126：所有节点（包括Data/NetOutput）都按算法分配stream_id
   EXPECT_GT(config.required_streams, 0);
-  EXPECT_EQ(data->GetStreamId(), 0);
-  EXPECT_EQ(output->GetStreamId(), 0);
+  EXPECT_GE(data->GetStreamId(), 0);
+  EXPECT_GE(conv1->GetStreamId(), 0);
+  EXPECT_GE(conv2->GetStreamId(), 0);
+  EXPECT_GE(relu1->GetStreamId(), 0);
+  EXPECT_GE(relu2->GetStreamId(), 0);
+  EXPECT_GE(add->GetStreamId(), 0);
+  EXPECT_GE(output->GetStreamId(), 0);
 }
 
 // Test 5: ByPathCover_WithStreamLimit - 带流数上限

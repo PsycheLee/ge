@@ -17,7 +17,8 @@ int main()
     INFO_LOG("SAMPLE start to execute.");
 
     const std::map<ge::AscendString, ge::AscendString> options{
-            {"ge.graphRunMode", "0"}
+            {"ge.graphRunMode", "0"},
+            {"ge.autoMultistreamParallelMode", "dag_multi_stream"}
     };
     std::unique_ptr<SampleDynamicBatch> sampleDynamicBatchPtr = nullptr;
     try {
