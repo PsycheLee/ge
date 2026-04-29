@@ -30,6 +30,7 @@ std::string TopnSolutionSelector::GenCompareCandidateSolutionAcrossScheduleResul
   ss << "  }" << std::endl;
   ss << "  if (lhs.asc_graph_id != rhs.asc_graph_id) {" << std::endl;
   ss << "    return lhs.asc_graph_id < rhs.asc_graph_id;" << std::endl;
+  ss << "  }" << std::endl;
   ss << "  if (lhs.schedule_result_key != rhs.schedule_result_key) {" << std::endl;
   ss << "    return lhs.schedule_result_key < rhs.schedule_result_key;" << std::endl;
   ss << "  }" << std::endl;

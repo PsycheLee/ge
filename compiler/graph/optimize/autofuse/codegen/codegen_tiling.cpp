@@ -3263,7 +3263,7 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
   ss << "    GetTilingRequest request;" << std::endl;
   ss << "    request.symbol_values = {" << pgo_shape_dim.shape_dim_use.str() << "};" << std::endl;
   ss << "    request.input_config = &input_config;" << std::endl;
-  ss << "    request.res_limit = res_limit;" << std::endl;
+  ss << "    request.res_limit = static_cast<void *>(res_limit);" << std::endl;
   ss << "    request.topn = topn;" << std::endl;
   ss << "    GetTilingResponse response;" << std::endl;
   ss << "    if (GetTiling(request, response) != 0) {" << std::endl;
@@ -3310,8 +3310,8 @@ std::string TilingLib::GenInternalGetTilingHelpersForInductor(
   ss << "  " << tiling << " tiling_data = {};" << std::endl;
   ss << "  uint32_t workspace_size = 0;" << std::endl;
   ss << "  uint32_t block_dim = 0;" << std::endl;
-  ss << "  const ResLimit *limit = (request.res_limit == nullptr || request.res_limit->aiv_num == 0)" <<
-      " ? &g_no_limit_res : request.res_limit;" << std::endl;
+  ss << "  const ResLimit *limit = (request.res_limit == nullptr || static_cast<const ResLimit *>(request.res_limit)->aiv_num == 0)" <<
+      " ? &g_no_limit_res : static_cast<const ResLimit *>(request.res_limit);" << std::endl;
   ss << "  for (size_t i = 0; i < request.symbol_values.size(); i++) {" << std::endl;
   ss << "    tiling_data.set_s(i, static_cast<uint32_t>(request.symbol_values[i]));" << std::endl;
   ss << "  }" << std::endl;
@@ -3339,7 +3339,7 @@ std::string TilingLib::GenInternalGetTilingHelpersForInductor(
   ss << "  GetTilingRequest request;" << std::endl;
   ss << "  request.symbol_values = {" << pgo_shape_dim.shape_dim_use.str() << "};" << std::endl;
   ss << "  request.input_config = &input_config;" << std::endl;
-  ss << "  request.res_limit = res_limit;" << std::endl;
+  ss << "  request.res_limit = static_cast<void *>(res_limit);" << std::endl;
   ss << "  request.topn = topn;" << std::endl;
   ss << "  GetTilingResponse response;" << std::endl;
   ss << "  int64_t ret = GetTiling(request, response);" << std::endl;

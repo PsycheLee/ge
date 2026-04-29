@@ -17,7 +17,7 @@ std::string TopnSolutionGenerator::GenGetTilingRequestStruct() {
   ss << "struct GetTilingRequest {" << std::endl;
   ss << "  std::vector<int64_t> symbol_values;" << std::endl;
   ss << "  const std::map<std::string, std::string> *input_config = nullptr;" << std::endl;
-  ss << "  ResLimit *res_limit = nullptr;" << std::endl;
+  ss << "  void *res_limit = nullptr;" << std::endl;
   ss << "  int64_t topn = 1;" << std::endl;
   ss << "};" << std::endl;
   return ss.str();
