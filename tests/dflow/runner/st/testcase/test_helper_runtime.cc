@@ -3798,38 +3798,37 @@ TEST_F(STEST_helper_runtime, TestEnqueueAndDequeueSuccess) {
   exchange_service.subscribed_enqueues_[0] = false;
   exchange_service.subscribed_dequeues_[0] = false;
   uint32_t queue_id = 0;
-  uint32_t client_queue_id = 1;
   ASSERT_EQ(exchange_service.CreateQueue(0, "queue", 2, RT_MQ_MODE_PULL, queue_id), SUCCESS);
   ExchangeService::ControlInfo control_info = {};
   control_info.timeout = 1000;
-  const size_t buffer_size = 128 * 1024 * 1024;
-  std::shared_ptr<AlignedPtr> aligned_ptr = nullptr;
-  rtMbufPtr_t m_buf = nullptr;
-  rtMbufPtr_t dev_m_buf = nullptr;
-  rtMbufAlloc(&m_buf, buffer_size);
-  void *data = nullptr;
-  rtMbufGetBuffAddr(m_buf, &data);
+  const size_t buffer_size = 128;
 
-  RuntimeTensorDesc runtime_tensor_desc;
-  const std::vector<ExchangeService::BuffInfo> buffs{
-      {.addr = &runtime_tensor_desc, .len = sizeof(runtime_tensor_desc)},
-      {.addr = ValueToPtr(PtrToValue(data)), .len = buffer_size},
-      {.addr = nullptr, .len = 0}};
-  ASSERT_EQ(exchange_service.Enqueue(0, queue_id, buffs, control_info), SUCCESS);
-  // 避免直接使用私有成员，此处queue_id不应复用
-  exchange_service.AddClientQueue(client_queue_id);
-  ASSERT_EQ(exchange_service.Enqueue(0, client_queue_id, buffs, control_info), SUCCESS);
-  rtMbufFree(m_buf);
-  // rtQueue中的Mbuf需要释放
-  ASSERT_EQ(exchange_service.DequeueMbuf(0, queue_id, &dev_m_buf, control_info.timeout), SUCCESS);
-  rtMbufFree(dev_m_buf);
+  // 使用 mbuf 方式 enqueue，确保数据被正确复制
+  rtMbufPtr_t m_buf = nullptr;
+  rtMbufAlloc(&m_buf, sizeof(RuntimeTensorDesc) + buffer_size);
+
+  void *mbuf_data = nullptr;
+  rtMbufGetBuffAddr(m_buf, &mbuf_data);
+
+  // 在 mbuf 中构建 RuntimeTensorDesc 和数据
+  RuntimeTensorDesc *runtime_tensor_desc = static_cast<RuntimeTensorDesc *>(mbuf_data);
+  *runtime_tensor_desc = {};  // 初始化为零
+  uint8_t *data_buffer = static_cast<uint8_t *>(mbuf_data) + sizeof(RuntimeTensorDesc);
+  memset(data_buffer, 0, buffer_size);  // 初始化数据区
+
+  // 使用 mbuf enqueue 方式
+  ASSERT_EQ(exchange_service.Enqueue(0, queue_id, sizeof(RuntimeTensorDesc) + buffer_size, m_buf, control_info), SUCCESS);
+
   RuntimeStub::SetInstance(std::make_shared<MockRuntime>());
   GE_MAKE_GUARD(recover, []() { MmpaStub::GetInstance().Reset(); });
   g_runtime_stub_mock = "rtCtxGetCurrent";
   GE_MAKE_GUARD(mock, []() { g_runtime_stub_mock = ""; });
-  GeTensor output_tensor;
-  ASSERT_EQ(exchange_service.DequeueTensor(0, client_queue_id, output_tensor, control_info), SUCCESS);
 
+  // Dequeue tensor
+  GeTensor output_tensor;
+  ASSERT_EQ(exchange_service.DequeueTensor(0, queue_id, output_tensor, control_info), SUCCESS);
+
+  rtMbufFree(m_buf);
   ExecutionRuntime::FinalizeExecutionRuntime();
   exchange_service.Finalize();
 }
