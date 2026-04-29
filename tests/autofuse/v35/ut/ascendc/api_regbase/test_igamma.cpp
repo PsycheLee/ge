@@ -33,58 +33,60 @@ class TestApiIgamma :public testing::Test {
     
     // ==================== calc_igamma_float_cpu 测试数据 ====================
     static BinaryInputParam<float> BuildIgammaTestData() {
+        float NAN = std::numeric_limits<float>::quiet_NaN();
+        float INFINITY = std::numeric_limits<float>::infinity();
         std::vector<float> a_list, x_list, exp_list;
 
         // ----- 边界0: a<0 或 x<0 (返回 NAN) -----
-        a_list.push_back(-1.0f); x_list.push_back(0.5f);
-        a_list.push_back(0.5f); x_list.push_back(-1.0f);
-        a_list.push_back(-2.0f); x_list.push_back(-3.0f);
+        a_list.push_back(-1.0f); x_list.push_back(0.5f); exp_list.push_back(NAN);
+        a_list.push_back(0.5f); x_list.push_back(-1.0f); exp_list.push_back(NAN);
+        a_list.push_back(-2.0f); x_list.push_back(-3.0f); exp_list.push_back(NAN);
 
         // ----- 边界1: a==0.0f && x>0 (返回 1.0f) -----
-        a_list.push_back(0.0f); x_list.push_back(1.0f);
-        a_list.push_back(0.0f); x_list.push_back(5.0f);
-        a_list.push_back(0.0f); x_list.push_back(100.0f);
+        a_list.push_back(0.0f); x_list.push_back(1.0f); exp_list.push_back(1.0f);
+        a_list.push_back(0.0f); x_list.push_back(5.0f); exp_list.push_back(1.0f);
+        a_list.push_back(0.0f); x_list.push_back(100.0f); exp_list.push_back(1.0f);
 
         // ----- 边界2: a==0.0f && x==0.0f (返回 0.0f) -----
-        a_list.push_back(0.0f); x_list.push_back(0.0f);
+        a_list.push_back(0.0f); x_list.push_back(0.0f); exp_list.push_back(0.0f);
 
         // ----- 边界3: x==0.0f && a!=0.0f (返回 0.0f) -----
-        a_list.push_back(1.0f); x_list.push_back(0.0f);
-        a_list.push_back(5.5f); x_list.push_back(0.0f);
-        a_list.push_back(0.1f); x_list.push_back(0.0f);
+        a_list.push_back(1.0f); x_list.push_back(0.0f); exp_list.push_back(0.0f);
+        a_list.push_back(5.5f); x_list.push_back(0.0f); exp_list.push_back(0.0f);
+        a_list.push_back(0.1f); x_list.push_back(0.0f); exp_list.push_back(0.0f);
 
         // ----- 边界4: isinf(a) && !isinf(x) (返回 0.0f) -----
-        a_list.push_back(INFINITY); x_list.push_back(1.0f);
-        a_list.push_back(INFINITY); x_list.push_back(0.5f);
-        a_list.push_back(INFINITY); x_list.push_back(100.0f);
+        a_list.push_back(INFINITY); x_list.push_back(1.0f); exp_list.push_back(0.0f);
+        a_list.push_back(INFINITY); x_list.push_back(0.5f); exp_list.push_back(0.0f);
+        a_list.push_back(INFINITY); x_list.push_back(100.0f); exp_list.push_back(0.0f);
 
         // ----- 边界5: isinf(a) && isinf(x) (返回 NAN) -----
-        a_list.push_back(INFINITY); x_list.push_back(INFINITY);
+        a_list.push_back(INFINITY); x_list.push_back(INFINITY); exp_list.push_back(NAN);
 
         // ----- 边界6: isinf(x) (返回 1.0f) -----
-        a_list.push_back(1.0f); x_list.push_back(INFINITY);
-        a_list.push_back(0.5f); x_list.push_back(INFINITY);
-        a_list.push_back(10.0f); x_list.push_back(INFINITY);
+        a_list.push_back(1.0f); x_list.push_back(INFINITY); exp_list.push_back(1.0f);
+        a_list.push_back(0.5f); x_list.push_back(INFINITY); exp_list.push_back(1.0f);
+        a_list.push_back(10.0f); x_list.push_back(INFINITY); exp_list.push_back(1.0f);
 
         // ----- 渐近分支1: 20<a<200, |x-a|/a < 0.3 (DLMF 8.12.3, igamma=true) -----
-        a_list.push_back(30.0f); x_list.push_back(31.0f);
-        a_list.push_back(50.0f); x_list.push_back(55.0f);
-        a_list.push_back(150.0f); x_list.push_back(170.0f);
+        a_list.push_back(30.0f); x_list.push_back(31.0f); exp_list.push_back(boost::math::gamma_p(a_list.back(), x_list.back()));
+        a_list.push_back(50.0f); x_list.push_back(55.0f); exp_list.push_back(boost::math::gamma_p(a_list.back(), x_list.back()));
+        a_list.push_back(150.0f); x_list.push_back(170.0f); exp_list.push_back(boost::math::gamma_p(a_list.back(), x_list.back()));
 
         // ----- 渐近分支2: a>200, |x-a|/a < 4.5/sqrt(a) -----
-        a_list.push_back(400.0f); x_list.push_back(410.0f);
-        a_list.push_back(900.0f); x_list.push_back(930.0f);
-        a_list.push_back(1600.0f); x_list.push_back(1650.0f);
+        a_list.push_back(400.0f); x_list.push_back(410.0f); exp_list.push_back(boost::math::gamma_p(a_list.back(), x_list.back()));
+        a_list.push_back(900.0f); x_list.push_back(930.0f); exp_list.push_back(boost::math::gamma_p(a_list.back(), x_list.back()));
+        a_list.push_back(1600.0f); x_list.push_back(1650.0f); exp_list.push_back(boost::math::gamma_p(a_list.back(), x_list.back()));
 
         // ----- 互补分支: (x>1.0) && (x>a) -> 返回 1 - igammac(a,x) -----
-        a_list.push_back(2.0f); x_list.push_back(5.0f);
-        a_list.push_back(1.5f); x_list.push_back(3.0f);
-        a_list.push_back(0.8f); x_list.push_back(2.0f);
+        a_list.push_back(2.0f); x_list.push_back(5.0f); exp_list.push_back(boost::math::gamma_p(a_list.back(), x_list.back()));
+        a_list.push_back(1.5f); x_list.push_back(3.0f); exp_list.push_back(boost::math::gamma_p(a_list.back(), x_list.back()));
+        a_list.push_back(0.8f); x_list.push_back(2.0f); exp_list.push_back(boost::math::gamma_p(a_list.back(), x_list.back()));
 
         // ----- 默认级数分支: 其余所有情况 (直接使用 P 级数) -----
-        a_list.push_back(5.0f); x_list.push_back(2.0f);  // x<a 且 x>1? 不满足互补条件
-        a_list.push_back(0.5f); x_list.push_back(0.3f);  // x<1
-        a_list.push_back(10.0f); x_list.push_back(0.8f);  // x<1
+        a_list.push_back(5.0f); x_list.push_back(2.0f); exp_list.push_back(boost::math::gamma_p(a_list.back(), x_list.back()));  // x<a 且 x>1? 不满足互补条件
+        a_list.push_back(0.5f); x_list.push_back(0.3f); exp_list.push_back(boost::math::gamma_p(a_list.back(), x_list.back()));  // x<1
+        a_list.push_back(10.0f); x_list.push_back(0.8f); exp_list.push_back(boost::math::gamma_p(a_list.back(), x_list.back()));  // x<1
 
         uint32_t n = (uint32_t)a_list.size();
         float *y  = new float[n];
@@ -94,7 +96,7 @@ class TestApiIgamma :public testing::Test {
         for (uint32_t i = 0; i < n; ++i) {
             x1[i] = a_list[i];
             x2[i] = x_list[i];
-            exp[i] = boost::math::gamma_p(x1[i], x2[i]);
+            exp[i] = exp_list[i];
         }
         BinaryInputParam<float> param{};
         param.y = y;
