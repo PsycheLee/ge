@@ -2290,4 +2290,97 @@ TEST_F(PatternFusionPassTest, NotRemoveMultiControlEdgeMultiDataOutput) {
   // 验证控制边未被删除（B 不以 C 为数据输入，D 不以 A 为数据输入）
   EXPECT_EQ(const1_node->GetInControlNodesSize(), 2);
 }
+
+// 多链共享输入节点，验证 Reshape 不重名、拓扑不成环
+TEST_F(PatternFusionPassTest, BroadcastReduce_MultiChainSharedInput_NoDuplicateNames) {
+  // Data(256,64,1)->Relu->Abs->BroadcastTo(256,64,10)->ReduceMax(axes=[2],keepdims=false)->AddN->NetOutput
+  //                     |->BroadcastTo(256,64,20)->ReduceMin(axes=[2],keepdims=false)->AddN
+  //                     |->BroadcastTo(256,64,30)->ReduceMean(axes=[2],keepdims=false)->AddN
+  //                     |->BroadcastTo(256,64,40)->ReduceProd(axes=[2],keepdims=false)->AddN
+  //                     |->BroadcastTo(256,64,50)->ReduceSum(axes=[2],keepdims=false)->AddN
+
+  auto data = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {256, 64, 1}).InCnt(0).OutCnt(1).Build("data");
+  auto relu = OP_CFG("ReLU").TensorDesc(FORMAT_ND, DT_FLOAT, {256, 64, 1}).InCnt(1).OutCnt(1).Build("relu");
+  auto abs_node = OP_CFG("Abs").TensorDesc(FORMAT_ND, DT_FLOAT, {256, 64, 1}).InCnt(1).OutCnt(1).Build("abs");
+
+  auto brc_max = OP_CFG("BroadcastTo").TensorDesc(FORMAT_ND, DT_FLOAT, {256, 64, 10}).InCnt(2).OutCnt(1).Build("brc_max");
+  auto brc_min = OP_CFG("BroadcastTo").TensorDesc(FORMAT_ND, DT_FLOAT, {256, 64, 20}).InCnt(2).OutCnt(1).Build("brc_min");
+  auto brc_mean = OP_CFG("BroadcastTo").TensorDesc(FORMAT_ND, DT_FLOAT, {256, 64, 30}).InCnt(2).OutCnt(1).Build("brc_mean");
+  auto brc_prod = OP_CFG("BroadcastTo").TensorDesc(FORMAT_ND, DT_FLOAT, {256, 64, 40}).InCnt(2).OutCnt(1).Build("brc_prod");
+  auto brc_sum = OP_CFG("BroadcastTo").TensorDesc(FORMAT_ND, DT_FLOAT, {256, 64, 50}).InCnt(2).OutCnt(1).Build("brc_sum");
+
+  auto reduce_max = OP_CFG("ReduceMax").TensorDesc(FORMAT_ND, DT_FLOAT, {256, 64}).InCnt(1).OutCnt(1).Build("reduce_max");
+  auto reduce_min = OP_CFG("ReduceMin").TensorDesc(FORMAT_ND, DT_FLOAT, {256, 64}).InCnt(1).OutCnt(1).Build("reduce_min");
+  auto reduce_mean = OP_CFG("ReduceMean").TensorDesc(FORMAT_ND, DT_FLOAT, {256, 64}).InCnt(1).OutCnt(1).Build("reduce_mean");
+  auto reduce_prod = OP_CFG("ReduceProd").TensorDesc(FORMAT_ND, DT_FLOAT, {256, 64}).InCnt(1).OutCnt(1).Build("reduce_prod");
+  auto reduce_sum = OP_CFG("ReduceSum").TensorDesc(FORMAT_ND, DT_FLOAT, {256, 64}).InCnt(1).OutCnt(1).Build("reduce_sum");
+
+  auto addn = OP_CFG("AddN").TensorDesc(FORMAT_ND, DT_FLOAT, {256, 64}).InCnt(5).OutCnt(1).Build("addn");
+
+  DEF_GRAPH(test_graph) {
+    CHAIN(NODE(data)->NODE(relu)->NODE(abs_node)->DATA_EDGE(0, 0)->NODE(brc_max)
+          ->DATA_EDGE(0, 0)->NODE(reduce_max)->DATA_EDGE(0, 0)->NODE(addn)
+          ->NODE("output_0", NETOUTPUT));
+    CHAIN(NODE(abs_node)->DATA_EDGE(0, 0)->NODE(brc_min)
+          ->DATA_EDGE(0, 0)->NODE(reduce_min)->DATA_EDGE(0, 1)->NODE(addn));
+    CHAIN(NODE(abs_node)->DATA_EDGE(0, 0)->NODE(brc_mean)
+          ->DATA_EDGE(0, 0)->NODE(reduce_mean)->DATA_EDGE(0, 2)->NODE(addn));
+    CHAIN(NODE(abs_node)->DATA_EDGE(0, 0)->NODE(brc_prod)
+          ->DATA_EDGE(0, 0)->NODE(reduce_prod)->DATA_EDGE(0, 3)->NODE(addn));
+    CHAIN(NODE(abs_node)->DATA_EDGE(0, 0)->NODE(brc_sum)
+          ->DATA_EDGE(0, 0)->NODE(reduce_sum)->DATA_EDGE(0, 4)->NODE(addn));
+  };
+
+  auto graph = ToComputeGraph(test_graph);
+  ASSERT_NE(graph, nullptr);
+
+  auto setup_broadcast = [&](const std::string &name, const std::vector<int64_t> &out_shape) {
+    auto node = graph->FindNode(name);
+    ASSERT_NE(node, nullptr);
+    GeTensorDesc input_desc(GeShape({256, 64, 1}), FORMAT_ND, DT_FLOAT);
+    node->GetOpDesc()->UpdateInputDesc(0, input_desc);
+    AttrUtils::SetListInt(node->GetOpDesc(), "shape", out_shape);
+  };
+  setup_broadcast("brc_max", {256, 64, 10});
+  setup_broadcast("brc_min", {256, 64, 20});
+  setup_broadcast("brc_mean", {256, 64, 30});
+  setup_broadcast("brc_prod", {256, 64, 40});
+  setup_broadcast("brc_sum", {256, 64, 50});
+
+  auto setup_reduce = [&](const std::string &name) {
+    auto node = graph->FindNode(name);
+    ASSERT_NE(node, nullptr);
+    AttrUtils::SetListInt(node->GetOpDesc(), "axes", std::vector<int64_t>{2});
+    AttrUtils::SetBool(node->GetOpDesc(), "keep_dims", false);
+  };
+  setup_reduce("reduce_max");
+  setup_reduce("reduce_min");
+  setup_reduce("reduce_mean");
+  setup_reduce("reduce_prod");
+  setup_reduce("reduce_sum");
+
+  EXPECT_EQ(PatternFusion::RunEarlyPasses(graph), GRAPH_SUCCESS);
+
+  // Max/Min/Mean chains eliminated, Prod/Sum preserved
+  EXPECT_EQ(graph->FindNode("brc_max"), nullptr);
+  EXPECT_EQ(graph->FindNode("reduce_max"), nullptr);
+  EXPECT_EQ(graph->FindNode("brc_min"), nullptr);
+  EXPECT_EQ(graph->FindNode("reduce_min"), nullptr);
+  EXPECT_EQ(graph->FindNode("brc_mean"), nullptr);
+  EXPECT_EQ(graph->FindNode("reduce_mean"), nullptr);
+  EXPECT_NE(graph->FindNode("brc_prod"), nullptr);
+  EXPECT_NE(graph->FindNode("reduce_prod"), nullptr);
+  EXPECT_NE(graph->FindNode("brc_sum"), nullptr);
+  EXPECT_NE(graph->FindNode("reduce_sum"), nullptr);
+
+  // No topology cycle
+  EXPECT_EQ(graph->TopologicalSorting(), GRAPH_SUCCESS);
+
+  // All node names must be unique
+  std::unordered_set<std::string> names;
+  for (const auto &n : graph->GetDirectNode()) {
+    EXPECT_EQ(names.count(n->GetName()), 0U) << "duplicate node name: " << n->GetName();
+    names.insert(n->GetName());
+  }
+}
 }  // namespace ge
