@@ -11,6 +11,7 @@
 #include "kernel_ex_task_code_builder.h"
 #include "common/om2/codegen/task_code_builder_factory.h"
 #include "common/om2/codegen/om2_model_utils.h"
+#include "aicpu_engine_struct.h"
 
 namespace ge {
 
@@ -71,9 +72,11 @@ Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items)
   items.emplace_back(ast_.Comment("============================= " + header_.op_name + " ==============================="));
   auto args_var = ast_.Var("std::vector<uint8_t>", "op" + std::to_string(op_index) + "_args");
   items.emplace_back(ast_.VarDecl(args_var));
-  items.emplace_back(args_var.Resize(static_cast<int64_t>(20)));
+  items.emplace_back(args_var.Resize(static_cast<uint32_t>(sizeof(STR_FWK_OP_KERNEL))));
   auto kernel_buf_dev_ptr = ast_.Var("void *", "kernel_buf_dev_ptr");
   ast_.VarDecl(kernel_buf_dev_ptr, nullptr);
+  items.emplace_back(ast_.VarDecl(kernel_buf_dev_ptr));
+  //TODO
   ChkStatus(AclrtMallocAlign32(kernel_buf_dev_ptr.Addr(), 100, "ACL_MEM_MALLOC_HUGE_FIRST"));
   ChkStatus(AclrtMemcpy(kernel_buf_dev_ptr, 100, args_var.GetPtr(), 100, "ACL_MEMCPY_HOST_TO_DEVICE"));
   auto cfg_holder = AppendLaunchConfigSetup(op_index, items);
