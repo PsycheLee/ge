@@ -10,12 +10,11 @@
 
 #include "register/shape_inference.h"
 #include "exe_graph/lowering/kernel_run_context_builder.h"
-#include "graph/utils/prepare_infer_shape_context.h"
 #include "graph_metadef/graph/debug/ge_util.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/operator_factory_impl.h"
 #include "graph/compiler_def.h"
-#include "graph/utils/prepare_infer_shape_context.h"
+#include "graph/utils/infer_shape_context_utils.h"
 #include "graph/utils/node_utils.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/transformer_utils.h"
@@ -270,7 +269,7 @@ ge::graphStatus InferShapeRangeCustom(const ge::Operator &op, const ge::OpDescPt
   GE_ASSERT_GRAPH_SUCCESS(ConstructInferShapeRangeContextOutputs(op_desc, outputs_holder, output_range_holder),
                           "[Construct][InferShapeContextOutputs] failed, op_desc[%s]", op_desc->GetName().c_str());
   const auto kernel_context_holder = gert::KernelRunContextBuilder()
-      .Inputs(gert::GetInputs(op, inputs_holder)).Outputs(gert::GetOutputs(outputs_holder)).Build(op_desc);
+      .Inputs(ge::GetInputs(op, inputs_holder)).Outputs(ge::GetOutputs(outputs_holder)).Build(op_desc);
   auto infer_shape_range_ctx = reinterpret_cast<gert::InferShapeRangeContext *>(kernel_context_holder.context_);
   const auto ret = infer_shape_range(infer_shape_range_ctx);
   GE_CHK_STATUS_RET(ret, "[Call][InferShapeRange] failed, ret[%d]", ret);
@@ -296,13 +295,13 @@ ge::graphStatus InferShapeRangeAutomaticly(const ge::Operator &op, const ge::OpD
                           "[Construct][InferShapeRangeAutomaticly] failed, op_desc[%s]", op_desc->GetName().c_str());
   // min output
   const auto min_kernel_context_holder = gert::KernelRunContextBuilder()
-      .Inputs(gert::GetInputs(op, min_inputs_holder)).Outputs(gert::GetOutputs(min_outputs_holder)).Build(op_desc);
+      .Inputs(ge::GetInputs(op, min_inputs_holder)).Outputs(ge::GetOutputs(min_outputs_holder)).Build(op_desc);
   auto min_infer_shape_ctx = reinterpret_cast<gert::InferShapeContext *>(min_kernel_context_holder.context_);
   auto ret = infer_shape(min_infer_shape_ctx);
   GE_CHK_STATUS_RET(ret, "[InferV2][MinShape] failed, op_desc[%s], ret[%d]", op_desc->GetName().c_str(), ret);
   // max output
   const auto max_kernel_context_holder = gert::KernelRunContextBuilder()
-      .Inputs(gert::GetInputs(op, max_inputs_holder)).Outputs(gert::GetOutputs(max_outputs_holder)).Build(op_desc);
+      .Inputs(ge::GetInputs(op, max_inputs_holder)).Outputs(ge::GetOutputs(max_outputs_holder)).Build(op_desc);
   auto max_infer_shape_ctx = reinterpret_cast<gert::InferShapeContext *>(max_kernel_context_holder.context_);
   ret = infer_shape(max_infer_shape_ctx);
   GE_CHK_STATUS_RET(ret, "[InferV2][MaxShape] failed, op_desc[%s], ret[%d]", op_desc->GetName().c_str(), ret);
@@ -461,11 +460,11 @@ ge::graphStatus InferShapeOnCompile(const ge::Operator &op, const ge::OpDescPtr 
   std::vector<std::unique_ptr<uint8_t[]>> inputs_holder;
   std::vector<std::unique_ptr<uint8_t[]>> outputs_holder;
   std::vector<std::unique_ptr<ge::Tensor>> ge_tensors_holder;
-  GE_CHK_STATUS_RET(PrepareInferShapeContext(op, op_desc, inputs_holder, outputs_holder, ge_tensors_holder),
+  GE_CHK_STATUS_RET(ge::PrepareInferShapeContext(op, op_desc, inputs_holder, outputs_holder, ge_tensors_holder),
                   "PrepareInferShapeContext failed for op_desc[%s]", op_desc->GetName().c_str());
   const auto kernel_context_holder = gert::KernelRunContextBuilder()
-                                           .Inputs(gert::GetInputs(op, inputs_holder))
-                                           .Outputs(gert::GetOutputs(outputs_holder))
+                                           .Inputs(ge::GetInputs(op, inputs_holder))
+                                           .Outputs(ge::GetOutputs(outputs_holder))
                                            .Build(op_desc);
   auto infer_shape_ctx = reinterpret_cast<gert::InferShapeContext *>(kernel_context_holder.context_);
 
@@ -474,7 +473,7 @@ ge::graphStatus InferShapeOnCompile(const ge::Operator &op, const ge::OpDescPtr 
   auto ret = InferShapeByRegisteredFuncOrRule(functions, op_desc, infer_shape_ctx);
   GE_CHK_STATUS_RET(ret, "[Call][InferShapeV2Func] failed, op_desc[%s], ret[%d]", op_desc->GetName().c_str(), ret);
 
-  GE_ASSERT_GRAPH_SUCCESS(gert::UpdateOpDescOutShape(op_desc, infer_shape_ctx),
+  GE_ASSERT_GRAPH_SUCCESS(ge::UpdateOpDescOutShape(op_desc, infer_shape_ctx),
                           "UpdateOpDescOutShape failed, OutputShape is nullptr. op_desc[%s]",
                           op_desc->GetName().c_str());
   GE_CHK_BOOL_RET_STATUS(transformer.UpdateFormatAndShape(), ge::GRAPH_FAILED,
@@ -506,8 +505,8 @@ ge::graphStatus InferDataTypeOnCompile(const ge::OpDescPtr &op_desc) {
 
   std::vector<void *> inputs;
   std::vector<void *> outputs;
-  gert::ConstructDataTypeContextInputs(op_desc, inputs);
-  gert::ConstructDataTypeContextOutputs(op_desc, outputs);
+  ge::ConstructDataTypeContextInputs(op_desc, inputs);
+  ge::ConstructDataTypeContextOutputs(op_desc, outputs);
   const auto kernel_context_holder = gert::KernelRunContextBuilder().Inputs(inputs).Outputs(outputs).Build(op_desc);
   const auto kernel_context = reinterpret_cast<gert::InferDataTypeContext *>(kernel_context_holder.context_);
 
@@ -550,8 +549,8 @@ ge::graphStatus InferFormatOnCompile(const ge::Operator &op, const ge::OpDescPtr
   GE_ASSERT_GRAPH_SUCCESS(ConstructCompileKernelContextOutputs(op_desc, outputs_holder),
                           "[Construct][InferShapeContextOutputs] failed, op_desc[%s]", op_desc->GetName().c_str());
   const auto kernel_context_holder = gert::KernelRunContextBuilder()
-                                           .Inputs(gert::GetInputs(inputs_holder))
-                                           .Outputs(gert::GetOutputs(outputs_holder))
+                                           .Inputs(ge::GetInputs(inputs_holder))
+                                           .Outputs(ge::GetOutputs(outputs_holder))
                                            .Build(op_desc);
   const auto infer_format_ctx = reinterpret_cast<gert::InferFormatContext *>(kernel_context_holder.context_);
   const auto ret = functions->infer_format_func(infer_format_ctx);
