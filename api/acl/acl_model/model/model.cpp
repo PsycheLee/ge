@@ -26,8 +26,6 @@
 #include "error_codes_inner.h"
 #include "common/prof_api_reg.h"
 #include "framework/runtime/model_v2_executor.h"
-#include "framework/runtime/om2_model_executor.h"
-#include "framework/runtime/om2_context.h"
 #include "framework/runtime/gert_api.h"
 #include "framework/runtime/subscriber/global_profiler.h"
 #include "utils/math_utils.h"
@@ -184,20 +182,10 @@ static aclError GetDynamicTensorInfo(aclmdlDesc * const modelDesc)
 {
     ACL_LOG_DEBUG("call ge interface executor.GetDynamicBatchInfo");
     const uint32_t modelId = modelDesc->modelId;
-    const auto om2Executor = acl::AclResourceManager::GetInstance().GetOm2Executor(modelId);
     std::vector<std::vector<int64_t>> batchInfo;
     int32_t dynamicType = static_cast<int32_t>(ge::FIXED);
     std::vector<std::string> userDesignateShapeOrder;
-    if (om2Executor != nullptr) {
-      ge::Status ret = om2Executor->GetDynamicBatchInfo(batchInfo, dynamicType);
-      if (ret != ge::SUCCESS) {
-        ACL_LOG_WARN("can not get dynamic model info, ge result[%u], model id[%u]", ret, modelId);
-      }
-      ret = om2Executor->GetUserDesignateShapeOrder(userDesignateShapeOrder);
-      if (ret != ge::SUCCESS) {
-        ACL_LOG_WARN("can not get user designate shape order, ge result[%u], model id[%u]", ret, modelId);
-      }
-    } else {
+    {
       ge::GeExecutor executor;
       ge::Status ret = executor.GetDynamicBatchInfo(modelId, batchInfo, dynamicType);
       if (ret != ge::SUCCESS) {
@@ -274,10 +262,7 @@ static aclError GetModelOutputShapeInfo(aclmdlDesc *const modelDesc)
     const uint32_t modelId = modelDesc->modelId;
     std::vector<std::string> geDynamicOutputShape;
     ge::Status ret = ge::SUCCESS;
-    const auto om2Executor = acl::AclResourceManager::GetInstance().GetOm2Executor(modelId);
-    if (om2Executor != nullptr) {
-        ret = om2Executor->GetModelAttrs(geDynamicOutputShape);
-    } else {
+    {
         ge::GeExecutor executor;
         ret = executor.GetModelAttr(modelId, geDynamicOutputShape);
     }
@@ -1562,21 +1547,7 @@ aclError aclmdlGetDescImpl(aclmdlDesc *modelDesc, uint32_t modelId)
     std::vector<ge::TensorDesc> outputDesc;
     std::vector<ge::TensorDesc> inputDescV2;
     std::vector<ge::TensorDesc> outputDescV2;
-    auto om2Executor = acl::AclResourceManager::GetInstance().GetOm2Executor(modelId);
-    if (om2Executor != nullptr) {
-        ge::Status ret = om2Executor->GetModelDescInfo(inputDesc, outputDesc);
-        if (ret != ge::SUCCESS) {
-            ACL_LOG_CALL_ERROR("[Get][ModelDescInfo]get om2 model description failed, ge result[%u], model id[%u]", ret,
-                               modelId);
-            return ACL_GET_ERRCODE_GE(static_cast<int32_t>(ret));
-        }
-        ret = om2Executor->GetModelDescInfo(inputDescV2, outputDescV2, true);
-        if (ret != ge::SUCCESS) {
-            ACL_LOG_CALL_ERROR("[Get][ModelDescInfo]get om2 model description v2 failed, ge result[%u], model id[%u]",
-                               ret, modelId);
-            return ACL_GET_ERRCODE_GE(static_cast<int32_t>(ret));
-        }
-    } else {
+    {
         ge::GeExecutor executor;
         ge::Status ret = executor.GetModelDescInfo(modelId, inputDesc, outputDesc);
         if (ret != ge::SUCCESS) {
@@ -1918,14 +1889,7 @@ static aclError UnloadRt2Model(const uint32_t modelId, const bool isSessionShare
 
 static aclError UnloadModelInner(const uint32_t modelId, const bool isSessionShared = false)
 {
-    const auto om2_executor = acl::AclResourceManager::GetInstance().GetOm2Executor(modelId);
-    if (om2_executor != nullptr) {
-        const auto ret = acl::AclResourceManager::GetInstance().DeleteOm2Executor(modelId);
-        if (ret != ACL_SUCCESS) {
-          ACL_LOG_ERROR("failed to unload model, modelId is %u, errorCode is %u", modelId, ret);
-          return ret;
-        }
-    } else if ((acl::AclResourceManager::GetInstance().IsRuntimeV2Enable(true)) &&
+    if ((acl::AclResourceManager::GetInstance().IsRuntimeV2Enable(true)) &&
         (acl::AclResourceManager::GetInstance().GetExecutor(modelId) != nullptr)) {
         const auto ret = UnloadRt2Model(modelId, isSessionShared);
         if (ret != ACL_SUCCESS) {
@@ -2840,15 +2804,6 @@ aclError aclmdlGetCurOutputDimsImpl(const aclmdlDesc *modelDesc, size_t index, a
 {
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelDesc);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(dims);
-    // OM2 currently only supports static models, directly return static dims
-    if (acl::AclResourceManager::GetInstance().GetOm2Executor(modelDesc->modelId) != nullptr) {
-        ACL_LOG_DEBUG("OM2 model detected, using static dims, modelId[%u]", modelDesc->modelId);
-        aclError aclRet = acl::GetDims(modelDesc, TensorType::OUTPUT_TENSOR_TYPE, DimsType::DIMS_TYPE_V1, index, dims);
-        ACL_REQUIRES_OK_WITH_INNER_MESSAGE(aclRet,
-            "[Get][Dims]get output dims failed for OM2 model, result[%d], index[%zu], modelId[%u]",
-            aclRet, index, modelDesc->modelId);
-        return ACL_SUCCESS;
-    }
     if (acl::AclResourceManager::GetInstance().IsRuntimeV2Enable(true) &&
         (acl::AclResourceManager::GetInstance().GetExecutor(modelDesc->modelId) != nullptr)) {
         ACL_LOG_WARN("This api does not support dynamic model, please check.");
