@@ -15,6 +15,7 @@
 #include <ctime>
 #include <fstream>
 #include <sstream>
+#include <unistd.h>
 
 #include "aicpu_engine_struct.h"
 #include "aicpu_op_type_list.h"
@@ -2826,11 +2827,12 @@ Status ModelManager::GetDumpDebugJsonOutputPath(
                          "[Create][Directory] failed, output_dir:%s.", output_dir.c_str());
 
   const std::time_t now = std::time(nullptr);
+  const pid_t pid = getpid();
   static std::atomic<uint64_t> dump_seq(0UL);
   const uint64_t unique_seq = ++dump_seq;
   std::stringstream file_name_stream;
   file_name_stream << output_dir << kPathSeparator << kDumpDebugJsonFilePrefix
-    << graph_id << "_"<< static_cast<long long>(now) << "_" << unique_seq << ".json";
+    << graph_id << "_" << static_cast<long long>(now) << "_" << pid << "_" << unique_seq << ".json";
   file_path = file_name_stream.str();
   return SUCCESS;
 }
