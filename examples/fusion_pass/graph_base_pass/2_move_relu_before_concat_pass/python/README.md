@@ -1,10 +1,16 @@
-# Python 样例使用指导（MoveReluBeforeConcat）
+# MoveReluBeforeConcatPass Python 样例使用指导
 
 本目录提供 `graph_base_pass/2_move_relu_before_concat_pass` 的 **纯 Python** 版本示例，逻辑与 C++ 版本一致：
 
 - 扫描 `ConcatV2 -> Relu` 结构
 - 构造 replacement 子图（将 Relu 前移到 Concat 的每个输入上）
 - 使用 `SubgraphBoundary` + `SubgraphRewriter.replace()` 做子图替换
+
+> **FusionBasePass与PatternFusionPass**
+> 
+> 本样例中pass继承FusionBasePass，与继承PatternFusionPass不同，这里通过重写Run函数实现pass逻辑。
+> Run函数入参包含graph对象的引用，本样例场景中Concat节点输入数量不固定，
+> 难以用固定的pattern表示，而在Run函数里可以根据目标图中匹配到的Concat节点动态构造Boundary，实现更高的灵活性。
 
 ## 前置条件
 
@@ -22,7 +28,7 @@
 export ASCEND_GE_PY_PASS_PATH=$PWD/python/src/python_move_relu_before_concat_pass.py
 ```
 
-2. 按上层 README 的方式运行 ATC 或在线推理脚本（本 pass 注册在 `BeforeInferShape` 阶段）。\n
+2. 复用 [C++ pass 样例 README](../cpp/README.md#程序运行) 中的 ATC 或在线推理步骤执行模型编译。
 
 ## 预期现象
 
