@@ -305,73 +305,51 @@ __aicore__ inline void IgammacExtend(const LocalTensor<T>& dst, const LocalTenso
     }
     static_assert(SupportType<T, float>(), "current data type is not supported on current device!");
     constexpr float lanczos_g = 6.024680040776729583740234375;
-    constexpr uint32_t stride = GetVecLen() / sizeof(float);
-    uint16_t repeatTime = calCount / stride;
 
-    uint16_t tailNum = calCount % (GetVecLen() / sizeof(float));
-    uint16_t tailCtrl = (tailNum == 0) ? 0 : 1;
-    uint16_t offset = (repeatTime == 0) ? 0 : repeatTime;
+    constexpr uint32_t stride = GetVecLen() / sizeof(T);
+    uint16_t repeatTime = (calCount + stride - 1) / stride;
 
+    uint16_t tailNum = calCount % stride;
+    bool hasTail = tailNum > 0;
+
+    __ubuf__ T* workUb = (__ubuf__ T*)tmp.GetPhyAddr();
     __ubuf__ T* dstUb = (__ubuf__ T*)dst.GetPhyAddr();
     __ubuf__ T* src0Ub = (__ubuf__ T*)src0.GetPhyAddr();
     __ubuf__ T* src1Ub = (__ubuf__ T*)src1.GetPhyAddr();
-    __ubuf__ float* workUb = (__ubuf__ float*)tmp.GetPhyAddr();
 
-    LocalTensor<float> LgammaLocal = tmp.ReinterpretCast<float>();
-    LocalTensor<float> DivLocal = tmp[256].ReinterpretCast<float>();
-    LocalTensor<float> PowLocal = tmp[512].ReinterpretCast<float>();
-    LocalTensor<float> tmpLocal = tmp[768].ReinterpretCast<float>();
+    LocalTensor<T> LgammaLocal = tmp.ReinterpretCast<T>();
+    LocalTensor<T> DivLocal = tmp[256].ReinterpretCast<T>();
+    LocalTensor<T> PowLocal = tmp[512].ReinterpretCast<T>();
+    LocalTensor<T> tmpLocal = tmp[768].ReinterpretCast<T>();
 
     for (uint16_t i = 0; i < repeatTime; ++i) {
+        uint32_t sliceCnt = stride;
+        if (i == repeatTime - 1 && hasTail) {
+            sliceCnt = tailNum;
+        }
         __ubuf__ T* dstChunkUb = dstUb + i * stride;
         __ubuf__ T* src0ChunkUb = src0Ub + i * stride;
         __ubuf__ T* src1ChunkUb = src1Ub + i * stride;
 
         // compute lgamma on UB
-        Lgamma(LgammaLocal, src0[64 * i], 64);
+        Lgamma(LgammaLocal, src0[stride * i], sliceCnt);
         AscendC::PipeBarrier<PIPE_V>();
 
         // compute powf(x / fac, a) on UB
         // fac = a + lanczos_g - 0.5f
-        AscendC::Adds(tmpLocal, src0[64 * i], lanczos_g - 0.5f, 64);
+        AscendC::Adds(tmpLocal, src0[stride * i], lanczos_g - 0.5f, sliceCnt);
         AscendC::PipeBarrier<PIPE_V>();
-        AscendC::Div(DivLocal, src1[64 * i], tmpLocal, 64);
+        AscendC::Div(DivLocal, src1[stride * i], tmpLocal, sliceCnt);
         AscendC::PipeBarrier<PIPE_V>();
-        AscendC::Power(PowLocal, DivLocal, src0[64 * i], 64);
+        AscendC::Power(PowLocal, DivLocal, src0[stride * i], sliceCnt);
         AscendC::PipeBarrier<PIPE_V>();
 
-        IGammaCInternal::IgammaCImplPreJudge<T, false>(dstChunkUb, src0ChunkUb, src1ChunkUb, workUb, 64);
-        IGammaCInternal::IgammaCImplAsymptoticMask<T>(src0ChunkUb, src1ChunkUb, workUb, 64);
+        IGammaCInternal::IgammaCImplPreJudge<T, false>(dstChunkUb, src0ChunkUb, src1ChunkUb, workUb, sliceCnt);
+        IGammaCInternal::IgammaCImplAsymptoticMask<T>(src0ChunkUb, src1ChunkUb, workUb, sliceCnt);
         IGammaCInternal::IgammaCImplAsymptotic<T, false>(dstChunkUb, src0ChunkUb, src1ChunkUb, workUb);
-        IGammaCInternal::IgammaCImplXgt1p1<T>(dstChunkUb, src0ChunkUb, src1ChunkUb, workUb, 64);
-        IGammaCInternal::IgammaCImplXle0p5<T>(dstChunkUb, src0ChunkUb, src1ChunkUb, workUb, 64);
-        IGammaCInternal::IgammaCImplXother<T>(dstChunkUb, src0ChunkUb, src1ChunkUb, workUb, 64);
-    }
-
-    for (uint16_t i = 0; i < tailCtrl; ++i) {
-        __ubuf__ T* dstChunkUb = dstUb + offset * stride;
-        __ubuf__ T* src0ChunkUb = src0Ub + offset * stride;
-        __ubuf__ T* src1ChunkUb = src1Ub + offset * stride;
-
-        // compute lgamma on UB
-        Lgamma(LgammaLocal, src0[64 * offset], tailNum);
-        AscendC::PipeBarrier<PIPE_V>();
-
-        // compute powf(x / fac, a) on UB
-        // fac = a + lanczos_g - 0.5f
-        AscendC::Adds(tmpLocal, src0[64 * offset], lanczos_g - 0.5f, tailNum);
-        AscendC::PipeBarrier<PIPE_V>();
-        AscendC::Div(DivLocal, src1[64 * offset], tmpLocal, tailNum);
-        AscendC::PipeBarrier<PIPE_V>();
-        AscendC::Power(PowLocal, DivLocal, src0[64 * offset], tailNum);
-        AscendC::PipeBarrier<PIPE_V>();
-
-        IGammaCInternal::IgammaCImplPreJudge<T, false>(dstChunkUb, src0ChunkUb, src1ChunkUb, workUb, tailNum);
-        IGammaCInternal::IgammaCImplAsymptoticMask<T>(src0ChunkUb, src1ChunkUb, workUb, tailNum);
-        IGammaCInternal::IgammaCImplAsymptotic<T, false>(dstChunkUb, src0ChunkUb, src1ChunkUb, workUb);
-        IGammaCInternal::IgammaCImplXgt1p1<T>(dstChunkUb, src0ChunkUb, src1ChunkUb, workUb, tailNum);
-        IGammaCInternal::IgammaCImplXle0p5<T>(dstChunkUb, src0ChunkUb, src1ChunkUb, workUb, tailNum);
-        IGammaCInternal::IgammaCImplXother<T>(dstChunkUb, src0ChunkUb, src1ChunkUb, workUb, tailNum);
+        IGammaCInternal::IgammaCImplXgt1p1<T>(dstChunkUb, src0ChunkUb, src1ChunkUb, workUb, sliceCnt);
+        IGammaCInternal::IgammaCImplXle0p5<T>(dstChunkUb, src0ChunkUb, src1ChunkUb, workUb, sliceCnt);
+        IGammaCInternal::IgammaCImplXother<T>(dstChunkUb, src0ChunkUb, src1ChunkUb, workUb, sliceCnt);
     }
 }
 } // namespace AscendC

@@ -187,7 +187,6 @@ __simd_callee__ inline void Igammac_helper_fac_float(Reg::RegTensor<float>& dstR
     Reg::Sqrt(tmpReg, tmpReg, fullMask);
     Reg::Div(resReg, tmpReg, helpReg, fullMask);
 
-    // ===========Under mask0==========
     // if ((a < 200.0f) && (x < 200.0f))
     // res *= expf(a - x) * powf(x / fac, a)
     // reuse mask1, mask2
@@ -225,7 +224,6 @@ __simd_callee__ inline void Igammac_helper_fac_float(Reg::RegTensor<float>& dstR
     Reg::Mul(tmpReg, src0Reg, tmpReg, mask2);
 
     Reg::Muls(tmpReg1, src1Reg, 0.5f - lanczos_g, mask2);
-    // Reg::Mul(tmpReg1, src1Reg, tmpReg1, mask2); // fix bug
     Reg::Div(tmpReg1, tmpReg1, facReg, mask2);
 
     Reg::Add(tmpReg, tmpReg, tmpReg1, mask2);
