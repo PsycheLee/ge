@@ -138,11 +138,8 @@ void DagStreamAllocator::ByPathCover(DAGGraph& graph, StreamAllocConfig& config)
     for (auto& node_id : routes[logical_stream_idx]) {
       auto node = id_to_node[node_id];
       node_ids_str += (std::to_string(node->GetTopoId()) + " ");
-      if (!IsDataOrOutputNode(node)) {
-        node->SetStreamId(new_stream_id);
-      } else {
-        node->SetStreamId(0);  // Data/NetOutput固定stream 0
-      }
+      // 对齐pr_2126：所有节点（包括Data/NetOutput）都按路径覆盖算法分配
+      node->SetStreamId(new_stream_id);
     }
     MINIDAG_LOG_INFO("logical stream %zu merged to physical stream %d, set as %ld, nodes: %s",
            logical_stream_idx, physical_stream_idx, new_stream_id, node_ids_str.c_str());

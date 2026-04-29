@@ -190,13 +190,11 @@ TEST_F(StreamAllocatorTest, ByPathCover_WithBaseStreamId) {
   // 验证required_streams正确
   EXPECT_GT(config.required_streams, 0);
 
-  // 验证计算节点stream_id >= 5（叠加base_stream_id）
+  // 验证所有节点（包括Data/NetOutput）stream_id >= 5（对齐pr_2126：所有节点都按算法分配）
+  EXPECT_GE(data->GetStreamId(), 5);
   EXPECT_GE(conv->GetStreamId(), 5);
   EXPECT_GE(relu->GetStreamId(), 5);
-
-  // 验证Data/NetOutput仍为stream 0
-  EXPECT_EQ(data->GetStreamId(), 0);
-  EXPECT_EQ(output->GetStreamId(), 0);
+  EXPECT_GE(output->GetStreamId(), 5);
 }
 
 }  // namespace minidag
