@@ -244,17 +244,17 @@ Status KernelTaskCodeBuilder::CheckTaskSupport() const {
   }
   if (is_soft_sync_op_) {
     REPORT_INNER_ERR_MSG("E19999", "Unsupported scenario for dfx.");
-    GELOGE(FAILED, "Unsupport scenario for static_to_dynamic_softsync_op.");
+    GELOGE(FAILED, "Unsupported scenario for static_to_dynamic_softsync_op.");
     return FAILED;
   }
   if (is_separately_clean_task_) {
     REPORT_INNER_ERR_MSG("E19999", "Unsupported scenario for dfx.");
-    GELOGE(FAILED, "Unsupport scenario for atomic clean task.");
+    GELOGE(FAILED, "Unsupported scenario for atomic clean task.");
     return FAILED;
   }
   if (is_blocking_aicpu_op_) {
     REPORT_INNER_ERR_MSG("E19999", "Unsupported scenario for dfx.");
-    GELOGE(FAILED, "Unsupport scenario for blocking_op.");
+    GELOGE(FAILED, "Unsupported scenario for blocking_op.");
     return FAILED;
   }
   return SUCCESS;
