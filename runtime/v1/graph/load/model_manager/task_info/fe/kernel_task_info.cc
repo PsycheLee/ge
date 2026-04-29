@@ -427,6 +427,7 @@ Status KernelTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const d
     GE_ASSERT_NOTNULL(func_handle_);
   }
   io_addr_mem_types_.resize(io_addrs_.size(), static_cast<uint64_t>(MemoryAppType::kMemoryTypeFix));
+  DumpIoAddrsForDebug(davinci_model_->GetRuntimeParam());
   GE_ASSERT_SUCCESS(args_io_addrs_updater_.Init(davinci_model_->GetLogicalMemAllocation(), io_addrs_,
       io_addr_mem_types_, {op_desc_->GetName(), op_desc_->GetType()}));
 
@@ -905,6 +906,37 @@ Status KernelTaskInfo::SetIoAddrs() {
 void KernelTaskInfo::AppendIoAddr(const uint64_t addr, const uint64_t addr_type) {
   io_addrs_.push_back(addr);
   io_addr_mem_types_.push_back(addr_type);
+}
+
+void KernelTaskInfo::DumpIoAddrsForDebug(const RuntimeParam &runtime_param) const {
+  const auto op_name = (op_desc_ == nullptr) ? "" : op_desc_->GetNamePtr();
+  const uint64_t mem_base = static_cast<uint64_t>(runtime_param.mem_base);
+  const uint64_t weight_base = static_cast<uint64_t>(runtime_param.weight_base);
+  GELOGI("[OM][ArgAddrSummary] op[%s] args_ptr[%p] mem_base[0x%" PRIx64 "] mem_size[%" PRIu64 "] "
+         "weight_base[0x%" PRIx64 "] weight_size[%" PRIu64 "] io_addr_count[%zu] args_size[%u].",
+         op_name, args_, mem_base, runtime_param.mem_size, weight_base, runtime_param.weight_size,
+         io_addrs_.size(), args_size_);
+  for (size_t i = 0UL; i < io_addrs_.size(); ++i) {
+    const uint64_t addr = io_addrs_[i];
+    const uint64_t mem_type = (i < io_addr_mem_types_.size()) ? io_addr_mem_types_[i] :
+        static_cast<uint64_t>(MemoryAppType::kMemoryTypeFix);
+    int64_t offset = 0;
+    const char *base_kind = "absolute";
+    if ((addr >= mem_base) && (addr < (mem_base + runtime_param.mem_size))) {
+      offset = static_cast<int64_t>(addr - mem_base);
+      base_kind = "mem";
+    } else if ((addr >= weight_base) && (addr < (weight_base + runtime_param.weight_size))) {
+      offset = static_cast<int64_t>(addr - weight_base);
+      base_kind = "weight";
+    } else if (addr >= mem_base) {
+      offset = static_cast<int64_t>(addr - mem_base);
+    } else {
+      offset = -static_cast<int64_t>(mem_base - addr);
+    }
+    GELOGI("[OM][ArgAddr] op[%s] index[%zu] value[0x%" PRIx64 "] base_kind[%s] offset[%" PRId64 "] "
+           "mem_type[%" PRIu64 "].",
+           op_name, i, addr, base_kind, offset, mem_type);
+  }
 }
 
 void KernelTaskInfo::SaveL0DumpList(const size_t io_addr_size) {

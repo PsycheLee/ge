@@ -237,6 +237,7 @@ class KernelTaskInfo : public TaskInfo {
   Status FindSkSubNode(const OpDescPtr &sk_op, const int32_t id,  NodePtr &sub_node) const;
   aclrtBinHandle GetBinHandle(const domi::TaskDef &task_def) const;
   aclrtFuncHandle GetFuncHandle(const domi::TaskDef &task_def);
+  void DumpIoAddrsForDebug(const RuntimeParam &runtime_param) const;
   void SetExceptionCallback(aclrtBinHandle bin_handle);
   Status DistributeTask();
   rtArgsEx_t args_ex_{};
