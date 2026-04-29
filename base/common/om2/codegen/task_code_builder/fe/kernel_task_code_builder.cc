@@ -1185,6 +1185,7 @@ Status KernelTaskCodeBuilder::BuildOrderedArgValuesForAicore(const TaskSemanticC
   uint32_t args_size = 0U;
   uint32_t kernel_type = 0U;
   GE_ASSERT_SUCCESS(GetKernelTaskMeta(context.task_def, kernel_context, args_size, kernel_type));
+  const uint32_t task_args_size = args_size;
   GE_ASSERT_TRUE(!kernel_context.args_format().empty());
   GE_ASSERT_SUCCESS(ArgsFormatDesc::Parse(context.op_desc, kernel_context.args_format(), args_format_holder.arg_descs),
                     "[OM2] Formatted args [%s] parsed failed.", kernel_context.args_format().c_str());
@@ -1197,6 +1198,10 @@ Status KernelTaskCodeBuilder::BuildOrderedArgValuesForAicore(const TaskSemanticC
   const size_t extra_args_size = GetExtraArgsSize(context.op_desc, static_cast<ccKernelType>(kernel_type),
                                                   args_format_holder);
   GE_ASSERT_TRUE(!AddOverflow(args_size, static_cast<uint32_t>(extra_args_size), args_size));
+  GELOGI("[OM2][ArgsSize] op[%s] args_format[%s] task_args_size[%u] format_args_size[%zu] extra_args_size[%zu] "
+         "level1_addr_cnt[%zu] final_args_size[%u].",
+         context.op_desc->GetNamePtr(), kernel_context.args_format().c_str(), task_args_size, format_args_size,
+         extra_args_size, args_format_holder.level1_addr_cnt, args_size);
 
   InitArgsTableEntry(context, args_size);
   materialized_output_indices_ = BuildMaterializedOutputIndices(semantic_);
