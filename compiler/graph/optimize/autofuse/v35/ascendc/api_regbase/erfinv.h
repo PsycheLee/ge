@@ -211,6 +211,8 @@ __simd_vf__ inline void ErfinvCoreImpl(
         Reg::StoreAlign(workUb + i * B32_DATA_NUM_PER_REPEAT, dstReg, mask);
     }
 
+    Reg::LocalMemBar<Reg::MemType::VEC_STORE, Reg::MemType::VEC_LOAD>();
+
     for (uint16_t i = 0; i < repeatTimes; ++i) {
         Reg::RegTensor<float> tempResultReg;
         mask = Reg::UpdateMask<float>(calCount2);
