@@ -22,7 +22,6 @@
 #include "runtime/mem.h"
 
 namespace ge {
-constexpr uint64_t kSessionScopeMemoryMask = 0x100000000UL;
 constexpr int32_t kSessionNoReuse = 1;
 constexpr uint32_t kAlign8B = 8U;
 
@@ -378,6 +377,10 @@ Status Om2ModelUtils::GetRtAddress(const TaskSemanticContributeContext &context,
     GELOGI("Got placeholder logic addr.");
     return SUCCESS;
   }
+  // 离线场景下，max_var_mem_size = 32G, var_const_placeholder_mem_size = 0;
+  uint64_t max_var_mem_size = kMemoryVarAddressSize;
+  bool is_check_var_manager = (context.runtime->var_size > 0U);
+
   if ((context.runtime->logic_mem_base <= logic_addr) && (logic_addr < (context.runtime->logic_mem_base +
       context.runtime->total_mem_size))) {
     mem_type = kFmMemType;
@@ -409,10 +412,65 @@ Status Om2ModelUtils::GetRtAddress(const TaskSemanticContributeContext &context,
       current_edges.output_var_names[index] = addr_node.symbol_hint;
     }
     return SUCCESS;
+  } else if ((context.runtime->logic_weight_base <= logic_addr) &&
+             (logic_addr < (context.runtime->logic_weight_base + context.runtime->total_weight_size))) {
+    int64_t logical_offset = static_cast<int64_t>(logic_addr - context.runtime->logic_weight_base);
+    const auto var_name_it = context.weight_offset_to_varname->find(logical_offset);
+    GE_ASSERT_TRUE(var_name_it != context.weight_offset_to_varname->end(),
+                  "[OM2] Const input offset %" PRId64 " not found, op %s, index %zu", logical_offset,
+                  context.op_desc->GetName().c_str(), index);
+    addr_node.kind = AddrValueKind::kConstTensor;
+    addr_node.symbol_hint = var_name_it->second;
+    addr_node.mem_offset = logical_offset;
+    addr_node.is_reused_from_upstream = true;
+    
+    mem_type = kWeightMemType;
+  } else if (is_check_var_manager && (context.runtime->logic_var_base <= logic_addr)
+             && (logic_addr < (context.runtime->logic_var_base + max_var_mem_size))) {
+    const auto iter = context.fileconst_output_offset_to_varname->find(logic_addr);
+    if (iter != context.weight_offset_to_varname->end()) {
+      addr_node.symbol_hint = iter->second;
+      addr_node.kind = AddrValueKind::kConstTensor;
+      addr_node.mem_offset = logic_addr;
+      addr_node.is_reused_from_upstream = true;
+      mem_type = kConstantMemType;
+    } else {
+      REPORT_INNER_ERR_MSG("E19999", "Var Manager has not impl, logic addr:0x%" PRIx64 " abnormal", static_cast<uint64_t>(logic_addr));
+      GELOGE(PARAM_INVALID, "[Check][Param] Var Manager has not impl, logic addr:0x%" PRIx64 " is abnormal", logic_addr);
+      return PARAM_INVALID;
+    }
+    return SUCCESS;
+  } else if (logic_addr != 0U) {
+    for (const auto &iter : context.runtime->memory_infos) {
+      const auto &mem_info = iter.second;
+      GE_ASSERT_TRUE(mem_info.logic_memory_base >= 0);
+      const uint64_t logic_begin = mem_info.memory_type == RT_MEMORY_P2P_DDR
+                                       ? context.runtime->logic_mem_base + context.runtime->total_mem_size
+                                       : static_cast<uint64_t>(mem_info.logic_memory_base);
+      GE_ASSERT_TRUE(mem_info.memory_size >= 0);
+      if ((logic_begin <= logic_addr) && (logic_addr < logic_begin + static_cast<uint64_t>(mem_info.memory_size))) {
+        mem_type = mem_info.memory_type;
+        REPORT_INNER_ERR_MSG("E19999", "The logic addr:0x%" PRIx64 " matches type [%" PRIu64 "] address, logic base:0x%"
+                                       PRIx64 ", size:%" PRIu64 ", is not supported.", logic_addr, mem_type,
+                                       logic_begin, mem_info.memory_size);
+        GELOGE(PARAM_INVALID , "The logic addr:0x%" PRIx64 " matches type [%" PRIu64 "] address, logic base:0x%" PRIx64
+                               ", size:%" PRIu64 ", is not supported.", logic_addr, mem_type, logic_begin,
+                               mem_info.memory_size);
+        return PARAM_INVALID;
+      }
+    }
+    REPORT_INNER_ERR_MSG("E19999", "Check param logic addr:0x%" PRIx64 " abnormal", static_cast<uint64_t>(logic_addr));
+    GELOGE(PARAM_INVALID, "[Check][Param] The logic addr:0x%" PRIx64 " is abnormal", logic_addr);
+    return PARAM_INVALID;
   } else {
-    REPORT_INNER_ERR_MSG("E19999", "Unsupport scenario in GetRtAddress");
-    GELOGE(ge::FAILED, "Unsupport scenario in GetRtAddress");
-    return FAILED;
+    addr_node.kind = AddrValueKind::kEmptyAddr;
+    if (isInput) {
+      addr_node.symbol_hint = "op" + std::to_string(context.op_index) + "_input" + std::to_string(index);
+    } else {
+      addr_node.symbol_hint = "op" + std::to_string(context.op_index) + "_output" + std::to_string(index);
+    }
+    addr_node.mem_offset = logic_addr;
+    addr_node.is_reused_from_upstream = false;
   }
   return SUCCESS;
 }
