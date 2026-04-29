@@ -20,7 +20,6 @@
 #include "common/checker.h"
 #include "common/ge_common/scope_guard.h"
 #include "common/ge_inner_error_codes.h"
-#include "ge/ge_error_codes.h"
 #include "om2_external_weight_manager.h"
 #include "om2_var_manager.h"
 #include "om2_file_utils.h"
@@ -237,7 +236,8 @@ ge::Status PrepareIndividualConst(const Om2ConstItem &const_item, const FileCons
   return ge::SUCCESS;
 }
 
-ge::Status LoadIndividualConstToAddr(const Om2ConstItem &const_item, const FileConstContext &ctx, void *const const_addr) {
+ge::Status LoadIndividualConstToAddr(const Om2ConstItem &const_item, const FileConstContext &ctx,
+                                     const void *const const_addr) {
   GE_ASSERT_TRUE(const_item.type == "INDIVIDUAL", "[OM2][Check] LoadIndividualConstToAddr only supports INDIVIDUAL.");
   std::string file_path;
   GE_ASSERT_SUCCESS(ResolveFileConstFilePath(ctx.weight_dir, const_item.file_name, file_path));
