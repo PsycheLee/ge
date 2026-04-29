@@ -32,6 +32,30 @@ constexpr char OM2_MAGIC[OM2_MAGIC_SIZE] = {'O', 'M', '2', '\0'};
 constexpr size_t DYNAMIC_BATCH_SIZE = 1U;
 constexpr size_t DYNAMIC_HW_SIZE = 2U;
 
+// OM2 supported load config options
+const std::unordered_set<aclmdlConfigAttr> kOm2SupportedLoadConfigOpts = {
+    ACL_MDL_LOAD_TYPE_SIZET,
+    ACL_MDL_PATH_PTR,
+    ACL_MDL_MEM_ADDR_PTR,
+    ACL_MDL_MEM_SIZET,
+    ACL_MDL_WEIGHT_ADDR_PTR,
+    ACL_MDL_WEIGHT_SIZET,
+    ACL_MDL_WORKSPACE_ADDR_PTR,
+    ACL_MDL_WORKSPACE_SIZET
+};
+
+// Helper function to set device ID in OM2 model load argument
+aclError SetOm2ModelLoadArgDevice(gert::Om2ModelLoadArg &loadArgs) {
+    int32_t deviceId = -1;
+    const auto ret = aclrtGetDevice(&deviceId);
+    if ((ret != ACL_SUCCESS) || (deviceId < 0)) {
+        ACL_LOG_ERROR("[OM2][GetDevice] aclrtGetDevice failed, ret[%u], deviceId[%d]", ret, deviceId);
+        return ret == ACL_SUCCESS ? ACL_ERROR_INVALID_PARAM : ret;
+    }
+    loadArgs.device_id = deviceId;
+    return ACL_SUCCESS;
+}
+
 gert::Shape ConstructRtShapeFromShape(const ge::Shape &shape)
 {
     std::vector<int64_t> dims;
@@ -141,7 +165,141 @@ aclError Om2UpdateOutputTensorDesc(aclmdlDataset *const &output, std::vector<ger
 }
 } // namespace
 
+aclError CheckOm2UserLoadConfigOptValid(const aclmdlConfigHandle* handle) {
+    ACL_REQUIRES_NOT_NULL(handle);
+    for (const aclmdlConfigAttr& attr : handle->attrState) {
+        if (kOm2SupportedLoadConfigOpts.find(attr) == kOm2SupportedLoadConfigOpts.end()) {
+            ACL_LOG_ERROR("[Check][ConfigOpt]config opt [%d] is not supported in om2",  static_cast<int>(attr));
+            return ACL_ERROR_INVALID_PARAM;
+        }
+    }
+    return ACL_SUCCESS;
+}
+
 namespace acl {
+aclError ConstructOm2ModelLoadArg(void *workPtr, size_t workSize, void *weightPtr, size_t weightSize,
+    gert::Om2ModelLoadArg &loadArgs, gert::RtSession *rtSession,
+    const std::vector<ge::FileConstantMem> &fileConstantMems) {
+    loadArgs = {};
+    loadArgs.work_ptr = workPtr;
+    loadArgs.work_size = workSize;
+    loadArgs.weight_ptr = weightPtr;
+    loadArgs.weight_size = weightSize;
+    loadArgs.rt_session = rtSession;
+    loadArgs.file_constant_mems = fileConstantMems;
+    return SetOm2ModelLoadArgDevice(loadArgs);
+}
+
+aclError Om2ModelLoadFromFileWithMem(const char_t *const modelPath, uint32_t *const modelId,
+                                            const gert::Om2ModelLoadArg &loadArgs,
+                                            const std::shared_ptr<gert::RtSession> &rtSessionExternal = nullptr) {
+    auto rtSession = (rtSessionExternal != nullptr) ? rtSessionExternal :
+                                                    acl::AclResourceManager::GetInstance().CreateRtSession();
+    ACL_REQUIRES_NOT_NULL(rtSession);
+    ge::ModelData modelData;
+    auto ret = gert::LoadOm2DataFromFile(modelPath, modelData);
+    std::shared_ptr<void> dataGuarder;
+    dataGuarder.reset(modelData.model_data, [](const void *const p) {
+        if (p != nullptr) {
+            delete[] static_cast<const uint8_t *>(p);
+        }
+    });
+    if (ret != ge::SUCCESS) {
+      ACL_LOG_CALL_ERROR("[Model][FromData]call gert::LoadOm2DataFromFile failed, ge result[%u]", ret);
+      return ACL_GET_ERRCODE_GE(static_cast<int32_t>(ret));
+    }
+
+    std::unique_ptr<gert::Om2ModelExecutor> executor = gert::LoadOm2ExecutorFromData(modelData, loadArgs, ret);
+    if (ret != ge::SUCCESS) {
+      ACL_LOG_CALL_ERROR("[Model][FromData]call gert::LoadOm2ExecutorFromData failed, ge result[%u]", ret);
+      return ACL_GET_ERRCODE_GE(static_cast<int32_t>(ret));
+    }
+    ACL_REQUIRES_NOT_NULL(executor);
+    acl::AclResourceManager::GetInstance().AddOm2Executor(*modelId , std::move(executor), rtSession);
+    return ACL_SUCCESS;
+}
+
+
+aclError Om2ModelLoadFromMemWithMem(const void *const model, const size_t modelSize,
+                                           uint32_t *const modelId, const gert::Om2ModelLoadArg &loadArgs) {
+    ge::ModelData modelData = {};
+    modelData.model_data = const_cast<void *>(model);
+    modelData.model_len = static_cast<uint64_t>(modelSize);
+    ge::Status errorStatus = ge::SUCCESS;
+    std::unique_ptr<gert::Om2ModelExecutor> executor = gert::LoadOm2ExecutorFromData(modelData, loadArgs, errorStatus);
+    if (errorStatus != ge::SUCCESS) {
+        ACL_LOG_CALL_ERROR("[Model][FromData]call gert::LoadOm2ExecutorFromData failed, ge result[%u]", errorStatus);
+        return ACL_GET_ERRCODE_GE(static_cast<int32_t>(errorStatus));
+    }
+    ACL_REQUIRES_NOT_NULL(executor);
+    acl::AclResourceManager::GetInstance().AddOm2Executor(*modelId, std::move(executor), nullptr);
+    return ACL_SUCCESS;
+}
+
+aclError Om2ModelExecute(const uint32_t modelId, const aclmdlDataset *const input, aclmdlDataset *const output,
+                                const bool isAsync, const aclrtStream stream) {
+    ACL_LOG_INFO("start to execute ModelExecute, modelId[%u]", modelId);
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(input);
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(output);
+
+    auto const executor = acl::AclResourceManager::GetInstance().GetOm2Executor(modelId);
+    if (executor == nullptr) {
+        ACL_LOG_ERROR("input modelId[%u] is invalid, please make sure model has been loaded", modelId);
+        return static_cast<aclError>(ACL_ERROR_GE_EXEC_MODEL_ID_INVALID);
+    }
+
+    // Get model description info
+    std::vector<ge::TensorDesc> inputDesc;
+    std::vector<ge::TensorDesc> outputDesc;
+    size_t inputNum = 0;
+    size_t outputNum = 0;
+    auto ret = Om2GetModelTensorDesc(inputDesc, outputDesc, inputNum, outputNum, executor, input, output, modelId);
+    if (ret != ACL_SUCCESS) {
+        ACL_LOG_ERROR("Get model TensorDesc failed.");
+        return ret;
+    }
+
+    // Prepare input tensors
+    std::vector<gert::Tensor> inputTensor(inputNum);
+    std::vector<gert::Tensor *> inputVec(inputNum);
+    ret = PrepareOm2Tensor(inputTensor, inputVec, inputNum, input, inputDesc, modelId);
+    if (ret != ACL_SUCCESS) {
+        ACL_LOG_ERROR("Prepare input tensors failed.");
+        return ret;
+    }
+
+    // Prepare output tensors
+    std::vector<gert::Tensor> outputTensor(outputNum);
+    std::vector<gert::Tensor *> outputVec(outputNum);
+    ret = PrepareOm2Tensor(outputTensor, outputVec, outputNum, output, outputDesc, modelId);
+    if (ret != ACL_SUCCESS) {
+        ACL_LOG_ERROR("Prepare input tensors failed.");
+        return ret;
+    }
+
+    // Call executor run with tensor pointers
+    ge::Status run_ret = ge::GRAPH_SUCCESS;
+    if (isAsync) {
+        run_ret = executor->RunAsync(stream, inputVec, outputVec);
+    } else {
+        run_ret = executor->Run(inputVec, outputVec);
+    }
+    if (run_ret != ge::SUCCESS) {
+        ACL_LOG_CALL_ERROR("[Exec][Model]Execute model failed, ge result[%u], modelId[%u]", run_ret, modelId);
+        return ACL_GET_ERRCODE_GE(static_cast<int32_t>(run_ret));
+    }
+
+    // Update output tensor descriptions
+    ret = Om2UpdateOutputTensorDesc(output, outputTensor, isAsync);
+    if (ret != ACL_SUCCESS) {
+        ACL_LOG_ERROR("Update output tensors descriptions failed.");
+        return ret;
+    }
+
+    ACL_LOG_INFO("successfully execute Om2ModelExecute, modelId[%u]", modelId);
+    return ACL_SUCCESS;
+}
+
 // Parse batch info helper (inline implementation)
 static aclError ParseBatchInfoInline(aclmdlDesc * const modelDesc, const int32_t dynamicType,
                                      const std::vector<std::vector<int64_t>> &batchInfo)

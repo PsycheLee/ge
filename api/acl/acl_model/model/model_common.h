@@ -36,6 +36,12 @@ enum class DimsType : std::uint8_t {
 namespace gert {
 struct Om2ModelLoadArg;
 class Om2ModelExecutor;
+class RtSession;
+}
+
+namespace ge {
+struct FileConstantMem;
+class ModelData;
 }
 
 /**
@@ -85,16 +91,6 @@ aclError FillModelDescFromTensorDescs(aclmdlDesc *modelDesc,
                                       const std::vector<ge::TensorDesc> &outputDescV2);
 
 /**
- * @brief Helper function to get dynamic tensor info
- * @param modelDesc Model description
- * @param dynamicType Dynamic type
- * @param batchInfo Batch information
- * @return ACL_SUCCESS on success, error code otherwise
- */
-aclError GetDynamicTensorInfoHelp(aclmdlDesc *const modelDesc, const int32_t dynamicType,
-                                  const std::vector<std::vector<int64_t>> &batchInfo);
-
-/**
  * @brief OM2 model execute function
  * @param modelId Model ID
  * @param input Input dataset
@@ -106,7 +102,49 @@ aclError GetDynamicTensorInfoHelp(aclmdlDesc *const modelDesc, const int32_t dyn
 aclError Om2ModelExecuteCommon(uint32_t modelId, const aclmdlDataset *input, aclmdlDataset *output,
                                bool isAsync, aclrtStream stream);
 
+/**
+ * @brief Populate aclmdlDesc from OM2 model data
+ * @param modelDesc Model description to populate
+ * @param om2Data OM2 model data
+ * @return ACL_SUCCESS on success, error code otherwise
+ */
+aclError PopulateDescFromOm2Data(aclmdlDesc *modelDesc, const ge::ModelData &om2Data);
+
+/**
+ * @brief Get dims from model description
+ * @param modelDesc Model description
+ * @param tensorType Tensor type (input/output)
+ * @param dimsType Dims type (v1/v2)
+ * @param idx Index
+ * @param dims Output dims
+ * @return ACL_SUCCESS on success, error code otherwise
+ */
+aclError GetDimsFromModelDesc(const aclmdlDesc *modelDesc, TensorType tensorType,
+                              DimsType dimsType, size_t idx, aclmdlIODims *dims);
+
+// Forward declaration for config handle
+struct aclmdlConfigHandle;
+
+/**
+ * @brief Check if user load config options are valid for OM2
+ * @param handle Config handle
+ * @return ACL_SUCCESS on success, error code otherwise
+ */
+aclError CheckOm2UserLoadConfigOptValid(const aclmdlConfigHandle* handle);
+
 namespace acl {
+/**
+ * @brief OM2 model execute wrapper
+ * @param modelId Model ID
+ * @param input Input dataset
+ * @param output Output dataset
+ * @param isAsync Async flag
+ * @param stream ACL stream
+ * @return ACL_SUCCESS on success, error code otherwise
+ */
+aclError Om2ModelExecute(uint32_t modelId, const aclmdlDataset *input, aclmdlDataset *output,
+                         bool isAsync, aclrtStream stream);
+
 /**
  * @brief Construct OM2 model load argument
  * @param workPtr Work memory pointer
@@ -114,12 +152,13 @@ namespace acl {
  * @param weightPtr Weight memory pointer
  * @param weightSize Weight memory size
  * @param loadArgs Output load argument
- * @param rtSession Runtime session (optional)
- * @param fileConstantMems File constant memories
+ * @param rtSession Runtime session (optional, default nullptr)
+ * @param fileConstantMems File constant memories (optional, default empty)
  * @return ACL_SUCCESS on success, error code otherwise
  */
 aclError ConstructOm2ModelLoadArg(void *workPtr, size_t workSize, void *weightPtr, size_t weightSize,
-                                  gert::Om2ModelLoadArg &loadArgs);
+                                  gert::Om2ModelLoadArg &loadArgs, gert::RtSession *rtSession = nullptr,
+                                  const std::vector<ge::FileConstantMem> &fileConstantMems = {});
 
 /**
  * @brief OM2 model load from file with memory
@@ -146,23 +185,7 @@ aclError Om2ModelLoadFromMemWithMem(const void *model, size_t modelSize, uint32_
 
 } // namespace acl
 
-// PopulateDescFromOm2Data is defined in model_common.cpp and used internally
-// Forward declaration for internal use
-namespace ge { class ModelData; }
-aclError PopulateDescFromOm2Data(aclmdlDesc *modelDesc, const ge::ModelData &om2Data);
-
-// PopulateDescFromOm2Data removed - not needed after restoring model.cpp
-
-/**
- * @brief Get dims from model description
- * @param modelDesc Model description
- * @param tensorType Tensor type (input/output)
- * @param dimsType Dims type (v1/v2)
- * @param idx Index
- * @param dims Output dims
- * @return ACL_SUCCESS on success, error code otherwise
- */
-aclError GetDimsFromModelDesc(const aclmdlDesc *const modelDesc, const TensorType tensorType,
-                              const DimsType dimsType, const size_t idx, aclmdlIODims *const dims);
+// PopulateDescFromOm2Data is defined in model.cpp (static function)
+// Forward declaration removed - not needed in header
 
 #endif // ACL_MODEL_SRC_MODEL_MODEL_COMMON_H_
