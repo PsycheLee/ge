@@ -23,14 +23,20 @@ struct PythonFusionPassRegistrar {
                         const PythonFusionPassCallbacks *callbacks);
 };
 
+struct PythonFusionPassBridgeArtifactConfig {
+  const char *artifact_root;
+  const char *native_module_path;
+};
+
 struct PythonFusionPassBridgeApi {
   uint32_t abi_version;
+  Status (*set_artifact_config)(const PythonFusionPassBridgeArtifactConfig *config);
   Status (*register_passes)(const PythonFusionPassRegistrar *registrar);
   void (*reset_bridge_state)();
   void (*shutdown_bridge)();
 };
 
-constexpr uint32_t kPythonFusionPassBridgeAbiVersion = 1U;
+constexpr uint32_t kPythonFusionPassBridgeAbiVersion = 2U;
 constexpr const char *kPythonFusionPassBridgeGetApiSymbol = "GeGetPythonFusionPassBridgeApi";
 }  // namespace fusion
 }  // namespace ge
