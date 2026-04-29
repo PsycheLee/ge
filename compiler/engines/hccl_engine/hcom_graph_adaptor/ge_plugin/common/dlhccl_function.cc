@@ -114,107 +114,130 @@ HcclResult DlHcclFunction::init() {
 }
 
 HcclResult DlHcclFunction::initHcclGraphModeFunctions() {
-  // 图模式相关函数
+  // hccl中图模式相关函数：资源计算和静态图
   dlHcclCreateOpParamGraphModeFunc = (HcclResult (*)(OpParamGraphModePtr *opParam))dlsym(dl_hccl_handle, "HcclCreateOpParamGraphMode");
-  CHK_PTR_NULL(dlHcclCreateOpParamGraphModeFunc);
+  CHK_PRT_RET(dlHcclCreateOpParamGraphModeFunc == nullptr, \
+      HCCL_WARNING("[DlHcclFunction]load HcclCreateOpParamGraphMode failed, hccl static graph mode functions will not be available."), HCCL_E_PTR);
 
   dlHcclDestroyOpParamGraphModeFunc = (HcclResult (*)(OpParamGraphModePtr opParam))dlsym(dl_hccl_handle, "HcclDestroyOpParamGraphMode");
-  CHK_PTR_NULL(dlHcclDestroyOpParamGraphModeFunc);
+  CHK_PRT_RET(dlHcclDestroyOpParamGraphModeFunc == nullptr, \
+      HCCL_WARNING("[DlHcclFunction]load HcclDestroyOpParamGraphMode failed, hccl static graph mode functions will not be available."), HCCL_E_PTR);
 
   dlHcclSetOpParamGraphModeOpTypeFunc = (HcclResult (*)(OpParamGraphModePtr opParam, const char *opType))dlsym(dl_hccl_handle, "HcclSetOpParamGraphModeOpType");
-  CHK_PTR_NULL(dlHcclSetOpParamGraphModeOpTypeFunc);
+  CHK_PRT_RET(dlHcclSetOpParamGraphModeOpTypeFunc == nullptr, \
+      HCCL_WARNING("[DlHcclFunction]load HcclSetOpParamGraphModeOpType failed, hccl static graph mode functions will not be available."), HCCL_E_PTR);
 
   dlHcclSetOpParamGraphModeDataCountFunc = (HcclResult (*)(OpParamGraphModePtr opParam, const u64 *count))dlsym(dl_hccl_handle, "HcclSetOpParamGraphModeDataCount");
-  CHK_PTR_NULL(dlHcclSetOpParamGraphModeDataCountFunc);
+  CHK_PRT_RET(dlHcclSetOpParamGraphModeDataCountFunc == nullptr, \
+      HCCL_WARNING("[DlHcclFunction]load HcclSetOpParamGraphModeDataCount failed, hccl static graph mode functions will not be available."), HCCL_E_PTR);
 
   dlHcclSetOpParamGraphModeRankSizeFunc = (HcclResult (*)(OpParamGraphModePtr opParam, const u32 *rankSize))dlsym(dl_hccl_handle, "HcclSetOpParamGraphModeRankSize");
-  CHK_PTR_NULL(dlHcclSetOpParamGraphModeRankSizeFunc);
+  CHK_PRT_RET(dlHcclSetOpParamGraphModeRankSizeFunc == nullptr, \
+      HCCL_WARNING("[DlHcclFunction]load HcclSetOpParamGraphModeRankSize failed, hccl static graph mode functions will not be available."), HCCL_E_PTR);
 
   dlHcclSetOpParamGraphModeHCCLBufferSizeFunc = (HcclResult (*)(OpParamGraphModePtr opParam, const u64 *cclBufferSize))dlsym(dl_hccl_handle, "HcclSetOpParamGraphModeHCCLBufferSize");
-  CHK_PTR_NULL(dlHcclSetOpParamGraphModeHCCLBufferSizeFunc);
+  CHK_PRT_RET(dlHcclSetOpParamGraphModeHCCLBufferSizeFunc == nullptr, \
+      HCCL_WARNING("[DlHcclFunction]load HcclSetOpParamGraphModeHCCLBufferSize failed, hccl static graph mode functions will not be available."), HCCL_E_PTR);
 
   dlHcclSetOpParamGraphModeDataTypeFunc = (HcclResult (*)(OpParamGraphModePtr opParam, const HcclDataType dataType))dlsym(dl_hccl_handle, "HcclSetOpParamGraphModeDataType");
-  CHK_PTR_NULL(dlHcclSetOpParamGraphModeDataTypeFunc);
+  CHK_PRT_RET(dlHcclSetOpParamGraphModeDataTypeFunc == nullptr, \
+      HCCL_WARNING("[DlHcclFunction]load HcclSetOpParamGraphModeDataType failed, hccl static graph mode functions will not be available."), HCCL_E_PTR);
 
   dlHcclSetAivSelectOpParamGraphModeFunc = (HcclResult (*)(OpParamGraphModePtr opParam, u32 aivCoreLimit))dlsym(dl_hccl_handle, "HcclSetAivSelectOpParamGraphMode");
- 	CHK_PTR_NULL(dlHcclSetAivSelectOpParamGraphModeFunc);
+  CHK_PRT_RET(dlHcclSetAivSelectOpParamGraphModeFunc == nullptr, \
+      HCCL_WARNING("[DlHcclFunction]load HcclSetAivSelectOpParamGraphMode failed, hccl static graph mode functions will not be available."), HCCL_E_PTR);
 
-  dlHcclCalcOpResOfflineGraphModeFunc = (HcclResult (*)(OpParamGraphModePtr opParam, u64 *opMemSize, 
+  dlHcclCalcOpResOfflineGraphModeFunc = (HcclResult (*)(OpParamGraphModePtr opParam, u64 *opMemSize, \
       u32 *streamNum, u32 *taskNum, u32 *aivCoreNum))dlsym(dl_hccl_handle, "HcclCalcOpResOfflineGraphMode");
-  CHK_PTR_NULL(dlHcclCalcOpResOfflineGraphModeFunc);
+  CHK_PRT_RET(dlHcclCalcOpResOfflineGraphModeFunc == nullptr, \
+      HCCL_WARNING("[DlHcclFunction]load HcclCalcOpResOfflineGraphMode failed, hccl static graph mode functions will not be available."), HCCL_E_PTR);
 
-  dlHcclCalcOpResOnlineGraphModeFunc = (HcclResult (*)(OpParamGraphModePtr opParam, u64 *opMemSize, 
+  dlHcclCalcOpResOnlineGraphModeFunc = (HcclResult (*)(OpParamGraphModePtr opParam, u64 *opMemSize, \
       u32 *streamNum, u32 *taskNum, u32 *aivCoreNum))dlsym(dl_hccl_handle, "HcclCalcOpResOnlineGraphMode");
-  CHK_PTR_NULL(dlHcclCalcOpResOnlineGraphModeFunc);
+  CHK_PRT_RET(dlHcclCalcOpResOnlineGraphModeFunc == nullptr, \
+      HCCL_WARNING("[DlHcclFunction]load HcclCalcOpResOnlineGraphMode failed, hccl static graph mode functions will not be available."), HCCL_E_PTR);
 
-  dlHcclAllGatherGraphModeFunc = (HcclResult (*)(void *sendBuf, void *recvBuf, uint64_t count, HcclDataType dataType, 
-      const char *group, void *stream, const char *tag, void **streams, size_t streamCount, 
+  dlHcclAllGatherGraphModeFunc = (HcclResult (*)(void *sendBuf, void *recvBuf, uint64_t count, HcclDataType dataType, \
+      const char *group, void *stream, const char *tag, void **streams, size_t streamCount, \
       void *scratchMemAddr, uint64_t scratchMemSize))dlsym(dl_hccl_handle, "HcclAllGatherGraphMode");
-  CHK_PTR_NULL(dlHcclAllGatherGraphModeFunc);
+  CHK_PRT_RET(dlHcclAllGatherGraphModeFunc == nullptr, \
+      HCCL_WARNING("[DlHcclFunction]load HcclAllGatherGraphMode failed, hccl static graph mode functions will not be available."), HCCL_E_PTR);
   
-  dlHcclBroadcastGraphModeFunc = (HcclResult (*)(void *sendBuf, uint64_t count, HcclDataType dataType, uint32_t root, 
-      const char *group, void *stream, const char *tag, void **streams, size_t streamCount, 
+  dlHcclBroadcastGraphModeFunc = (HcclResult (*)(void *sendBuf, uint64_t count, HcclDataType dataType, uint32_t root, \
+      const char *group, void *stream, const char *tag, void **streams, size_t streamCount, \
       void *scratchMemAddr, uint64_t scratchMemSize))dlsym(dl_hccl_handle, "HcclBroadcastGraphMode");
-  CHK_PTR_NULL(dlHcclBroadcastGraphModeFunc);
+  CHK_PRT_RET(dlHcclBroadcastGraphModeFunc == nullptr, \
+      HCCL_WARNING("[DlHcclFunction]load HcclBroadcastGraphMode failed, hccl static graph mode functions will not be available."), HCCL_E_PTR);
 
-  dlHcclReduceScatterVGraphModeFunc = (HcclResult (*)(void *sendBuf, const void *sendCounts, const void *sendDispls, 
-      void *recvBuf, uint64_t recvCount, HcclDataType dataType, HcclReduceOp reduceOp, 
-      const char *group, void *stream, const char *tag, void **streams, size_t streamCount, 
+  dlHcclReduceScatterVGraphModeFunc = (HcclResult (*)(void *sendBuf, const void *sendCounts, const void *sendDispls, \
+      void *recvBuf, uint64_t recvCount, HcclDataType dataType, HcclReduceOp reduceOp, \
+      const char *group, void *stream, const char *tag, void **streams, size_t streamCount, \
       void *scratchMemAddr, uint64_t scratchMemSize))dlsym(dl_hccl_handle, "HcclReduceScatterVGraphMode");
-  CHK_PTR_NULL(dlHcclReduceScatterVGraphModeFunc);
+  CHK_PRT_RET(dlHcclReduceScatterVGraphModeFunc == nullptr, \
+      HCCL_WARNING("[DlHcclFunction]load HcclReduceScatterVGraphMode failed, hccl static graph mode functions will not be available."), HCCL_E_PTR);
 
-  dlHcclAllGatherVGraphModeFunc = (HcclResult (*)(void *sendBuf, void *recvBuf, uint64_t sendCount, 
-      const void *recvCounts, const void *recvDispls, HcclDataType dataType, 
-      const char *group, void *stream, const char *tag, void **streams, size_t streamCount, 
+  dlHcclAllGatherVGraphModeFunc = (HcclResult (*)(void *sendBuf, void *recvBuf, uint64_t sendCount, \
+      const void *recvCounts, const void *recvDispls, HcclDataType dataType, \
+      const char *group, void *stream, const char *tag, void **streams, size_t streamCount, \
       void *scratchMemAddr, uint64_t scratchMemSize))dlsym(dl_hccl_handle, "HcclAllGatherVGraphMode");
- 	CHK_PTR_NULL(dlHcclAllGatherVGraphModeFunc);
+  CHK_PRT_RET(dlHcclAllGatherVGraphModeFunc == nullptr, \
+      HCCL_WARNING("[DlHcclFunction]load HcclAllGatherVGraphMode failed, hccl static graph mode functions will not be available."), HCCL_E_PTR);
 
-  dlHcclAlltoAllGraphModeFunc = (HcclResult (*)(const void *sendBuf, uint64_t sendCount, HcclDataType sendType, 
-      const void *recvBuf, uint64_t recvCount, HcclDataType recvType, 
-      const char *group, void *stream, const char *tag, void **streams, size_t streamCount, 
+  dlHcclAlltoAllGraphModeFunc = (HcclResult (*)(const void *sendBuf, uint64_t sendCount, HcclDataType sendType, \
+      const void *recvBuf, uint64_t recvCount, HcclDataType recvType, \
+      const char *group, void *stream, const char *tag, void **streams, size_t streamCount, \
       void *scratchMemAddr, uint64_t scratchMemSize))dlsym(dl_hccl_handle, "HcclAlltoAllGraphMode");
-  CHK_PTR_NULL(dlHcclAlltoAllGraphModeFunc);
+  CHK_PRT_RET(dlHcclAlltoAllGraphModeFunc == nullptr, \
+      HCCL_WARNING("[DlHcclFunction]load HcclAlltoAllGraphMode failed, hccl static graph mode functions will not be available."), HCCL_E_PTR);
 
-  dlHcclAlltoAllVGraphModeFunc = (HcclResult (*)(const void *sendBuf, const void *sendCounts, const void *sendDispls, 
-      HcclDataType sendType, const void *recvBuf, const void *recvCounts, const void *recvDispls, 
-      HcclDataType recvType, const char *group, void *stream, const char *tag, void **streams, 
+  dlHcclAlltoAllVGraphModeFunc = (HcclResult (*)(const void *sendBuf, const void *sendCounts, const void *sendDispls, \
+      HcclDataType sendType, const void *recvBuf, const void *recvCounts, const void *recvDispls, \
+      HcclDataType recvType, const char *group, void *stream, const char *tag, void **streams, \
       size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize))dlsym(dl_hccl_handle, "HcclAlltoAllVGraphMode");
-  CHK_PTR_NULL(dlHcclAlltoAllVGraphModeFunc);
+  CHK_PRT_RET(dlHcclAlltoAllVGraphModeFunc == nullptr, \
+      HCCL_WARNING("[DlHcclFunction]load HcclAlltoAllVGraphMode failed, hccl static graph mode functions will not be available."), HCCL_E_PTR);
 
-  dlHcclAlltoAllVCGraphModeFunc = (HcclResult (*)(const void *sendBuf, const void *sendCountMatrix, HcclDataType sendType, 
-      const void *recvBuf, HcclDataType recvType, const char *group, void *stream, 
-      const char *tag, void **streams, size_t streamCount, void *scratchMemAddr, 
+  dlHcclAlltoAllVCGraphModeFunc = (HcclResult (*)(const void *sendBuf, const void *sendCountMatrix, HcclDataType sendType, \
+      const void *recvBuf, HcclDataType recvType, const char *group, void *stream, \
+      const char *tag, void **streams, size_t streamCount, void *scratchMemAddr, \
       uint64_t scratchMemSize))dlsym(dl_hccl_handle, "HcclAlltoAllVCGraphMode");
-  CHK_PTR_NULL(dlHcclAlltoAllVCGraphModeFunc);
+  CHK_PRT_RET(dlHcclAlltoAllVCGraphModeFunc == nullptr, \
+      HCCL_WARNING("[DlHcclFunction]load HcclAlltoAllVCGraphMode failed, hccl static graph mode functions will not be available."), HCCL_E_PTR);
 
-  dlHcclSendGraphModeFunc = (HcclResult (*)(void *sendBuf, uint64_t count, HcclDataType dataType, uint32_t destRank, 
-      const char *group, void *stream, const char *tag, void **streams, size_t streamCount, 
+  dlHcclSendGraphModeFunc = (HcclResult (*)(void *sendBuf, uint64_t count, HcclDataType dataType, uint32_t destRank, \
+      const char *group, void *stream, const char *tag, void **streams, size_t streamCount, \
       void *scratchMemAddr, uint64_t scratchMemSize))dlsym(dl_hccl_handle, "HcclSendGraphMode");
-  CHK_PTR_NULL(dlHcclSendGraphModeFunc);
+  CHK_PRT_RET(dlHcclSendGraphModeFunc == nullptr, \
+      HCCL_WARNING("[DlHcclFunction]load HcclSendGraphMode failed, hccl static graph mode functions will not be available."), HCCL_E_PTR);
 
-  dlHcclRecvGraphModeFunc = (HcclResult (*)(void *recvBuf, uint64_t count, HcclDataType dataType, uint32_t srcRank, 
-      const char *group, void *stream, const char *tag, void **streams, size_t streamCount, 
+  dlHcclRecvGraphModeFunc = (HcclResult (*)(void *recvBuf, uint64_t count, HcclDataType dataType, uint32_t srcRank, \
+      const char *group, void *stream, const char *tag, void **streams, size_t streamCount, \
       void *scratchMemAddr, uint64_t scratchMemSize))dlsym(dl_hccl_handle, "HcclRecvGraphMode");
-  CHK_PTR_NULL(dlHcclRecvGraphModeFunc);
+  CHK_PRT_RET(dlHcclRecvGraphModeFunc == nullptr, \
+      HCCL_WARNING("[DlHcclFunction]load HcclRecvGraphMode failed, hccl static graph mode functions will not be available."), HCCL_E_PTR);
 
-  dlHcclAllReduceGraphModeFunc = (HcclResult (*)(void *sendBuf, void *recvBuf, uint64_t count, HcclDataType dataType, 
-      HcclReduceOp reduceOp, const char *group, void *stream, const char *tag, 
+  dlHcclAllReduceGraphModeFunc = (HcclResult (*)(void *sendBuf, void *recvBuf, uint64_t count, HcclDataType dataType, \
+      HcclReduceOp reduceOp, const char *group, void *stream, const char *tag, \
       void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize))dlsym(dl_hccl_handle, "HcclAllReduceGraphMode");
-  CHK_PTR_NULL(dlHcclAllReduceGraphModeFunc);
+  CHK_PRT_RET(dlHcclAllReduceGraphModeFunc == nullptr, \
+      HCCL_WARNING("[DlHcclFunction]load HcclAllReduceGraphMode failed, hccl static graph mode functions will not be available."), HCCL_E_PTR);
 
-  dlHcclReduceGraphModeFunc = (HcclResult (*)(void *sendBuf, void *recvBuf, uint64_t count, HcclDataType dataType, 
-      HcclReduceOp reduceOp, uint32_t root, const char *group, void *stream, 
-      const char *tag, void **streams, size_t streamCount, void *scratchMemAddr, 
+  dlHcclReduceGraphModeFunc = (HcclResult (*)(void *sendBuf, void *recvBuf, uint64_t count, HcclDataType dataType, \
+      HcclReduceOp reduceOp, uint32_t root, const char *group, void *stream, \
+      const char *tag, void **streams, size_t streamCount, void *scratchMemAddr, \
       uint64_t scratchMemSize))dlsym(dl_hccl_handle, "HcclReduceGraphMode");
-  CHK_PTR_NULL(dlHcclReduceGraphModeFunc);
+  CHK_PRT_RET(dlHcclReduceGraphModeFunc == nullptr, \
+      HCCL_WARNING("[DlHcclFunction]load HcclReduceGraphMode failed, hccl static graph mode functions will not be available."), HCCL_E_PTR);
   
-  dlHcclReduceScatterGraphModeFunc = (HcclResult (*)(void *sendBuf, void *recvBuf, uint64_t count, HcclDataType dataType, 
-      HcclReduceOp reduceOp, const char *group, void *stream, const char *tag, 
+  dlHcclReduceScatterGraphModeFunc = (HcclResult (*)(void *sendBuf, void *recvBuf, uint64_t count, HcclDataType dataType, \
+      HcclReduceOp reduceOp, const char *group, void *stream, const char *tag, \
       void **streams, size_t streamCount, void *scratchMemAddr, uint64_t scratchMemSize))dlsym(dl_hccl_handle, "HcclReduceScatterGraphMode");
-  CHK_PTR_NULL(dlHcclReduceScatterGraphModeFunc);
+  CHK_PRT_RET(dlHcclReduceScatterGraphModeFunc == nullptr, \
+      HCCL_WARNING("[DlHcclFunction]load HcclReduceScatterGraphMode failed, hccl static graph mode functions will not be available."), HCCL_E_PTR);
 
   dlHcclSetAivCoreLimitGraphModeFunc = (HcclResult (*)(const char *group, u32 aivCoreLimit))dlsym(dl_hccl_handle, "HcclSetAivCoreLimitGraphMode");
-  CHK_PTR_NULL(dlHcclSetAivCoreLimitGraphModeFunc);
+  CHK_PRT_RET(dlHcclSetAivCoreLimitGraphModeFunc == nullptr, \
+      HCCL_WARNING("[DlHcclFunction]load HcclSetAivCoreLimitGraphMode failed, hccl static graph mode functions will not be available."), HCCL_E_PTR);
   return HCCL_SUCCESS;
 }
 
