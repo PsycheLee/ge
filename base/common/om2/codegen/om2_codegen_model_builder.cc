@@ -503,6 +503,17 @@ Status Om2CodegenModelBuilder::BuildKernelRegistry(const GeModelPtr &model,
     const auto &op_desc = op_desc_it->second;
     GE_ASSERT_NOTNULL(op_desc);
 
+    if (task_type == ModelTaskType::MODEL_TASK_KERNEL_EX) {
+      const std::string op_type = op_desc->GetType();
+      const std::string tf_aicpu_kernel_sign = op_type;
+      if (codegen_model.kernel_registry.func_handle_indices.find(tf_aicpu_kernel_sign) !=
+          codegen_model.kernel_registry.func_handle_indices.end()) {
+        continue;
+      }
+      GE_ASSERT_SUCCESS(BuildKernelRegistryForTFAicpu(codegen_model,op_type, tf_aicpu_kernel_sign));
+      continue;
+    }
+
     const auto &kernel_name = task_def.kernel().kernel_name();
     auto kernel_type = Om2CodegenUtils::IsAllKernel(task_type) ? task_def.kernel_with_handle().context().kernel_type()
                                                                : task_def.kernel().context().kernel_type();
@@ -527,20 +538,6 @@ Status Om2CodegenModelBuilder::BuildKernelRegistry(const GeModelPtr &model,
                                                     aicpu_kernel_sign));
       continue;
     }
-
-    if (task_type == ModelTaskType::MODEL_TASK_KERNEL_EX) {
-      const std::string op_type = op_desc->GetType();
-      const std::string aicpu_kernel_sign = op_type + kernel_name;
-      if (codegen_model.kernel_registry.func_handle_indices.find(aicpu_kernel_sign) !=
-          codegen_model.kernel_registry.func_handle_indices.end()) {
-        continue;
-      }
-      GE_ASSERT_SUCCESS(BuildKernelRegistryForTFAicpu(codegen_model,
-
-                                                    aicpu_kernel_sign));
-      continue;
-    }
-
     REPORT_INNER_ERR_MSG("E19999", "Unsupported task type %d", static_cast<int32_t>(task_type));
     GELOGE(FAILED, "[OM2] Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
            task_def.ShortDebugString().c_str());
@@ -591,19 +588,19 @@ Status Om2CodegenModelBuilder::BuildKernelRegistryForAicpu(Om2CodegenModel &code
 }
 
 Status Om2CodegenModelBuilder::BuildKernelRegistryForTFAicpu(Om2CodegenModel &codegen_model,
-                                                           const std::string &aicpu_kernel_sign) {
-  const std::string op_kernel_lib = "AICPUKernel";
+                                                             const std::string op_type,
+                                                             const std::string &tf_aicpu_kernel_sign) {
   const uint32_t func_handle_index =
       static_cast<uint32_t>(codegen_model.kernel_registry.func_handle_indices.size());
   codegen_model.kernel_registry.binaries.push_back(KernelBinaryRecord{KernelBinaryKind::kAicpu,
                                                                       "TFOperateAPI",
                                                                       "",
-                                                                      "AddN",
+                                                                      op_type,
                                                                       "libtf_kernels.so",
                                                                       "TFKernel",
                                                                       "",
                                                                       func_handle_index});
-  codegen_model.kernel_registry.func_handle_indices.emplace(aicpu_kernel_sign, func_handle_index);
+  codegen_model.kernel_registry.func_handle_indices.emplace(tf_aicpu_kernel_sign, func_handle_index);
   return SUCCESS;
 }
 
