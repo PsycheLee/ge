@@ -12,7 +12,14 @@
 #include "common/om2/codegen/task_code_builder_factory.h"
 
 namespace ge {
+
+Status KernelExTaskCodeBuilder::Contribute(TaskSemanticContributeContext &context) {
+  (void)context;
+  return SUCCESS;
+}
+
 Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items) {
+  GELOGD("[OM2] start to generate ex task distribute code.");
   (void)items;
   return SUCCESS;
 }

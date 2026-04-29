@@ -19,6 +19,7 @@ class KernelExTaskCodeBuilder : public TaskCodeBuilder {
   using TaskCodeBuilder::TaskCodeBuilder;
   Status RenderDistribution(std::vector<BodyItem> &items) override;
   Status RenderDistHelper(std::vector<DeclNode *> &items) override;
+  Status Contribute(TaskSemanticContributeContext &context) override;
   int64_t ParseOpIndex(const domi::TaskDef &task_def) override;
 };
 }  // namespace ge
