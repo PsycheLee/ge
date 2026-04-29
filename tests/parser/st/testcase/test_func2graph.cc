@@ -48,7 +48,7 @@ TEST_F(STestFuncToGraph, GraphDefLibrary_construct_success) {
   auto *debugString = GeGraphDefToString(geGraphDef);
 
   std::stringstream ss;
-  ss << "name: \"scale_func\"";
+  ss << "name: \"scale_func\"\n";
   ss << "graph {\n";
   ss << "  versions {\n";
   ss << "    producer: 134\n";
@@ -65,7 +65,7 @@ TEST_F(STestFuncToGraph, GraphDefLibrary_construct_success) {
 
   std::stringstream pbSS;
   pbSS << "graph_def {\n";
-  pbSS << "  name：\"scale_func\"\n";
+  pbSS << "  name: \"scale_func\"\n";
   pbSS << "  graph {\n";
   pbSS << "    versions {\n";
   pbSS << "      producer: 134\n";
