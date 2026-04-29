@@ -224,7 +224,7 @@ class ScheduledPRCreator:
         logger.info("=" * 50)
         
         logger.info("获取CI执行结果...")
-        ci_data = self.ci_analyzer.wait_for_ci_links(self.last_pr_number, max_wait_minutes=5)
+        ci_data = self.ci_analyzer.wait_for_ci_links(self.last_pr_number, max_wait_minutes=90)
         
         if ci_data:
             logger.info("采集并存储CI耗时数据...")
