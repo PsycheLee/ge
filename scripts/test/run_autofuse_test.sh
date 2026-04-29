@@ -1,15 +1,39 @@
 #!/bin/bash
 # -----------------------------------------------------------------------------------------------------------
 # Copyright (c) 2025 Huawei Technologies Co., Ltd.
-# This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
-# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
 # -----------------------------------------------------------------------------------------------------------
 
 set -e
+
+# Detect lcov version and set appropriate ignore-errors flag for compatibility
+# lcov 1.x doesn't support --ignore-errors, but lcov 2.x requires it
+detect_lcov_ignore_errors() {
+  LCOV_VERSION=$(lcov --version 2>/dev/null | head -1 | grep -oE '\d+\.\d+' | head -1)
+  LCOV_IGNORE_ERRORS=""
+
+  if [ -n "$LCOV_VERSION" ]; then
+    # Extract major version number
+    LCOV_MAJOR="${LCOV_VERSION%%.*}"
+    # lcov 2.0+ requires --ignore-errors for compatibility
+    if [ "$LCOV_MAJOR" -ge 2 ] 2>/dev/null; then
+      LCOV_IGNORE_ERRORS="--ignore-errors mismatch"
+      echo "Detected lcov version: $LCOV_VERSION, using --ignore-errors mismatch"
+    else
+      echo "Detected lcov version: $LCOV_VERSION, not using --ignore-errors"
+    fi
+  else
+    echo "Warning: Unable to detect lcov version, assuming version < 2.0"
+  fi
+}
+
+# Call detection function at the start
+detect_lcov_ignore_errors
 
 BASEPATH=$(cd "$(dirname $0)"; pwd)/../../
 BUILD_RELATIVE_PATH="build"
@@ -471,7 +495,7 @@ get_coverage() {
       --ignore-errors mismatch \
       -o cov/tmp.info
     echo ${ASCEND_INSTALL_PATH}
-    lcov -r cov/tmp.info '${ASCEND_INSTALL_PATH}/*' '*/output/*' '*/base/metadef/*' '*/nlohmann/*' '*/${BUILD_RELATIVE_PATH}/opensrc/*' '*/${BUILD_RELATIVE_PATH}/proto/*' '*/third_party/*' '/usr/*' --ignore-errors mismatch,unused -o cov/coverage.info
+    lcov -r cov/tmp.info '${ASCEND_INSTALL_PATH}/*' '*/output/*' '*/base/metadef/*' '*/nlohmann/*' '*/${BUILD_RELATIVE_PATH}/opensrc/*' '*/${BUILD_RELATIVE_PATH}/proto/*' '*/third_party/*' '/usr/*' ${LCOV_IGNORE_ERRORS:+--ignore-errors ${LCOV_IGNORE_ERRORS},unused} -o cov/coverage.info
     genhtml cov/coverage.info --output-directory cov/coverage_report
 }
 
