@@ -21,6 +21,7 @@
 #include "mmpa/mmpa_api.h"
 #include "common/ge_common/ge_types.h"
 #include "framework/runtime/om2_context.h"
+#include "model_common.h"
 
 struct aclmdlTensorDesc {
     aclmdlTensorDesc() : name(""), size(0U), format(ACL_FORMAT_UNDEFINED), dataType(ACL_DT_UNDEFINED) {}
@@ -92,13 +93,6 @@ enum AippMode : int32_t {
     UNDEFINED = 0,
     STATIC_AIPP = 1,
     DYNAMIC_AIPP = 2
-};
-
-struct BundleSubModelInfo {
-  size_t workSize = 0U;
-  size_t weightSize = 0U;
-  size_t offset = 0U;
-  size_t modelSize = 0U;
 };
 
 } // namespace acl

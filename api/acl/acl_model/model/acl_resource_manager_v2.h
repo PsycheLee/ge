@@ -19,7 +19,7 @@
 #include <atomic>
 #include "acl/acl_base.h"
 #include "framework/runtime/om2_model_executor.h"
-#include "acl_resource_manager.h"
+#include "model_common.h"
 
 namespace acl {
 
