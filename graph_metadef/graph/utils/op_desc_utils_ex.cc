@@ -28,7 +28,7 @@
 #include "mmpa/mmpa_api.h"
 #include "graph/custom_op_factory.h"
 #include "exe_graph/lowering/kernel_run_context_builder.h"
-#include "graph/utils/prepare_infer_shape_context.h"
+#include "graph/utils/infer_shape_context_utils.h"
 #include "graph_metadef/graph/debug/ge_util.h"
 
 namespace ge {
@@ -140,22 +140,20 @@ graphStatus CallShapeInferOp(ShapeInferOp *shape_infer_op, const OpDescPtr &op_d
   std::vector<std::unique_ptr<uint8_t[]>> inputs_holder;
   std::vector<std::unique_ptr<uint8_t[]>> outputs_holder;
   std::vector<std::unique_ptr<ge::Tensor>> ge_tensors_holder;
-  GE_CHK_STATUS_RET(gert::PrepareInferShapeContext(op, op_desc, inputs_holder, outputs_holder, ge_tensors_holder),
+  GE_CHK_STATUS_RET(ge::PrepareInferShapeContext(op, op_desc, inputs_holder, outputs_holder, ge_tensors_holder),
                   "PrepareInferShapeContext failed for op_desc[%s]", op_desc->GetName().c_str());
-  const auto kernel_context_holder = gert::KernelRunContextBuilder()
-                                     .Inputs(gert::GetInputs(op, inputs_holder))
-                                     .Outputs(gert::GetOutputs(outputs_holder))
-                                     .Build(op_desc);
+  const auto kernel_context_holder = gert::KernelRunContextBuilder().Inputs(ge::GetInputs(op, inputs_holder))
+                                     .Outputs(ge::GetOutputs(outputs_holder)).Build(op_desc);
   auto infer_shape_ctx = reinterpret_cast<gert::InferShapeContext *>(kernel_context_holder.context_);
   const graphStatus infer_shape_ret = shape_infer_op->InferShape(infer_shape_ctx);
   GE_CHK_STATUS_RET(infer_shape_ret, "[Check][InferShape] result failed, op_desc[%s], ret[%d]", op_desc->GetName().c_str(), infer_shape_ret);
-  GE_ASSERT_GRAPH_SUCCESS(gert::UpdateOpDescOutShape(op_desc, infer_shape_ctx),
+  GE_ASSERT_GRAPH_SUCCESS(ge::UpdateOpDescOutShape(op_desc, infer_shape_ctx),
                       "UpdateOpDescOutShape failed, OutputShape is nullptr. op_desc[%s]",
                       op_desc->GetName().c_str());
   std::vector<void *> inputs;
   std::vector<void *> outputs;
-  gert::ConstructDataTypeContextInputs(op_desc, inputs);
-  gert::ConstructDataTypeContextOutputs(op_desc, outputs);
+  ge::ConstructDataTypeContextInputs(op_desc, inputs);
+  ge::ConstructDataTypeContextOutputs(op_desc, outputs);
   const auto kernel_context_holder1 = gert::KernelRunContextBuilder().Inputs(inputs).Outputs(outputs).Build(op_desc);
   const auto kernel_context = reinterpret_cast<gert::InferDataTypeContext *>(kernel_context_holder1.context_);
   const graphStatus infer_shape_type_ret = shape_infer_op->InferDataType(kernel_context);

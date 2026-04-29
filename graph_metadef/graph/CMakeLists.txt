@@ -128,7 +128,7 @@ SET(GRAPH_SOURCE_LIST
     "utils/graph_utils_ex.cc"
     "utils/node_utils_ex.cc"
     "utils/op_desc_utils_ex.cc"
-    "utils/prepare_infer_shape_context.cc"
+    "utils/infer_shape_context_utils.cc"
     "utils/graph_thread_pool.cc"
     "utils/multi_thread_graph_builder.cc"
     "utils/type_utils_ex.cc"

@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -8,7 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#include "graph/utils/prepare_infer_shape_context.h"
+#include "graph/utils/infer_shape_context_utils.h"
 #include <cstddef>
 #include <limits>
 #include <memory>
@@ -19,7 +19,7 @@
 #include "graph/utils/op_desc_utils.h"
 #include "graph_metadef/graph/debug/ge_util.h"
 
-namespace gert {
+namespace ge {
 namespace {
 void GetStorageShape(const ge::GeTensorDesc &input_desc, gert::StorageShape &storage_shape) {
   const auto &dims = input_desc.GetOriginShape().GetDims();
@@ -41,10 +41,10 @@ bool IsInputDescValid(const ge::GeTensorDesc &input_desc, size_t &invalid_index_
 }
 
 ge::graphStatus GetTensorAddress(const ge::Operator &op, const ge::OpDescPtr &op_desc, size_t input_index,
-                                 size_t invalid_index_num, TensorAddress &address,
+                                 size_t invalid_index_num, gert::TensorAddress &address,
                                  std::vector<std::unique_ptr<ge::Tensor>> &ge_tensors_holder) {
   const auto *const space_registry =
-      DefaultOpImplSpaceRegistryV2::GetInstance()
+      gert::DefaultOpImplSpaceRegistryV2::GetInstance()
           .GetSpaceRegistry(static_cast<gert::OppImplVersionTag>(op_desc->GetOppImplVersion()))
           .get();
   if (space_registry == nullptr) {
@@ -75,7 +75,7 @@ ge::graphStatus GetTensorAddress(const ge::Operator &op, const ge::OpDescPtr &op
 }
 
 ge::graphStatus GetTensorHolder(const ge::GeTensorDesc &input_desc, const gert::StorageShape &storage_shape,
-                                TensorAddress address, std::unique_ptr<uint8_t[]> &tensor_holder) {
+                                gert::TensorAddress address, std::unique_ptr<uint8_t[]> &tensor_holder) {
   tensor_holder = ge::ComGraphMakeUnique<uint8_t[]>(sizeof(gert::Tensor));
   GE_ASSERT_NOTNULL(tensor_holder, "Create context holder inputs failed.");
   if (address == nullptr) {
@@ -102,7 +102,7 @@ ge::graphStatus ConstructCompileKernelContextInputs(const ge::Operator &op, cons
     }
     gert::StorageShape storage_shape;
     GetStorageShape(op_desc->GetInputDesc(static_cast<uint32_t>(i)), storage_shape);
-    TensorAddress address = nullptr;
+    gert::TensorAddress address = nullptr;
     auto status = GetTensorAddress(op, op_desc, i, invalid_index_num, address, ge_tensors_holder);
     if (status != ge::GRAPH_SUCCESS) {
       return status;
@@ -212,4 +212,4 @@ ge::graphStatus PrepareInferShapeContext(const ge::Operator &op, const ge::OpDes
   return ge::GRAPH_SUCCESS;
 }
 
-}  // namespace gert
+}  // namespace ge

@@ -8,8 +8,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#ifndef METADEF_CXX_INC_GRAPH_UTILS_PREPARE_INFER_SHAPE_CONTEXT_H_
-#define METADEF_CXX_INC_GRAPH_UTILS_PREPARE_INFER_SHAPE_CONTEXT_H_
+#ifndef METADEF_CXX_INC_GRAPH_UTILS_INFER_SHAPE_CONTEXT_UTILS_H_
+#define METADEF_CXX_INC_GRAPH_UTILS_INFER_SHAPE_CONTEXT_UTILS_H_
 
 #include <memory>
 #include <vector>
@@ -19,15 +19,15 @@
 #include "graph/op_desc.h"
 #include "graph/operator.h"
 
-namespace gert {
+namespace ge {
 bool IsInputDescValid(const ge::GeTensorDesc &input_desc, size_t &invalid_index_num);
 
 ge::graphStatus GetTensorAddress(const ge::Operator &op, const ge::OpDescPtr &op_desc, size_t input_index,
-                                 size_t invalid_index_num, TensorAddress &address,
+                                 size_t invalid_index_num, gert::TensorAddress &address,
                                  std::vector<std::unique_ptr<ge::Tensor>> &ge_tensors_holder);
 
 ge::graphStatus GetTensorHolder(const ge::GeTensorDesc &input_desc, const gert::StorageShape &storage_shape,
-                                TensorAddress address, std::unique_ptr<uint8_t[]> &tensor_holder);
+                                gert::TensorAddress address, std::unique_ptr<uint8_t[]> &tensor_holder);
 
 ge::graphStatus ConstructCompileKernelContextInputs(const ge::Operator &op, const ge::OpDescPtr &op_desc,
                                                     std::vector<std::unique_ptr<uint8_t[]>> &inputs,
@@ -57,6 +57,6 @@ ge::graphStatus PrepareInferShapeContext(const ge::Operator &op, const ge::OpDes
                                          std::vector<std::unique_ptr<uint8_t[]>> &outputs_holder,
                                          std::vector<std::unique_ptr<ge::Tensor>> &ge_tensors_holder);
 
-}  // namespace gert
+}  // namespace ge
 
-#endif  // METADEF_CXX_INC_GRAPH_UTILS_PREPARE_INFER_SHAPE_CONTEXT_H_
+#endif  // METADEF_CXX_INC_GRAPH_UTILS_INFER_SHAPE_CONTEXT_UTILS_H_
