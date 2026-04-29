@@ -371,8 +371,8 @@ run_llt_with_cov()
         echo "---------------- Begin to generate coverage of fe ut ----------------"
         cd "${BASEPATH}"
         mk_dir "${BASEPATH}/cov_fe_ut/"
-        lcov -c -d build/tests/engines/nn_engine/ut --ignore-errors mismatch,negative -o cov_fe_ut/tmp.info
-        lcov -r cov_fe_ut/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*' --ignore-errors mismatch,unused,negative -o cov_fe_ut/coverage.info
+        lcov -c -d --rc lcov_geninfo_ignore_version=1 build/tests/engines/nn_engine/ut --ignore-errors mismatch,negative,version -o cov_fe_ut/tmp.info
+        lcov -r cov_fe_ut/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*' --ignore-errors mismatch,unused,negative,version -o cov_fe_ut/coverage.info
         cd "${BASEPATH}/cov_fe_ut/"
         genhtml coverage.info
         echo "---------------- Finish the generating coverage of fe ut ----------------"
@@ -402,8 +402,8 @@ run_llt_with_cov()
       then
         cd "${BASEPATH}"
         mk_dir "${BASEPATH}/cov_fe_st/"
-        lcov -c -d build/tests/engines/nn_engine/st --ignore-errors mismatch,negative -o cov_fe_st/tmp.info
-        lcov -r cov_fe_st/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*' --ignore-errors mismatch,unused,negative -o cov_fe_st/coverage.info
+        lcov -c -d --rc lcov_geninfo_ignore_version=1 build/tests/engines/nn_engine/st --ignore-errors mismatch,negative,version -o cov_fe_st/tmp.info
+        lcov -r cov_fe_st/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*' --ignore-errors mismatch,unused,negative,version -o cov_fe_st/coverage.info
         cd "${BASEPATH}/cov_fe_st/"
         genhtml coverage.info
       fi
@@ -427,8 +427,8 @@ run_llt_with_cov()
       then
         cd "${BASEPATH}"
         mk_dir "${BASEPATH}/cov_fe_st_whole_process/"
-        lcov -c -d build/tests/engines/nn_engine/st --ignore-errors mismatch,negative -o cov_fe_st_whole_process/tmp.info
-        lcov -r cov_fe_st_whole_process/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*' --ignore-errors mismatch,unused,negative -o cov_fe_st_whole_process/coverage.info
+        lcov -c -d --rc lcov_geninfo_ignore_version=1 build/tests/engines/nn_engine/st --ignore-errors mismatch,negative,version -o cov_fe_st_whole_process/tmp.info
+        lcov -r cov_fe_st_whole_process/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*' --ignore-errors mismatch,unused,negative,version -o cov_fe_st_whole_process/coverage.info
         cd "${BASEPATH}/cov_fe_st_whole_process/"
         genhtml coverage.info
       fi
@@ -447,8 +447,8 @@ run_llt_with_cov()
         echo "---------------- Begin to generate coverage of tefusion ut ----------------"
         cd "${BASEPATH}"
         mk_dir "${BASEPATH}/cov_tefusion_ut/"
-        lcov -c -d build/tests/engines/te_fusion/ut --ignore-errors mismatch -o cov_tefusion_ut/tmp.info
-        lcov -r cov_tefusion_ut/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*' --ignore-errors mismatch,unused -o cov_tefusion_ut/coverage.info
+        lcov -c -d --rc lcov_geninfo_ignore_version=1 build/tests/engines/te_fusion/ut --ignore-errors mismatch,version,empty -o cov_tefusion_ut/tmp.info
+        lcov -r cov_tefusion_ut/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*' --ignore-errors mismatch,unused,version,empty -o cov_tefusion_ut/coverage.info
         cd "${BASEPATH}/cov_tefusion_ut/"
         genhtml coverage.info
         echo "---------------- Finish generating coverage of tefusion ut ----------------"
@@ -464,8 +464,8 @@ run_llt_with_cov()
       then
         cd "${BASEPATH}"
         mk_dir "${BASEPATH}/cov_tefusion_st/"
-        lcov -c -d build/tests/engines/te_fusion/st --ignore-errors mismatch -o cov_tefusion_st/tmp.info
-        lcov -r cov_tefusion_st/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*' --ignore-errors mismatch,unused -o cov_tefusion_st/coverage.info
+        lcov -c -d --rc lcov_geninfo_ignore_version=1 build/tests/engines/te_fusion/st --ignore-errors mismatch,version,empty -o cov_tefusion_st/tmp.info
+        lcov -r cov_tefusion_st/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*' --ignore-errors mismatch,unused,version,empty -o cov_tefusion_st/coverage.info
         cd "${BASEPATH}/cov_tefusion_st/"
         genhtml coverage.info
       fi
@@ -484,8 +484,8 @@ run_llt_with_cov()
         echo "---------------- Begin to generate coverage of ffts ut ----------------"
         cd "${BASEPATH}"
         mk_dir "${BASEPATH}/cov_ffts_ut/"
-        lcov -c -d build/tests/engines/ffts_engine/ut --ignore-errors mismatch -o cov_ffts_ut/tmp.info
-        lcov -r cov_ffts_ut/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*' --ignore-errors mismatch,unused -o cov_ffts_ut/coverage.info
+        lcov -c -d --rc lcov_geninfo_ignore_version=1 build/tests/engines/ffts_engine/ut --ignore-errors mismatch,version,empty -o cov_ffts_ut/tmp.info
+        lcov -r cov_ffts_ut/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*' --ignore-errors mismatch,unused,version,empty -o cov_ffts_ut/coverage.info
         cd "${BASEPATH}/cov_ffts_ut/"
         genhtml coverage.info
         echo "---------------- Finish the generating coverage of ffts ut ----------------"
@@ -501,8 +501,8 @@ run_llt_with_cov()
       then
         cd "${BASEPATH}"
         mk_dir "${BASEPATH}/cov_ffts_st/"
-        lcov -c -d build/tests/engines/ffts_engine/st --ignore-errors mismatch -o cov_ffts_st/tmp.info
-        lcov -r cov_ffts_st/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*' --ignore-errors mismatch,unused -o cov_ffts_st/coverage.info
+        lcov -c -d --rc lcov_geninfo_ignore_version=1 build/tests/engines/ffts_engine/st --ignore-errors mismatch,version,empty -o cov_ffts_st/tmp.info
+        lcov -r cov_ffts_st/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*' --ignore-errors mismatch,unused,version,empty -o cov_ffts_st/coverage.info
         cd "${BASEPATH}/cov_ffts_st/"
         genhtml coverage.info
       fi
@@ -529,8 +529,8 @@ run_llt_with_cov()
           rm -rf "${BASEPATH}/cov_rts_ut/"
         fi
         mk_dir "${BASEPATH}/cov_rts_ut/"
-        lcov -c -d ${BASEPATH}/build/tests/engines/rts_engine/ut --ignore-errors mismatch -o ${BASEPATH}/cov_rts_ut/tmp.info
-        lcov -r ${BASEPATH}/cov_rts_ut/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*' --ignore-errors mismatch,unused -o ${BASEPATH}/cov_rts_ut/coverage.info
+        lcov -c -d --rc lcov_geninfo_ignore_version=1 ${BASEPATH}/build/tests/engines/rts_engine/ut --ignore-errors mismatch,version,empty -o ${BASEPATH}/cov_rts_ut/tmp.info
+        lcov -r ${BASEPATH}/cov_rts_ut/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*' --ignore-errors mismatch,unused,version,empty -o ${BASEPATH}/cov_rts_ut/coverage.info
         cd "${BASEPATH}/cov_rts_ut/"
         genhtml coverage.info
         echo "---------------- Finish the generating coverage of rts ut ----------------"
@@ -552,8 +552,8 @@ run_llt_with_cov()
           rm -rf "${BASEPATH}/cov_rts_st/"
         fi
         mk_dir "${BASEPATH}/cov_rts_st/"
-        lcov -c -d ${BASEPATH}/build/tests/engines/rts_engine/ut --ignore-errors mismatch -o ${BASEPATH}/cov_rts_st/tmp.info
-        lcov -r ${BASEPATH}/cov_rts_st/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*' --ignore-errors mismatch,unused -o ${BASEPATH}/cov_rts_st/coverage.info
+        lcov -c -d --rc lcov_geninfo_ignore_version=1 ${BASEPATH}/build/tests/engines/rts_engine/ut --ignore-errors mismatch,version,empty -o ${BASEPATH}/cov_rts_st/tmp.info
+        lcov -r ${BASEPATH}/cov_rts_st/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*' --ignore-errors mismatch,unused,version,empty -o ${BASEPATH}/cov_rts_st/coverage.info
         cd "${BASEPATH}/cov_rts_st/"
         genhtml coverage.info
       fi
@@ -580,8 +580,8 @@ run_llt_with_cov()
           rm -rf "${BASEPATH}/cov_aicpu_ut/"
         fi
         mk_dir "${BASEPATH}/cov_aicpu_ut/"
-        lcov -c -d build/tests/engines/cpueng/ut --ignore-errors mismatch -o cov_aicpu_ut/tmp.info
-        lcov -r cov_aicpu_ut/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*' --ignore-errors mismatch,unused -o cov_aicpu_ut/coverage.info
+        lcov -c -d --rc lcov_geninfo_ignore_version=1 build/tests/engines/cpueng/ut --ignore-errors mismatch,version,empty -o cov_aicpu_ut/tmp.info
+        lcov -r cov_aicpu_ut/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*' --ignore-errors mismatch,unused,version,empty -o cov_aicpu_ut/coverage.info
         cd "${BASEPATH}/cov_aicpu_ut/"
         genhtml coverage.info
         echo "---------------- Finish the generating coverage of aicpu ut ----------------"
@@ -604,8 +604,8 @@ run_llt_with_cov()
           rm -rf "${BASEPATH}/cov_aicpu_st/"
         fi
         mk_dir "${BASEPATH}/cov_aicpu_st/"
-        lcov -c -d build/tests/engines/cpueng/st --ignore-errors mismatch -o cov_aicpu_st/tmp.info
-        lcov -r cov_aicpu_st/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*' --ignore-errors mismatch,unused -o cov_aicpu_st/coverage.info
+        lcov -c -d --rc lcov_geninfo_ignore_version=1 build/tests/engines/cpueng/st --ignore-errors mismatch,version,empty -o cov_aicpu_st/tmp.info
+        lcov -r cov_aicpu_st/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*' --ignore-errors mismatch,unused,version,empty -o cov_aicpu_st/coverage.info
         cd "${BASEPATH}/cov_aicpu_st/"
         genhtml coverage.info
       fi
@@ -631,8 +631,8 @@ run_llt_with_cov()
           rm -rf "${BASEPATH}/cov_dvpp_ut/"
         fi
         mk_dir "${BASEPATH}/cov_dvpp_ut/"
-        lcov -c -d ${BASEPATH}/build/tests/engines/dvppeng/ut --ignore-errors mismatch -o ${BASEPATH}/cov_dvpp_ut/tmp.info
-        lcov -r ${BASEPATH}/cov_dvpp_ut/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*' --ignore-errors mismatch,unused -o ${BASEPATH}/cov_dvpp_ut/coverage.info
+        lcov -c -d --rc lcov_geninfo_ignore_version=1 ${BASEPATH}/build/tests/engines/dvppeng/ut --ignore-errors mismatch,version,empty -o ${BASEPATH}/cov_dvpp_ut/tmp.info
+        lcov -r ${BASEPATH}/cov_dvpp_ut/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*' --ignore-errors mismatch,unused,version,empty -o ${BASEPATH}/cov_dvpp_ut/coverage.info
         cd "${BASEPATH}/cov_dvpp_ut/"
         genhtml coverage.info
         echo "---------------- Finish the generating coverage of dvpp ut ----------------"
@@ -654,8 +654,8 @@ run_llt_with_cov()
           rm -rf "${BASEPATH}/cov_dvpp_st/"
         fi
         mk_dir "${BASEPATH}/cov_dvpp_st/"
-        lcov -c -d ${BASEPATH}/build/tests/engines/dvppeng/ut --ignore-errors mismatch -o ${BASEPATH}/cov_dvpp_st/tmp.info
-        lcov -r ${BASEPATH}/cov_dvpp_st/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*' --ignore-errors mismatch,unused -o ${BASEPATH}/cov_dvpp_st/coverage.info
+        lcov -c -d --rc lcov_geninfo_ignore_version=1 ${BASEPATH}/build/tests/engines/dvppeng/ut --ignore-errors mismatch,version,empty -o ${BASEPATH}/cov_dvpp_st/tmp.info
+        lcov -r ${BASEPATH}/cov_dvpp_st/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*' --ignore-errors mismatch,unused,version,empty -o ${BASEPATH}/cov_dvpp_st/coverage.info
         cd "${BASEPATH}/cov_dvpp_st/"
         genhtml coverage.info
       fi
@@ -681,8 +681,8 @@ run_llt_with_cov()
           rm -rf "${BASEPATH}/cov_hcce_ut/"
         fi
         mk_dir "${BASEPATH}/cov_hcce_ut/"
-        lcov -c -d ${BASEPATH}/build/tests/engines/hccl_engine/ut --ignore-errors mismatch -o ${BASEPATH}/cov_hcce_ut/tmp.info
-        lcov -r ${BASEPATH}/cov_hcce_ut/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/tests/*' '/usr/local/*' '/usr/include/*' '*/opensdk/*' '*/inc/*' --ignore-errors mismatch,unused -o ${BASEPATH}/cov_hcce_ut/coverage.info
+        lcov -c -d --rc lcov_geninfo_ignore_version=1 ${BASEPATH}/build/tests/engines/hccl_engine/ut --ignore-errors mismatch,version,empty -o ${BASEPATH}/cov_hcce_ut/tmp.info
+        lcov -r ${BASEPATH}/cov_hcce_ut/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/tests/*' '/usr/local/*' '/usr/include/*' '*/opensdk/*' '*/inc/*' --ignore-errors mismatch,unused,version,empty -o ${BASEPATH}/cov_hcce_ut/coverage.info
         cd "${BASEPATH}/cov_hcce_ut/"
         genhtml coverage.info
         echo "---------------- Finish the generating coverage of hcce ut ----------------"
@@ -704,8 +704,8 @@ run_llt_with_cov()
           rm -rf "${BASEPATH}/cov_hcce_st/"
         fi
         mk_dir "${BASEPATH}/cov_hcce_st/"
-        lcov -c -d ${BASEPATH}/build/tests/engines/hccl_engine/st --ignore-errors mismatch -o ${BASEPATH}/cov_hcce_st/tmp.info
-        lcov -r ${BASEPATH}/cov_hcce_st/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/tests/*' '/usr/local/*' '/usr/include/*' '*/opensdk/*' '*/inc/*' --ignore-errors mismatch,unused -o ${BASEPATH}/cov_hcce_st/coverage.info
+        lcov -c -d --rc lcov_geninfo_ignore_version=1 ${BASEPATH}/build/tests/engines/hccl_engine/st --ignore-errors mismatch,version,empty -o ${BASEPATH}/cov_hcce_st/tmp.info
+        lcov -r ${BASEPATH}/cov_hcce_st/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/tests/*' '/usr/local/*' '/usr/include/*' '*/opensdk/*' '*/inc/*' --ignore-errors mismatch,unused,version,empty -o ${BASEPATH}/cov_hcce_st/coverage.info
         cd "${BASEPATH}/cov_hcce_st/"
         genhtml coverage.info
       fi
