@@ -144,8 +144,19 @@ class CIAnalyzer:
             return ','.join(sorted(set(categories)))
         return 'Other'
     
+    DEFAULT_TIMEOUT_DURATION_MINUTES = 90
+    
     def wait_for_ci_links(self, pr_number: int, max_wait_minutes: int = 30, interval: int = 60) -> List[Dict]:
-        """等待CI执行完成并获取数据"""
+        """等待CI执行完成并获取数据
+        
+        Args:
+            pr_number: PR编号
+            max_wait_minutes: 最大等待分钟数
+            interval: 检查间隔秒数
+            
+        Returns:
+            CI数据列表，超时时返回包含默认耗时（90分钟）的数据
+        """
         max_wait_seconds = max_wait_minutes * 60
         waited = 0
         
@@ -163,8 +174,25 @@ class CIAnalyzer:
             time.sleep(interval)
             waited += interval
         
-        logger.warning(f"等待超时，未获取到CI数据")
-        return []
+        logger.warning(f"等待超时({max_wait_minutes}分钟)，使用默认耗时: {self.DEFAULT_TIMEOUT_DURATION_MINUTES}分钟")
+        
+        default_duration_seconds = self.DEFAULT_TIMEOUT_DURATION_MINUTES * 60
+        now = datetime.now()
+        default_start_time = now - timedelta(seconds=default_duration_seconds)
+        
+        default_ci_data = [{
+            'ci_name': 'timeout_default',
+            'ci_url': '',
+            'tasks': [],
+            'category': 'Timeout',
+            'start_time': default_start_time.isoformat(),
+            'end_time': now.isoformat(),
+            'duration_seconds': default_duration_seconds,
+            'is_timeout': True
+        }]
+        
+        logger.info(f"生成超时默认数据: {self.DEFAULT_TIMEOUT_DURATION_MINUTES}分钟")
+        return default_ci_data
     
     def _save_pr_record(self, pr_number: int, ci_data: List[Dict], status: str = "collected"):
         """存储PR记录"""
