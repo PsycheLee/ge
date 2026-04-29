@@ -17,6 +17,7 @@
 #include "graph/ge_context.h"
 #include "framework/common/debug/ge_log.h"
 #include "graph/utils/node_utils.h"
+#include "graph/utils/node_adapter.h"
 
 namespace {
 // 路径覆盖策略：使用ByPathCover算法进行流分配
@@ -26,18 +27,28 @@ void PathCoverStreamAllocation(minidag::DAGGraph& g, minidag::StreamAllocConfig&
 
 // 对齐pr_2126：判断是否是动态while body的NetOutput节点
 // 动态图上的while算子的静态body子图的NetOutput需要在stream id 0上
-bool IsDynamicWhileBodyNetOutput(const ge::NodePtr& node) {
-    if (node == nullptr || node->GetType() != "NetOutput") {
+bool IsDynamicWhileBodyNetOutput(const ge::GNode& node) {
+    ge::AscendString type;
+    if (node.GetType(type) != ge::GRAPH_SUCCESS || type != "NetOutput") {
         return false;
     }
-    const auto owner_graph = node->GetOwnerComputeGraph();
+
+    // 转换GNode为NodePtr以使用ComputeGraph API
+    ge::NodePtr node_ptr = ge::NodeAdapter::GNode2Node(node);
+    if (node_ptr == nullptr) {
+        return false;
+    }
+
+    const auto owner_graph = node_ptr->GetOwnerComputeGraph();
     if (owner_graph == nullptr) {
         return false;
     }
+
     const auto parent_node = owner_graph->GetParentNode();
     if (parent_node == nullptr || parent_node->GetType() != "While") {
         return false;
     }
+
     // index of body_subgraph is 1
     constexpr uint32_t kWhileBodyIndex = 1;
     auto body_graph = ge::NodeUtils::GetSubgraph(*parent_node, kWhileBodyIndex);
@@ -46,6 +57,7 @@ bool IsDynamicWhileBodyNetOutput(const ge::NodePtr& node) {
     if (while_owner_graph == nullptr) {
         return false;
     }
+
     // 动态图且来源是body子图
     return while_owner_graph->GetGraphUnknownFlag() && (origin_owner_graph == body_graph);
 }
@@ -77,7 +89,7 @@ REGISTER_CUSTOM_PASS("MiniDAGStreamPass")
         }
 
         // 3. 获取base_stream_id（对齐pr_2126）
-        const int64_t base_stream_id = context.GetNextStreamId();
+        const int64_t base_stream_id = context.AllocateNextStreamId();
 
         // 4. 构建DAG（已改为GetDirectNode）
         auto dag = minidag::DAGAdapter::FromGEGraph(graph);
@@ -105,13 +117,9 @@ REGISTER_CUSTOM_PASS("MiniDAGStreamPass")
         // 动态图上的while算子的静态body子图的NetOutput需要在stream id 0上
         for (const auto& node : graph->GetDirectNode()) {
             if (IsDynamicWhileBodyNetOutput(node)) {
-                auto op_desc = node->GetOpDesc();
-                if (op_desc != nullptr) {
-                    int64_t old_stream_id = op_desc->GetStreamId();
-                    op_desc->SetStreamId(0);  // 强制设置到main stream (stream 0)
-                    GELOGI("Dynamic while body NetOutput %s: stream_id changed from %ld to 0",
-                           node->GetNamePtr(), old_stream_id);
-                }
+                int64_t old_stream_id = context.GetStreamId(node);
+                context.SetStreamId(node, 0);  // 强制设置到main stream (stream 0)
+                GELOGI("Dynamic while body NetOutput node: stream_id changed from %ld to 0", old_stream_id);
             }
         }
 
