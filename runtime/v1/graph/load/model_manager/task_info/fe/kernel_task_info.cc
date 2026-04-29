@@ -2326,9 +2326,13 @@ Status KernelTaskInfo::InitAicpuTaskExtInfo(const std::string &ext_info) {
   bool all_shape = false;
   (void)AttrUtils::GetBool(op_desc_, kAllShapeInAicpu, all_shape);
   if (all_shape) {
-    for (uint32_t i = 0U; i < static_cast<uint32_t>(op_desc_->GetInputsSize()); i++) {
+    for (uint32_t i = 0U; i < static_cast<uint32_t>(op_desc_->GetAllInputsSize()); i++) {
       const auto input_desc = op_desc_->MutableInputDesc(i);
-      GE_CHECK_NOTNULL(input_desc);
+      if (input_desc == nullptr)
+      {
+        GELOGI("************** thj skip %s input %u", op_desc_->GetName().c_str(), i);
+        continue;
+      }
       GE_CHK_STATUS_RET(ex_handle->UpdateInputShapeAndType(i, *input_desc),
                         "[Call][UpdateInputShapeAndType] Input[%u] update input shape failed, op:%s.",
                         i, op_desc_->GetName().c_str());
@@ -2569,7 +2573,7 @@ Status KernelTaskInfo::ParseAicpuExtInfoHandler(const OpDescPtr &op_desc, const 
   int32_t unknown_shape_type_val = 0;
   (void)AttrUtils::GetInt(op_desc, ATTR_NAME_UNKNOWN_SHAPE_TYPE, unknown_shape_type_val);
   const auto unknown_type = static_cast<UnknowShapeOpType>(unknown_shape_type_val);
-  const uint32_t num_inputs = static_cast<uint32_t>(op_desc->GetInputsSize());
+  const uint32_t num_inputs = static_cast<uint32_t>(op_desc->GetAllInputsSize());
   const uint32_t num_outputs = static_cast<uint32_t>(op_desc->GetOutputsSize());
 
   ex_handle = MakeUnique<hybrid::AicpuExtInfoHandler>(op_desc->GetName(), num_inputs, num_outputs, unknown_type);
