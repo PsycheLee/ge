@@ -192,7 +192,7 @@ Status AicpuExtInfoHandler::ParseExtInputShape(AicpuExtInfo &aicpu_ext_info) {
     input_shape_and_type_.emplace_back(PtrAdd<AicpuShapeAndType>(input, static_cast<size_t>(input_num_),
                                                                  static_cast<size_t>(index)));
   }
-  GELOGI("Node[%s] parse ext input shape success infoLen=%u.", node_name_.c_str(), aicpu_ext_info.infoLen);
+  GELOGI("thj Node[%s] parse ext input shape success infoLen=%u. input_shape_and_type_ size %zu", node_name_.c_str(), aicpu_ext_info.infoLen, input_shape_and_type_.size());
   return SUCCESS;
 }
 
