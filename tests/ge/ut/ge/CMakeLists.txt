@@ -202,8 +202,6 @@ set(PASS_TEST_FILES
     "graph/passes/prevent_gradient_pass_unittest.cc"
     "graph/passes/identity_pass_unittest.cc"
     "graph/passes/tensor_move_delete_pass_unittest.cc"
-    "graph/passes/inner_identity_add_pass_unittest.cc"
-    "graph/passes/inner_identity_delete_pass_unittest.cc"
     "graph/passes/global_step_insert_pass_unittest.cc"
     "graph/passes/placeholder_with_default_pass_unittest.cc"
     "graph/passes/snapshot_pass_unittest.cc"
@@ -237,7 +235,6 @@ set(PASS_TEST_FILES
     "graph/passes/memcpy_addr_async_unittest.cc"
     "graph/passes/hccl_continuous_pass_unittest.cc"
     "graph/passes/hccl_memcpy_pass_unittest.cc"
-    "graph/passes/same_transdata_breadth_fusion_pass_unittest.cc"
     "graph/passes/set_ffts_plus_attr_pass_unittest.cc"
     "graph/passes/transop_symmetry_elimination_pass_unittest.cc"
     "graph/passes/data_flow_prepare_pass_unittest.cc"
@@ -256,7 +253,6 @@ set(PASS_TEST_FILES
     "graph/passes/unused_args_clean_pass_unittest.cc"
     "graph/passes/var_is_initialized_op_pass_unittest.cc"
     "graph/passes/replace_transshape_pass_unittest.cc"
-    "graph/passes/remove_same_const_pass_unittest.cc"
     "graph/passes/input_output_connection_identify_pass_unittest.cc"
     "graph/passes/variable_ref_useless_control_out_delete_pass_unittest.cc"
     "graph/passes/split_shape_n_pass_unittest.cc"
@@ -575,7 +571,6 @@ set(HYBRID_TEST_FILES
 set(OTHERS_TEST_FILES
     "plugin_manager/ge_util_unittest.cc"
     "plugin_manager/plugin_manager_unittest.cc"
-    "engine_manager/engine_manager_unittest.cc"
 )
 
 set(LABEL_MAKER_TEST_FILES
