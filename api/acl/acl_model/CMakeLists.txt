@@ -11,6 +11,7 @@
 ############ libacl_mdl_impl.so ############
 add_library(acl_mdl_impl SHARED
     model/model.cpp
+    model/model_common.cpp
     model/acl_aipp.cpp
     model/aipp_param_check.cpp
     model/model_config.cpp
@@ -193,11 +194,20 @@ add_library(acl_mdl SHARED
 )
 
 target_include_directories(acl_mdl PRIVATE
+    ${CMAKE_CURRENT_LIST_DIR}
+    ${CMAKE_CURRENT_LIST_DIR}/..
+    ${CMAKE_CURRENT_LIST_DIR}/../common
+    ${CMAKE_CURRENT_LIST_DIR}/../utils
+
     ${AIR_CODE_DIR}/inc
     ${AIR_CODE_DIR}/inc/graph_metadef
     ${AIR_CODE_DIR}/inc/external
     ${AIR_CODE_DIR}/inc/external/acl
+    ${AIR_CODE_DIR}/inc/graph_metadef/external
 
+    ${ASCEND_INSTALL_PATH}/pkg_inc/base
+    ${ASCEND_INSTALL_PATH}/pkg_inc/profiling
+    ${ASCEND_INSTALL_PATH}/include/prof
     ${ASCEND_INSTALL_PATH}/include
     ${ASCEND_INSTALL_PATH}/include/acl
 
@@ -205,6 +215,12 @@ target_include_directories(acl_mdl PRIVATE
     ${TOP_DIR}/air/inc/external/acl
     ${TOP_DIR}/runtime/include/external
     ${TOP_DIR}/runtime/include/external/acl
+
+    ${AIR_CODE_DIR}/inc/framework
+    ${AIR_CODE_DIR}/base/metadef/pkg_inc
+    ${ASCEND_INSTALL_PATH}/pkg_inc
+    ${ASCEND_INSTALL_PATH}/pkg_inc/runtime
+    ${ASCEND_INSTALL_PATH}/pkg_inc/runtime/runtime
 )
 
 target_compile_options(acl_mdl PRIVATE
