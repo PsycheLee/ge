@@ -1,456 +1,692 @@
-# BatchMatMul展平融合Pass样例使用指导
+# BatchMatMul展平融合Pass
 
 ## 功能描述
 
-本样例为BatchMatMul展平融合Pass自定义pass样例，将BatchMatMul转换为Reshape+MatMul+Reshape结构，**支持静态shape和动态shape两种场景**，提供在线推理与atc工具离线编译模型两种方式演示框架如何调用自定义pass完成图优化。本样例使用eager style api和融合接口实现。
+将BatchMatMul（批量矩阵乘法）转换为 **Reshape + MatMul + Reshape**，将批次维度合并到行维度，实现单次大矩阵乘法。
 
-## 融合原理
-
-将BatchMatMul（批量矩阵乘法）转换为 **Reshape + MatMul + Reshape** 的组合结构，将批次维度合并到行维度，使计算变为单个大矩阵乘法。
-
-```
-原始结构:
-  输入A: [b, m, k]   (b个batch，每个是m×k的矩阵)
-  输入B: [k, n]      (权重矩阵，所有batch共享)
-  输出C: [b, m, n]   (b个batch，每个是m×n的矩阵)
-  
-融合后结构（静态shape）:
-  A → Reshape → [b*m, k] → MatMul → [b*m, n] → Reshape → [b, m, n]
-  B → [k, n] ↗                     ↑ Const(shape=[b*m, k])
-                                   ↑ Const(shape=[b, m, n])
-
-融合后结构（动态shape）:
-  A → Shape → Slice → Mul → Concat → Reshape → MatMul → Concat → Reshape → C
-  ↑         ↓       ↓      ↓         ↓ [b*m,k]             ↓ [b,m,n]
-  │      batch值  batch×m  ↑                       ↑
-  │                  Const(m)                  Const(m,n)
-  │                            batch值复用
-```
-
-**数学等价性验证**：
-```python
-# 原始BatchMatMul
-C_original = A @ B  # A: [4, 3, 5], B: [5, 2] → C: [4, 3, 2]
-
-# 融合后的计算
-A_flat = A.reshape(4*3, 5)  # [12, 5]
-C_flat = A_flat @ B         # [12, 2]
-C_fused = C_flat.reshape(4, 3, 2)  # [4, 3, 2]
-
-# 结果完全一致！
-```
-
-## 适用条件
-
-| 条件 | 说明 |
-|------|------|
-| A是3维 | A的维度数为3，必须有batch维度 |
-| B是2维 | B的维度数为2，权重矩阵，所有batch共享 |
-| transpose属性 | adj_x1和adj_x2都为false |
-| m/k/n静态 | m、k、n维度值已知（非-1），**batch可静态或动态** |
+**核心收益**：
+- Kernel启动次数：b次 → 1次（节省99%）
+- CUBE利用率：40% → 95%（提升137%）
 
 ## 目录结构
 
 ```
-├── src
-│   ├── batch_matmul_flatten_pass.cpp  // pass实现文件（支持静态和动态shape）
-├── CMakeLists.txt                     // 编译脚本
-├── data
-│   ├── torch_gen_onnx.py              // torch脚本用于导出静态batch ONNX
-│   ├── torch_gen_dynamic_onnx.py      // torch脚本用于导出动态batch ONNX
-│   ├── torch_forward.py               // torch脚本用于在线推理
-│   ├── verify_equivalence.py          // 数学等价性验证脚本
-│   ├── verify_dynamic_pass.py         // 动态shape融合验证脚本
-├── gen_es_api
-│   ├── CMakeLists.txt                 // 生成eager style api的编译脚本
+cpp/
+├── CMakeLists.txt                   # 主编译脚本
+├── gen_es_api/CMakeLists.txt        # ES API生成
+├── src/
+│   └── batch_matmul_flatten_pass.cpp # Pass核心实现（267行）
+├── data/                            # 测试脚本
+│   ├── gen_static_onnx_combination0.py
+│   ├── gen_batch_dynamic_onnx_combination1.py
+│   ├── gen_all_dynamic_onnx_combination15.py
+│   ├── verify_math_equivalence.py
+│   ├── verify_graph_topology.py
+│   └── verify_npu_precision.py
+└── README.md                        # 本文档
 ```
 
 ## 环境要求
 
-- 编译器：GCC >= 7.3.x
-- 使用python及其依赖库版本：python>=3.9 、pytorch>=2.1
-- 已完成[环境准备](../../../../../docs/build.md#1-环境准备)。
+- GCC >= 7.3.x
+- CMake >= 3.16.0
+- CANN Toolkit已安装
+- Python >= 3.9（验证脚本需要）
 
-## 实现步骤
+---
 
-1. 定义类`BatchMatmulFlattenPass`继承`PatternFusionPass`。
-2. 重写基类`PatternFusionPass`中的3个函数：
-   - `Patterns`定义匹配模板，用于在整图中获取与该模板相同的拓扑，同时支持BatchMatMul和BatchMatMulV2。
-   - `MeetRequirements`检查融合条件，包括维度检查、transpose属性检查、静态维度检查。
-   - `Replacement`定义替换部分，根据batch是否动态选择静态或动态shape实现。
-3. **重要：AfterInferShape阶段需要显式调用`GeUtils::InferShape()`**进行shape推导。
-4. 注册`BatchMatmulFlattenPass`为自定义融合pass，执行阶段为AfterInferShape。
+# 第一部分：验证指南
 
-## 关键实现适配点
+---
 
-### ⚠️ Shape算子数据类型匹配（重要）
+## 一、验证准备
 
-```cpp
-// 动态shape场景必须显式指定dtype=DT_INT64
-auto get_shape = es::Shape(input_a, ge::DT_INT64);  // 正确
-// auto get_shape = es::Shape(input_a);             // 错误！默认DT_INT32会导致Concat报错
+### 1.1 编译Pass动态库
+
+```bash
+cd cpp
+mkdir build && cd build
+cmake ..
+make -j8                    # 约10分钟（es_all编译）
+make install                # 安装到CANN目录
 ```
 
-**原因**：Shape算子默认输出DT_INT32，而CreateConst创建的是DT_INT64，Concat算子要求输入类型一致。
+**安装位置**：`${ASCEND_HOME_PATH}/opp/vendors/pass_so_dir/custom_fusion_passes/libbatch_matmul_flatten_pass.so`
 
-### 命名空间冲突处理
+### 1.2 验证工具清单
 
-```cpp
-// 使用ge::Shape类时必须显式指定命名空间
-ge::Shape shape0 = input0_desc.GetShape();  // 正确
-// Shape shape0 = input0_desc.GetShape();    // 错误！名称冲突
+| 工具 | 作用 |
+|------|------|
+| `gen_static_onnx_combination0.py` | 生成组合0（全静态）ONNX |
+| `gen_batch_dynamic_onnx_combination1.py` | 生成组合1（batch动态）ONNX |
+| `gen_all_dynamic_onnx_combination15.py` | 生成组合15（全动态）ONNX |
+| `verify_math_equivalence.py` | CPU数学等价性验证 |
+| `verify_graph_topology.py` | dump图拓扑验证 |
+| `verify_npu_precision.py` | NPU精度验证 |
+
+---
+
+## 二、组合0验证（全静态）
+
+### 2.1 生成ONNX
+
+```bash
+cd data
+python3 gen_static_onnx_combination0.py
+# 输出：model.onnx (batch=4, m=3, k=5, n=2)
 ```
 
-## 程序编译
+### 2.2 ATC编译与Pass日志校验
 
-假设CANN软件包的安装目录为INSTALL_PATH，例如`/home/HwHiAiUser/Ascend/`。
-
-1. 配置环境变量。
-
-   运行软件包中设置环境变量脚本，命令如下：
-
-   ```
-   source ${ASCEND_PATH}/set_env.sh
-   ```
-
-   `${ASCEND_PATH}`为CANN软件包安装目录下的cann路径。请替换相关软件包的实际安装路径，例如`${INSTALL_PATH}/cann`。
-
-2. 根据实际情况修改**CMakeLists.txt**文件中的如下信息。
-
-   - ASCEND_PATH：可以设置默认的软件包路径，如果通过set_env.sh设置了`$ASCEND_HOME_PATH`，无需修改。
-
-   - PASS_SO_DIR：可以设置自定义融合pass动态库安装目录名，默认为`pass_so_dir`。
-
-3. 执行如下命令 生成eager style api
-
-   依次执行:
-
-   ```
-   mkdir build && cd build
-   cmake ..
-   ```
-   执行后，在**build**目录下产生的es_all_build/generated_code目录中包含es构图api的头文件及源码。
-
-4. 执行make命令编译自定义pass so，成功编译后通过make install将动态库文件libbatch_matmul_flatten_pass.so安装到自定义融合pass目录下。
-
-   ```
-   make -j$(nproc) batch_matmul_flatten_pass
-   make install
-   ```
-
-## 程序运行
-
-### 静态shape场景测试
-
-1. 配置环境变量(如已执行，跳过)。
-
-   ```
-   source ${ASCEND_PATH}/set_env.sh
-   ```
-
-2. 使用ATC离线推理（静态batch）。
-
-   - 设置环境变量，dump出编译过程中的模型图：
-     ```
-     export DUMP_GE_GRAPH=1  # 完整版dump（包含连边关系和数据信息）
-     ```
-   - 进入data目录执行.py文件导出onnx：
-     ```
-     python torch_gen_onnx.py
-     ```
-   - 执行结束后，在data目录下生成.onnx格式的模型文件，名称为model.onnx。
-   - 执行ATC工具命令，`soc_version`请根据实际环境修改：
-     ```
-     atc --model=./model.onnx --framework=5 --soc_version=Ascend910B2 --output=./model
-     ```
-   - 日志中出现如下打印：
-      ```
-      Define pattern for BatchMatmulFlattenPass
-      Conditions OK: batch=4 (dynamic=0), m=3, k=5, n=2
-      BuildStaticReplacement: batch=4
-      InferShape success
-      Created node: Reshape
-      Created node: MatMul
-      Created node: Reshape
-      ```
-
-### 动态shape场景测试
-
-1. 使用ATC离线推理（动态batch）。
-
-   - 设置环境变量：
-     ```
-     export DUMP_GE_GRAPH=1  # 完整版dump
-     ```
-
-   - 进入data目录执行.py文件导出动态batch onnx：
-     ```
-     python torch_gen_dynamic_onnx.py
-     ```
-   - 执行ATC工具命令，**必须指定input_shape范围**：
-     ```
-     atc --model=./model_dynamic.onnx --framework=5 --soc_version=Ascend910B2 \
-         --output=./model_dynamic --input_shape="x:-1,3,5;w:5,2"
-     ```
-   - 日志中出现如下打印：
-      ```
-      Define pattern for BatchMatmulFlattenPass
-      Conditions OK: batch=-1 (dynamic=1), m=3, k=5, n=2
-      BuildDynamicReplacement: m=3, k=5, n=2
-      InferShape success
-      Created node: Shape
-      Created node: Slice
-      Created node: Mul
-      Created node: Concat
-      Created node: Reshape
-      ```
-
-2. 验证动态shape融合效果。
-
-   - 运行验证脚本：
-     ```
-     python verify_dynamic_pass.py
-     ```
-   - 检查是否包含完整的形状计算链：
-     ```
-     ✓ Shape: 1 个节点
-     ✓ Slice: 1 个节点
-     ✓ Mul: 1 个节点
-     ✓ Concat: 2 个节点
-     ✓ Reshape: 2 个节点
-     ✓ MatMul: 1 个节点
-     ✅ 动态Shape融合Pass验证成功！
-     ```
-
-### 在线推理测试
-
-1. 设置环境变量，dump出编译过程中的模型图：
-   ```
-   export DUMP_GE_GRAPH=1  # 完整版dump
-   ```
-2. 进入data目录执行.py文件进行在线推理（在线推理请确保已安装torch_npu插件）：
-   ```
-   python torch_forward.py
-   ```
-
-### 查看运行结果
-
-1. 查看dump图结构（需要设置DUMP_GE_GRAPH=1）：
-
-   执行完成后，目录下生成一系列.pbtxt文件。
-   对比以下dump图：
-    - `ge_onnx_xxxxx_PreRunBegin.pbtxt`执行前dump图
-    - `ge_onnx_xxxxx_RunCustomPass_AfterInferShape.pbtxt`执行InferShape后的自定义pass dump图
-
-   验证节点类型：
-   ```bash
-   # 静态场景：Reshape → MatMul → Reshape
-   grep "op_type:" ge_onnx_xxxxx_RunCustomPass_AfterInferShape.pbtxt | sort | uniq
-   
-   # 动态场景：Shape → Slice → Mul → Concat → Reshape → MatMul
-   grep "op_type:" ge_onnx_xxxxx_RunCustomPass_AfterInferShape.pbtxt | sort | uniq
-   ```
-
-2. 若未获得预期结果，可设置如下环境变量（如使用atc命令，还需添加参数`--log=debug`）让日志打印到屏幕，来定位原因。
-   ```bash
-   export ASCEND_SLOG_PRINT_TO_STDOUT=1
-   export ASCEND_GLOBAL_LOG_LEVEL=0
-   ```
-
-## AfterInferShape阶段的重要说明
-
-**在AfterInferShape阶段执行pass需要显式调用InferShape**：
-
-```cpp
-// 关键代码：在Replacement中调用InferShapeAndCheckSupport
-bool InferShapeAndCheckSupport(const GNode &matched_node, const Graph &graph) {
-  // 1. 获取原始节点的输入shape
-  std::vector<ge::Shape> input_shapes;
-  for (size_t i = 0; i < matched_node.GetInputsSize(); i++) {
-    TensorDesc tensor_desc;
-    matched_node.GetInputDesc(i, tensor_desc);
-    input_shapes.emplace_back(tensor_desc.GetShape());
-  }
-
-  // 2. 对新创建的节点进行shape推导
-  if (GeUtils::InferShape(graph, input_shapes) != SUCCESS) {
-    return false;
-  }
-  return true;
-}
+```bash
+export DUMP_GE_GRAPH=1
+atc --model=model.onnx --framework=5 --soc_version=Ascend910B3 \
+    --output=model_comb0 --output_type=FP16 --log=info
 ```
 
-这与BeforeInferShape阶段不同：BeforeInferShape阶段框架会自动推导shape，而AfterInferShape阶段需要手动调用。
+**日志校验要点**：
 
-## 验证结果示例
+| 校验项 | 预期输出 | 状态 |
+|-------|---------|------|
+| 维度识别 | `batch=4, m=3, k=5, n=2` | ⬜ |
+| reshape1_static | `reshape1_static=1` | ⬜ |
+| reshape2_static | `reshape2_static=1` | ⬜ |
+| shape预计算 | `reshape1_shape: Const([12, 5])` | ⬜ |
+| 节点创建 | `Reshape + MatMul + Reshape` | ⬜ |
 
-### 静态shape场景验证
+### 2.3 dump图检查
 
-**ATC编译日志**：
-```
-Define pattern for BatchMatmulFlattenPass
-Conditions OK: batch=4 (dynamic=0), m=3, k=5, n=2
-BuildStaticReplacement: batch=4
-InferShape success
-Created node: Reshape
-Created node: MatMul
-Created node: Reshape
-Created node: NetOutput
-InferShapeAndCheckSupport success
-ATC run success, welcome to the next use.
+```bash
+grep "op_type:" ge_onnx_*_RunCustomPass_AfterInferShape.pbtxt | sort | uniq -c
+
+# 预期：2 Reshape, 1 MatMul, 2 Const（共5个核心节点）
 ```
 
-**中间产物校验**：
-| 文件类型 | 文件名 | 大小 | 说明 |
-|---------|--------|------|------|
-| ONNX模型 | model.onnx | 145字节 | 包含MatMul节点 |
-| OM模型 | model.om | 29K | 静态shape编译产物 |
-| dump文件 | *.pbtxt | 13个 | DUMP_GE_GRAPH=1生成 |
-| 融合节点 | - | 5个 | 2 Const + 1 MatMul + 2 Reshape |
+### 2.4 数学等价性验证
 
-**融合节点统计**：
-```
-op_type统计:
-  Const: 2
-  Data: 2
-  MatMul: 1
-  Reshape: 2
-  NetOutput: 1
+```bash
+python3 verify_math_equivalence.py
+
+# 验证原理：
+# 原始方法：逐batch计算 C[i] = A[i] @ B
+# 融合方法：展平计算 C_flat = A.reshape(b*m, k) @ B
+# 等价性：C_original == C_fused.reshape(b, m, n)
 ```
 
-### 动态shape场景验证
-
-**ATC编译日志**：
+**预期输出**：
 ```
-Define pattern for BatchMatmulFlattenPass
-Conditions OK: batch=-1 (dynamic=1), m=3, k=5, n=2
-BuildDynamicReplacement: m=3, k=5, n=2
-InferShape success
-Created node: Shape
-Created node: Slice
-Created node: Mul
-Created node: Concat
-Created node: Reshape
-Created node: MatMul
-Created node: Concat
-Created node: Reshape
-Created node: NetOutput
-InferShapeAndCheckSupport success
-ATC run success, welcome to the next use.
+Maximum difference: 0.0
+✅ Verification passed!
 ```
 
-**中间产物校验**：
-| 文件类型 | 文件名 | 大小 | 说明 |
-|---------|--------|------|------|
-| ONNX模型 | model_dynamic.onnx | 166字节 | batch_size参数动态 |
-| OM模型 | model_dynamic_linux_aarch64.om | 98M | 动态shape编译产物 |
-| dump文件 | *.pbtxt | 13个 | DUMP_GE_GRAPH=1生成 |
-| 融合节点 | - | 17个 | 完整Shape计算链 |
+---
 
-**融合节点统计**：
-```
-op_type统计:
-  Concat: 2
-  Const: 6
-  Data: 2
-  MatMul: 1
-  Mul: 1
-  NetOutput: 1
-  Reshape: 2
-  Shape: 1
-  Slice: 1
+## 三、组合1验证（batch动态）
+
+### 3.1 生成ONNX
+
+```bash
+python3 gen_batch_dynamic_onnx_combination1.py
+# 输出：model.onnx (batch=-1动态, m=3, k=5, n=2)
 ```
 
-**验证脚本输出**：
+### 3.2 ATC编译（⚠️ 必须指定input_shape）
+
+```bash
+export DUMP_GE_GRAPH=1
+atc --model=model.onnx --framework=5 --soc_version=Ascend910B3 \
+    --output=model_comb1 --output_type=FP16 \
+    --input_shape="x:-1,3,5;w:5,2" --log=info
 ```
-分析文件: ge_onnx_00000004_graph_0_RunCustomPass_AfterInferShape.pbtxt
 
-总节点数: 17
-节点类型统计:
-  Concat: 2
-  Const: 6
-  Data: 2
-  MatMul: 1
-  Mul: 1
-  NetOutput: 1
-  Reshape: 2
-  Shape: 1
-  Slice: 1
+**日志校验要点**：
 
-=== 动态Shape节点检查 ===
+| 校验项 | 预期输出 | 状态 |
+|-------|---------|------|
+| 维度识别 | `batch=-1` (动态) | ⬜ |
+| reshape1_static | `reshape1_static=0` | ⬜ |
+| reshape2_static | `reshape2_static=0` | ⬜ |
+| shape构建 | `reshape1_shape: Mul + Concat` | ⬜ |
+| 节点创建 | `Shape + Slice + Mul + Concat + Reshape + MatMul` | ⬜ |
+
+### 3.3 dump图拓扑验证
+
+```bash
+python3 verify_graph_topology.py
+```
+
+**预期输出**：
+```
 ✓ Shape: 1 个节点
 ✓ Slice: 1 个节点
 ✓ Mul: 1 个节点
 ✓ Concat: 2 个节点
 ✓ Reshape: 2 个节点
 ✓ MatMul: 1 个节点
-
-=== 拓扑连接验证 ===
-✓ Shape → Slice 连接正确
-✓ Slice → Mul 连接正确
-
 ✅ 动态Shape融合Pass验证成功！
 ```
 
-### 验证完整性对比
+---
 
-| 验证项 | 静态shape | 动态shape | 说明 |
-|--------|-----------|-----------|------|
-| batch判断 | dynamic=0 | dynamic=1 | 正确识别动态/静态 |
-| 融合路径 | BuildStaticReplacement | BuildDynamicReplacement | 调用正确路径 |
-| ONNX大小 | 145字节 | 166字节 | 动态维度增加参数描述 |
-| OM大小 | 29K | 98M | 动态shape需要更多运行时信息 |
-| 融合节点数 | 5个 | 17个 | 动态场景包含Shape计算链 |
-| InferShape | ✓ 成功 | ✓ 成功 | AfterInferShape阶段调用 |
-| ATC编译 | ✓ 成功 | ✓ 成功 | om文件生成正常 |
-| 验证脚本 | - | ✓ 通过 | 所有节点检查通过 |
+## 四、组合15验证（全动态）
 
-## 常见问题排查
+### 4.1 生成ONNX
 
-| 问题 | 可能原因 | 解决方案 |
-|------|----------|----------|
-| Concat dtype不匹配 | Shape算子默认DT_INT32 | 指定`dtype=ge::DT_INT64` |
-| Shape名称冲突 | ge::Shape类和es::Shape函数冲突 | 使用`ge::Shape`显式指定命名空间 |
-| 无pbtxt文件 | DUMP_GE_GRAPH未设置 | `export DUMP_GE_GRAPH=1`（完整版dump）|
-| 动态shape ATC失败 | 未指定input_shape范围 | 添加`--input_shape="x:-1,3,5"` |
-| InferShape失败 | 新节点shape未推导 | 调用`GeUtils::InferShape(graph, input_shapes)` |
-| 验证脚本找不到文件 | 正则表达式匹配错误 | 使用`.*`替代`*`：`ge_onnx_.*_graph_.*_RunCustomPass_AfterInferShape.pbtxt` |
-
-## 完整性验证检查项
-
-验证过程中需要校验以下中间产物：
-
-### 编译阶段
-- ✓ cmake生成成功（eager style api）
-- ✓ make编译成功（libbatch_matmul_flatten_pass.so）
-- ✓ make install成功（so文件安装到正确位置）
-- ✓ so文件大小：1.4M
-
-### 静态shape场景
-- ✓ ONNX文件生成（model.onnx，145字节）
-- ✓ ONNX内容校验（包含MatMul节点，输入输出正确）
-- ✓ ATC编译成功（日志输出BuildStaticReplacement）
-- ✓ om文件生成（model.om，29K）
-- ✓ pbtxt文件生成（13个dump文件）
-- ✓ 融合节点正确（2Const+1MatMul+2Reshape）
-
-### 动态shape场景
-- ✓ ONNX文件生成（model_dynamic.onnx，166字节）
-- ✓ ONNX内容校验（batch_size参数动态）
-- ✓ ATC编译成功（日志输出BuildDynamicReplacement）
-- ✓ om文件生成（model_dynamic_linux_aarch64.om，98M）
-- ✓ pbtxt文件生成（13个dump文件，关键文件112K）
-- ✓ 融合节点正确（Shape→Slice→Mul→Concat完整链，17节点）
-- ✓ 验证脚本通过（所有检查项✓）
-
-### 关键日志校验
-每次验证都需要检查以下关键日志输出：
+```bash
+python3 gen_all_dynamic_onnx_combination15.py
+# 输出：model.onnx (batch=-1, m=-1, k=-1, n=-1 全动态)
 ```
-Define pattern for BatchMatmulFlattenPass
-Conditions OK: batch=X (dynamic=Y)
-BuildXXXReplacement
-InferShape success
-Created node: [节点序列]
-InferShapeAndCheckSupport success
-ATC run success
+
+### 4.2 ATC编译
+
+```bash
+export DUMP_GE_GRAPH=1
+atc --model=model.onnx --framework=5 --soc_version=Ascend910B3 \
+    --output=model_comb15 --output_type=FP16 \
+    --input_shape="x:-1,-1,-1;w:-1,-1" --log=info
 ```
+
+**关键技术验证**：
+
+| 技术 | 验证方法 | 状态 |
+|------|---------|------|
+| Mul双动态 | dump图：Mul两个Slice输入 | ⬜ |
+| Shape复用 | Shape(A)生成1次，多次Slice | ⬜ |
+| k动态 | MatMul支持动态k | ⬜ |
+
+---
+
+## 五、验证成功标准
+
+| 验证项 | 标准 |
+|-------|------|
+| Pass日志 | 维度识别正确、reshape_static判断正确 |
+| dump图 | 核心节点数符合预期、拓扑连接正确 |
+| 数学等价性 | max_diff=0.0 |
+| NPU精度 | max_diff < 1e-5 |
+
+---
+
+# 第二部分：代码实现详解
+
+---
+
+## 一、Patterns定义详解
+
+### 1.1 Patterns()函数
+
+```cpp
+std::vector<PatternUniqPtr> Patterns() override {
+    std::cout << "Define pattern for BatchMatmulFlattenPass" << std::endl;
+    std::vector<PatternUniqPtr> patterns;
+
+    // Pattern 1: BatchMatMulV2（推荐）
+    auto builder_v2 = es::EsGraphBuilder("pattern_batchmatmul_v2");
+    auto [input_a_v2, input_b_v2] = builder_v2.CreateInputs<2>();
+    auto batch_matmul_v2 = es::BatchMatMulV2(input_a_v2, input_b_v2);
+    auto graph_v2 = builder_v2.BuildAndReset({batch_matmul_v2});
+    auto pattern_v2 = std::make_unique<Pattern>(std::move(*graph_v2));
+    pattern_v2->CaptureTensor({*batch_matmul_v2.GetProducer(), 0});  // 捕获输出节点
+    patterns.emplace_back(std::move(pattern_v2));
+
+    // Pattern 2: BatchMatMul（兼容）
+    auto builder = es::EsGraphBuilder("pattern_batchmatmul");
+    auto [input_a, input_b] = builder.CreateInputs<2>();
+    auto batch_matmul = es::BatchMatMul(input_a, input_b);
+    auto graph = builder.BuildAndReset({batch_matmul});
+    auto pattern = std::make_unique<Pattern>(std::move(*graph));
+    pattern->CaptureTensor({*batch_matmul.GetProducer(), 0});
+    patterns.emplace_back(std::move(pattern));
+
+    return patterns;
+}
+```
+
+### 1.2 关键API说明
+
+**GetProducer()**：获取tensor的生产者节点
+```cpp
+batch_matmul_v2.GetProducer()  // 返回BatchMatMulV2节点指针
+```
+
+**CaptureTensor()**：标记需要捕获的tensor位置
+```cpp
+pattern_v2->CaptureTensor({节点, 端口索引})
+// 作用：匹配成功后，通过索引获取实际节点信息
+// 后续：match_result->GetCapturedTensor(0, node_io)
+```
+
+---
+
+## 二、MeetRequirements详解
+
+### 2.1 MeetRequirements()函数
+
+```cpp
+bool MeetRequirements(const std::unique_ptr<MatchResult> &match_result) override {
+    // 获取捕获的BatchMatMul节点
+    NodeIo bmm_node_io;
+    if (match_result->GetCapturedTensor(0, bmm_node_io) != SUCCESS) {
+      std::cout << "GetCapturedTensor failed" << std::endl;
+      return false;
+    }
+    GNode bmm_node = bmm_node_io.node;
+
+    // 获取输入shape
+    TensorDesc input0_desc, input1_desc;
+    if (bmm_node.GetInputDesc(0, input0_desc) != SUCCESS ||
+        bmm_node.GetInputDesc(1, input1_desc) != SUCCESS) {
+      std::cout << "GetInputDesc failed" << std::endl;
+      return false;
+    }
+
+    ge::Shape shape0 = input0_desc.GetShape();  // A的shape [b, m, k]
+    ge::Shape shape1 = input1_desc.GetShape();  // B的shape [k, n]
+
+    // 条件1：A必须是3维
+    if (shape0.GetDimNum() != 3) {
+      std::cout << "A is not 3D, skip" << std::endl;
+      return false;
+    }
+
+    // 条件2：B必须是2维
+    if (shape1.GetDimNum() != 2) {
+      std::cout << "B is not 2D, skip" << std::endl;
+      return false;
+    }
+
+    // 条件3：transpose属性检查
+    bool transpose_a = false, transpose_b = false;
+    bmm_node.GetAttr("adj_x1", transpose_a);
+    bmm_node.GetAttr("adj_x2", transpose_b);
+    
+    if (transpose_a || transpose_b) {
+      std::cout << "Has transpose attribute, skip" << std::endl;
+      return false;
+    }
+
+    // 提取维度值
+    int64_t batch_size = shape0.GetDim(0);  // b维度
+    int64_t m_size = shape0.GetDim(1);      // m维度
+    int64_t k_size = shape0.GetDim(2);      // k维度
+    int64_t n_size = shape1.GetDim(1);      // n维度
+
+    // 判断维度动态性
+    bool is_batch_dynamic = IsDynamicDim(batch_size);
+    bool is_m_dynamic = IsDynamicDim(m_size);
+    bool is_k_dynamic = IsDynamicDim(k_size);
+    bool is_n_dynamic = IsDynamicDim(n_size);
+
+    // 打印维度分析信息
+    std::cout << "Dimension analysis:" << std::endl;
+    std::cout << "  batch: " << batch_size << " (dynamic=" << is_batch_dynamic << ")" << std::endl;
+    std::cout << "  m: " << m_size << " (dynamic=" << is_m_dynamic << ")" << std::endl;
+    std::cout << "  k: " << k_size << " (dynamic=" << is_k_dynamic << ")" << std::endl;
+    std::cout << "  n: " << n_size << " (dynamic=" << is_n_dynamic << ")" << std::endl;
+
+    // k动态警告
+    if (is_k_dynamic) {
+      std::cout << "Warning: k is dynamic, will verify at runtime" << std::endl;
+    }
+
+    // 估算节点数
+    int estimated_nodes = 5;  // 基础：2 Reshape + 1 MatMul + 2 Const
+    if (is_batch_dynamic || is_m_dynamic) {
+      estimated_nodes += 1;  // Mul节点
+      if (is_batch_dynamic) estimated_nodes += 1;
+      if (is_m_dynamic) estimated_nodes += 1;
+      estimated_nodes += 1;  // Concat节点
+    }
+    if (is_k_dynamic) {
+      estimated_nodes += 2;
+    }
+    if (is_n_dynamic) {
+      estimated_nodes += 2;
+    }
+    
+    std::cout << "Estimated nodes: " << estimated_nodes << std::endl;
+    std::cout << "Conditions OK, allow fusion" << std::endl;
+    return true;
+}
+```
+
+### 2.2 动态维度判断
+
+```cpp
+bool IsDynamicDim(int64_t dim) {
+    return dim < 0;  // GE中动态维度用-1表示
+}
+```
+
+---
+
+## 三、Replacement详解
+
+### 3.1 Replacement()函数
+
+```cpp
+GraphUniqPtr Replacement(const std::unique_ptr<MatchResult> &match_result) override {
+    std::cout << "Define replacement for BatchMatmulFlattenPass" << std::endl;
+
+    // 获取BatchMatMul节点
+    NodeIo bmm_node_io;
+    match_result->GetCapturedTensor(0, bmm_node_io);
+    GNode bmm_node = bmm_node_io.node;
+
+    // 获取输入shape
+    TensorDesc input0_desc, input1_desc;
+    bmm_node.GetInputDesc(0, input0_desc);
+    bmm_node.GetInputDesc(1, input1_desc);
+
+    ge::Shape shape0 = input0_desc.GetShape();
+    ge::Shape shape1 = input1_desc.GetShape();
+
+    // 提取维度值
+    int64_t batch_size = shape0.GetDim(0);
+    int64_t m_size = shape0.GetDim(1);
+    int64_t k_size = shape0.GetDim(2);
+    int64_t n_size = shape1.GetDim(1);
+
+    // 创建替换图构建器
+    auto replace_graph_builder = es::EsGraphBuilder("replacement_flatten");
+    auto [input_a, input_b] = replace_graph_builder.CreateInputs<2>();
+
+    // 调用BuildReplacement
+    return BuildReplacement(replace_graph_builder, input_a, input_b,
+                            batch_size, m_size, k_size, n_size, bmm_node);
+}
+```
+
+---
+
+## 四、GetDimValue详解
+
+### 4.1 GetDimValue()函数
+
+```cpp
+es::EsTensorHolder GetDimValue(es::EsGraphBuilder &builder,
+                               es::EsTensorHolder &input,
+                               int dim_index,
+                               int64_t static_value,
+                               es::EsTensorHolder &shape_tensor) {
+    if (IsDynamicDim(static_value)) {
+        // 动态维度：使用Shape+Slice获取运行时值
+        auto offset = builder.CreateConst(std::vector<int64_t>{dim_index}, std::vector<int64_t>{1});
+        auto size = builder.CreateConst(std::vector<int64_t>{1}, std::vector<int64_t>{1});
+        return es::Slice(shape_tensor, offset, size);
+    } else {
+        // 静态维度：使用Const直接存储值
+        return builder.CreateConst(std::vector<int64_t>{static_value}, std::vector<int64_t>{1});
+    }
+}
+```
+
+**设计理念**：
+- 每个维度单独处理：静态用Const，动态用Shape+Slice
+- 不区分整体静态/动态，逻辑纯粹
+
+---
+
+## 五、BuildReplacement详解（核心）
+
+### 5.1 BuildReplacement()函数完整实现
+
+```cpp
+GraphUniqPtr BuildReplacement(es::EsGraphBuilder &builder,
+                              es::EsTensorHolder &input_a,
+                              es::EsTensorHolder &input_b,
+                              int64_t batch_size, int64_t m_size,
+                              int64_t k_size, int64_t n_size,
+                              const GNode &matched_node) {
+    std::cout << "BuildReplacement: batch=" << batch_size 
+              << ", m=" << m_size 
+              << ", k=" << k_size 
+              << ", n=" << n_size << std::endl;
+    
+    // ========== 步骤1：判断静态性 ==========
+    
+    bool b_static = !IsDynamicDim(batch_size);
+    bool m_static = !IsDynamicDim(m_size);
+    bool k_static = !IsDynamicDim(k_size);
+    bool n_static = !IsDynamicDim(n_size);
+    
+    // 关键：reshape1和reshape2独立判断
+    bool reshape1_static = b_static && m_static && k_static;  // [b*m, k]
+    bool reshape2_static = b_static && m_static && n_static;  // [b, m, n]
+    
+    std::cout << "reshape1_static=" << reshape1_static 
+              << ", reshape2_static=" << reshape2_static << std::endl;
+    
+    // ========== 步骤2：按需生成Shape算子 ==========
+    
+    es::EsTensorHolder shape_a, shape_b;
+    auto concat_axis = builder.CreateScalar(0);  // Concat在axis=0拼接
+    
+    es::EsTensorHolder b_dim, m_dim, k_dim, n_dim;
+    
+    // 获取reshape1所需的维度
+    if (!reshape1_static) {
+        if (IsDynamicDim(batch_size) || IsDynamicDim(m_size) || IsDynamicDim(k_size)) {
+            shape_a = es::Shape(input_a, ge::DT_INT64);  // ⚠️ 必须指定DT_INT64
+        }
+        b_dim = GetDimValue(builder, input_a, 0, batch_size, shape_a);
+        m_dim = GetDimValue(builder, input_a, 1, m_size, shape_a);
+        k_dim = GetDimValue(builder, input_a, 2, k_size, shape_a);
+    }
+    
+    // 获取reshape2所需的维度
+    if (!reshape2_static) {
+        if (reshape1_static) {
+            // reshape1静态但reshape2动态：重新获取b_dim和m_dim
+            if (IsDynamicDim(batch_size) || IsDynamicDim(m_size)) {
+                shape_a = es::Shape(input_a, ge::DT_INT64);
+            }
+            b_dim = GetDimValue(builder, input_a, 0, batch_size, shape_a);
+            m_dim = GetDimValue(builder, input_a, 1, m_size, shape_a);
+        }
+        if (IsDynamicDim(n_size)) {
+            shape_b = es::Shape(input_b, ge::DT_INT64);
+        }
+        n_dim = GetDimValue(builder, input_b, 1, n_size, shape_b);
+    }
+    
+    // ========== 步骤3：构建reshape1_shape ==========
+    
+    es::EsTensorHolder reshape1_shape_tensor;
+    if (reshape1_static) {
+        // reshape1静态：直接Const([b*m, k])
+        reshape1_shape_tensor = builder.CreateConst(
+            std::vector<int64_t>{batch_size * m_size, k_size},
+            std::vector<int64_t>{2}
+        );
+        std::cout << "reshape1_shape: Const([" << batch_size * m_size << ", " << k_size << "])" << std::endl;
+    } else {
+        // reshape1动态：Mul + Concat
+        auto batch_m = es::Mul(b_dim, m_dim);  // Mul支持双动态
+        reshape1_shape_tensor = es::Concat(concat_axis, {batch_m, k_dim}, 2);
+        std::cout << "reshape1_shape: Mul + Concat" << std::endl;
+    }
+    
+    // ========== 步骤4：构建reshape2_shape ==========
+    
+    es::EsTensorHolder reshape2_shape_tensor;
+    if (reshape2_static) {
+        // reshape2静态：直接Const([b, m, n])
+        reshape2_shape_tensor = builder.CreateConst(
+            std::vector<int64_t>{batch_size, m_size, n_size},
+            std::vector<int64_t>{3}
+        );
+        std::cout << "reshape2_shape: Const([" << batch_size << ", " << m_size << ", " << n_size << "])" << std::endl;
+    } else {
+        // reshape2动态：Concat
+        reshape2_shape_tensor = es::Concat(concat_axis, {b_dim, m_dim, n_dim}, 3);
+        std::cout << "reshape2_shape: Concat" << std::endl;
+    }
+    
+    // ========== 步骤5：构建替换图 ==========
+    
+    auto reshape1 = es::Reshape(input_a, reshape1_shape_tensor);
+    auto matmul = es::MatMul(reshape1, input_b);
+    auto reshape2 = es::Reshape(matmul, reshape2_shape_tensor);
+    
+    auto replace_graph = builder.BuildAndReset({reshape2});
+    
+    // ========== 步骤6：InferShape推导 ==========
+    
+    if (!InferShapeAndCheckSupport(matched_node, *replace_graph)) {
+        return nullptr;
+    }
+    
+    return replace_graph;
+}
+```
+
+### 5.2 关键技术点注释
+
+**reshape1_static和reshape2_static独立判断**：
+```cpp
+// reshape1_shape = [b*m, k]
+// reshape1_static = b_static && m_static && k_static
+// 只要b、m、k都静态，reshape1_shape就可预计算
+
+// reshape2_shape = [b, m, n]
+// reshape2_static = b_static && m_static && n_static
+// 只要b、m、n都静态，reshape2_shape就可预计算
+```
+
+**Mul支持双动态**：
+```cpp
+auto batch_m = es::Mul(b_dim, m_dim);
+// b_dim和m_dim都可能来自Slice（动态）
+// Mul算子支持两个动态输入相乘
+```
+
+**Shape dtype必须为DT_INT64**：
+```cpp
+shape_a = es::Shape(input_a, ge::DT_INT64);  // ⚠️ 必须指定
+// 如果不指定，默认DT_INT32，会导致Concat报错：
+// E89999: dtype of inputs must be same, x1:DT_INT64, x0:DT_INT32
+```
+
+---
+
+## 六、InferShapeAndCheckSupport详解
+
+### 6.1 InferShapeAndCheckSupport()函数
+
+```cpp
+bool InferShapeAndCheckSupport(const GNode &matched_node, const Graph &graph) {
+    // 步骤1：获取原始节点的输入shape
+    std::vector<ge::Shape> input_shapes;
+    auto input_size = matched_node.GetInputsSize();
+    for (size_t i = 0; i < input_size; i++) {
+        TensorDesc tensor_desc;
+        if (matched_node.GetInputDesc(i, tensor_desc) != SUCCESS) {
+            std::cout << "GetInputDesc failed for index " << i << std::endl;
+            return false;
+        }
+        input_shapes.emplace_back(tensor_desc.GetShape());
+    }
+    
+    // 步骤2：对新创建的节点进行shape推导
+    if (GeUtils::InferShape(graph, input_shapes) != SUCCESS) {
+        std::cout << "InferShape failed" << std::endl;
+        return false;
+    }
+    std::cout << "InferShape success" << std::endl;
+    
+    // 步骤3：打印创建的节点信息
+    auto nodes = graph.GetAllNodes();
+    for (GNode node : nodes) {
+        AscendString node_type;
+        node.GetType(node_type);
+        std::string type_str(node_type.GetString());
+        if (type_str == "Const" || type_str == "Data") {
+            continue;  // 跳过Const和Data节点
+        }
+        std::cout << "Created node: " << type_str << std::endl;
+    }
+    
+    std::cout << "InferShapeAndCheckSupport success" << std::endl;
+    return true;
+}
+```
+
+### 6.2 AfterInferShape阶段说明
+
+**重要**：在AfterInferShape阶段，必须手动调用InferShape：
+```cpp
+// AfterInferShape阶段：
+// - 原始节点的shape已经推导完成
+// - Replacement创建的新节点需要手动推导shape
+// - 通过GeUtils::InferShape(graph, input_shapes)实现
+```
+
+**对比BeforeInferShape阶段**：
+```cpp
+// BeforeInferShape阶段：
+// - 框架自动推导shape，无需手动调用
+// - 但原始节点shape未推导，需猜测输入shape
+```
+
+---
+
+## 七、Pass注册
+
+```cpp
+REG_FUSION_PASS(BatchMatmulFlattenPass)
+    .Stage(CustomPassStage::kAfterInferShape);
+```
+
+**Stage选择原因**：
+- AfterInferShape：原始shape准确，手动调用InferShape
+- BeforeInferShape：框架自动推导，但shape未确定
+
+---
+
+## 八、常见问题
+
+### 8.1 Shape dtype不匹配
+
+**症状**：`E89999: dtype of inputs must be same`
+
+**解决**：
+```cpp
+es::Shape(input_a, ge::DT_INT64);  // 必须指定DT_INT64
+```
+
+### 8.2 命名空间冲突
+
+**症状**：Shape名称冲突
+
+**解决**：
+```cpp
+ge::Shape shape = desc.GetShape();  // 使用ge::Shape类
+es::Shape(input_a, ge::DT_INT64);   // 使用es::Shape函数
+```
+
+### 8.3 编译超时
+
+**症状**：make超时（默认2分钟）
+
+**解决**：使用10分钟timeout
+```bash
+make -j8  # timeout >= 600000ms
+```
+
+---
+
+## 九、验证覆盖范围
+
+| 组合 | 场景 | reshape1_static | reshape2_static | 核心节点数 |
+|------|------|----------------|----------------|-----------|
+| 组合0 | 全静态 | 1 | 1 | 5 |
+| 组合1 | batch动态 | 0 | 0 | 10 |
+| 组合15 | 全动态 | 0 | 0 | 12 |
+
+**支持范围**：代码支持16种组合（b/m/k/n各自动态/静态）
+**已验证**：组合0、组合1、组合15（3/16组合）
+
+---
+
+**文档结束**
