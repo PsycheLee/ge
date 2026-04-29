@@ -528,7 +528,7 @@ Status Om2CodegenModelBuilder::BuildKernelRegistry(const GeModelPtr &model,
       continue;
     }
 
-    if (static_cast<ge::ccKernelType>(kernel_type) == ge::ccKernelType::TE_AI_CPU) {
+    if (task_type == ModelTaskType::MODEL_TASK_KERNEL_EX) {
       const std::string op_type = op_desc->GetType();
       const std::string aicpu_kernel_sign = op_type + kernel_name;
       if (codegen_model.kernel_registry.func_handle_indices.find(aicpu_kernel_sign) !=
@@ -536,6 +536,7 @@ Status Om2CodegenModelBuilder::BuildKernelRegistry(const GeModelPtr &model,
         continue;
       }
       GE_ASSERT_SUCCESS(BuildKernelRegistryForTFAicpu(codegen_model,
+
                                                     aicpu_kernel_sign));
       continue;
     }
