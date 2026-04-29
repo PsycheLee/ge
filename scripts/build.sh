@@ -371,8 +371,8 @@ run_llt_with_cov()
         echo "---------------- Begin to generate coverage of fe ut ----------------"
         cd "${BASEPATH}"
         mk_dir "${BASEPATH}/cov_fe_ut/"
-        lcov -c -d build/tests/engines/nn_engine/ut --ignore-errors mismatch,negative -o cov_fe_ut/tmp.info
-        lcov -r cov_fe_ut/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*' --ignore-errors mismatch,unused,negative -o cov_fe_ut/coverage.info
+        lcov -c -d build/tests/engines/nn_engine/ut --ignore-errors mismatch,negative,version -o cov_fe_ut/tmp.info
+        lcov -r cov_fe_ut/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*' --ignore-errors mismatch,unused,negative,version -o cov_fe_ut/coverage.info
         cd "${BASEPATH}/cov_fe_ut/"
         genhtml coverage.info
         echo "---------------- Finish the generating coverage of fe ut ----------------"
@@ -402,8 +402,8 @@ run_llt_with_cov()
       then
         cd "${BASEPATH}"
         mk_dir "${BASEPATH}/cov_fe_st/"
-        lcov -c -d build/tests/engines/nn_engine/st --ignore-errors mismatch,negative -o cov_fe_st/tmp.info
-        lcov -r cov_fe_st/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*' --ignore-errors mismatch,unused,negative -o cov_fe_st/coverage.info
+        lcov -c -d build/tests/engines/nn_engine/st --ignore-errors mismatch,negative,version -o cov_fe_st/tmp.info
+        lcov -r cov_fe_st/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*' --ignore-errors mismatch,unused,negative,version -o cov_fe_st/coverage.info
         cd "${BASEPATH}/cov_fe_st/"
         genhtml coverage.info
       fi
@@ -427,8 +427,8 @@ run_llt_with_cov()
       then
         cd "${BASEPATH}"
         mk_dir "${BASEPATH}/cov_fe_st_whole_process/"
-        lcov -c -d build/tests/engines/nn_engine/st --ignore-errors mismatch,negative -o cov_fe_st_whole_process/tmp.info
-        lcov -r cov_fe_st_whole_process/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*' --ignore-errors mismatch,unused,negative -o cov_fe_st_whole_process/coverage.info
+        lcov -c -d build/tests/engines/nn_engine/st --ignore-errors mismatch,negative,version -o cov_fe_st_whole_process/tmp.info
+        lcov -r cov_fe_st_whole_process/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*' --ignore-errors mismatch,unused,negative,version -o cov_fe_st_whole_process/coverage.info
         cd "${BASEPATH}/cov_fe_st_whole_process/"
         genhtml coverage.info
       fi
