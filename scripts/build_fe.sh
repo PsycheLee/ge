@@ -244,8 +244,8 @@ run_llt()
     then
       cd "${BASEPATH}"
       mkdir "${BASEPATH}/cov_fe_ut/"
-      lcov -c -d build/tests/engines/nn_engine/ut -o cov_fe_ut/tmp.info
-      lcov -r cov_fe_ut/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*'  -o cov_fe_ut/coverage.info
+      lcov -c -d --ignore-errors mismatch,version,empty build/tests/engines/nn_engine/ut -o cov_fe_ut/tmp.info
+      lcov -r cov_fe_ut/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*'  --ignore-errors mismatch,unused,version,empty -o cov_fe_ut/coverage.info
       cd "${BASEPATH}/cov_fe_ut/"
       genhtml coverage.info
       cd "${BASEPATH}"
@@ -267,8 +267,8 @@ run_llt()
     then
       cd "${BASEPATH}"
       mkdir "${BASEPATH}/cov_fe_st/"
-      lcov -c -d build/tests/engines/nn_engine/st -o cov_fe_st/tmp.info
-      lcov -r cov_fe_st/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*'  -o cov_fe_st/coverage.info
+      lcov -c -d --ignore-errors mismatch,version,empty build/tests/engines/nn_engine/st -o cov_fe_st/tmp.info
+      lcov -r cov_fe_st/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*'  --ignore-errors mismatch,unused,version,empty -o cov_fe_st/coverage.info
       cd "${BASEPATH}/cov_fe_st/"
       genhtml coverage.info
       cd "${BASEPATH}"
@@ -290,8 +290,8 @@ run_llt()
     then
       cd "${BASEPATH}"
       mkdir "${BASEPATH}/cov_fe_st_whole_process/"
-      lcov -c -d build/tests/engines/nn_engine/st -o cov_fe_st_whole_process/tmp.info
-      lcov -r cov_fe_st_whole_process/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*'  -o cov_fe_st_whole_process/coverage.info
+      lcov -c -d --ignore-errors mismatch,version,empty build/tests/engines/nn_engine/st -o cov_fe_st_whole_process/tmp.info
+      lcov -r cov_fe_st_whole_process/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*'  --ignore-errors mismatch,unused,version,empty -o cov_fe_st_whole_process/coverage.info
       cd "${BASEPATH}/cov_fe_st_whole_process/"
       genhtml coverage.info
     fi
