@@ -510,7 +510,7 @@ Status Om2CodegenModelBuilder::BuildKernelRegistry(const GeModelPtr &model,
           codegen_model.kernel_registry.func_handle_indices.end()) {
         continue;
       }
-      GE_ASSERT_SUCCESS(BuildKernelRegistryForTFAicpu(codegen_model,op_type, tf_aicpu_kernel_sign));
+      GE_ASSERT_SUCCESS(BuildKernelRegistryForTFAicpu(codegen_model, op_type, tf_aicpu_kernel_sign));
       continue;
     }
 
