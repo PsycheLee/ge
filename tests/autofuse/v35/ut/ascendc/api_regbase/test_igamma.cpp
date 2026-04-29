@@ -1,5 +1,7 @@
 #include <cmath>
-#include <random>
+#include <cmath>
+#include <cstdint>
+#include <vector>
 #include <algorithm>
 #include "gtest/gtest.h"
 #include "tikicpulib.h"
@@ -11,125 +13,128 @@ using namespace AscendC;
 
 class TestApiIgamma :public testing::Test {
     protected:
-    template <typename T>
-    static void InvokeIgammaKernel(BinaryInputParam<T> &param) {
+    static void InvokeIgammaKernel(BinaryInputParam<float> &param) {
         TPipe tpipe;
         TBuf<TPosition::VECCALC> aBuf, xBuf, dstBuf, tmpBuf;
-        tpipe.InitBuffer(aBuf, sizeof(T) * param.size);
-        tpipe.InitBuffer(xBuf, sizeof(T) * param.size);
-        tpipe.InitBuffer(dstBuf, sizeof(T) * param.size);
-        tpipe.InitBuffer(tmpBuf, 1024 * sizeof(uint8_t));
-        LocalTensor<T> aTensor = aBuf.Get<T>();
-        LocalTensor<T> xTensor = xBuf.Get<T>();
-        LocalTensor<T> dstTensor = dstBuf.Get<T>();
+        tpipe.InitBuffer(aBuf, sizeof(float) * param.size);
+        tpipe.InitBuffer(xBuf, sizeof(float) * param.size);
+        tpipe.InitBuffer(dstBuf, sizeof(float) * param.size);
+        tpipe.InitBuffer(tmpBuf, 2048 * sizeof(uint8_t));
+        LocalTensor<float> aTensor = aBuf.Get<float>();
+        LocalTensor<float> xTensor = xBuf.Get<float>();
+        LocalTensor<float> dstTensor = dstBuf.Get<float>();
         LocalTensor<uint8_t> tmpTensor = tmpBuf.Get<uint8_t>();
 
         GmToUb(aTensor, param.x1, param.size);
         GmToUb(xTensor, param.x2, param.size);
-        AscendC::IgammaExtend<T>(dstTensor, aTensor, xTensor, tmpTensor, param.size);
+        IgammaExtend<float>(dstTensor, aTensor, xTensor, tmpTensor, param.size);
         UbToGm(param.y, dstTensor, param.size);
     }
+    
+    // ==================== calc_igamma_float_cpu 测试数据 ====================
+    static BinaryInputParam<float> BuildIgammaTestData() {
+        std::vector<float> a_list, x_list, exp_list;
 
-    template <typename T>
-    static void CreateTensorInput_Branch1(BinaryInputParam<T> &param) {
-        param.y = static_cast<T *>(AscendC::GmAlloc(sizeof(T) * param.size));
-        param.exp = static_cast<T *>(AscendC::GmAlloc(sizeof(T) * param.size));
-        param.x1 = static_cast<T *>(AscendC::GmAlloc(sizeof(T) * param.size));
-        param.x2 = static_cast<T *>(AscendC::GmAlloc(sizeof(T) * param.size));
+        // ----- 边界0: a<0 或 x<0 (返回 NAN) -----
+        a_list.push_back(-1.0f); x_list.push_back(0.5f); exp_list.push_back(NAN);
+        a_list.push_back(0.5f); x_list.push_back(-1.0f); exp_list.push_back(NAN);
+        a_list.push_back(-2.0f); x_list.push_back(-3.0f); exp_list.push_back(NAN);
 
-        std::mt19937 eng(1);
-        std::uniform_real_distribution<float> distA(20.1f, 199.9f);   // a 的范围: 20.1 ~ 199.9
-        std::uniform_real_distribution<float> distRelDev(0.0f, 0.299f); // 相对偏差: 0 ~ 0.299
-        std::uniform_int_distribution<int> distSign(0, 1);             // 用于选择符号
+        // ----- 边界1: a==0.0f && x>0 (返回 1.0f) -----
+        a_list.push_back(0.0f); x_list.push_back(1.0f); exp_list.push_back(1.0f);
+        a_list.push_back(0.0f); x_list.push_back(5.0f); exp_list.push_back(1.0f);
+        a_list.push_back(0.0f); x_list.push_back(100.0f); exp_list.push_back(1.0f);
 
-        for (int i = 0; i < param.size; i++) {
-            T a = static_cast<T>(distA(eng));
-            T relDev = static_cast<T>(distRelDev(eng));
-            int sign = distSign(eng);  // sign = 0 或 1
-            T x = a * (1 + ((sign == 0) ? -relDev : relDev));
+        // ----- 边界2: a==0.0f && x==0.0f (返回 0.0f) -----
+        a_list.push_back(0.0f); x_list.push_back(0.0f); exp_list.push_back(0.0f);
 
-            param.x1[i] = a;
-            param.x2[i] = x;
-            param.exp[i] = boost::math::gamma_p(a, x);  // 需要 boost/math/special_functions/gamma.hpp
+        // ----- 边界3: x==0.0f && a!=0.0f (返回 0.0f) -----
+        a_list.push_back(1.0f); x_list.push_back(0.0f); exp_list.push_back(0.0f);
+        a_list.push_back(5.5f); x_list.push_back(0.0f); exp_list.push_back(0.0f);
+        a_list.push_back(0.1f); x_list.push_back(0.0f); exp_list.push_back(0.0f);
+
+        // ----- 边界4: isinf(a) && !isinf(x) (返回 0.0f) -----
+        a_list.push_back(INFINITY); x_list.push_back(1.0f); exp_list.push_back(0.0f);
+        a_list.push_back(INFINITY); x_list.push_back(0.5f); exp_list.push_back(0.0f);
+        a_list.push_back(INFINITY); x_list.push_back(100.0f); exp_list.push_back(0.0f);
+
+        // ----- 边界5: isinf(a) && isinf(x) (返回 NAN) -----
+        a_list.push_back(INFINITY); x_list.push_back(INFINITY); exp_list.push_back(NAN);
+
+        // ----- 边界6: isinf(x) (返回 1.0f) -----
+        a_list.push_back(1.0f); x_list.push_back(INFINITY); exp_list.push_back(1.0f);
+        a_list.push_back(0.5f); x_list.push_back(INFINITY); exp_list.push_back(1.0f);
+        a_list.push_back(10.0f); x_list.push_back(INFINITY); exp_list.push_back(1.0f);
+
+        // ----- 渐近分支1: 20<a<200, |x-a|/a < 0.3 (DLMF 8.12.3, igamma=true) -----
+        a_list.push_back(30.0f); x_list.push_back(31.0f); exp_list.push_back(boost::math::gamma_p(a_list.back(), x_list.back()));
+        a_list.push_back(50.0f); x_list.push_back(55.0f); exp_list.push_back(boost::math::gamma_p(a_list.back(), x_list.back()));
+        a_list.push_back(150.0f); x_list.push_back(170.0f); exp_list.push_back(boost::math::gamma_p(a_list.back(), x_list.back()));
+
+        // ----- 渐近分支2: a>200, |x-a|/a < 4.5/sqrt(a) -----
+        a_list.push_back(400.0f); x_list.push_back(410.0f); exp_list.push_back(boost::math::gamma_p(a_list.back(), x_list.back()));
+        a_list.push_back(900.0f); x_list.push_back(930.0f); exp_list.push_back(boost::math::gamma_p(a_list.back(), x_list.back()));
+        a_list.push_back(1600.0f); x_list.push_back(1650.0f); exp_list.push_back(boost::math::gamma_p(a_list.back(), x_list.back()));
+
+        // ----- 互补分支: (x>1.0) && (x>a) -> 返回 1 - igammac(a,x) -----
+        a_list.push_back(2.0f); x_list.push_back(5.0f); exp_list.push_back(boost::math::gamma_p(a_list.back(), x_list.back()));
+        a_list.push_back(1.5f); x_list.push_back(3.0f); exp_list.push_back(boost::math::gamma_p(a_list.back(), x_list.back()));
+        a_list.push_back(0.8f); x_list.push_back(2.0f); exp_list.push_back(boost::math::gamma_p(a_list.back(), x_list.back()));
+
+        // ----- 默认级数分支: 其余所有情况 (直接使用 P 级数) -----
+        a_list.push_back(5.0f); x_list.push_back(2.0f); exp_list.push_back(boost::math::gamma_p(a_list.back(), x_list.back()));  // x<a 且 x>1? 不满足互补条件
+        a_list.push_back(0.5f); x_list.push_back(0.3f); exp_list.push_back(boost::math::gamma_p(a_list.back(), x_list.back()));  // x<1
+        a_list.push_back(10.0f); x_list.push_back(0.8f); exp_list.push_back(boost::math::gamma_p(a_list.back(), x_list.back()));  // x<1
+
+        BinaryInputParam<float> param{};
+        uint32_t n = (uint32_t)a_list.size();
+        param.size = n;
+        param.y = static_cast<float *>(GmAlloc(sizeof(float) * param.size));
+        param.exp = static_cast<float *>(GmAlloc(sizeof(float) * param.size));
+        param.x1 = static_cast<float *>(GmAlloc(sizeof(float) * param.size));
+        param.x2 = static_cast<float *>(GmAlloc(sizeof(float) * param.size));
+        for (uint32_t i = 0; i < n; ++i) {
+            param.x1[i] = a_list[i];
+            param.x2[i] = x_list[i];
+            param.exp[i] = exp_list[i];
         }
+        return param;
     }
 
-    template <typename T>
-    static void CreateTensorInput_Branch2(BinaryInputParam<T> &param) {
-        param.y = static_cast<T *>(AscendC::GmAlloc(sizeof(T) * param.size));
-        param.exp = static_cast<T *>(AscendC::GmAlloc(sizeof(T) * param.size));
-        param.x1 = static_cast<T *>(AscendC::GmAlloc(sizeof(T) * param.size));
-        param.x2 = static_cast<T *>(AscendC::GmAlloc(sizeof(T) * param.size));
-
-        std::mt19937 eng(1);
-        std::uniform_real_distribution<float> distA(200.1f, 10000.0f);
-        std::uniform_real_distribution<float> distRatio(-0.999f, 0.999f);  // 比例范围: -0.999 ~ 0.999
-
-        for (int i = 0; i < param.size; i++) {
-            T a = static_cast<T>(distA(eng));
-            T maxDev = static_cast<T>(4.5 / sqrt(static_cast<double>(a)));  // 4.5 / sqrt(a)
-            T ratio = static_cast<T>(distRatio(eng));                        // -0.999 ~ 0.999
-            T x = a * (1 + ratio * maxDev);
-
-            param.x1[i] = a;
-            param.x2[i] = x;
-            param.exp[i] = boost::math::gamma_p(a, x);
-        }
-    }
-
-    template <typename T>
-    static uint32_t Valid(T *dst, T *exp, size_t comp_size) {
+    static uint32_t Valid(float *dst, float *exp, size_t comp_size) {
         uint32_t diff_count = 0;
         for (uint32_t i = 0; i < comp_size; i++) {
-          if (!DefaultCompare(dst[i], exp[i])) {
-            diff_count++;
-          }
+            if (std::isnan(exp[i])) {
+                if (!std::isnan(dst[i])) {
+                    diff_count++;
+                }
+            } else if (std::isinf(exp[i])) {
+                if (dst[i] != exp[i]) {
+                    diff_count++;
+                }
+            } else if (std::abs(dst[i] - exp[i]) > 1e-5) {
+                diff_count++;
+            }
         }
         return diff_count;
     }
 
-    template <typename T>
-    static void IgammaTestBranch1(const int32_t size) {
-        BinaryInputParam<T> param{};
-        param.size = size;
-        CreateTensorInput_Branch1(param);
+    static void IgammaTest() {
+        auto param = BuildIgammaTestData();
 
         // 构造Api调用函数
         auto kernel = [&param] { InvokeIgammaKernel(param); };
 
         // 调用kernel
-        AscendC::SetKernelMode(KernelMode::AIV_MODE);
+        SetKernelMode(KernelMode::AIV_MODE);
         ICPU_RUN_KF(kernel, 1);
 
         // 验证结果
-        uint32_t diff_count = Valid<T>(param.y, param.exp, param.size);
-        EXPECT_EQ(diff_count, 0);
-    }
-    
-
-    template <typename T>
-    static void IgammaTestBranch2(const int32_t size) {
-        BinaryInputParam<T> param{};
-        param.size = size;
-        CreateTensorInput_Branch2(param);
-
-        // 构造Api调用函数
-        auto kernel = [&param] { InvokeIgammaKernel(param); };
-
-        // 调用kernel
-        AscendC::SetKernelMode(KernelMode::AIV_MODE);
-        ICPU_RUN_KF(kernel, 1);
-
-        // 验证结果
-        uint32_t diff_count = Valid<T>(param.y, param.exp, param.size);
+        uint32_t diff_count = Valid(param.y, param.exp, param.size);
         EXPECT_EQ(diff_count, 0);
     }
 };
 
-TEST_F(TestApiIgamma, igamma_branch_1) {
-    IgammaTestBranch1<float>(64);
-}
-
-TEST_F(TestApiIgamma, igamma_branch_2) {
-    IgammaTestBranch2<float>(64);
+TEST_F(TestApiIgamma, igamma_test) {
+    IgammaTest();
 }
