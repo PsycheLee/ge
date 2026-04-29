@@ -535,7 +535,7 @@ Status Om2CodegenModelBuilder::BuildKernelRegistry(const GeModelPtr &model,
           codegen_model.kernel_registry.func_handle_indices.end()) {
         continue;
       }
-      GE_ASSERT_SUCCESS(BuildKernelRegistryForTFAicpu(codegen_model, task_def, op_type, kernel_name,
+      GE_ASSERT_SUCCESS(BuildKernelRegistryForTFAicpu(codegen_model,
                                                     aicpu_kernel_sign));
       continue;
     }
@@ -590,11 +590,7 @@ Status Om2CodegenModelBuilder::BuildKernelRegistryForAicpu(Om2CodegenModel &code
 }
 
 Status Om2CodegenModelBuilder::BuildKernelRegistryForTFAicpu(Om2CodegenModel &codegen_model,
-                                                           const domi::TaskDef task_def,
-                                                           const std::string op_type,
-                                                           const std::string &kernel_name,
                                                            const std::string &aicpu_kernel_sign) {
-  const std::string &so_name = task_def.kernel().so_name();
   const std::string op_kernel_lib = "AICPUKernel";
   const uint32_t func_handle_index =
       static_cast<uint32_t>(codegen_model.kernel_registry.func_handle_indices.size());
