@@ -9,16 +9,12 @@
 # -----------------------------------------------------------------------------------------------------------
 
 cmake_minimum_required(VERSION 3.16)
+include(cmake/fetch_cann_cmake.cmake)
 project(CANN-GRAPH-ENGINE)
 
-set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
-set(BASE_DIR ${CMAKE_CURRENT_LIST_DIR})
+init_cann_project()
 
-find_program(CCACHE_PROGRAM ccache)
-if(CCACHE_PROGRAM)
-    set(CMAKE_C_COMPILER_LAUNCHER ${CCACHE_PROGRAM})
-    set(CMAKE_CXX_COMPILER_LAUNCHER ${CCACHE_PROGRAM})
-endif(CCACHE_PROGRAM)
+set(BASE_DIR ${CMAKE_CURRENT_LIST_DIR})
 
 set(SUPPORTED_COMPONENTS "ge-compiler;ge-executor;dflow-executor")
 if(DEFINED CANN_PACKAGES)
@@ -212,15 +208,15 @@ endif ()
 
 include(version.cmake)
 if("ge-compiler" IN_LIST BUILD_COMPONENT)
-    check_pkg_build_deps(ge-compiler)
+    check_cann_pkg_build_deps(ge-compiler)
 endif()
 if("ge-executor" IN_LIST BUILD_COMPONENT)
-    check_pkg_build_deps(ge-executor)
+    check_cann_pkg_build_deps(ge-executor)
 endif()
 if("dflow-executor" IN_LIST BUILD_COMPONENT)
-    check_pkg_build_deps(dflow-executor)
+    check_cann_pkg_build_deps(dflow-executor)
 endif()
-add_version_info_targets()
+add_cann_version_info_targets()
 
 if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
     if (NOT DEFINED HI_PYTHON)
