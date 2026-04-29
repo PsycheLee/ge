@@ -123,7 +123,7 @@ __simd_callee__ inline void Igammac_lanczos_sum_expg_scaled_float(Reg::RegTensor
     // Recursively unroll the loop for denominator
     LanczosDenIter<12>(denAnsReg, yReg, mask0, mask1, fullMask);
 
-    // if (absx > 1.0f)
+    // absx > 1.0f
     // return (powf(x ,0.0f) * num_ans / den_ans)
     // replace it with return num_ans / den_ans, if nan input happens to be wrong,look here
     Reg::Div(dstReg, numAnsReg, denAnsReg, fullMask);
@@ -187,7 +187,7 @@ __simd_callee__ inline void Igammac_helper_fac_float(Reg::RegTensor<float>& dstR
     Reg::Sqrt(tmpReg, tmpReg, fullMask);
     Reg::Div(resReg, tmpReg, helpReg, fullMask);
 
-    // if ((a < 200.0f) && (x < 200.0f))
+    // a < 200.0f && x < 200.0f
     // res *= expf(a - x) * powf(x / fac, a)
     // reuse mask1, mask2
     Reg::Compares<float, CMPMODE::LT>(mask1, src0Reg, 200.0f, fullMask);
@@ -246,7 +246,7 @@ __simd_callee__ inline void Igammac_helper_series_float(Reg::RegTensor<float>& d
     Reg::MaskReg fullMask = Reg::CreateMask<float, Reg::MaskPattern::ALL>();
     Igammac_helper_fac_float(axReg, src0Reg, src1Reg, powReg, lgammaReg, fullMask);
 
-    // if (ax == 0.0f) {return 0.0f;}
+    // ax == 0.0f
     Reg::MaskReg mask0, mask1;
     Reg::Compares<float, CMPMODE::EQ>(mask0, axReg, 0.0f, fullMask);
     Reg::Duplicate<float, Reg::MaskMergeMode::MERGING>(dstReg, 0.0f, mask0);
@@ -272,7 +272,7 @@ __simd_callee__ inline void Igammac_helper_series_float(Reg::RegTensor<float>& d
         Reg::Mul(cReg, cReg, tmpReg, fullMask);
         Reg::Add(ansReg, ansReg, cReg, fullMask);
 
-        // if (c <= machep * ans){break;}
+        // c <= machep * ans ; break
         // abort this if branch, 25 times for loop is enough
         Reg::Muls(tmpReg, ansReg, machep, fullMask);
         Reg::Compare<float, CMPMODE::LE>(mask1, cReg, tmpReg, fullMask);
