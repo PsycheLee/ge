@@ -1,3 +1,13 @@
+/**
+* Copyright (c) 2026 Huawei Technologies Co., Ltd.
+* This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+* CANN Open Software License Agreement Version 2.0 (the "License").
+* Please refer to the License for details. You may not use this file except in compliance with the License.
+* THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+* INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+* See LICENSE in the root of the software repository for the full text of the License.
+*/
+
 #include <cmath>
 #include <cmath>
 #include <cstdint>
@@ -10,6 +20,8 @@
 #include "api_regbase/igamma.h"
 
 using namespace AscendC;
+
+namespace ge {
 
 class TestApiIgamma :public testing::Test {
     protected:
@@ -27,10 +39,10 @@ class TestApiIgamma :public testing::Test {
 
         GmToUb(aTensor, param.x1, param.size);
         GmToUb(xTensor, param.x2, param.size);
-        IgammaExtend<float>(dstTensor, aTensor, xTensor, tmpTensor, param.size);
+        AscendC::IgammaExtend<float>(dstTensor, aTensor, xTensor, tmpTensor, param.size);
         UbToGm(param.y, dstTensor, param.size);
     }
-    
+
     // ==================== calc_igamma_float_cpu 测试数据 ====================
     static BinaryInputParam<float> BuildIgammaTestData() {
         std::vector<float> a_list, x_list, exp_list;
@@ -138,3 +150,5 @@ class TestApiIgamma :public testing::Test {
 TEST_F(TestApiIgamma, igamma_test) {
     IgammaTest();
 }
+
+}  // namespace ge
