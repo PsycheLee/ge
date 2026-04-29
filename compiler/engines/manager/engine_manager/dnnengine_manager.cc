@@ -142,8 +142,8 @@ Status DNNEngineManager::Initialize(const std::map<std::string, std::string> &op
       if ((attrs.mem_type.size()) != 1 ||
           ((attrs.mem_type.size() > 1) && (attrs.mem_type[0] != GE_ENGINE_ATTR_MEM_TYPE_HBM))) {
         GELOGE(GE_ENG_MEMTYPE_ERROR, "[Check][Param]Engine %s in aicore, but the memory type is "
-               "not HBM, mem_type_size %lu", (iter->first).c_str(), attrs.mem_type.size());
-        REPORT_INNER_ERR_MSG("E19999", "Engine %s in aicore, but the memory type is not HBM, mem_type_size %lu",
+               "not HBM, mem_type_size %zu", (iter->first).c_str(), attrs.mem_type.size());
+        REPORT_INNER_ERR_MSG("E19999", "Engine %s in aicore, but the memory type is not HBM, mem_type_size %zu",
                            (iter->first).c_str(), attrs.mem_type.size());
         return GE_ENG_MEMTYPE_ERROR;
       }
@@ -390,7 +390,7 @@ std::string DNNEngineManager::GetDNNEngineName(const ge::NodePtr &node_ptr,
         checksupport_cost_[kernel_name] += GetCurrentTimestamp() - start_time;
       }
       unsupported_reasons.emplace(kernel_name, unsupported_reason);
-      GELOGI("DNNEngineManager: op not support, kernel_name is %s, op type is %s, op name is %s",
+      GELOGI("DNNEngineManager: op does not support, kernel_name is %s, op type is %s, op name is %s",
              kernel_name.c_str(), op_desc->GetType().c_str(), op_desc->GetName().c_str());
       if (!op_desc->HasAttr("_is_ge_op")) {
         REPORT_PREDEFINED_ERR_MSG("W11001", std::vector<const char *>({"opname"}),
