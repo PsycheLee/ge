@@ -576,10 +576,10 @@ KernelBox StoreMatMul(const ge::OutDataAnchorPtr &dst, const std::vector<ge::InD
     return StoreExtern(dst);
   }
 
-  if (!IsStaticShape(dims, dst, inputs)) {
-    GELOGI("Drop lower result of %s as it is not static shape", BufferName(dst).c_str());
-    return StoreExtern(dst);
-  }
+  // if (!IsStaticShape(dims, dst, inputs)) {
+  //   GELOGI("Drop lower result of %s as it is not static shape", BufferName(dst).c_str());
+  //   return StoreExtern(dst);
+  // }
 
   auto loop_var = LoopVar(std::make_shared<StoreMatMulOp>(dst.get(), input_buffers, matmul_attr, dims, input_dims));
   return SetLoopKernel(dst, loop_var).Realize();
@@ -613,10 +613,10 @@ KernelBox StoreConv2D(const ge::OutDataAnchorPtr &dst, const std::vector<ge::InD
   }
   PadDimsToMax(input_dims, max_dim);
 
-  if (!IsStaticShape(dims, dst, inputs)) {
-    GELOGI("Drop lower result of %s as it is not static shape", BufferName(dst).c_str());
-    return StoreExtern(dst);
-  }
+  // if (!IsStaticShape(dims, dst, inputs)) {
+  //   GELOGI("Drop lower result of %s as it is not static shape", BufferName(dst).c_str());
+  //   return StoreExtern(dst);
+  // }
 
   auto loop_var = LoopVar(std::make_shared<StoreConv2DOp>(dst.get(), input_buffers, conv2d_attr, dims, input_dims));
   GELOGI("StoreConv2D SUCCESS for dst: %s", BufferName(dst).c_str());
