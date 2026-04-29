@@ -33,16 +33,21 @@ VarRef KernelExTaskCodeBuilder::AppendLaunchConfigSetup(size_t op_index, std::ve
 
 Status KernelExTaskCodeBuilder::Contribute(TaskSemanticContributeContext &context) {
   GE_ASSERT_SUCCESS(TaskCodeBuilder::Contribute(context));
-  auto &launch_semantic = semantic_.launch;
-  launch_semantic.stream_id = context.task_def.stream_id();
-  launch_semantic.block_dim = 1U;
+  semantic_.launch.block_dim = 1U;
+  semantic_.launch.stream_id = context.task_def.stream_id();
   const auto func_handle_it = context.func_handle_indices->find(context.op_desc->GetType());
   GE_ASSERT_TRUE(func_handle_it != context.func_handle_indices->end(),
-                 "[OM2] Func handle key %s not found.", context.op_desc->GetType().c_str());
-  launch_semantic.func_handle_index = func_handle_it->second;
+                "[OM2] func handle not found, key: %s", context.op_desc->GetType().c_str());
+  semantic_.launch.func_handle_index = func_handle_it->second;
   semantic_.args_table_entry.emplace();
   semantic_.args_table_entry->table_index = *context.next_args_table_index;
-  semantic_.args_table_entry->args_size = 10;
+
+  const size_t inputs_size = context.op_desc->GetInputsSize();
+  const size_t outputs_size = context.op_desc->GetOutputsSize();
+  uint32_t mem_size = static_cast<uint32_t>(sizeof(uint64_t) * (inputs_size + outputs_size));
+
+  semantic_.args_table_entry->args_size = static_cast<int64_t>(mem_size) + 8;
+
   semantic_.args_table_entry->host_offset = *context.next_host_args_offset;
   args_table_entry_ = &(*semantic_.args_table_entry);
   return SUCCESS;
