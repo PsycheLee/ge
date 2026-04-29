@@ -468,11 +468,12 @@ get_coverage() {
     mk_dir ${BASEPATH}/cov
     lcov -c \
       -d ${BUILD_RELATIVE_PATH}/ \
-      --ignore-errors mismatch \
+      --rc lcov_geninfo_ignore_version=1 \
+      --ignore-errors mismatch,version,empty \
       -o cov/tmp.info
     echo ${ASCEND_INSTALL_PATH}
-    lcov -r cov/tmp.info '${ASCEND_INSTALL_PATH}/*' '*/output/*' '*/base/metadef/*' '*/nlohmann/*' '*/${BUILD_RELATIVE_PATH}/opensrc/*' '*/${BUILD_RELATIVE_PATH}/proto/*' '*/third_party/*' '/usr/*' --ignore-errors mismatch,unused -o cov/coverage.info
-    genhtml cov/coverage.info --output-directory cov/coverage_report
+    lcov -r cov/tmp.info '${ASCEND_INSTALL_PATH}/*' '*/output/*' '*/base/metadef/*' '*/nlohmann/*' '*/${BUILD_RELATIVE_PATH}/opensrc/*' '*/${BUILD_RELATIVE_PATH}/proto/*' '*/third_party/*' '/usr/*' --ignore-errors mismatch,unused,version,empty -o cov/coverage.info
+    genhtml --ignore-errors empty cov/coverage.info --output-directory cov/coverage_report
 }
 
 run_codegen_one_e2e_st() {

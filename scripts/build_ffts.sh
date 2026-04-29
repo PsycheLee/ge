@@ -157,8 +157,8 @@ run_llt()
     then
       cd "${BASEPATH}"
       mk_dir "${BASEPATH}/cov_ffts_ut/"
-      lcov -c -d build/tests/engines/ffts_engine/ut -o cov_ffts_ut/tmp.info
-      lcov -r cov_ffts_ut/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*'  -o cov_ffts_ut/coverage.info
+      lcov -c -d --rc lcov_geninfo_ignore_version=1 --ignore-errors mismatch,version,empty build/tests/engines/ffts_engine/ut -o cov_ffts_ut/tmp.info
+      lcov -r cov_ffts_ut/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*'  --ignore-errors mismatch,unused,version,empty -o cov_ffts_ut/coverage.info
       cd "${BASEPATH}/cov_ffts_ut/"
       genhtml coverage.info
       cd "${BASEPATH}"
@@ -174,8 +174,8 @@ run_llt()
     then
       cd "${BASEPATH}"
       mk_dir "${BASEPATH}/cov_ffts_st/"
-      lcov -c -d build/tests/engines/ffts_engine/st -o cov_ffts_st/tmp.info
-      lcov -r cov_ffts_st/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*'  -o cov_ffts_st/coverage.info
+      lcov -c -d --rc lcov_geninfo_ignore_version=1 --ignore-errors mismatch,version,empty build/tests/engines/ffts_engine/st -o cov_ffts_st/tmp.info
+      lcov -r cov_ffts_st/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*'  --ignore-errors mismatch,unused,version,empty -o cov_ffts_st/coverage.info
       cd "${BASEPATH}/cov_ffts_st/"
       genhtml coverage.info
       cd "${BASEPATH}"
