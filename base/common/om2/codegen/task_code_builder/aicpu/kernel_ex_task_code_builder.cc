@@ -10,6 +10,7 @@
 
 #include "kernel_ex_task_code_builder.h"
 #include "common/om2/codegen/task_code_builder_factory.h"
+#include "common/om2/codegen/om2_model_utils.h"
 
 namespace ge {
 
@@ -45,7 +46,11 @@ Status KernelExTaskCodeBuilder::Contribute(TaskSemanticContributeContext &contex
   const size_t inputs_size = context.op_desc->GetInputsSize();
   const size_t outputs_size = context.op_desc->GetOutputsSize();
   uint32_t mem_size = static_cast<uint32_t>(sizeof(uint64_t) * (inputs_size + outputs_size));
-
+  GE_ASSERT_SUCCESS(Om2ModelUtils::ResolveInputAddrs(context, semantic_.input_addrs));
+  GE_ASSERT_SUCCESS(Om2ModelUtils::ResolveOutputAddrs(context, false, semantic_.output_addrs));
+  const uint32_t mem_size_t =
+    static_cast<uint32_t>(sizeof(uint64_t) * (semantic_.input_addrs.size() + semantic_.output_addrs.size()));
+  mem_size = (mem_size > mem_size_t) ? mem_size :mem_size_t;
   semantic_.args_table_entry->args_size = static_cast<int64_t>(mem_size) + 8;
 
   semantic_.args_table_entry->host_offset = *context.next_host_args_offset;
