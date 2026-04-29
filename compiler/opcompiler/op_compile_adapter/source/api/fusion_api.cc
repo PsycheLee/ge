@@ -439,6 +439,8 @@ extern "C" OpBuildResCode TeFusionV(std::vector<ge::Node *> teGraphNode, ge::OpD
  */
 extern "C" bool WaitAllFinished(uint64_t graphId, vector<FinComTask> &tasks)
 {
+    bool res = true;
+    try {
     const std::lock_guard<std::mutex> fusionMgrLock(TeFusionManager::mtx_);
     TeFusionManager *pInstance = TeFusionManager::GetInstance();
     if (pInstance == nullptr) {
@@ -451,7 +453,7 @@ extern "C" bool WaitAllFinished(uint64_t graphId, vector<FinComTask> &tasks)
     }
 
     pInstance->PrintProgressHint();
-    bool res = true;
+    //bool res = true;
     // get from finishedTask_
     auto cashedCompilTaskItr = pInstance->finishedTask_.find(graphId);
     if (cashedCompilTaskItr != pInstance->finishedTask_.end()) {
@@ -492,7 +494,13 @@ extern "C" bool WaitAllFinished(uint64_t graphId, vector<FinComTask> &tasks)
     } else {
         res = UpdateFinComTaskListFromPy(pInstance, needRecordLog, graphId, tasks);
     }
-
+    } catch (std::exception &e) {
+        REPORT_TE_INNER_ERROR("Failed to WaitAllFinished reason is %s.", e.what());
+        return false;
+    } catch (...) {
+        REPORT_TE_INNER_ERROR("Failed to WaitAllFinished.");
+        return false;
+    }
     return res;
 }
 
