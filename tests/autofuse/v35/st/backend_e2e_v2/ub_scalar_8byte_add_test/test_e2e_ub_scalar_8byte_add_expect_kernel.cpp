@@ -1,0 +1,76 @@
+/**
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * CANN Open Software License Agreement Version 2.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
+#include <gtest/gtest.h>
+#include <cmath>
+#include "tikicpulib.h"
+#include "autofuse_tiling_data.h"
+
+extern "C" __global__ __aicore__ void ub_scalar_8byte_add_test(GM_ADDR x0, GM_ADDR x1, GM_ADDR y,
+                                                               GM_ADDR workspace, GM_ADDR gm_tiling_data);
+extern "C" int64_t AutofuseTiling(AutofuseTilingData* tiling, uint32_t* workspaceSize, uint64_t *blockDim,
+                                  uint32_t aiv_num, uint32_t ub_size);
+
+namespace {
+class E2E_UbScalar8ByteAdd_Code : public testing::Test, public testing::WithParamInterface<std::vector<int>> {
+};
+
+TEST_P(E2E_UbScalar8ByteAdd_Code, CalculateCorrect) {
+  auto test_shape = GetParam();
+
+  uint64_t block_dim = 48;
+  int test_size = test_shape[0] * test_shape[1];
+
+  AutofuseTilingData tiling_data;
+  int64_t* x0 = (int64_t *)AscendC::GmAlloc(test_size * sizeof(int64_t) + 32);
+  int64_t* x1 = (int64_t *)AscendC::GmAlloc(1 * sizeof(int64_t) + 32);
+  int64_t* y = (int64_t *)AscendC::GmAlloc(test_size * sizeof(int64_t) + 32);
+  int64_t *expect = (int64_t *)AscendC::GmAlloc(test_size * sizeof(int64_t) + 32);
+
+  // 设置UbScalar输入值（8字节int64类型）
+  x1[0] = 100L;
+
+  // 准备测试数据并计算期望值
+  for (int i = 0; i < test_size; i++) {
+    x0[i] = static_cast<int64_t>(i);
+    // UbScalar广播加法: tensor + scalar
+    expect[i] = x0[i] + x1[0];
+  }
+
+  // Launch
+  uint32_t ws_size = 0;
+  AutofuseTiling(&tiling_data, &ws_size, &block_dim, 48, 192*1024);
+  printf("tiling key: %d, core_num: %d\n", tiling_data.tiling_key, tiling_data.block_dim);
+
+  AscendC::SetKernelMode(KernelMode::AIV_MODE);
+  ICPU_RUN_KF(ub_scalar_8byte_add_test, tiling_data.block_dim, (uint8_t *)x0, (uint8_t *)x1, (uint8_t *)y,
+              nullptr, (uint8_t*)&tiling_data);
+
+  // 验证结果
+  uint32_t diff_count = 0;
+  for (int i = 0; i < test_size; i++) {
+    auto diff = (int64_t)(y[i] - expect[i]);
+    if (diff != 0) {
+      printf("y[%d]: %ld, expect[%d]: %ld\n", i, y[i], i, expect[i]);
+      diff_count++;
+    }
+  }
+
+  EXPECT_EQ(diff_count, 0) << " of " << test_size;
+
+  AscendC::GmFree(x0);
+  AscendC::GmFree(x1);
+  AscendC::GmFree(y);
+  AscendC::GmFree(expect);
+}
+
+INSTANTIATE_TEST_SUITE_P(CalcWithDifferentShape, E2E_UbScalar8ByteAdd_Code,
+                         ::testing::Values(std::vector<int>{2, 8}));
+
+}
