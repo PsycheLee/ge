@@ -8,10 +8,9 @@
 * See LICENSE in the root of the software repository for the full text of the License.
 */
 
-#include "kernel_tensor.h"
-#include "kernel_basic_intf.h"
-#include "kernel_pop_stack_buffer.h"
-#include "kernel_tiling/kernel_tiling.h"
+#ifndef __ASCENDC_API_REGBASE_IGAMMA_H__
+#define __ASCENDC_API_REGBASE_IGAMMA_H__
+
 #include "igammac.h"
 
 namespace AscendC {
@@ -159,3 +158,5 @@ __aicore__ inline void IgammaExtend(const LocalTensor<T>& dst, const LocalTensor
     }
 }
 } // namespace AscendC
+
+#endif // __ASCENDC_API_REGBASE_IGAMMA_H__

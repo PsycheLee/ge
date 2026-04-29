@@ -41,6 +41,10 @@ set(ascendc_api_regbase_extend_src
         legendre_polynomial_p.h
         igamma.h
         igammac.h
+        igammac_helper/asymptotic_series.h
+        igammac_helper/continued_fraction.h
+        igammac_helper/series.h
+        igammac_helper/series_complement.h
 )
 
 set(generated_regbase_files)

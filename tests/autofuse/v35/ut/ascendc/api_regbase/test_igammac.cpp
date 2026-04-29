@@ -1,3 +1,13 @@
+/**
+* Copyright (c) 2026 Huawei Technologies Co., Ltd.
+* This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+* CANN Open Software License Agreement Version 2.0 (the "License").
+* Please refer to the License for details. You may not use this file except in compliance with the License.
+* THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+* INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+* See LICENSE in the root of the software repository for the full text of the License.
+*/
+
 #include <cmath>
 #include <random>
 #include <algorithm>
@@ -8,6 +18,8 @@
 #include "api_regbase/igammac.h"
 
 using namespace AscendC;
+
+namespace ge {
 
 class TestApiIgammac :public testing::Test {
     protected:
@@ -25,7 +37,7 @@ class TestApiIgammac :public testing::Test {
 
         GmToUb(aTensor, param.x1, param.size);
         GmToUb(xTensor, param.x2, param.size);
-        IgammacExtend<float>(dstTensor, aTensor, xTensor, tmpTensor, param.size);
+        AscendC::IgammacExtend<float>(dstTensor, aTensor, xTensor, tmpTensor, param.size);
         UbToGm(param.y, dstTensor, param.size);
     }
 
@@ -136,7 +148,7 @@ class TestApiIgammac :public testing::Test {
         }
         return diff_count;
     }
-    
+
     static void IgammaCTest() {
         auto param = BuildIgammaCTestData();
 
@@ -156,3 +168,4 @@ class TestApiIgammac :public testing::Test {
 TEST_F(TestApiIgammac, igammac_test) {
     IgammaCTest();
 }
+} // namespace ge
