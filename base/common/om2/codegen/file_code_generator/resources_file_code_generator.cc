@@ -66,7 +66,10 @@ MethodDef *ResourcesFileCodeGenerator::BuildInitResourcesMethod(
       ast_.Comment("1. 创建 model"),
       ChkStatus(AclmdlRIBuildBegin(model_handle_.Addr(), 0)),
       ast_.BlankLine(),
-      ast_.Comment("2. 创建其他资源"),
+      ast_.Comment("2. 获取overflow地址"),
+      ChkStatus(AclrtCtxGetFloatOverflowAddr(overflow_addr_.Addr())),
+      ast_.BlankLine(),
+      ast_.Comment("3. 创建其他资源"),
   };
   const auto &runtime = codegen_model.runtime;
   if (runtime.stream_num > 0U) {
@@ -153,6 +156,9 @@ MethodDef *ResourcesFileCodeGenerator::BuildReleaseResourcesMethod(const Om2Code
   body.emplace_back(ChkStatus(AclmdlRIDestroy(model_handle_)));
   body.emplace_back(ast_.For(ast_.VarDecl(i, 0), i < dev_ext_info_mem_ptrs_.Size(), ast_.PostInc(i), {
       ast_.If(dev_ext_info_mem_ptrs_[i] != nullptr, {ChkStatus(AclrtFree(dev_ext_info_mem_ptrs_[i]))}),
+  }));
+  body.emplace_back(ast_.For(ast_.VarDecl(i, 0), i < dev_dynamic_mem_ptrs_.Size(), ast_.PostInc(i), {
+      ast_.If(dev_dynamic_mem_ptrs_[i] != nullptr, {ChkStatus(AclrtFree(dev_dynamic_mem_ptrs_[i]))}),
   }));
   body.emplace_back(ast_.Return("ACL_SUCCESS"));
   return ast_.DefineMethod("Om2Model", "ReleaseResources", {}, "aclError", body);
