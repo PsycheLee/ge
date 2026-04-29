@@ -531,7 +531,7 @@ graphStatus ComputeSplitSplits(const NodePtr &node, const Expression &x_dim, vec
 bool CheckEndDimHasOne(const NodePtr &node) {
   for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
     std::vector<Expression> output_dims;
-    GE_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(out_anchor, output_dims));
+    loop::GetBufferShape(out_anchor, output_dims);
     if (!output_dims.empty()) {
       auto index = output_dims.size() - 1;
       if (SymbolicUtils::StaticCheckEq(output_dims[index], Symbol(1)) == TriBool::kTrue) {
@@ -1363,6 +1363,7 @@ REGISTER_LOWERING_WITH_EXISTED(Slice, LowerSlice);
 REGISTER_LOWERING_WITH_EXISTED(SliceD, LowerSlice);
 REGISTER_LOWERING_WITH_EXISTED(StridedSlice, LowerStridedSlice);
 REGISTER_LOWERING_WITH_EXISTED(StridedSliceD, LowerStridedSlice);
+REGISTER_LOWERING_WITH_EXISTED(StridedSliceV2, LowerStridedSlice);
 REGISTER_LOWERING_WITH_EXISTED(Split, LowerSplit);
 REGISTER_LOWERING_WITH_EXISTED(SplitD, LowerSplit);
 REGISTER_LOWERING_WITH_EXISTED(SplitV, LowerSplit);
