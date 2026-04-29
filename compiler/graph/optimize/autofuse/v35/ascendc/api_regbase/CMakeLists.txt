@@ -26,6 +26,7 @@ set(ascendc_api_regbase_extend_src
         sign.h
         reduce_init.h
         atan2.h
+        airy_ai.h
         copy_sign.h
         erfcx.h
         expm.h
@@ -36,6 +37,8 @@ set(ascendc_api_regbase_extend_src
         modified_bessel_k0.h
         modified_bessel_k1.h
         modified_bessel_utils.h
+        laguerre_polynomial_l.h
+        legendre_polynomial_p.h
 )
 
 set(generated_regbase_files)

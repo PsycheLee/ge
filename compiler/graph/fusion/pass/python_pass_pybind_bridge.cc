@@ -202,7 +202,7 @@ class PythonFusionPassPybindBridge {
     delete holder;
   }
 
-  Status Run(PythonBridgeHolder *holder, const GraphPtr &graph, CustomPassContext &pass_context) {
+  Status Run(const PythonBridgeHolder *holder, const GraphPtr &graph, CustomPassContext &pass_context) {
     if (holder == nullptr) {
       pass_context.SetErrorMessage("python bridge holder is null");
       return FAILED;
@@ -357,9 +357,8 @@ class PythonFusionPassPybindBridge {
     return FAILED;
   }
 
-  static PythonFusionPassCallbacks GetCallbacks(const PythonPassKind kind) {
-    PythonFusionPassCallbacks callbacks;
-    callbacks.create = [](const PythonPassDescriptor *pass_desc) -> void* {
+  static void SetCommonCallbacks(PythonFusionPassCallbacks &callbacks) {
+    callbacks.create = [](const PythonPassDescriptor *pass_desc) -> void *{
       if (pass_desc == nullptr) {
         return nullptr;
       }
@@ -368,36 +367,64 @@ class PythonFusionPassPybindBridge {
     callbacks.destroy = [](void *holder) {
       PythonFusionPassPybindBridge::GetInstance().DestroyHolder(static_cast<PythonBridgeHolder *>(holder));
     };
+  }
+
+  static void SetFusionBaseCallbacks(PythonFusionPassCallbacks &callbacks) {
+    callbacks.run = [](const void *holder, GraphPtr &graph, CustomPassContext &pass_context) -> Status {
+      return PythonFusionPassPybindBridge::GetInstance().Run(static_cast<const PythonBridgeHolder *>(holder),
+                                                             graph,
+                                                             pass_context);
+    };
+  }
+
+  static void SetPatternFusionCallbacks(PythonFusionPassCallbacks &callbacks) {
+    callbacks.get_matcher_config = [](const void *holder,
+                                      std::unique_ptr<PatternMatcherConfig> &matcher_config) -> Status {
+      return PythonFusionPassPybindBridge::GetInstance().GetPatternMatcherConfig(
+          static_cast<const PythonBridgeHolder *>(holder), matcher_config);
+    };
+    callbacks.patterns = [](const void *holder, std::vector<PatternUniqPtr> &patterns) -> Status {
+      return PythonFusionPassPybindBridge::GetInstance().GetPatterns(
+          static_cast<const PythonBridgeHolder *>(holder), patterns);
+    };
+    callbacks.meet_requirements = [](const void *holder,
+                                      const std::unique_ptr<MatchResult> &match_result) -> bool {
+      return PythonFusionPassPybindBridge::GetInstance().CallMeetRequirements(
+          static_cast<const PythonBridgeHolder *>(holder), match_result);
+    };
+    callbacks.replacement =
+        [](const void *holder, const std::unique_ptr<MatchResult> &match_result,
+           GraphUniqPtr &replacement_graph) -> Status {
+          return PythonFusionPassPybindBridge::GetInstance().CallReplacement(
+              static_cast<const PythonBridgeHolder *>(holder), match_result, replacement_graph);
+        };
+  }
+
+  static void SetDecomposeCallbacks(PythonFusionPassCallbacks &callbacks) {
+    callbacks.decompose_meet_requirements = [](const void *holder, const GNode &matched_node) -> bool {
+      return PythonFusionPassPybindBridge::GetInstance().CallDecomposeMeetRequirements(
+          static_cast<const PythonBridgeHolder *>(holder), matched_node);
+    };
+    callbacks.decompose_replacement =
+        [](const void *holder, const GNode &matched_node, GraphUniqPtr &replacement_graph) -> Status {
+          return PythonFusionPassPybindBridge::GetInstance().CallDecomposeReplacement(
+              static_cast<const PythonBridgeHolder *>(holder), matched_node, replacement_graph);
+        };
+  }
+
+  static PythonFusionPassCallbacks GetCallbacks(const PythonPassKind kind) {
+    PythonFusionPassCallbacks callbacks;
+    SetCommonCallbacks(callbacks);
 
     switch (kind) {
       case PythonPassKind::kFusionBase:
-        callbacks.run = [](void *holder, GraphPtr &graph, CustomPassContext &pass_context) -> Status {
-          return PythonFusionPassPybindBridge::GetInstance().Run(static_cast<PythonBridgeHolder *>(holder),
-                                                                     graph,
-                                                                     pass_context);
-        };
+        SetFusionBaseCallbacks(callbacks);
         break;
       case PythonPassKind::kPatternFusion:
-        callbacks.get_matcher_config = [](void *holder,
-                                          std::unique_ptr<PatternMatcherConfig> &matcher_config) -> Status {
-          return PythonFusionPassPybindBridge::GetInstance().GetPatternMatcherConfig(
-              static_cast<PythonBridgeHolder *>(holder), matcher_config);
-        };
-        callbacks.patterns = [](void *holder, std::vector<PatternUniqPtr> &patterns) -> Status {
-          return PythonFusionPassPybindBridge::GetInstance().GetPatterns(
-              static_cast<PythonBridgeHolder *>(holder), patterns);
-        };
-        callbacks.meet_requirements = [](void *holder,
-                                          const std::unique_ptr<MatchResult> &match_result) -> bool {
-          return PythonFusionPassPybindBridge::GetInstance().CallMeetRequirements(
-              static_cast<PythonBridgeHolder *>(holder), match_result);
-        };
-        callbacks.replacement =
-            [](void *holder, const std::unique_ptr<MatchResult> &match_result,
-               GraphUniqPtr &replacement_graph) -> Status {
-              return PythonFusionPassPybindBridge::GetInstance().CallReplacement(
-                  static_cast<PythonBridgeHolder *>(holder), match_result, replacement_graph);
-            };
+        SetPatternFusionCallbacks(callbacks);
+        break;
+      case PythonPassKind::kDecompose:
+        SetDecomposeCallbacks(callbacks);
         break;
       default:
         break;
@@ -405,7 +432,7 @@ class PythonFusionPassPybindBridge {
     return callbacks;
   }
 
-  Status GetPatternMatcherConfig(PythonBridgeHolder *holder,
+  Status GetPatternMatcherConfig(const PythonBridgeHolder *holder,
                                  std::unique_ptr<PatternMatcherConfig> &matcher_config) {
     matcher_config.reset();
     if (holder == nullptr) {
@@ -438,7 +465,7 @@ class PythonFusionPassPybindBridge {
     }
   }
 
-  Status GetPatterns(PythonBridgeHolder *holder, std::vector<PatternUniqPtr> &patterns) {
+  Status GetPatterns(const PythonBridgeHolder *holder, std::vector<PatternUniqPtr> &patterns) {
     if (holder == nullptr) {
       return FAILED;
     }
@@ -471,7 +498,7 @@ class PythonFusionPassPybindBridge {
     }
   }
 
-  bool CallMeetRequirements(PythonBridgeHolder *holder,
+  bool CallMeetRequirements(const PythonBridgeHolder *holder,
                              const std::unique_ptr<MatchResult> &match_result) {
     if ((holder == nullptr) || (match_result == nullptr)) {
       return false;
@@ -494,7 +521,7 @@ class PythonFusionPassPybindBridge {
     }
   }
 
-  Status CallReplacement(PythonBridgeHolder *holder,
+  Status CallReplacement(const PythonBridgeHolder *holder,
                           const std::unique_ptr<MatchResult> &match_result,
                           GraphUniqPtr &replacement_graph) {
     if (holder == nullptr) {
@@ -526,6 +553,65 @@ class PythonFusionPassPybindBridge {
       return SUCCESS;
     } catch (const py::error_already_set &err) {
       GELOGE(FAILED, "Call python replacement failed, instance id[%s]: %s",
+             holder->instance_id.c_str(), err.what());
+      return FAILED;
+    }
+  }
+
+  bool CallDecomposeMeetRequirements(const PythonBridgeHolder *holder, const GNode &matched_node) {
+    if (holder == nullptr) {
+      return false;
+    }
+    const auto prepare_ret = EnsureBridgeReady();
+    if (prepare_ret != SUCCESS) {
+      GELOGW("Prepare python bridge failed for decompose MeetRequirements.");
+      return false;
+    }
+    py::gil_scoped_acquire gil;
+    try {
+      py::object result = bridge_module_.attr("call_decompose_meet_requirements")(
+          holder->instance_id,
+          py::int_(reinterpret_cast<uintptr_t>(&matched_node)));
+      return result.cast<bool>();
+    } catch (const py::error_already_set &err) {
+      GELOGW("Call python decompose meet_requirements failed, instance id[%s]: %s",
+             holder->instance_id.c_str(), err.what());
+      return false;
+    }
+  }
+
+  Status CallDecomposeReplacement(const PythonBridgeHolder *holder,
+                                  const GNode &matched_node,
+                                  GraphUniqPtr &replacement_graph) {
+    if (holder == nullptr) {
+      return FAILED;
+    }
+    const auto prepare_ret = EnsureBridgeReady();
+    if (prepare_ret != SUCCESS) {
+      GELOGE(prepare_ret, "Prepare python bridge failed for decompose Replacement.");
+      return prepare_ret;
+    }
+    py::gil_scoped_acquire gil;
+    try {
+      py::object result = bridge_module_.attr("call_decompose_replacement")(
+          holder->instance_id,
+          py::int_(reinterpret_cast<uintptr_t>(&matched_node)));
+      if (result.is_none()) {
+        GELOGW("Python decompose pass instance[%s] returned None replacement.", holder->instance_id.c_str());
+        return FAILED;
+      }
+      const auto graph_handle = result.cast<uintptr_t>();
+      auto *graph_ptr = reinterpret_cast<Graph *>(graph_handle);
+      if (graph_ptr == nullptr) {
+        return FAILED;
+      }
+      replacement_graph = GraphUniqPtr(graph_ptr);
+      GELOGI("Python decompose pass instance[%s] returned replacement graph handle[%p].",
+             holder->instance_id.c_str(),
+             graph_ptr);
+      return SUCCESS;
+    } catch (const py::error_already_set &err) {
+      GELOGE(FAILED, "Call python decompose replacement failed, instance id[%s]: %s",
              holder->instance_id.c_str(), err.what());
       return FAILED;
     }
