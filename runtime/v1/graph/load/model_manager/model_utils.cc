@@ -585,11 +585,22 @@ std::vector<void *> ModelUtils::GetInputDataAddrs(const RuntimeParam &model_para
     return v_input_data_addr;
   }
 
-  v_input_data_addr.reserve(inputs_size);
+  v_input_data_addr.reserve(op_desc->GetAllInputsSize());
   for (size_t i = 0U; i < op_desc->GetAllInputsSize(); ++i) {
     const GeTensorDescPtr tensor_desc = op_desc->MutableInputDesc(static_cast<uint32_t>(i));
-    GE_IF_BOOL_EXEC(tensor_desc == nullptr, GELOGD("Op: %s, Index: %zu, has no input", op_desc->GetName().c_str(), i);
-                    continue);
+    // GE_IF_BOOL_EXEC(tensor_desc == nullptr, GELOGD("Op: %s, Index: %zu, has no input", op_desc->GetName().c_str(), i);
+    //                 continue);
+    if (tensor_desc == nullptr)
+    {
+      GELOGI("*********** thj op %s, index %zu has no input", op_desc->GetName().c_str(), i);
+      if (op_desc->GetType() == "SparseAttnSharedkvMetadata")
+      {
+        GELOGI("*********** thj op %s, index %zu has no input, need to push back thj", op_desc->GetName().c_str(), i);
+        v_input_data_addr.push_back(nullptr);
+        mem_type.push_back(kFixMemType);
+      }
+      continue;
+    }
     int64_t tensor_size = 0;
     GE_CHK_STATUS_EXEC(TensorUtils::GetSize(*tensor_desc, tensor_size), return {});
     if ((i < v_is_input_const.size()) && v_is_input_const[i]) {
