@@ -596,11 +596,11 @@ Status Om2CodegenModelBuilder::BuildKernelRegistryForTFAicpu(Om2CodegenModel &co
   const uint32_t func_handle_index =
       static_cast<uint32_t>(codegen_model.kernel_registry.func_handle_indices.size());
   codegen_model.kernel_registry.binaries.push_back(KernelBinaryRecord{KernelBinaryKind::kAicpu,
-                                                                      "TFKernel",
+                                                                      "TFOperateAPI",
                                                                       "",
                                                                       "AddN",
-                                                                      "TFOperateAPI",
                                                                       "libtf_kernels.so",
+                                                                      "TFKernel",
                                                                       "",
                                                                       func_handle_index});
   codegen_model.kernel_registry.func_handle_indices.emplace(aicpu_kernel_sign, func_handle_index);
