@@ -33,7 +33,18 @@ VarRef KernelExTaskCodeBuilder::AppendLaunchConfigSetup(size_t op_index, std::ve
 
 Status KernelExTaskCodeBuilder::Contribute(TaskSemanticContributeContext &context) {
   GE_ASSERT_SUCCESS(TaskCodeBuilder::Contribute(context));
-  (void)context;
+  auto &launch_semantic = semantic_.launch;
+  launch_semantic.stream_id = context.task_def.stream_id();
+  launch_semantic.block_dim = 1U;
+  const auto func_handle_it = context.func_handle_indices->find(context.op_desc->GetType());
+  GE_ASSERT_TRUE(func_handle_it != context.func_handle_indices->end(),
+                 "[OM2] Func handle key %s not found.", context.op_desc->GetType().c_str());
+  launch_semantic.func_handle_index = func_handle_it->second;
+  semantic_.args_table_entry.emplace();
+  semantic_.args_table_entry->table_index = *context.next_args_table_index;
+  semantic_.args_table_entry->args_size = 10;
+  semantic_.args_table_entry->host_offset = *context.next_host_args_offset;
+  args_table_entry_ = &(*semantic_.args_table_entry);
   return SUCCESS;
 }
 
@@ -41,7 +52,15 @@ Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items)
   GELOGD("[OM2] start to generate ex task distribute code.");
   const auto op_index = header_.op_index;
   items.emplace_back(ast_.Comment("============================= " + header_.op_name + " ==============================="));
-  AppendLaunchConfigSetup(op_index, items);
+  auto args_var = ast_.Var("// std::vector<uint8_t>", "op" + std::to_string(op_index) + "_args");
+  auto cfg_holder = AppendLaunchConfigSetup(op_index, items);
+  items.emplace_back(ChkStatus(ast_.Call("AicpuKernelTaskDistribute", {
+    args_var,
+    args_table_.Attr("GetArgsInfo")(static_cast<int64_t>(semantic_.args_table_entry->table_index)),
+    func_handles_[static_cast<int64_t>(semantic_.launch.func_handle_index)],
+    static_cast<int64_t>(semantic_.launch.block_dim),
+    stream_list_[static_cast<int64_t>(semantic_.launch.stream_id)],
+    cfg_holder.Attr("cfg").Addr()})));
   return SUCCESS;
 }
 
