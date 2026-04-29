@@ -745,6 +745,9 @@ Status KernelTaskCodeBuilder::BuildAddrGenInfoFromSemantic(const AddrSemantic &s
     case AddrValueKind::kShapeInfoBuffer:
       return BuildAddrGenInfoForShapeInfoBuffer(semantic, addr_gen_info);
     case AddrValueKind::kFftsAddr: {
+      auto hardware_sync_addr = ast_.Var("void *", semantic.symbol_hint);
+      addr_gen_info.nodes.emplace_back(ast_.VarDecl(hardware_sync_addr, nullptr));
+      addr_gen_info.nodes.emplace_back(ChkStatus(AclrtGetHardwareSyncAddr(hardware_sync_addr.Addr())));
       return SUCCESS;
     }
     case AddrValueKind::kEventAddr: {
@@ -1353,7 +1356,7 @@ Status KernelTaskCodeBuilder::AppendOrderedArgsByFormat(
       case AddrType::FFTS_ADDR: {
         AddrSemantic ffts_addr_semantic;
         ffts_addr_semantic.kind = AddrValueKind::kFftsAddr;
-        ffts_addr_semantic.symbol_hint = "hardware_sync_addr_";
+        ffts_addr_semantic.symbol_hint = "op" + std::to_string(context.op_index) + "_hardware_sync_addr_";
         AppendOrderedArgValue(ffts_addr_semantic);
         break;
       }
@@ -1371,7 +1374,7 @@ Status KernelTaskCodeBuilder::AppendOrderedArgsByFormat(
         if (AttrUtils::HasAttr(context.op_desc, GLOBALWORKSPACE_TYPE)) {
           AddrSemantic overflow_addr_semantic;
           overflow_addr_semantic.kind = AddrValueKind::kOverflowAddr;
-          overflow_addr_semantic.symbol_hint = "hardware_sync_addr_";
+          overflow_addr_semantic.symbol_hint = "overflow_addr_";
           AppendOrderedArgValue(overflow_addr_semantic);
         }
         break;
@@ -1497,7 +1500,7 @@ Status KernelTaskCodeBuilder::BuildOrderedArgValuesWithoutArgsFormat(const TaskS
   if (AttrUtils::HasAttr(context.op_desc, GLOBALWORKSPACE_TYPE)) {
     AddrSemantic overflow_addr_semantic;
     overflow_addr_semantic.kind = AddrValueKind::kOverflowAddr;
-    overflow_addr_semantic.symbol_hint = "hardware_sync_addr_";
+    overflow_addr_semantic.symbol_hint = "overflow_addr_";
     GE_ASSERT_SUCCESS(AppendOrderedArgValueForCommon(overflow_addr_semantic, addr_offset));
     addr_offset += kAddressLen;
     args_addr_num++;
