@@ -96,6 +96,7 @@ def generate_cmake_lists(asc_graph_name, kernel_name, host_build_dir, is_last_co
         source += f"    {ASCEND_PATH}/opp/built-in/op_impl/ai_core/tbe/impl/ops_nn/ascendc/mat_mul_v3\n"
         source += f"    {ASCEND_PATH}/opp/built-in/op_impl/ai_core/tbe/impl/ascendc/conv2d_v2\n"
         source += f"    {ASCEND_PATH}/opp/built-in/op_impl/ai_core/tbe/impl/ops_nn/ascendc/conv2d_v2\n"
+        source += f"    {ASCEND_PATH}/opp/built-in/op_impl/ai_core/tbe/impl/ops_nn/ascendc/common\n"
     source += "    )\n\n"
 
     with open(host_build_dir + "/CMakeLists.txt", "w") as cmake_file:
@@ -1336,13 +1337,13 @@ GET_TILING_DATA_PTR_WITH_STRUCT({struct_name}, tmpTilingData, tmpTilingGM);
 """
 
     class_body = f"const int32_t ub_align_value = 32 / cube_output_type_size;\n"
-    class_body += f"const int32_t basen_align = ({data_prefix}.hoL0 * {data_prefix}.woL0  + ub_align_value - 1) " \
+    class_body += f"const int32_t basen_align = ({data_prefix}.hoL0 + ub_align_value - 1) " \
                   f"/ ub_align_value * ub_align_value;\n"
     npu_arch = cube_attributes.get("npu_arch", "5102")
     vec_num = 1
     if npu_arch != "5102":
         vec_num = 2
-    class_body += f"const int32_t basen_basem_align = ({data_prefix}.orgCo * basen_align / {vec_num}) + basen_align;\n"
+    class_body += f"const int32_t basen_basem_align = ({data_prefix}.nL0 * basen_align / {vec_num}) + basen_align;\n"
 
     host_tiling_content = tiling_info.file_content + host_tiling_data + class_body
     generate_file(os.path.join(temp_dir, "host"), "autofuse_cube_tiling_data.h", host_tiling_content)
@@ -1354,7 +1355,8 @@ GET_TILING_DATA_PTR_WITH_STRUCT({struct_name}, tmpTilingData, tmpTilingGM);
     device_tiling_data = f"""\n#include "arch35/conv2d_v2_tiling_def.h"
 #define IS_ENABLE_BIAS {str(is_bias).lower()}
 #define IS_ENABLE_OFFSET_W {str(is_offset_w).lower()}
-#define DTYPE_X {map_dtype_to_string(origin_inputs[0]["dtype"])}
+#define DTYPE_X1 {map_dtype_to_string(origin_inputs[0]["dtype"])}
+#define DTYPE_X2 {map_dtype_to_string(origin_inputs[1]["dtype"])}
 #define DTYPE_Y {map_dtype_to_string(origin_outputs[0]["dtype"])}
 #define DTYPE_BIAS {map_dtype_to_string(origin_outputs[0]["dtype"])}
 """

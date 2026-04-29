@@ -3401,7 +3401,13 @@ class AutoFusionVector {
               "ub_align_value * ub_align_value;"
            << std::endl;
     result << "AutofuseTilingData autofuse_tiling_size;" << std::endl;
-    result << "stage_size1 = (tmpTilingData.conv2dApiTiling.l0N * basen_align) + basen_align;" << std::endl;
+    std::string npu_arch;
+    int32_t vec_num = 2;
+    GE_ASSERT_SUCCESS(ge::PlatformContext::GetInstance().GetCurrentPlatformString(npu_arch));
+    if (npu_arch == "5102") {
+      vec_num = 1;
+    }
+    result << "stage_size1 = (tmpTilingData.conv2dApiTiling.nL0 * basen_align / " << vec_num << ") + basen_align;" << std::endl;
     result << "const int32_t compute_size = autofuse_tiling_size.STAGE_SIZE_NAME > 144 ? "
               "autofuse_tiling_size.STAGE_SIZE_NAME : 144;"
            << std::endl;
@@ -3445,7 +3451,7 @@ class AutoFusionVector {
   GE_CHK_STATUS_RET(this->GlobalTensorAssign(tmp), "Global tensor assign in cv-ub-fuse case failed");
   result << tmp;
   if (is_conv2d) {
-    result << "GetTPipePtr()->InitBuffer(buf_cube, stage_size1 *  sizeof(" << dtype_name << ");" << std::endl;
+    result << "GetTPipePtr()->InitBuffer(buf_cube, stage_size1 *  sizeof(" << dtype_name << "));" << std::endl;
   } else {
     result << "tpipe.InitBuffer(buf_cube, basen_basem_align);" << std::endl;
   }

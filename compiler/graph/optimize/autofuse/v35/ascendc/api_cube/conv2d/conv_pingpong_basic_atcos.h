@@ -11,7 +11,6 @@
 #define CONV_PINGPONG_BASIC_ATCOS_H
 
 #include "include/conv/block/block_scheduler.h"
-#include "include/conv/block/block_conv_builder.h"
 #include "include/conv/prologue/block_prologue.h"
 
 #ifdef CV_UB_FUSION
@@ -28,7 +27,7 @@ using namespace Atcos;
 using namespace Atcos::Conv;
 
 template<class A_TYPE, class B_TYPE, class C_TYPE, class BIAS_TYPE, class A_LAYOUT, class B_LAYOUT, class C_LAYOUT, class BIAS_LAYOUT, uint64_t FULL_LOAD_MODE = 0>
-__aicore__ inline void ConvActKernel(GM_ADDR aGM, GM_ADDR bGM, GM_ADDR biasGM, 
+__aicore__ inline void ConvActKernel(GM_ADDR aGM, GM_ADDR bGM, GM_ADDR biasGM, GM_ADDR offsetWGM, 
 #ifdef CV_UB_FUSION
     GM_ADDR cGM, GM_ADDR workspaceGM, const Conv2DTilingData& tilingData, AutoFusionVector::Params *param
 #else
@@ -36,11 +35,6 @@ __aicore__ inline void ConvActKernel(GM_ADDR aGM, GM_ADDR bGM, GM_ADDR biasGM,
 #endif
 )
 {
-    using L1TileShape = AscendC::Shape<_256, _32, _16, _16>;
-    using L0TileShape = AscendC::Shape<_256, _32, _16>;
-    using TileAttr = AscendC::Shape<_2, _2, _1, _0>;
-    using TileCopyParam = void;
-
     using AType = A_TYPE;
     using BType = B_TYPE;
     using CType = C_TYPE;
@@ -56,8 +50,8 @@ __aicore__ inline void ConvActKernel(GM_ADDR aGM, GM_ADDR bGM, GM_ADDR biasGM,
     using OutputOrder = order::OutputMMode;
     using BlockPrologue = Block::BlockPrologueEmpty;
 
-    using BlockConvPolicy = Block::Img2ColConvMModePolicy;
-    using BlockConvBuilder = Block::BlockConvBuilder<ConvShape, AType, LayoutA, BType, LayoutB, CType, LayoutC, BiasType, LayoutBias, L1TileShape, L0TileShape, TileAttr, BlockConvPolicy, TileCopyParam>;
+    using BlockConvPolicy = Atcos::Conv::Img2ColConvMModePolicy;
+    using BlockConv = Block::BlockConv<ConvShape, BlockConvPolicy, AType, BType, CType, BiasType, LayoutA, LayoutB, LayoutC, LayoutBias>;
 
     ConvShape shape;
     TilingData2ConvShape(tilingData, shape);
@@ -67,18 +61,18 @@ __aicore__ inline void ConvActKernel(GM_ADDR aGM, GM_ADDR bGM, GM_ADDR biasGM,
 #ifdef CV_UB_FUSION
     using FusionOp = AutoFusionVector;
 
-    using BlockEpilogue = Block::BlockEpilogueCV<ConvShape, L0TileShape, CType, CType, FusionOp>;
+    using BlockEpilogue = Block::BlockEpilogueCV<ConvShape, CType, CType, FusionOp>;
 
-    using ConvKernel = Kernel::KernelConv<ConvShape, BlockConvBuilder, BlockPrologue, BlockEpilogue, BlockScheduler, OutputOrder>;
+    using ConvKernel = Kernel::KernelConv<ConvShape, BlockConv, BlockPrologue, BlockEpilogue, BlockScheduler, OutputOrder>;
 
-    typename BlockConvBuilder::BlockConvArguments convArgs = {
+    typename ConvKernel::BlockConvArguments convArgs = {
         aGM, bGM, cGM, biasGM
     };
 
-    typename BlockEpilogue::Arguments epilogueParams;
+    typename BlockEpilogue::Params epilogueParams;
     epilogueParams.fusionParams = *param;
 
-    typename ConvKernel::Parmas params = {
+    typename ConvKernel::Params params = {
         shape,
         dimArgs,
         convArgs,
@@ -91,13 +85,13 @@ __aicore__ inline void ConvActKernel(GM_ADDR aGM, GM_ADDR bGM, GM_ADDR biasGM,
 #else
     using BlockEpilogue = Block::BlockEpilogueEmpty;
 
-    using ConvKernel = Kernel::KernelConv<ConvShape, BlockConvBuilder, BlockPrologue, BlockEpilogue, BlockScheduler, OutputOrder>;
+    using ConvKernel = Kernel::KernelConv<ConvShape, BlockConv, BlockPrologue, BlockEpilogue, BlockScheduler, OutputOrder>;
 
-    typename BlockConvBuilder::BlockConvArguments convArgs = {
+    typename ConvKernel::BlockConvArguments convArgs = {
         aGM, bGM, cGM, biasGM
     };
 
-    typename ConvKernel::Parmas parmas = {
+    typename ConvKernel::Params parmas = {
         shape,
         dimArgs,
         convArgs,

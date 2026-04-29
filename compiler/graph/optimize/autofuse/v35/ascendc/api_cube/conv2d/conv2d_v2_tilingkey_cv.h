@@ -17,7 +17,7 @@
 #define CONV2D_V2_TILINGKEY_H
 
 #ifndef CONV_TILINGKEY_H
-#include "../../common/arch35/conv_tilingkey.h"
+#include "arch35/conv_tilingkey.h"
 #endif
 #include "arch35/conv2d_v2_inner_batch_tilingkey.h"
 
@@ -28,10 +28,6 @@
 
 #ifndef CONV2D_V2_INPUT_HWNC_TILINGKEY_H
 #define CONV2D_V2_INPUT_HWNC_TILINGKEY_H
-
-#ifndef CONV_TILINGKEY_H
-#include "../../common/arch35/conv_tilingkey.h"
-#endif
 
 namespace Conv2DV2Key {
 using namespace ConvKey;

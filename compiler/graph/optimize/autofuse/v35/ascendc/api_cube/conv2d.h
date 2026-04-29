@@ -20,7 +20,7 @@ using namespace Atcos::Conv;
 using aLayout = Atcos::Conv::layout::NCHW;
 using bLayout = Atcos::Conv::layout::CI1KHKWCOCI0;
 using cLayout = Atcos::Conv::layout::NCHW;
-using biasLayoutLayout = Atcos::Conv::layout::NCHW;
+using biasLayout = Atcos::Conv::layout::NCHW;
 
 
 template<int8_t FmapTiling, int8_t WeightTiling, int8_t L1PingPong, int8_t L0PingPong, int8_t OutputOrder,
@@ -28,21 +28,20 @@ template<int8_t FmapTiling, int8_t WeightTiling, int8_t L1PingPong, int8_t L0Pin
          int8_t InnerBatch, int8_t DisContinuous>
 __aicore__ void conv2d_v2(
 #ifdef CV_UB_FUSION
-    GM_ADDR aGM, GM_ADDR bGM, GM_ADDR biasGM, GM_ADDR cGM, GM_ADDR workspaceGM, GM_ADDR tilingGM, AutoFusionVector::Params *params
+    GM_ADDR aGM, GM_ADDR bGM, GM_ADDR biasGM, GM_ADDR offsetWGM, GM_ADDR cGM, GM_ADDR workspaceGM, GM_ADDR tilingGM, AutoFusionVector::Params *params
 #else
-    GM_ADDR aGM, GM_ADDR bGM, GM_ADDR biasGM, GM_ADDR cGM, GM_ADDR workspaceGM, GM_ADDR tilingGM
+    GM_ADDR aGM, GM_ADDR bGM, GM_ADDR biasGM, GM_ADDR offsetWGM, GM_ADDR cGM, GM_ADDR workspaceGM, GM_ADDR tilingGM
 #endif
 )
 {
-    REGISTER_TILING_DEFAULT(Conv2DTilingData);
-    if constexpr (FmapTiling == CONV_A_FULL_LOAD_MODE) {
-        GET_TILING_DATA_WITH_STRUCT(Conv2DTilingData, tilingData, tilingGM);
-        Conv2DV2Advanced::ConvActKernel<AType, BType, CType, BiasType, aLayout, bLayout, cLayout, biasLayout, A_FULL_LOAD_MODE>(
+  REGISTER_TILING_DEFAULT(Conv2DTilingData);
+  GET_TILING_DATA_WITH_STRUCT(Conv2DTilingData, tilingData, tilingGM);
+  Conv2DV2Advanced::ConvActKernel<DTYPE_X1, DTYPE_X2, DTYPE_Y, DTYPE_BIAS, aLayout, bLayout, cLayout, biasLayout,
+                                  A_FULL_LOAD_MODE>(
 #ifdef CV_UB_FUSION
-            aGM, bGM, biasGM, cGM, workspaceGM, tilingData, params
+      aGM, bGM, biasGM, offsetWGM, cGM, workspaceGM, tilingData, params
 #else
-            aGM, bGM, biasGM, cGM, workspaceGM, tilingData
+      aGM, bGM, biasGM, offsetWGM, cGM, workspaceGM, tilingData
 #endif
-        );
-    }
+  );
 }
