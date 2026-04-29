@@ -73,8 +73,7 @@ Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items)
   auto args_var = ast_.Var("std::vector<uint8_t>", "op" + std::to_string(op_index) + "_args");
   items.emplace_back(ast_.VarDecl(args_var));
   items.emplace_back(args_var.Resize(static_cast<uint32_t>(sizeof(STR_FWK_OP_KERNEL))));
-  auto kernel_buf_dev_ptr = ast_.Var("void *", "kernel_buf_dev_ptr");
-  ast_.VarDecl(kernel_buf_dev_ptr, nullptr);
+  auto kernel_buf_dev_ptr = ast_.Var("void *", "kernel_buf_dev_ptr = nullptr");
   items.emplace_back(ast_.VarDecl(kernel_buf_dev_ptr));
   //TODO
   ChkStatus(AclrtMallocAlign32(kernel_buf_dev_ptr.Addr(), 100, "ACL_MEM_MALLOC_HUGE_FIRST"));
