@@ -89,7 +89,7 @@ ge::graphStatus AicpuArgsHandler::MallocMem() {
   GE_ASSERT_NOTNULL(host_buffer_);
   if (need_device_ext_) {
     GE_ASSERT_RT_OK(ge::AclrtMalloc(&ext_info_device_buffer_, ext_info_size_, RT_MEMORY_HBM,
-                                     GE_MODULE_NAME_U16));
+                                    GE_MODULE_NAME_U16));
   }
   args_.args = host_buffer_.get();
   args_.argsSize = buffer_size_;

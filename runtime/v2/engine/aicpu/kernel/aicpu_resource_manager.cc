@@ -215,7 +215,7 @@ ge::graphStatus CreateOutputForStepId(const ge::FastNode *node, KernelContext *c
 
   void *step_id = nullptr;
   GE_ASSERT_RT_OK(ge::AclrtMalloc(&step_id, sizeof(int64_t), RT_MEMORY_HBM,
-                                   GE_MODULE_NAME_U16));
+                                  GE_MODULE_NAME_U16));
   chain->Set(step_id, FreeHbmMem);
   return ge::GRAPH_SUCCESS;
 }
