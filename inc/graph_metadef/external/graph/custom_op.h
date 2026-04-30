@@ -11,10 +11,8 @@
 #ifndef METADEF_CXX_INC_GRAPH_BASE_CUSTOM_OP_H
 #define METADEF_CXX_INC_GRAPH_BASE_CUSTOM_OP_H
 #include "exe_graph/runtime/eager_op_execution_context.h"
-#include <cstdint>
 #include <functional>
 #include <memory>
-#include <vector>
 #include "graph/ge_error_codes.h"
 #include "exe_graph/runtime/infer_datatype_context.h"
 #include "exe_graph/runtime/infer_shape_context.h"
@@ -81,7 +79,8 @@ class EagerExecuteOp : virtual public BaseCustomOp {
 };
 
 /**
- * 自定义算子实例创建函数类型。
+ * 自定义算子的 Shape 推理接口。
+ * 适用于算子基于推理上下文执行形状和数据类型推导的场景。
  */
 class ShapeInferOp : virtual public BaseCustomOp {
  public:
