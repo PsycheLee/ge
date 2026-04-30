@@ -398,7 +398,9 @@ TEST_F(DAGAdapterIntegrationTest, ByTopological_DataNetOutputFixedStream0) {
   auto ge_graph = ToConstGraphPtr(compute_graph);
   ASSERT_NE(ge_graph, nullptr);
 
-  auto dag = DAGAdapter::FromGEGraph(ge_graph);
+  std::shared_ptr<DAGGraph> dag;
+  auto ret = DAGAdapter::FromGEGraph(ge_graph, dag);
+  ASSERT_EQ(ret, ge::GRAPH_SUCCESS);
   ASSERT_NE(dag, nullptr);
 
   StreamAllocConfig config{1, 0};  // 上限为 1
