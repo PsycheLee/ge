@@ -14,6 +14,12 @@ project(CANN-GRAPH-ENGINE)
 
 init_cann_project()
 
+# Restore default compile commands to preserve __FILE__ full path, which is needed by
+# tests that derive source directory paths from __FILE__ (e.g. opp_path resolution).
+# init_cann_project() redefines __FILE__ to filename-only via $(notdir), breaking that usage.
+set(CMAKE_CXX_COMPILE_OBJECT "<CMAKE_CXX_COMPILER> <DEFINES> <INCLUDES> <FLAGS> -o <OBJECT> -c <SOURCE>")
+set(CMAKE_C_COMPILE_OBJECT "<CMAKE_C_COMPILER> <DEFINES> <INCLUDES> <FLAGS> -o <OBJECT> -c <SOURCE>")
+
 set(BASE_DIR ${CMAKE_CURRENT_LIST_DIR})
 
 set(SUPPORTED_COMPONENTS "ge-compiler;ge-executor;dflow-executor")
