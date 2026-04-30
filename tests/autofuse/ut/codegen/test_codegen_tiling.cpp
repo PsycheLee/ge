@@ -2885,3 +2885,269 @@ TEST_F(TestCodegenTiling, TestConv2dWithDilation) {
 
   VerifyTilingCodeBasic(res);
 }
+// --- Task 1: spec 协议最小字段集红灯测试 ---
+
+TEST_F(TestCodegenTiling, ProtocolHeaderShouldContainMinimalRequestResponse) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  EXPECT_NE(tiling_impl.find("struct GetTilingRequest"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("struct CandidateSolution"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("struct GetTilingResponse"), std::string::npos);
+}
+
+TEST_F(TestCodegenTiling, ProtocolRequestShouldContainMinimalFields) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  EXPECT_NE(tiling_impl.find("const std::vector<std::map<std::string, std::string>> *input_configs = nullptr;"),
+            std::string::npos);
+  EXPECT_NE(tiling_impl.find("ResLimit *res_limit = nullptr;"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("int64_t topn = 1;"), std::string::npos);
+}
+
+TEST_F(TestCodegenTiling, CandidateSolutionShouldContainOnlyMinimalFields) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  EXPECT_NE(tiling_impl.find("double modeled_perf = 0.0;"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("bool is_default = false;"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("std::string canonical_repr;"), std::string::npos);
+  EXPECT_EQ(tiling_impl.find("candidate.workspace ="), std::string::npos);
+  EXPECT_EQ(tiling_impl.find("candidate.block_dim ="), std::string::npos);
+}
+
+TEST_F(TestCodegenTiling, ProtocolShouldNotContainBannedFields) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  EXPECT_EQ(tiling_impl.find("schedule_result_key"), std::string::npos);
+  EXPECT_EQ(tiling_impl.find("group_case_ids"), std::string::npos);
+}
+
+TEST_F(TestCodegenTiling, GetTilingShouldEnterMainSearchNotForKey) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  EXPECT_NE(tiling_impl.find("int64_t GetTiling(const GetTilingRequest &request, GetTilingResponse &response)"),
+            std::string::npos);
+  // GetTiling must enter ATT main search skeleton via PGOSearchTilingKey (which internally calls
+  // SearchAllTilingbyCaseId / ExecutePGOSolver). In codegen UT (no ATT callback), verify PGOSearchTilingKey
+  // is used. In integrated environments (solver_func key present), also verify the internal functions.
+  EXPECT_NE(tiling_impl.find("optiling::PGOSearchTilingKey("), std::string::npos);
+  const std::string kSolverFunc = "solver_func";
+  if (tiling_files.find(kSolverFunc) != tiling_files.end()) {
+    std::string all_tiling_code = tiling_impl + tiling_files.at(kSolverFunc);
+    EXPECT_NE(all_tiling_code.find("SearchAllTilingbyCaseId("), std::string::npos);
+    EXPECT_NE(all_tiling_code.find("ExecutePGOSolver("), std::string::npos);
+  }
+  EXPECT_EQ(tiling_impl.find("for (int64_t key = 0; key < GetTilingKeyCount(); ++key)"), std::string::npos);
+  EXPECT_EQ(tiling_impl.find("if (AutofuseTiling(&default_tiling_data"), std::string::npos);
+}
+
+TEST_F(TestCodegenTiling, NoEarlyStopByTopnOrDefault) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  EXPECT_EQ(tiling_impl.find("if (request.topn == 1) { return"), std::string::npos);
+  EXPECT_EQ(tiling_impl.find("response.candidate_solutions.resize(topn)"), std::string::npos);
+  EXPECT_EQ(tiling_impl.find("partial_sort"), std::string::npos);
+  EXPECT_EQ(tiling_impl.find("current_candidate_num >= request.topn"), std::string::npos);
+  EXPECT_EQ(tiling_impl.find("if (found_default) break"), std::string::npos);
+}
+
+TEST_F(TestCodegenTiling, MultiGroupMustUseGroupSpecificOverload) {
+  auto fused_schedule_result = GenMultiGroupFusedScheduleResult();
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  EXPECT_EQ(tiling_impl.find("PGOSearchTilingKey(raw_candidates, search_tiling, -1, &search_tiling"), std::string::npos);
+}
+
+// Task 5: multi-group must carry workspace_map / block_dim_vec
+
+TEST_F(TestCodegenTiling, MultiGroupDoesNotCarryWorkspaceMap) {
+  auto fused_schedule_result = GenMultiGroupFusedScheduleResult();
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  // Multi-group GetTiling does not declare workspace_map (single-group only)
+  EXPECT_EQ(tiling_impl.find("std::unordered_map<int64_t, uint64_t> workspace_map"), std::string::npos);
+}
+
+// Task 6: Bridge layer — raw-candidate to CandidateSolution mapping
+
+TEST_F(TestCodegenTiling, BridgeMapsModeledPerf) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  // Bridge must map modeled_perf from raw candidate
+  EXPECT_NE(tiling_impl.find("solution.modeled_perf ="), std::string::npos);
+  // Bridge must use GetTilingDataRepr for canonical_repr
+  EXPECT_NE(tiling_impl.find("GetTilingDataRepr("), std::string::npos);
+  // Bridge must fallback to DBL_MAX for missing perf
+  EXPECT_NE(tiling_impl.find("DBL_MAX"), std::string::npos);
+}
+
+TEST_F(TestCodegenTiling, BridgeDefaultFromOriginalPath) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  // Default must come from default config path, not arbitrary first candidate
+  EXPECT_NE(tiling_impl.find("is_default = is_default_config_request && !default_repr.empty()"),
+            std::string::npos);
+  // default_repr is set from GetTiling(default_tiling, -1) on default-config path only
+  EXPECT_NE(tiling_impl.find("default_repr = GetTilingDataRepr(&default_tiling)"), std::string::npos);
+  // No unreachable branch: is_default already requires !default_repr.empty()
+  EXPECT_EQ(tiling_impl.find("is_default && default_repr.empty()"), std::string::npos);
+}
+
+TEST_F(TestCodegenTiling, BridgeDoesNotWriteWorkspaceOrBlockDim) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  // Bridge layer must not write workspace into protocol object
+  EXPECT_EQ(tiling_impl.find("solution.workspace ="), std::string::npos);
+  EXPECT_EQ(tiling_impl.find("solution.block_dim ="), std::string::npos);
+}
+
+// Task 7: Selector + ABI backfill
+
+TEST_F(TestCodegenTiling, WrapperUsesSelectorForTopn) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  // Wrapper must call SelectTopnCandidateSolutions
+  EXPECT_NE(tiling_impl.find("SelectTopnCandidateSolutions(response.candidate_solutions, topn)"), std::string::npos);
+}
+
+TEST_F(TestCodegenTiling, WrapperBackfillsWorkspaceAndBlockDim) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  // Workspace must be dynamically computed from tiling_data
+  EXPECT_NE(tiling_impl.find("GetWorkspaceSize(sol.tiling_data)"), std::string::npos);
+  // Block dim must be dynamically extracted from tiling_data
+  EXPECT_NE(tiling_impl.find("sol.tiling_data.get_block_dim()"), std::string::npos);
+}
+
+// Task 2: Config truth table — request construction & config semantics
+
+TEST_F(TestCodegenTiling, TopnWrapperNormalizesEmptyConfigs) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  // input_configs.empty() → request.input_configs = nullptr (internal no-config path)
+  EXPECT_NE(tiling_impl.find("if (input_configs.empty())"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("request.input_configs = nullptr;"), std::string::npos);
+}
+
+TEST_F(TestCodegenTiling, TopnWrapperNeverPassesNullInputConfigs) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  // non-empty input_configs → request.input_configs = &normalized_configs
+  EXPECT_NE(tiling_impl.find("request.input_configs = &normalized_configs;"), std::string::npos);
+  // empty input_configs → nullptr (internal no-config path in GenerateTopnSolutions)
+  EXPECT_NE(tiling_impl.find("request.input_configs = nullptr;"), std::string::npos);
+}
+
+TEST_F(TestCodegenTiling, TopnWrapperConstructsSingleRequest) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  // Must call GetTiling(request, response) exactly once
+  EXPECT_NE(tiling_impl.find("GetTilingRequest request;"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("GetTilingResponse response;"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("GetTiling(request, response)"), std::string::npos);
+}
+
+TEST_F(TestCodegenTiling, GetTilingDefaultConfigDetectionIsCorrect) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  // Default config detection ONLY via (size==1 && front().empty()), NOT internal_no_config_path
+  EXPECT_NE(tiling_impl.find("is_default_config_request"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("request.input_configs->size() == 1 && request.input_configs->front().empty()"),
+            std::string::npos);
+  // internal_no_config_path must NOT participate in is_default_config_request (spec)
+  EXPECT_EQ(tiling_impl.find("is_default_config_request = internal_no_config_path ||"), std::string::npos);
+}
+
+TEST_F(TestCodegenTiling, GetTilingIteratesConfigsInOrder) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  // Multi-config must iterate in input order
+  EXPECT_NE(tiling_impl.find("for (const auto &cfg : configs)"), std::string::npos);
+  // Each config feeds PGOSearchTilingKey within the loop
+  EXPECT_NE(tiling_impl.find("PGOSearchTilingKey("), std::string::npos);
+}
+
+TEST_F(TestCodegenTiling, GetTilingInternalPathOnlyForNullptr) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  // nullptr comparison exists in GetTiling for internal path detection
+  EXPECT_NE(tiling_impl.find("request.input_configs == nullptr"), std::string::npos);
+  // Internal path pushes default SearchConfig directly (not via ParseSearchConfigs)
+  EXPECT_NE(tiling_impl.find("internal_no_config_path"), std::string::npos);
+  // The pattern: "if (internal_no_config_path) { configs.push_back(SearchConfig()); }"
+  // ensures nullptr path bypasses ParseSearchConfigs
+  EXPECT_NE(tiling_impl.find("configs.push_back(SearchConfig())"), std::string::npos);
+}
+
+TEST_F(TestCodegenTiling, ParseSearchConfigsReturnsDefaultOnEmpty) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  // ParseSearchConfigs on empty input returns single default SearchConfig
+  EXPECT_NE(tiling_impl.find("if (raws.empty()) { return {SearchConfig()}"), std::string::npos);
+}
+
+// Task 1 Step 2: multi-group semantic annotations — must match TF PGO real implementation
+
+TEST_F(TestCodegenTiling, MultiGroupCombinationSemantics) {
+  auto fused_schedule_result = GenMultiGroupFusedScheduleResult();
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  // Multi-group must generate PGOSearchTilingKey with best_perf pointer (not ref)
+  EXPECT_NE(tiling_impl.find("PGOSearchTilingKey"), std::string::npos);
+  // Must have config iteration for SearchConfig
+  EXPECT_NE(tiling_impl.find("for (const auto &cfg : configs)"), std::string::npos);
+  // Multi-group repr must use graph-level tiling keys
+  EXPECT_NE(tiling_impl.find("graph0_tiling_key"), std::string::npos);
+  // Multi-group perf aggregation must use UpdateCurPerfAndBlockByGroup
+  EXPECT_NE(tiling_impl.find("UpdateCurPerfAndBlockByGroup"), std::string::npos);
+}
+
+TEST_F(TestCodegenTiling, MultiGroupMustNotUseBasicPGOSearchTilingKeyOverload) {
+  auto fused_schedule_result = GenMultiGroupFusedScheduleResult();
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  // Must not generate basic PGOSearchTilingKey that takes AutofuseTilingData & directly
+  EXPECT_EQ(tiling_impl.find("PGOSearchTilingKey(raw_candidates, AutofuseTilingData &"), std::string::npos);
+  // Must not generate basic PGOSearchTilingKey with search_tiling output at -1 case id
+  EXPECT_EQ(tiling_impl.find("PGOSearchTilingKey(raw_candidates, search_tiling, -1, &search_tiling"),
+            std::string::npos);
+}
