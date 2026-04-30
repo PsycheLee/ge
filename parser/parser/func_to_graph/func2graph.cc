@@ -19,6 +19,8 @@ extern "C" {
 #define LOGE(format, ...) printf("[ERROR] %s:%d " format "\n", __FILE__, __LINE__, ##__VA_ARGS__)
 #define LOGI(format, ...) printf("[INFO] %s:%d " format "\n", __FILE__, __LINE__, ##__VA_ARGS__)
 
+#define PROTOBUF_MAX_SIZE  (2UL * 1024 * 1024 * 1024)
+
 using namespace domi::tensorflow;
 
 /**
@@ -33,9 +35,11 @@ GraphDefLibHandle GraphDefLibCreate() {
  * Destroy GraphDefLibrary instance
  * @param handle GraphDefLibrary instance
  */
-void GraphDefLibDestroy(GraphDefLibHandle handle) {
-  delete static_cast<GraphDefLibrary *>(handle);
-  handle = nullptr;
+void GraphDefLibDestroy(GraphDefLibHandle* handle) {
+  if (handle != nullptr) {
+    delete static_cast<GraphDefLibrary *>(*handle);
+    *handle = nullptr;
+  }
 }
 
 /**
@@ -105,9 +109,11 @@ GeGraphDefHandle GeGraphDefCreate() {
  * Destroy GeGraphDef instance
  * @param handle GeGraphDef instance
  */
-void GeGraphDefDestroy(GeGraphDefHandle handle) {
-  delete static_cast<GeGraphDef *>(handle);
-  handle = nullptr;
+void GeGraphDefDestroy(GeGraphDefHandle* handle) {
+  if (handle != nullptr) {
+    delete static_cast<GeGraphDef *>(*handle);
+    *handle = nullptr;
+  }
 }
 
 /**
@@ -136,19 +142,19 @@ void GeGraphDefSetName(GeGraphDefHandle handle, const char* name) {
  * @param data base addr of graph
  * @param len size of graph
  */
-void GeGraphDefSetGraph(GeGraphDefHandle handle, const uint8_t* data, int len) {
+void GeGraphDefSetGraph(GeGraphDefHandle handle, const uint8_t* data, size_t len) {
   if (handle == nullptr) {
     LOGE("handle is nullptr");
     return;
   }
 
-  if (data == nullptr || len == 0) {
-    LOGI("graph is invalid, data:[%p], len:[%d]", data, len);
+  if (data == nullptr || len == 0 || len > PROTOBUF_MAX_SIZE) {
+    LOGI("graph is invalid, data:[%p], len:[%zu]", data, len);
     return;
   }
 
   auto* graph = static_cast<GeGraphDef *>(handle);
-  graph->mutable_graph()->ParseFromArray(data, len);
+  graph->mutable_graph()->ParseFromArray(data, static_cast<int>(len));
 }
 
 /**

@@ -17,6 +17,7 @@ import sys
 import getopt
 import ctypes
 from pathlib import Path
+from ctypes import POINTER, c_void_p, c_char_p, c_size_t, c_int, c_uint8
 
 import tensorflow as tf
 from tensorflow.python.framework.errors_impl import NotFoundError
@@ -230,10 +231,12 @@ def find_so_path():
     """
     c_library_name = 'libfunc2graph.so'
     # method 1: absolute path
-    so_path = Path(__file__).resolve().parents[3] / "lib64" / c_library_name
-    # if it cannot be found, it means func2graph.py has been moved
-    if Path(so_path).exists():
-        return so_path
+    parent_paths = Path(__file__).resolve().parents
+    if len(parent_paths) > 3:
+        so_path = parent_paths[3] / "lib64" / c_library_name
+        # if it cannot be found, it means func2graph.py has been moved
+        if Path(so_path).exists():
+            return so_path
 
     # method 2: env ASCEND_HOME_PATH
     ascend_home_path = os.environ.get('ASCEND_HOME_PATH')
@@ -244,7 +247,7 @@ def find_so_path():
     if Path(so_path).exists():
         return so_path
 
-    print('ERROR: please check whether %s exists'.format(c_library_name))
+    print(f'ERROR: please check whether {c_library_name} exists')
 
     return ''
 
@@ -255,38 +258,38 @@ def load_and_setup_c_library():
     if not so_path:
         return None
     try:
-        lib = ctypes.CDLL("")
+        lib = ctypes.CDLL(str(so_path))
     except OSError as e:
-        print('ERROR: shared library %s load failed'.format(so_path))
+        print(f'ERROR: shared library {so_path} load failed')
         return None
 
     # 2. setup c interface
     lib.GraphDefLibCreate.argtypes = ()
-    lib.GraphDefLibCreate.restype = ctypes.c_void_p
+    lib.GraphDefLibCreate.restype = c_void_p
 
-    lib.GraphDefLibDestroy.argtypes = (ctypes.c_void_p, )
+    lib.GraphDefLibDestroy.argtypes = (POINTER(c_void_p), )
     lib.GraphDefLibDestroy.restype = None
 
-    lib.GraphDefLibAddGraphDef.argtypes = (ctypes.c_void_p, ctypes.c_void_p)
+    lib.GraphDefLibAddGraphDef.argtypes = (c_void_p, c_void_p)
     lib.GraphDefLibAddGraphDef.restype = None
 
-    lib.GraphDefLibGetGraphDef.argtypes = (ctypes.c_void_p, ctypes.c_int)
-    lib.GraphDefLibGetGraphDef.restype = ctypes.c_void_p
+    lib.GraphDefLibGetGraphDef.argtypes = (c_void_p, c_int)
+    lib.GraphDefLibGetGraphDef.restype = c_void_p
 
-    lib.GraphDefLibGetPbtxt.argtypes = (ctypes.c_void_p, )
-    lib.GraphDefLibGetPbtxt.restype = ctypes.c_char_p
+    lib.GraphDefLibGetPbtxt.argtypes = (c_void_p, )
+    lib.GraphDefLibGetPbtxt.restype = c_char_p
 
     lib.GeGraphDefCreate.argtypes = ()
-    lib.GeGraphDefCreate.restype = ctypes.c_void_p
+    lib.GeGraphDefCreate.restype = c_void_p
 
-    lib.GeGraphDefSetName.argtypes = (ctypes.c_void_p, ctypes.c_char_p)
+    lib.GeGraphDefSetName.argtypes = (c_void_p, c_char_p)
     lib.GeGraphDefSetName.restype = None
 
-    lib.GeGraphDefSetGraph.argtypes = (ctypes.c_void_p, ctypes.POINTER(ctypes.c_int8), ctypes.c_int)
+    lib.GeGraphDefSetGraph.argtypes = (c_void_p, POINTER(c_uint8), c_size_t)
     lib.GeGraphDefSetGraph.restype = None
 
-    lib.GeGraphDefToString.argtypes = (ctypes.c_void_p, )
-    lib.GeGraphDefToString.restype = ctypes.c_char_p
+    lib.GeGraphDefToString.argtypes = (c_void_p, )
+    lib.GeGraphDefToString.restype = c_char_p
 
     return lib
 
@@ -306,7 +309,7 @@ def convert_subgraphs(graph_def, filename):
         tf.io.write_graph(sub_graph, result_path, sub_graph_name, as_text=False)
         data_bytes = sub_graph.SerializeToString()
         data_len = len(data_bytes)
-        data_buffer = (ctypes.c_uint8 * data_len).from_buffer_copy(data_bytes)
+        data_buffer = (c_uint8 * data_len).from_buffer_copy(data_bytes)
 
         ge_graph_def = lib.GeGraphDefCreate()
         lib.GeGraphDefSetName(ge_graph_def, fdef.signature.name.encode('utf-8'))
@@ -325,6 +328,7 @@ def convert_subgraphs(graph_def, filename):
             print(lib.GraphDefLibGetPbtxt(graph_def_library).decode('utf-8'), file=f)
     except IOError:
         print("Could not open file. Creating a new one.")
+    lib.GraphDefLibDestroy(ctypes.byref(graph_def_library))
 
 
 def usage():
