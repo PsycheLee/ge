@@ -569,9 +569,9 @@ elseif (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
         add_dependencies(ge-compiler version_ge-compiler_info)
         add_dependencies(ge-executor version_ge-executor_info)
 
-        add_custom_target(dflow-executor)	 
-        add_dependencies(dflow-executor deployer_daemon npu_executor_main host_cpu_executor_main udf_dump	 
-                reader_writer udf_profiling flow_func built_in_flowfunc udf_executor) 
+        add_custom_target(dflow-executor)
+        add_dependencies(dflow-executor deployer_daemon npu_executor_main host_cpu_executor_main udf_dump
+                reader_writer udf_profiling flow_func built_in_flowfunc udf_executor)
         add_dependencies(dflow-executor version_dflow-executor_info)
         if (ENABLE_BUILD_DEVICE)
             set(CHILD_INSTALL_DIR ${CMAKE_BINARY_DIR}/device_install)
