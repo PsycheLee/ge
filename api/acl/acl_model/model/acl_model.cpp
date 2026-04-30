@@ -835,9 +835,14 @@ aclError aclmdlCreateAndGetOpDesc(uint32_t deviceId, uint32_t streamId,
 
 aclError aclmdlLoadWithConfig(const aclmdlConfigHandle *handle, uint32_t *modelId)
 {
-    // TODO: Add routing logic when IsOm2ModelByConfig is implemented
-    // For now, route to OM implementation
-    return aclmdlLoadWithConfigImpl(handle, modelId);
+    // Route based on model type detected by resource manager
+    bool isOm2Model = acl::AclResourceManagerV2::GetInstance().IsOm2ModelByConfig(handle);
+
+    if (isOm2Model) {
+        return aclmdlLoadWithConfigImplV2(handle, modelId);
+    } else {
+        return aclmdlLoadWithConfigImpl(handle, modelId);
+    }
 }
 
 aclError aclmdlSetExternalWeightAddress(aclmdlConfigHandle *handle, const char *weightFileName,

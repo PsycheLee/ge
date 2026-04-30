@@ -35,6 +35,7 @@ public:
     std::shared_ptr<gert::Om2ModelExecutor> GetOm2Executor(const uint32_t modelId);
     aclError DeleteOm2Executor(const uint32_t modelId);
     bool IsOm2ModelById(const uint32_t modelId) const;
+    bool IsOm2ModelByConfig(const aclmdlConfigHandle *handle) const;
 
     // Bundle管理
     void AddBundleSubmodelId(const uint32_t bundleId, uint32_t modelId);

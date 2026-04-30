@@ -11,6 +11,8 @@
 #include "acl_resource_manager_v2.h"
 #include "common/log_inner.h"
 #include "runtime/rt_session.h"
+#include "framework/runtime/om2_model_executor.h"
+#include "model_desc_internal.h"
 
 namespace acl {
 
@@ -146,6 +148,45 @@ std::shared_ptr<gert::RtSession> AclResourceManagerV2::GetRtSession(const uint64
         return nullptr;
     }
     return it->second;
+}
+
+bool AclResourceManagerV2::IsOm2ModelByConfig(const aclmdlConfigHandle *handle) const
+{
+    if (handle == nullptr) {
+        ACL_LOG_WARN("config handle is null, return false");
+        return false;
+    }
+
+    bool isOm2Model = false;
+    ge::Status ret;
+
+    // Try to detect model type from file path first
+    if (!handle->loadPath.empty()) {
+        ACL_LOG_DEBUG("detecting model type from file path: %s", handle->loadPath.c_str());
+        ret = gert::IsOm2Model(handle->loadPath.c_str(), isOm2Model);
+        if (ret != ge::SUCCESS) {
+            ACL_LOG_WARN("failed to detect model type from file path, result = %u", ret);
+            return false;
+        }
+        ACL_LOG_DEBUG("model type detected from file path: isOm2Model = %d", isOm2Model);
+        return isOm2Model;
+    }
+
+    // Try to detect model type from memory data
+    if (handle->mdlAddr != nullptr && handle->mdlSize > 0) {
+        ACL_LOG_DEBUG("detecting model type from memory data, size = %zu", handle->mdlSize);
+        ret = gert::IsOm2Model(handle->mdlAddr, handle->mdlSize, isOm2Model);
+        if (ret != ge::SUCCESS) {
+            ACL_LOG_WARN("failed to detect model type from memory data, result = %u", ret);
+            return false;
+        }
+        ACL_LOG_DEBUG("model type detected from memory data: isOm2Model = %d", isOm2Model);
+        return isOm2Model;
+    }
+
+    // No valid model path or data
+    ACL_LOG_WARN("config handle has no valid model path or data");
+    return false;
 }
 
 } // namespace acl
