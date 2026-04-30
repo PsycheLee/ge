@@ -564,8 +564,6 @@ const char_t *const OPTION_TOPOSORTING_MODE = "ge.topoSortingMode";
 const char_t *const OPTION_EXEC_RANK_TABLE = "ge.exec.rankTable";
 const char_t *const OPTION_EXEC_HCOM_GROUPLIST = "ge.exec.hcomGrouplist";
 const char_t *const OPTION_EXEC_HCOM_RANK_MAPPING = "ge.exec.hcomRankMapping";
-const char_t *const OPTION_EXEC_HCOM_GROUPLIST_V2 = "ge.exec.hcomGrouplistV2";
-const char_t *const OPTION_EXEC_GLOBAL_HCCL_COMM_CONFIG = "ge.exec.globalHcclCommConfig";
 
 const char_t *const OPTION_NUMA_CONFIG = "ge.numaConfig";
 
@@ -574,7 +572,6 @@ const char_t *const OPTION_EXEC_FORMAT_MODEL = "ge.exec.formatMode";
 
 // 8: config build graph mode(online or offline)
 const char_t *const OPTION_BUILD_GRAPH_MODE = "ge.buildGraphMode";
-
 // Configure Attribute Compression flag(true or false, default true for backward compatibility)
 const std::string ENABLE_ATTR_COMPRESSION = "ge.enableAttrCompression";
 
