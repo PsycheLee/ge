@@ -31,7 +31,7 @@ GraphDefLibHandle GraphDefLibCreate();
  * Destroy GraphDefLibrary instance
  * @param handle GraphDefLibrary instance
  */
-void GraphDefLibDestroy(GraphDefLibHandle handle);
+void GraphDefLibDestroy(GraphDefLibHandle* handle);
 
 /**
  * Save GeGraphDef to GraphDefLibrary
@@ -66,7 +66,7 @@ GeGraphDefHandle GeGraphDefCreate();
  * Destroy GeGraphDef instance
  * @param handle GeGraphDef instance
  */
-void GeGraphDefDestroy(GeGraphDefHandle handle);
+void GeGraphDefDestroy(GeGraphDefHandle* handle);
 
 /**
  * Set name of GeGraphDef's attr value
@@ -81,7 +81,7 @@ void GeGraphDefSetName(GeGraphDefHandle handle, const char* name);
  * @param data base addr of graph
  * @param len size of graph
  */
-void GeGraphDefSetGraph(GeGraphDefHandle handle, const uint8_t* data, int len);
+void GeGraphDefSetGraph(GeGraphDefHandle handle, const uint8_t* data, size_t len);
 
 /**
  * Convert GeGraphDef instance to string for debug
