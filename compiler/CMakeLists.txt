@@ -399,6 +399,7 @@ target_compile_definitions(ge_compiler PRIVATE
     PROTOBUF_INLINE_NOT_IN_HEADERS=0
     REUSE_MEMORY=1
     FMK_SUPPORT_DUMP
+    GE_PYTHON_PASS_BUILD_KEY="${GE_PYTHON_PASS_BUILD_KEY}"
     google=ascend_private
     $<$<STREQUAL:${ENABLE_TEST},True>:FUNC_VISIBILITY>
 )

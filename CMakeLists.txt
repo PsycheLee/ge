@@ -236,6 +236,8 @@ endif ()
 
 include(cmake/python_depends.cmake)
 
+set(GE_PYTHON_PASS_BUILD_KEY "ge_py-0.0.1")
+
 set(PARSER_DIR ${AIR_CODE_DIR}/parser)
 set(ASCGEN_DIR ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse)
 set(GE_METADEF_DIR ${AIR_CODE_DIR}/graph_metadef)
