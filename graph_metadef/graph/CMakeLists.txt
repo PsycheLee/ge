@@ -265,6 +265,7 @@ target_link_libraries(graph
         json
         platform
         metadef
+        opp_registry
         -Wl,--as-needed
         ascend_protobuf_shared_headers
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
@@ -322,6 +323,7 @@ else()
             json
             platform
             metadef
+            opp_registry
             -Wl,--as-needed
             $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
             -ldl
