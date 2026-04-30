@@ -55,13 +55,13 @@ Status KernelExTaskCodeBuilder::Contribute(TaskSemanticContributeContext &contex
   semantic_.launch.func_handle_index = func_handle_it->second;
   semantic_.args_table_entry.emplace();
   semantic_.args_table_entry->table_index = *context.next_args_table_index;
-  semantic_.args_table_entry->args_size = static_cast<uint64_t>(sizeof(STR_FWK_OP_KERNEL));
+  semantic_.args_table_entry->args_size = sizeof(STR_FWK_OP_KERNEL);
   semantic_.args_table_entry->host_offset = *context.next_host_args_offset;
   args_table_entry_ = &(*semantic_.args_table_entry);
 
   if (semantic_.args_table_entry.has_value()) {
     ++(*context.next_args_table_index);
-    *context.next_host_args_offset += semantic_.args_table_entry->args_size;
+    *context.next_host_args_offset += Om2ModelUtils::ArgsSizeAlign8(semantic_.args_table_entry->args_size);
   }
   return SUCCESS;
 }
@@ -72,7 +72,7 @@ Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items)
   items.emplace_back(ast_.Comment("============================= " + header_.op_name + " ==============================="));
   auto args_var = ast_.Var("std::vector<uint8_t>", "op" + std::to_string(op_index) + "_args");
   items.emplace_back(ast_.VarDecl(args_var));
-  items.emplace_back(args_var.Resize(static_cast<uint32_t>(sizeof(STR_FWK_OP_KERNEL))));
+  items.emplace_back(args_var.Resize(sizeof(STR_FWK_OP_KERNEL)));
   items.emplace_back(ast_.Call("AssembleTfAicpuArgs", {
     args_var.Data()}));
   auto cfg_holder = AppendLaunchConfigSetup(op_index, items);
