@@ -27,10 +27,6 @@
 namespace ge {
 
 namespace {
-// 路径覆盖策略：使用ByPathCover算法进行流分配
-void PathCoverStreamAllocation(minidag::DAGGraph& g, minidag::StreamAllocConfig& cfg) {
-    minidag::DagStreamAllocator::ByPathCover(g, cfg);
-}
 
 // 注册 MiniDAGStreamPass 到 CustomPassHelper
 void RegisterMiniDAGStreamPass() {
@@ -45,21 +41,22 @@ void RegisterMiniDAGStreamPass() {
             return ge::SUCCESS;
         }
 
-        auto dag = minidag::DAGAdapter::FromGEGraph(graph);
-        if (dag == nullptr) {
-            GELOGE(ge::FAILED, "MiniDAGStreamPass failed: FromGEGraph returned nullptr");
+        std::shared_ptr<minidag::DAGGraph> dag;
+        auto ret = minidag::DAGAdapter::FromGEGraph(graph, dag);
+        if (ret != ge::GRAPH_SUCCESS || dag == nullptr) {
+            GELOGE(ge::FAILED, "MiniDAGStreamPass failed: FromGEGraph returned error");
             return ge::FAILED;
         }
 
         minidag::StreamAllocConfig config{-1, 0};
-        minidag::DagStreamAllocator::Apply(*dag, PathCoverStreamAllocation, config);
+        minidag::DagStreamAllocator::ByPathCover(*dag, config);
 
         for (int64_t i = 0; i < config.required_streams; ++i) {
             (void)context.AllocateNextStreamId();
         }
 
-        auto ret = minidag::DAGAdapter::RefreshStreamIdsToGE(*dag, graph, context);
-        return (ret == ge::GRAPH_SUCCESS) ? ge::SUCCESS : ge::FAILED;
+        auto refresh_ret = minidag::DAGAdapter::RefreshStreamIdsToGE(*dag, graph, context);
+        return (refresh_ret == ge::GRAPH_SUCCESS) ? ge::SUCCESS : ge::FAILED;
     }).Stage(ge::CustomPassStage::kAfterAssignLogicStream);
 
     CustomPassHelper::Instance().Insert(reg_data);
