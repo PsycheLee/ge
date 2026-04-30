@@ -20,10 +20,6 @@
 #include "graph/utils/node_adapter.h"
 
 namespace {
-// 路径覆盖策略：使用ByPathCover算法进行流分配
-void PathCoverStreamAllocation(minidag::DAGGraph& g, minidag::StreamAllocConfig& cfg) {
-    minidag::DagStreamAllocator::ByPathCover(g, cfg);
-}
 
 // 对齐pr_2126：判断是否是动态while body的NetOutput节点
 // 动态图上的while算子的静态body子图的NetOutput需要在stream id 0上
@@ -92,15 +88,16 @@ REGISTER_CUSTOM_PASS("MiniDAGStreamPass")
         const int64_t base_stream_id = context.AllocateNextStreamId();
 
         // 4. 构建DAG（已改为GetDirectNode）
-        auto dag = minidag::DAGAdapter::FromGEGraph(graph);
-        if (dag == nullptr) {
-            GELOGE(ge::FAILED, "MiniDAGStreamPass failed: FromGEGraph returned nullptr");
+        std::shared_ptr<minidag::DAGGraph> dag;
+        auto ret = minidag::DAGAdapter::FromGEGraph(graph, dag);
+        if (ret != ge::GRAPH_SUCCESS || dag == nullptr) {
+            GELOGE(ge::FAILED, "MiniDAGStreamPass failed: FromGEGraph returned error");
             return ge::FAILED;
         }
 
         // 5. 执行ByPathCover
         minidag::StreamAllocConfig config{effective_max_stream_id, 0, base_stream_id};  // 注意字段顺序：max, required, base
-        minidag::DagStreamAllocator::Apply(*dag, PathCoverStreamAllocation, config);
+        minidag::DagStreamAllocator::ByPathCover(*dag, config);
 
         // 6. 分配物理流并更新context
         for (int64_t i = 0; i < config.required_streams; ++i) {
@@ -108,7 +105,7 @@ REGISTER_CUSTOM_PASS("MiniDAGStreamPass")
         }
 
         // 7. 写回GE图
-        auto ret = minidag::DAGAdapter::RefreshStreamIdsToGE(*dag, graph, context);
+        ret = minidag::DAGAdapter::RefreshStreamIdsToGE(*dag, graph, context);
         if (ret != ge::GRAPH_SUCCESS) {
             return ge::FAILED;
         }
