@@ -76,13 +76,8 @@ ge::graphStatus GetTensorAddress(const ge::Operator &op, const ge::OpDescPtr &op
       DefaultOpImplSpaceRegistryV2::GetInstance()
           .GetSpaceRegistry(static_cast<gert::OppImplVersionTag>(op_desc->GetOppImplVersion()))
           .get();
-  if (space_registry == nullptr) {
-    return ge::GRAPH_SUCCESS;
-  }
+  GE_ASSERT_NOTNULL(space_registry);
   const auto &functions = space_registry->GetOpImpl(op_desc->GetType().c_str());
-  if (functions == nullptr) {
-    return ge::GRAPH_SUCCESS;
-  }
   const size_t instance_index = index.input_index - index.invalid_index_num;
   // check valid map
   const auto valid_op_ir_map = ge::OpDescUtils::GetInputIrIndexes2InstanceIndexesPairMap(op_desc);
