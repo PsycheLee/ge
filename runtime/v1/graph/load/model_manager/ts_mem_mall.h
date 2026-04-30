@@ -67,7 +67,7 @@ class TsMemMall {
     }
 
     void *addr = nullptr;
-    GE_CHK_RT_EXEC(static_cast<rtError_t>(ge::AclrtMalloc(&addr, bytes, mem_type_, GE_MODULE_NAME_U16)),
+    GE_CHK_RT_EXEC(ge::AclrtMalloc(&addr, bytes, mem_type_, GE_MODULE_NAME_U16),
                    return nullptr);
 
     GELOGI("Acquire TS memory: %p, offset: %" PRId64 ", size: %" PRIu64 ", align: %" PRIu64,
