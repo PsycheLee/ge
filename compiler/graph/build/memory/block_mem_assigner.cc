@@ -2442,7 +2442,7 @@ void BlockMemAssigner::InitReuseFlag() {
         post_reuse_flag = post_reuse_flag && (!in_flag) && (!out_flg) && NotMatchNoReuseType(kNoPostReuseTypes, type);
       }
       if (!pre_reuse_flag && !post_reuse_flag) {
-        break
+        break;
       }
     }
     MemoryReuseInfo &memory_reuse_info = symbol_mem_reuse_info_[symbol];
