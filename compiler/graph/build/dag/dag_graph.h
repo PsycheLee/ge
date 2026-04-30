@@ -34,8 +34,6 @@ class DAGGraph {
   graphStatus AddEdge(std::shared_ptr<DAGNode> src, int32_t src_port,
                       std::shared_ptr<DAGNode> dst, int32_t dst_port);
   std::vector<std::shared_ptr<DAGEdge>> GetAllEdges() const;
-  std::vector<std::shared_ptr<DAGNode>> GetInputNodes() const;
-  std::vector<std::shared_ptr<DAGNode>> GetOutputNodes() const;
 
  private:
   std::string name_;
