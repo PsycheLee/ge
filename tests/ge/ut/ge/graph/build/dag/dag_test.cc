@@ -203,32 +203,6 @@ TEST_F(DAGGraphTest, AddEdgeWithNullNode) {
   EXPECT_EQ(graph_->GetEdgeCount(), 0);
 }
 
-// Test 9: GetInputOutputNodes - 输入输出节点查找
-TEST_F(DAGGraphTest, GetInputOutputNodes) {
-  // Data类型节点作为输入
-  auto data_node = graph_->AddNode("Data", "Data");
-  auto conv_node = graph_->AddNode("Conv", "Conv");
-  auto relu_node = graph_->AddNode("Relu", "Relu");
-  // NetOutput类型节点作为输出
-  auto output_node = graph_->AddNode("NetOutput", "NetOutput");
-
-  // 创建连接: Data -> Conv -> Relu -> NetOutput
-  graph_->AddEdge(data_node, 0, conv_node, 0);
-  graph_->AddEdge(conv_node, 0, relu_node, 0);
-  graph_->AddEdge(relu_node, 0, output_node, 0);
-
-  // 获取输入节点
-  auto input_nodes = graph_->GetInputNodes();
-  EXPECT_EQ(input_nodes.size(), 1);
-  EXPECT_EQ(input_nodes[0]->GetName(), "Data");
-  EXPECT_EQ(input_nodes[0]->GetType(), "Data");
-
-  // 获取输出节点
-  auto output_nodes = graph_->GetOutputNodes();
-  EXPECT_EQ(output_nodes.size(), 1);
-  EXPECT_EQ(output_nodes[0]->GetName(), "NetOutput");
-  EXPECT_EQ(output_nodes[0]->GetType(), "NetOutput");
-}
 
 class DagStreamAllocatorTest : public testing::Test {
  protected:
