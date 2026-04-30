@@ -45,17 +45,7 @@ Status KernelExTaskCodeBuilder::Contribute(TaskSemanticContributeContext &contex
   semantic_.launch.func_handle_index = func_handle_it->second;
   semantic_.args_table_entry.emplace();
   semantic_.args_table_entry->table_index = *context.next_args_table_index;
-
-  const size_t inputs_size = context.op_desc->GetInputsSize();
-  const size_t outputs_size = context.op_desc->GetOutputsSize();
-  uint32_t mem_size = static_cast<uint32_t>(sizeof(uint64_t) * (inputs_size + outputs_size));
-  GE_ASSERT_SUCCESS(Om2ModelUtils::ResolveInputAddrs(context, semantic_.input_addrs));
-  GE_ASSERT_SUCCESS(Om2ModelUtils::ResolveOutputAddrs(context, false, semantic_.output_addrs));
-  const uint32_t mem_size_t =
-    static_cast<uint32_t>(sizeof(uint64_t) * (semantic_.input_addrs.size() + semantic_.output_addrs.size()));
-  mem_size = (mem_size > mem_size_t) ? mem_size :mem_size_t;
-  semantic_.args_table_entry->args_size = static_cast<int64_t>(mem_size) + 8;
-
+  semantic_.args_table_entry->args_size = static_cast<uint32_t>(sizeof(STR_FWK_OP_KERNEL));
   semantic_.args_table_entry->host_offset = *context.next_host_args_offset;
   args_table_entry_ = &(*semantic_.args_table_entry);
 
@@ -74,10 +64,8 @@ Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items)
   items.emplace_back(ast_.VarDecl(args_var));
   items.emplace_back(args_var.Resize(static_cast<uint32_t>(sizeof(STR_FWK_OP_KERNEL))));
   auto kernel_buf_dev_ptr = ast_.Var("void *", "kernel_buf_dev_ptr = nullptr");
+  ast_.VarDecl(kernel_buf_dev_ptr, nullptr);
   items.emplace_back(ast_.VarDecl(kernel_buf_dev_ptr));
-  //TODO
-  ChkStatus(AclrtMallocAlign32(kernel_buf_dev_ptr.Addr(), 100, "ACL_MEM_MALLOC_HUGE_FIRST"));
-  ChkStatus(AclrtMemcpy(kernel_buf_dev_ptr, 100, args_var.GetPtr(), 100, "ACL_MEMCPY_HOST_TO_DEVICE"));
   auto cfg_holder = AppendLaunchConfigSetup(op_index, items);
   items.emplace_back(ChkStatus(ast_.Call("AicpuKernelTaskDistribute", {
     args_var,
