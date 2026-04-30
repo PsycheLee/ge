@@ -9,9 +9,9 @@
  */
 
 #include "acl_model_impl.h"
-#include "acl_model_impl_v2.h"
+#include "acl_model_impl_om2.h"
 #include "model_common.h"
-#include "acl_resource_manager_v2.h"
+#include "acl_resource_manager_om2.h"
 #include "framework/runtime/om2_model_executor.h"
 #include "common/error_codes_inner.h"
 

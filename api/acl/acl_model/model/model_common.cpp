@@ -15,7 +15,6 @@
 #include <vector>
 #include "common/log_inner.h"
 #include "error_codes_inner.h"
-#include "acl_resource_manager_v2.h"
 #include "acl_resource_manager.h"
 #include "model_desc_internal.h"
 #include "types/data_buffer_internal.h"
