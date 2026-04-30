@@ -84,13 +84,18 @@ bool IsAicpuTask(const KernelTaskSemantic &semantic) {
 }
 
 uint64_t GetOrderedArgByteSize(const AddrSemantic &semantic) {
-  if (semantic.kind == AddrValueKind::kLevel1DescPtr) {
-    return 0U;
-  }
   if ((semantic.kind == AddrValueKind::kShapeInfoBuffer) && semantic.shape_info.has_value()) {
     return semantic.shape_info->size() * kAddressLen;
   }
   return kAddressLen;
+}
+
+uint64_t GetOrderedArgsByteSize(const std::vector<AddrSemantic> &ordered_args) {
+  uint64_t size = 0U;
+  for (const auto &ordered_arg : ordered_args) {
+    size += GetOrderedArgByteSize(ordered_arg);
+  }
+  return size;
 }
 
 }  // namespace
@@ -130,24 +135,15 @@ void KernelTaskCodeBuilder::AppendOrderedArgValueForAicpu(const AddrSemantic &se
   semantic_.ordered_arg_values.push_back(semantic);
 }
 
-Status KernelTaskCodeBuilder::FillLevel1DescTargetOffsets() {
-  size_t level1_desc_count = 0UL;
-  while ((level1_desc_count < semantic_.ordered_arg_values.size()) &&
-         (semantic_.ordered_arg_values[level1_desc_count].kind == AddrValueKind::kLevel1DescPtr)) {
-    ++level1_desc_count;
-  }
-  uint64_t current_offset = 0U;
-  size_t level1_desc_index = 0UL;
-  for (size_t i = level1_desc_count; i < semantic_.ordered_arg_values.size(); ++i) {
-    if ((semantic_.ordered_arg_values[i].kind == AddrValueKind::kShapeInfoBuffer) &&
-        (level1_desc_index < level1_desc_count)) {
-      semantic_.ordered_arg_values[level1_desc_index++].level1_target_offset = current_offset;
+Status KernelTaskCodeBuilder::ValidateLevel1DescTargetOffsets() const {
+  for (size_t i = 0UL; i < semantic_.ordered_arg_values.size(); ++i) {
+    const auto &ordered_arg = semantic_.ordered_arg_values[i];
+    if (ordered_arg.kind == AddrValueKind::kLevel1DescPtr) {
+      GE_ASSERT_TRUE(ordered_arg.level1_target_offset.has_value(),
+                     "[OM2] Level1 desc target offset is missing, index[%zu], symbol[%s].",
+                     i, ordered_arg.symbol_hint.c_str());
     }
-    current_offset += GetOrderedArgByteSize(semantic_.ordered_arg_values[i]);
   }
-  GE_ASSERT_TRUE(level1_desc_index == level1_desc_count,
-                 "[OM2] Filled level1 desc count [%zu] mismatch expected [%zu].", level1_desc_index,
-                 level1_desc_count);
   return SUCCESS;
 }
 
@@ -1095,7 +1091,7 @@ Status KernelTaskCodeBuilder::AppendOrderedWorkspace(const ArgDesc &arg_format) 
 
 Status KernelTaskCodeBuilder::AppendOrderedArgsByFormat(
     const TaskSemanticContributeContext &context, const ArgsFormatInfo &args_format_holder,
-    std::vector<ArgDesc> &dynamic_args_desc) {
+    std::vector<ArgDesc> &dynamic_args_desc, std::vector<size_t> &level1_desc_indices) {
   place_holder_var_index_ = 0;
   cust_value_var_index_ = 0;
   for (const auto &arg_format : args_format_holder.arg_descs) {
@@ -1121,6 +1117,7 @@ Status KernelTaskCodeBuilder::AppendOrderedArgsByFormat(
       case AddrType::OUTPUT_DESC: {
         const size_t dynamic_idx = dynamic_args_desc.size();
         dynamic_args_desc.push_back(arg_format);
+        level1_desc_indices.push_back(semantic_.ordered_arg_values.size());
         AddrSemantic level1_desc_ptr;
         level1_desc_ptr.kind = AddrValueKind::kLevel1DescPtr;
         level1_desc_ptr.symbol_hint =
@@ -1141,9 +1138,16 @@ Status KernelTaskCodeBuilder::AppendOrderedArgsByFormat(
 
 Status KernelTaskCodeBuilder::AppendShapeInfoOrderedArgs(
     const TaskSemanticContributeContext &context, const ArgsFormatInfo &args_format_holder,
-    const std::vector<ArgDesc> &dynamic_args_desc) {
+    const std::vector<ArgDesc> &dynamic_args_desc, const std::vector<size_t> &level1_desc_indices) {
   GE_ASSERT(dynamic_args_desc.size() == args_format_holder.shape_infos.size());
+  GE_ASSERT(dynamic_args_desc.size() == level1_desc_indices.size());
   for (size_t i = 0UL; i < dynamic_args_desc.size(); ++i) {
+    const size_t level1_desc_index = level1_desc_indices[i];
+    GE_ASSERT(level1_desc_index < semantic_.ordered_arg_values.size());
+    auto &level1_desc = semantic_.ordered_arg_values[level1_desc_index];
+    GE_ASSERT(level1_desc.kind == AddrValueKind::kLevel1DescPtr);
+    level1_desc.level1_target_offset = GetOrderedArgsByteSize(semantic_.ordered_arg_values);
+
     AddrSemantic shape_info_buffer;
     shape_info_buffer.kind = AddrValueKind::kShapeInfoBuffer;
     shape_info_buffer.symbol_hint = "op" + std::to_string(context.op_index) + "_shape_info" + std::to_string(i);
@@ -1181,6 +1185,7 @@ Status KernelTaskCodeBuilder::BuildOrderedArgValuesForAicore(const TaskSemanticC
   uint32_t args_size = 0U;
   uint32_t kernel_type = 0U;
   GE_ASSERT_SUCCESS(GetKernelTaskMeta(context.task_def, kernel_context, args_size, kernel_type));
+  const uint32_t task_args_size = args_size;
   GE_ASSERT_TRUE(!kernel_context.args_format().empty());
   GE_ASSERT_SUCCESS(ArgsFormatDesc::Parse(context.op_desc, kernel_context.args_format(), args_format_holder.arg_descs),
                     "[OM2] Formatted args [%s] parsed failed.", kernel_context.args_format().c_str());
@@ -1193,13 +1198,18 @@ Status KernelTaskCodeBuilder::BuildOrderedArgValuesForAicore(const TaskSemanticC
   const size_t extra_args_size = GetExtraArgsSize(context.op_desc, static_cast<ccKernelType>(kernel_type),
                                                   args_format_holder);
   GE_ASSERT_TRUE(!AddOverflow(args_size, static_cast<uint32_t>(extra_args_size), args_size));
+  GELOGI("[OM2][ArgsSize] op[%s] args_format[%s] task_args_size[%u] format_args_size[%zu] extra_args_size[%zu] "
+         "level1_addr_cnt[%zu] final_args_size[%u].",
+         context.op_desc->GetNamePtr(), kernel_context.args_format().c_str(), task_args_size, format_args_size,
+         extra_args_size, args_format_holder.level1_addr_cnt, args_size);
 
   InitArgsTableEntry(context, args_size);
   materialized_output_indices_ = BuildMaterializedOutputIndices(semantic_);
   std::vector<ArgDesc> dynamic_args_desc;
-  GE_ASSERT_SUCCESS(AppendOrderedArgsByFormat(context, args_format_holder, dynamic_args_desc));
-  GE_ASSERT_SUCCESS(AppendShapeInfoOrderedArgs(context, args_format_holder, dynamic_args_desc));
-  GE_ASSERT_SUCCESS(FillLevel1DescTargetOffsets());
+  std::vector<size_t> level1_desc_indices;
+  GE_ASSERT_SUCCESS(AppendOrderedArgsByFormat(context, args_format_holder, dynamic_args_desc, level1_desc_indices));
+  GE_ASSERT_SUCCESS(AppendShapeInfoOrderedArgs(context, args_format_holder, dynamic_args_desc, level1_desc_indices));
+  GE_ASSERT_SUCCESS(ValidateLevel1DescTargetOffsets());
   return SUCCESS;
 }
 

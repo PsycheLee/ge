@@ -1737,6 +1737,8 @@ Status KernelTaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, DavinciM
   }
 
   uint32_t op_index = context.op_index();
+  const uint32_t task_args_size = args_size_;
+  size_t format_args_size = 0UL;
   // Called before Init. Assign necessary vaiables.
   op_desc_ = (op_desc_ != nullptr) ? op_desc_ : davinci_model->GetOpByIndex(context.op_index());
   GE_CHECK_NOTNULL(op_desc_);
@@ -1750,7 +1752,7 @@ Status KernelTaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, DavinciM
     GE_ASSERT_SUCCESS(PreprocessForSkNode());
     GE_ASSERT_SUCCESS(ParseArgsFormat(op_index, davinci_model),
       "ParseArgsFormat failed, op:[%s].", op_desc_->GetNamePtr());
-    const size_t format_args_size = GetArgsSizeByFormat() + extra_name_size;
+    format_args_size = GetArgsSizeByFormat() + extra_name_size;
     args_size_ = std::max(args_size_, static_cast<uint32_t>(format_args_size));
     if (task_type_ == ModelTaskType::MODEL_TASK_PREPROCESS_KERNEL && kernel_type_ == ccKernelType::CUST_AI_CPU) {
       // Used for the length of the workspace where logs are dumped by the custom sink operator.
@@ -1761,8 +1763,11 @@ Status KernelTaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, DavinciM
   }
 
   const size_t extra_args_size = GetExtraArgsSize(*davinci_model, op_desc_, kernel_type_);
-  GELOGD("Op:[%s] args size from_task:[%u], extra_size:[%zu]", op_desc_->GetNamePtr(), args_size_, extra_args_size);
   GE_ASSERT_TRUE(!AddOverflow(args_size_, static_cast<uint32_t>(extra_args_size), args_size_));
+  GELOGI("[OM][ArgsSize] op[%s] args_format[%s] task_args_size[%u] format_args_size[%zu] extra_args_size[%zu] "
+         "level1_addr_cnt[%zu] final_args_size[%u].",
+         op_desc_->GetNamePtr(), context.args_format().c_str(), task_args_size, format_args_size, extra_args_size,
+         args_format_holder_.level1_addr_cnt, args_size_);
 
   const RuntimeParam &rts_param = davinci_model->GetRuntimeParam();
   input_data_addrs_ = ModelUtils::GetInputAddrsValue(rts_param, op_desc_, input_mem_types_);
