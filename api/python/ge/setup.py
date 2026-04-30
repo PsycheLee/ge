@@ -22,6 +22,9 @@ setup(
     entry_points={
         'ge.es.plugins': [
         ],
+        'console_scripts': [
+            'pyatc=ge.pyatc.__main__:main',
+        ],
     },
     ext_modules=[]
 )
