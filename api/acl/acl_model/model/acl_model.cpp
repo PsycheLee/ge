@@ -345,7 +345,14 @@ aclError aclmdlBundleLoadModelWithMem(uint32_t bundleId, size_t index, void *wor
 aclError aclmdlBundleLoadModelWithConfig(uint32_t bundleId, size_t index,
                                          aclmdlConfigHandle *handle, uint32_t *modelId)
 {
-  return aclmdlBundleLoadModelWithConfigImpl(bundleId, index, handle, modelId);
+    // Route based on bundle ID
+    bool isOm2Bundle = acl::AclResourceManagerV2::GetInstance().IsOm2BundleById(bundleId);
+
+    if (isOm2Bundle) {
+        return aclmdlBundleLoadModelWithConfigImplV2(bundleId, index, handle, modelId);
+    } else {
+        return aclmdlBundleLoadModelWithConfigImpl(bundleId, index, handle, modelId);
+    }
 }
 
 aclError aclmdlBundleUnloadModel(uint32_t bundleId, uint32_t modelId)
