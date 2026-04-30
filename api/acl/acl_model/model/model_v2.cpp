@@ -68,7 +68,7 @@ gert::Shape ConstructRtShapeFromShape(const ge::Shape &shape)
 }
 
 aclError PrepareOm2Tensor(std::vector<gert::Tensor> &tensor, std::vector<gert::Tensor *> &vec,
-    const size_t inputNum, const aclmdlDataset *const dataset, const std::vector<ge::TensorDesc> &tensorDesc,
+    const size_t inputNum, const aclmdlDataset *const dataset, const std::vector<ge::Om2TensorDesc> &tensorDesc,
     const uint32_t modelId)
 {
     for (size_t i = 0UL; i < inputNum; ++i) {
@@ -80,8 +80,24 @@ aclError PrepareOm2Tensor(std::vector<gert::Tensor> &tensor, std::vector<gert::T
         tensor[i].MutableTensorData().SetPlacement(gert::kOnDeviceHbm);
         (void)tensor[i].MutableTensorData().SetAddr(dataBuffer->data, nullptr);
         tensor[i].MutableTensorData().SetSize(dataBuffer->length);
-        tensor[i].MutableOriginShape() = ConstructRtShapeFromShape(tensorDesc[i].GetOriginShape());
-        tensor[i].MutableStorageShape() = ConstructRtShapeFromShape(tensorDesc[i].GetShape());
+
+        // Convert std::vector<int64_t> to gert::Shape
+        const auto &originShapeDims = tensorDesc[i].GetOriginShape();
+        gert::Shape originShape;
+        originShape.SetDimNum(originShapeDims.size());
+        for (size_t j = 0U; j < originShapeDims.size(); ++j) {
+            originShape.SetDim(j, originShapeDims[j]);
+        }
+        tensor[i].MutableOriginShape() = originShape;
+
+        const auto &storageshapeDims = tensorDesc[i].GetShape();
+        gert::Shape storageShape;
+        storageShape.SetDimNum(storageshapeDims.size());
+        for (size_t j = 0U; j < storageshapeDims.size(); ++j) {
+            storageShape.SetDim(j, storageshapeDims[j]);
+        }
+        tensor[i].MutableStorageShape() = storageShape;
+
         tensor[i].SetStorageFormat(tensorDesc[i].GetFormat());
         tensor[i].SetOriginFormat(tensorDesc[i].GetOriginFormat());
         tensor[i].SetDataType(tensorDesc[i].GetDataType());
@@ -90,7 +106,7 @@ aclError PrepareOm2Tensor(std::vector<gert::Tensor> &tensor, std::vector<gert::T
     return ACL_SUCCESS;
 }
 
-aclError Om2GetModelTensorDesc(std::vector<ge::TensorDesc> &inputDesc, std::vector<ge::TensorDesc> &outputDesc,
+aclError Om2GetModelTensorDesc(std::vector<ge::Om2TensorDesc> &inputDesc, std::vector<ge::Om2TensorDesc> &outputDesc,
     size_t &inputNum, size_t &outputNum, const std::shared_ptr<gert::Om2ModelExecutor> &executor,
     const aclmdlDataset *const input, const aclmdlDataset *const output, const uint32_t modelId)
 {
@@ -220,10 +236,10 @@ aclError Om2ModelLoadFromMemWithMem(const void *const model, const size_t modelS
 
 // FillModelDescFromTensorDescs - internal helper for populating aclmdlDesc
 aclError FillModelDescFromTensorDescs(aclmdlDesc *modelDesc,
-                                      const std::vector<ge::TensorDesc> &inputDesc,
-                                      const std::vector<ge::TensorDesc> &outputDesc,
-                                      const std::vector<ge::TensorDesc> &inputDescV2,
-                                      const std::vector<ge::TensorDesc> &outputDescV2)
+                                      const std::vector<ge::Om2TensorDesc> &inputDesc,
+                                      const std::vector<ge::Om2TensorDesc> &outputDesc,
+                                      const std::vector<ge::Om2TensorDesc> &inputDescV2,
+                                      const std::vector<ge::Om2TensorDesc> &outputDescV2)
 {
     // Check size consistency
     if ((inputDescV2.size() < inputDesc.size()) || (outputDescV2.size() < outputDesc.size())) {
@@ -233,51 +249,27 @@ aclError FillModelDescFromTensorDescs(aclmdlDesc *modelDesc,
 
     // Fill input descriptions
     for (size_t i = 0U; i < inputDesc.size(); ++i) {
-        ge::AscendString inputName;
         aclmdlTensorDesc tensorDesc;
-        tensorDesc.size = static_cast<size_t>(inputDesc[i].GetSize());
-        const ge::graphStatus retStatus = inputDesc[i].GetName(inputName);
-        if (retStatus != ge::GRAPH_SUCCESS) {
-            ACL_LOG_CALL_ERROR("[Get][TensorName]the %zu input tensor GetName failed.", i);
-            return ACL_GET_ERRCODE_GE(static_cast<int32_t>(retStatus));
-        }
-        std::string inputStr;
-        if (inputName.GetString() != nullptr) {
-            inputStr = std::string(inputName.GetString());
-        }
-        tensorDesc.name = inputStr;
+        tensorDesc.size = inputDesc[i].GetSize();
+        tensorDesc.name = inputDesc[i].GetName();
         tensorDesc.format = static_cast<aclFormat>(inputDesc[i].GetFormat());
         tensorDesc.dataType = static_cast<aclDataType>(inputDesc[i].GetDataType());
-        const ge::Shape shape = inputDesc[i].GetShape();
-        tensorDesc.dims = shape.GetDims();
-        const ge::Shape shapeV2 = inputDescV2[i].GetShape();
-        tensorDesc.dimsV2 = shapeV2.GetDims();
-        (void)inputDesc[i].GetShapeRange(tensorDesc.shapeRanges);
+        tensorDesc.dims = inputDesc[i].GetShape();
+        tensorDesc.dimsV2 = inputDescV2[i].GetShape();
+        tensorDesc.shapeRanges = inputDesc[i].GetShapeRange();
         modelDesc->inputDesc.push_back(tensorDesc);
     }
 
     // Fill output descriptions
     for (size_t i = 0U; i < outputDesc.size(); ++i) {
-        ge::AscendString outputName;
         aclmdlTensorDesc tensorDesc;
-        tensorDesc.size = static_cast<size_t>(outputDesc[i].GetSize());
-        const ge::graphStatus retStatus = outputDesc[i].GetName(outputName);
-        if (retStatus != ge::GRAPH_SUCCESS) {
-            ACL_LOG_CALL_ERROR("[Get][TensorName]the %zu output tensor GetName failed.", i);
-            return ACL_GET_ERRCODE_GE(static_cast<int32_t>(retStatus));
-        }
-        std::string outputStr;
-        if (outputName.GetString() != nullptr) {
-            outputStr = std::string(outputName.GetString());
-        }
-        tensorDesc.name = outputStr;
+        tensorDesc.size = outputDesc[i].GetSize();
+        tensorDesc.name = outputDesc[i].GetName();
         tensorDesc.format = static_cast<aclFormat>(outputDesc[i].GetFormat());
         tensorDesc.dataType = static_cast<aclDataType>(outputDesc[i].GetDataType());
-        const ge::Shape shape = outputDesc[i].GetShape();
-        tensorDesc.dims = shape.GetDims();
-        const ge::Shape shapeV2 = outputDescV2[i].GetShape();
-        tensorDesc.dimsV2 = shapeV2.GetDims();
-        (void)outputDesc[i].GetShapeRange(tensorDesc.shapeRanges);
+        tensorDesc.dims = outputDesc[i].GetShape();
+        tensorDesc.dimsV2 = outputDescV2[i].GetShape();
+        tensorDesc.shapeRanges = outputDesc[i].GetShapeRange();
         modelDesc->outputDesc.push_back(tensorDesc);
     }
 
@@ -301,8 +293,8 @@ aclError PopulateDescFromOm2Data(aclmdlDesc *modelDesc, const ge::ModelData &om2
     }
 
     // Get model desc info (v1)
-    std::vector<ge::TensorDesc> inputDesc;
-    std::vector<ge::TensorDesc> outputDesc;
+    std::vector<ge::Om2TensorDesc> inputDesc;
+    std::vector<ge::Om2TensorDesc> outputDesc;
     ret = executor->GetModelDescInfo(inputDesc, outputDesc);
     if (ret != ge::SUCCESS) {
         ACL_LOG_CALL_ERROR("[Get][ModelDescInfo]get om2 model description failed, ge result[%u]", ret);
@@ -310,8 +302,8 @@ aclError PopulateDescFromOm2Data(aclmdlDesc *modelDesc, const ge::ModelData &om2
     }
 
     // Get model desc info (v2)
-    std::vector<ge::TensorDesc> inputDescV2;
-    std::vector<ge::TensorDesc> outputDescV2;
+    std::vector<ge::Om2TensorDesc> inputDescV2;
+    std::vector<ge::Om2TensorDesc> outputDescV2;
     ret = executor->GetModelDescInfo(inputDescV2, outputDescV2, true);
     if (ret != ge::SUCCESS) {
         ACL_LOG_CALL_ERROR("[Get][ModelDescInfo]get om2 model description v2 failed, ge result[%u]", ret);
@@ -340,8 +332,8 @@ aclError Om2ModelExecuteCommon(uint32_t modelId, const aclmdlDataset *input, acl
     }
 
     // Get model description info
-    std::vector<ge::TensorDesc> inputDesc;
-    std::vector<ge::TensorDesc> outputDesc;
+    std::vector<ge::Om2TensorDesc> inputDesc;
+    std::vector<ge::Om2TensorDesc> outputDesc;
     size_t inputNum = 0;
     size_t outputNum = 0;
     auto ret = Om2GetModelTensorDesc(inputDesc, outputDesc, inputNum, outputNum, executor, input, output, modelId);
@@ -416,8 +408,8 @@ aclError aclmdlGetDescImplV2(aclmdlDesc *modelDesc, uint32_t modelId)
     ACL_REQUIRES_NOT_NULL(executor);
 
     // Get model desc info (v1)
-    std::vector<ge::TensorDesc> inputDesc;
-    std::vector<ge::TensorDesc> outputDesc;
+    std::vector<ge::Om2TensorDesc> inputDesc;
+    std::vector<ge::Om2TensorDesc> outputDesc;
     ge::Status ret = executor->GetModelDescInfo(inputDesc, outputDesc);
     if (ret != ge::SUCCESS) {
         ACL_LOG_CALL_ERROR("[Get][ModelDescInfo]get om2 model description failed, ge result[%u], modelId[%u]",
@@ -426,8 +418,8 @@ aclError aclmdlGetDescImplV2(aclmdlDesc *modelDesc, uint32_t modelId)
     }
 
     // Get model desc info (v2)
-    std::vector<ge::TensorDesc> inputDescV2;
-    std::vector<ge::TensorDesc> outputDescV2;
+    std::vector<ge::Om2TensorDesc> inputDescV2;
+    std::vector<ge::Om2TensorDesc> outputDescV2;
     ret = executor->GetModelDescInfo(inputDescV2, outputDescV2, true);
     if (ret != ge::SUCCESS) {
         ACL_LOG_CALL_ERROR("[Get][ModelDescInfo]get om2 model description v2 failed, ge result[%u], modelId[%u]",

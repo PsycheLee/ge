@@ -96,14 +96,14 @@ ge::Status GetModelJsonValue(const std::string &key, T &out, const ge::JsonFile 
   return ge::SUCCESS;
 }
 
-ge::Status SetTensorDesc(ge::JsonFile::json &tensor_array_json, std::vector<ge::TensorDesc> &tensor_desc_array,
+ge::Status SetTensorDesc(ge::JsonFile::json &tensor_array_json, std::vector<ge::Om2TensorDesc> &tensor_desc_array,
                          const bool new_model_desc = false) {
   for (ge::JsonFile::json &tensor : tensor_array_json) {
     ge::JsonFile tensor_obj{tensor};
-    ge::TensorDesc tensor_desc;
+    ge::Om2TensorDesc tensor_desc;
     std::string name;
     GE_ASSERT_TRUE(tensor_obj.Get("name", name));
-    tensor_desc.SetName(name.c_str());
+    tensor_desc.SetName(name);
     std::string data_type;
     GE_ASSERT_TRUE(tensor_obj.Get("data_type", data_type));
     tensor_desc.SetDataType(ge::TypeUtils::SerialStringToDataType(data_type));
@@ -112,12 +112,11 @@ ge::Status SetTensorDesc(ge::JsonFile::json &tensor_array_json, std::vector<ge::
     tensor_desc.SetFormat(ge::TypeUtils::SerialStringToFormat(format));
     int64_t size;
     GE_ASSERT_TRUE(tensor_obj.Get("size", size));
-    tensor_desc.SetSize(size);
+    tensor_desc.SetSize(static_cast<size_t>(size));
     std::string shape_key = new_model_desc ? "shape_v2" : "shape";
     std::vector<int64_t> shape_dims;
     GE_ASSERT_TRUE(tensor_obj.Get(shape_key, shape_dims));
-    const ge::Shape ge_shape(shape_dims);
-    tensor_desc.SetShape(ge_shape);
+    tensor_desc.SetShape(shape_dims);
     std::vector<std::pair<int64_t, int64_t>> shape_range;
     GE_ASSERT_TRUE(tensor_obj.Get("shape_range", shape_range));
     tensor_desc.SetShapeRange(shape_range);
@@ -482,7 +481,7 @@ class Om2ModelExecutor::Impl {
     return ge::SUCCESS;
   }
 
-  ge::Status GetModelDescInfo(std::vector<ge::TensorDesc> &input_desc, std::vector<ge::TensorDesc> &output_desc,
+  ge::Status GetModelDescInfo(std::vector<ge::Om2TensorDesc> &input_desc, std::vector<ge::Om2TensorDesc> &output_desc,
                               const bool new_model_desc) const {
     GE_ASSERT_TRUE(has_model_);
     GE_ASSERT_TRUE(run_model_info_.model_meta_json.IsValid());
@@ -693,8 +692,8 @@ ge::Status Om2ModelExecutor::RunAsync(void *const stream, std::vector<gert::Tens
   return impl_->RunAsync(stream, inputs, outputs);
 }
 
-ge::Status Om2ModelExecutor::GetModelDescInfo(std::vector<ge::TensorDesc> &input_desc,
-                                              std::vector<ge::TensorDesc> &output_desc, bool new_model_desc) const {
+ge::Status Om2ModelExecutor::GetModelDescInfo(std::vector<ge::Om2TensorDesc> &input_desc,
+                                              std::vector<ge::Om2TensorDesc> &output_desc, bool new_model_desc) const {
   return impl_->GetModelDescInfo(input_desc, output_desc, new_model_desc);
 }
 
