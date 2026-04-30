@@ -44,6 +44,7 @@ using GenerateTopnSolutionsFn = int64_t (*)(const std::vector<std::map<std::stri
                                             int64_t, std::vector<AutofuseTilingData> &,
                                             std::vector<int64_t> &, std::vector<int64_t> &, ResLimit *);
 using GetTilingDataReprFn = std::string (*)(const AutofuseTilingData *);
+using AutofuseTilingFn = int64_t (*)(AutofuseTilingData *, uint32_t *, uint32_t *, ResLimit *);
 
 namespace {
 
@@ -188,7 +189,7 @@ void PrepareInputs(std::string &tiling_def, std::string &host_code, std::string 
 
 void CompileHostAndResolve(const std::string &tiling_def, const std::string &host_code,
                            std::string &host_bin, GenerateTopnSolutionsFn &gen_fn,
-                           GetTilingDataReprFn &repr_fn) {
+                           GetTilingDataReprFn &repr_fn, AutofuseTilingFn &autofuse_tiling_fn) {
   host_bin = OUTPUT_DIR "/inductor_topn_concat_host.so";
   ASSERT_EQ(RunHostCompile(tiling_def, host_code, host_bin), 0);
   ASSERT_TRUE(FileExists(host_bin)) << "host so not found: " << host_bin;
@@ -197,25 +198,44 @@ void CompileHostAndResolve(const std::string &tiling_def, const std::string &hos
   ASSERT_TRUE(host_handle) << "dlopen host failed: " << dlerror();
   gen_fn = reinterpret_cast<GenerateTopnSolutionsFn>(dlsym(host_handle.ptr, "GenerateTopnSolutions"));
   repr_fn = reinterpret_cast<GetTilingDataReprFn>(dlsym(host_handle.ptr, "GetTilingDataRepr"));
+  autofuse_tiling_fn = reinterpret_cast<AutofuseTilingFn>(dlsym(host_handle.ptr, "AutofuseTiling"));
   ASSERT_NE(gen_fn, nullptr) << "GenerateTopnSolutions not found";
   ASSERT_NE(repr_fn, nullptr) << "GetTilingDataRepr not found";
+  ASSERT_NE(autofuse_tiling_fn, nullptr) << "AutofuseTiling not found";
 }
 
-std::string GenerateTopnAndRepr(GenerateTopnSolutionsFn gen_fn, GetTilingDataReprFn repr_fn) {
+std::string GenerateTopnAndRepr(GenerateTopnSolutionsFn gen_fn, GetTilingDataReprFn repr_fn,
+                                AutofuseTilingFn autofuse_tiling_fn) {
   std::vector<AutofuseTilingData> tiling_datas;
   std::vector<int64_t> workspaces;
   std::vector<int64_t> block_dims;
   ResLimit res_limit = {1, 48, 0, 192 * 1024, {0}};
   const std::vector<std::map<std::string, std::string>> input_configs;
-  EXPECT_EQ(gen_fn(input_configs, 5, tiling_datas, workspaces, block_dims, &res_limit), 0);
+
+  std::vector<AutofuseTilingData> invalid_tiling_datas;
+  std::vector<int64_t> invalid_workspaces;
+  std::vector<int64_t> invalid_block_dims;
+  EXPECT_EQ(gen_fn(input_configs, 0, invalid_tiling_datas, invalid_workspaces, invalid_block_dims, &res_limit), -1);
+  EXPECT_TRUE(invalid_tiling_datas.empty());
+  EXPECT_TRUE(invalid_workspaces.empty());
+  EXPECT_TRUE(invalid_block_dims.empty());
+
+  AutofuseTilingData default_tiling_data = {};
+  uint32_t default_workspace = 0;
+  uint32_t default_block_dim = 0;
+  EXPECT_EQ(autofuse_tiling_fn(&default_tiling_data, &default_workspace, &default_block_dim, &res_limit), 0);
+
+  EXPECT_EQ(gen_fn(input_configs, 1, tiling_datas, workspaces, block_dims, &res_limit), 0);
   EXPECT_EQ(tiling_datas.size(), 1U);
   EXPECT_EQ(workspaces.size(), 1U);
   EXPECT_EQ(block_dims.size(), 1U);
-  EXPECT_GT(block_dims[0], 0);
-  EXPECT_GE(workspaces[0], 0);
+  EXPECT_EQ(workspaces[0], static_cast<int64_t>(default_workspace));
+  EXPECT_EQ(block_dims[0], static_cast<int64_t>(default_block_dim));
 
   const std::string tiling_repr = repr_fn(&tiling_datas[0]);
+  const std::string default_repr = repr_fn(&default_tiling_data);
   EXPECT_FALSE(tiling_repr.empty());
+  EXPECT_EQ(tiling_repr, default_repr);
   EXPECT_NE(tiling_repr.find("AutofuseTilingData{"), std::string::npos);
   return tiling_repr;
 }
@@ -260,9 +280,10 @@ TEST_F(TestBackendInductorTopnConcatSplitCompile, SplitCompileChainWorks) {
   std::string host_bin;
   GenerateTopnSolutionsFn gen_fn = nullptr;
   GetTilingDataReprFn repr_fn = nullptr;
-  CompileHostAndResolve(tiling_def, host_code, host_bin, gen_fn, repr_fn);
+  AutofuseTilingFn autofuse_tiling_fn = nullptr;
+  CompileHostAndResolve(tiling_def, host_code, host_bin, gen_fn, repr_fn, autofuse_tiling_fn);
 
-  std::string tiling_repr = GenerateTopnAndRepr(gen_fn, repr_fn);
+  std::string tiling_repr = GenerateTopnAndRepr(gen_fn, repr_fn, autofuse_tiling_fn);
   ASSERT_FALSE(tiling_repr.empty());
 
   CompileAndVerifyKernels(tiling_def, device_code, tiling_repr);

@@ -212,8 +212,11 @@ std::map<std::string, std::string> TilingLib::GenerateForInductor(
   GE_CHK_BOOL_RET_STATUS_NOLOG(CheckTilingHeadersValid(tiling_file_name_to_content), tiling_file_name_to_content);
   std::stringstream ss;
   AppendCommonTilingHeaders(ss);
+  ss << "#include <unordered_set>" << std::endl;
   ss << "extern \"C\" std::string GetTilingDataRepr(const AutofuseTilingData *tiling_data);\n";
   ss << TilingFuncDefForInductor(fused_schedule_result) << std::endl;
+  ss << this->GenCandidateSolutionProtocolForInductor("AutofuseTilingData") << std::endl;
+  ss << this->GenTopnSelectorHelpersForInductor("AutofuseTilingData") << std::endl;
   ss << this->GenGetTopnSolutionsFuncForInductor(fused_schedule_result, "AutofuseTilingData") << std::endl;
   ss << this->GenGetTilingDataReprFuncForInductor(fused_schedule_result, "AutofuseTilingData") << std::endl;
   // 生成GenConstTilingData方法
@@ -3233,6 +3236,63 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
   ss << "  block_dims.push_back(static_cast<int64_t>(default_block_dim));" << std::endl;
   ss << "  return 0;" << std::endl;
   ss << "}" << std::endl;
+  return ss.str();
+}
+
+std::string TilingLib::GenCandidateSolutionProtocolForInductor(const std::string &tiling) const {
+  std::stringstream ss;
+  ss << "// Candidate solution protocol for Inductor topn selection." << std::endl;
+  ss << "struct CandidateSolution {" << std::endl;
+  ss << "  " << tiling << " tiling_data;" << std::endl;
+  ss << "  double modeled_perf = 0.0;" << std::endl;
+  ss << "  bool is_default = false;" << std::endl;
+  ss << "  std::string canonical_repr;" << std::endl;
+  ss << "};" << std::endl;
+  ss << std::endl;
+  ss << "struct GetTilingRequest {" << std::endl;
+  ss << "  std::vector<int64_t> symbol_values;" << std::endl;
+  ss << "  const std::vector<std::map<std::string, std::string>> *input_configs = nullptr;" << std::endl;
+  ss << "  ResLimit *res_limit = nullptr;" << std::endl;
+  ss << "  int64_t topn = 1;" << std::endl;
+  ss << "};" << std::endl;
+  ss << std::endl;
+  ss << "struct GetTilingResponse {" << std::endl;
+  ss << "  std::vector<CandidateSolution> candidate_solutions;" << std::endl;
+  ss << "};" << std::endl;
+  ss << std::endl;
+  return ss.str();
+}
+
+std::string TilingLib::GenTopnSelectorHelpersForInductor(const std::string &tiling) const {
+  std::stringstream ss;
+  ss << "// Topn selector helpers: default-first, modeled_perf ascending, canonical_repr tiebreak." << std::endl;
+  ss << "inline bool CompareCandidateSolution(const CandidateSolution &lhs, const CandidateSolution &rhs) {" << std::endl;
+  ss << "  if (lhs.is_default != rhs.is_default) { return lhs.is_default; }" << std::endl;
+  ss << "  if (lhs.modeled_perf != rhs.modeled_perf) { return lhs.modeled_perf < rhs.modeled_perf; }" << std::endl;
+  ss << "  return lhs.canonical_repr < rhs.canonical_repr;" << std::endl;
+  ss << "}" << std::endl;
+  ss << std::endl;
+  ss << "inline void DeduplicateCandidateSolutions(std::vector<CandidateSolution> &solutions) {" << std::endl;
+  ss << "  std::unordered_set<std::string> seen;" << std::endl;
+  ss << "  std::vector<CandidateSolution> deduplicated;" << std::endl;
+  ss << "  deduplicated.reserve(solutions.size());" << std::endl;
+  ss << "  for (const auto &solution : solutions) {" << std::endl;
+  ss << "    if (solution.canonical_repr.empty()) { continue; }" << std::endl;
+  ss << "    if (seen.insert(solution.canonical_repr).second) {" << std::endl;
+  ss << "      deduplicated.push_back(solution);" << std::endl;
+  ss << "    }" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  solutions.swap(deduplicated);" << std::endl;
+  ss << "}" << std::endl;
+  ss << std::endl;
+  ss << "inline void SelectTopnCandidateSolutions(std::vector<CandidateSolution> &solutions, int64_t topn) {" << std::endl;
+  ss << "  DeduplicateCandidateSolutions(solutions);" << std::endl;
+  ss << "  std::sort(solutions.begin(), solutions.end(), CompareCandidateSolution);" << std::endl;
+  ss << "  if (topn > 0 && static_cast<int64_t>(solutions.size()) > topn) {" << std::endl;
+  ss << "    solutions.resize(static_cast<size_t>(topn));" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "}" << std::endl;
+  ss << std::endl;
   return ss.str();
 }
 

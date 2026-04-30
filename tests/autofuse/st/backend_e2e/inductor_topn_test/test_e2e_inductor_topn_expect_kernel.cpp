@@ -32,10 +32,46 @@ extern "C" int64_t GenerateTopnSolutions(int64_t s0, int64_t s1, int64_t s2,
                                           std::vector<AutofuseTilingData> &tiling_datas,
                                           std::vector<int64_t> &workspaces,
                                           std::vector<int64_t> &block_dims, ResLimit *res_limit = nullptr);
+extern "C" int64_t AutofuseTiling(uint32_t s0, uint32_t s1, uint32_t s2, AutofuseTilingData* tiling,
+                                   uint32_t* workspaceSize, uint32_t *blockDim, ResLimit *res_limit = nullptr);
 std::string GetTilingDataRepr(const AutofuseTilingData *tiling_data);
 
 class E2EBackendInductorTopnCode : public testing::Test {
 };
+
+TEST_F(E2EBackendInductorTopnCode, GenerateTopnSolutionsTop1MatchesAutofuseTiling) {
+  ResLimit res_limit = {1, 48, 0, 192 * 1024, {0}};
+  const std::vector<std::map<std::string, std::string>> input_configs;
+  std::vector<AutofuseTilingData> tiling_datas;
+  std::vector<int64_t> workspaces;
+  std::vector<int64_t> block_dims;
+
+  AutofuseTilingData default_tiling_data = {};
+  uint32_t default_workspace = 0;
+  uint32_t default_block_dim = 0;
+  ASSERT_EQ(AutofuseTiling(32, 16, 16, &default_tiling_data, &default_workspace, &default_block_dim, &res_limit), 0);
+
+  ASSERT_EQ(GenerateTopnSolutions(32, 16, 16, input_configs, 1, tiling_datas, workspaces, block_dims, &res_limit), 0);
+  ASSERT_EQ(tiling_datas.size(), 1U);
+  ASSERT_EQ(workspaces.size(), 1U);
+  ASSERT_EQ(block_dims.size(), 1U);
+  EXPECT_EQ(GetTilingDataRepr(&tiling_datas[0]), GetTilingDataRepr(&default_tiling_data));
+  EXPECT_EQ(workspaces[0], static_cast<int64_t>(default_workspace));
+  EXPECT_EQ(block_dims[0], static_cast<int64_t>(default_block_dim));
+}
+
+TEST_F(E2EBackendInductorTopnCode, GenerateTopnSolutionsRejectsInvalidTopn) {
+  ResLimit res_limit = {1, 48, 0, 192 * 1024, {0}};
+  const std::vector<std::map<std::string, std::string>> input_configs;
+  std::vector<AutofuseTilingData> tiling_datas;
+  std::vector<int64_t> workspaces;
+  std::vector<int64_t> block_dims;
+
+  EXPECT_EQ(GenerateTopnSolutions(32, 16, 16, input_configs, 0, tiling_datas, workspaces, block_dims, &res_limit), -1);
+  EXPECT_TRUE(tiling_datas.empty());
+  EXPECT_TRUE(workspaces.empty());
+  EXPECT_TRUE(block_dims.empty());
+}
 
 TEST_F(E2EBackendInductorTopnCode, GenerateTopnSolutionsReturnsDefaultTop1) {
   ResLimit res_limit = {1, 48, 0, 192 * 1024, {0}};
