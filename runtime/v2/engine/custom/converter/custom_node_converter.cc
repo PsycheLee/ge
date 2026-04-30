@@ -16,13 +16,27 @@
 #include "exe_graph/lowering/frame_selector.h"
 #include "kernel/common_kernel_impl/build_tensor.h"
 #include "graph/custom_op_factory.h"
+#include "graph_builder/bg_memory.h"
 #include "lowering/placement/placed_lowering_result.h"
 #include "exe_graph/lowering/lowering_definitions.h"
 #include "common/ge_common/ge_types.h"
 #include "graph/utils/inference_rule.h"
+#include "graph/debug/ge_attr_define.h"
 
 namespace gert {
 namespace {
+constexpr size_t kMaxDimNum = 8U;
+constexpr size_t kShapeBufferNum = kMaxDimNum + 1U;
+
+bool IsThirdClassOp(const ge::OpDescPtr &op_desc) {
+  if (op_desc == nullptr) {
+    return false;
+  }
+  int32_t unknown_shape_type_val = 0;
+  (void)ge::AttrUtils::GetInt(op_desc, ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, unknown_shape_type_val);
+  return static_cast<ge::UnknowShapeOpType>(unknown_shape_type_val) == ge::DEPEND_SHAPE_RANGE;
+}
+
 bg::ValueHolderPtr FindCustomExecutorFunc(const ge::NodePtr &node, const LowerInput &lower_input) {
   auto builder = [&node]() -> std::vector<bg::ValueHolderPtr> {
     return bg::FrameSelector::OnInitRoot([&]() -> std::vector<bg::ValueHolderPtr> {
@@ -64,6 +78,42 @@ ge::graphStatus BuildInputTensors(const ge::NodePtr &node, const LowerInput &low
       lower_input.input_shapes.size(), input_tensor_holders.size());
   return ge::SUCCESS;
 }
+
+bg::DevMemValueHolderPtr AllocCustomOpShapeBuffer(const ge::NodePtr &node, const LowerInput &lower_input) {
+  const size_t shape_buffer_size = node->GetAllOutDataAnchorsSize() * kShapeBufferNum * sizeof(uint64_t);
+  auto shape_buffer_size_holder = bg::ValueHolder::CreateConst(&shape_buffer_size, sizeof(shape_buffer_size));
+  return bg::AllocMemWithoutGuarder(kOnDeviceHbm, shape_buffer_size_holder, *lower_input.global_data,
+                                    node->GetOpDesc()->GetStreamId());
+}
+
+std::vector<bg::ValueHolderPtr> UpdateCustomOpOutputShapes(
+    const ge::NodePtr &node, const LowerInput &lower_input, const bg::DevMemValueHolderPtr &shape_buffer,
+    const std::vector<bg::ValueHolderPtr> &output_tensor_holders, const std::vector<bg::ValueHolderPtr> &output_shapes) {
+  if (shape_buffer == nullptr || output_shapes.empty()) {
+    return {};
+  }
+  auto sync_stream = bg::ValueHolder::CreateVoid<bg::ValueHolder>("SyncStream", {lower_input.global_data->GetStream()});
+  bg::ValueHolder::AddDependency(output_tensor_holders.front(), sync_stream);
+
+  std::vector<bg::ValueHolderPtr> update_shape_inputs = {shape_buffer};
+  update_shape_inputs.insert(update_shape_inputs.end(), output_tensor_holders.begin(),
+                             output_tensor_holders.begin() + static_cast<ptrdiff_t>(node->GetAllOutDataAnchorsSize()));
+  auto updated_shapes = bg::ValueHolder::CreateDataOutput("UpdateCustomOpOutputShape", update_shape_inputs,
+                                                          output_shapes.size());
+  if (updated_shapes.size() != output_shapes.size()) {
+    return {};
+  }
+  auto free_shape_buffer = bg::ValueHolder::CreateVoidGuarder("FreeMemory", shape_buffer, {});
+  for (size_t i = 0U; i < updated_shapes.size(); ++i) {
+    if (updated_shapes[i] == nullptr) {
+      return {};
+    }
+    updated_shapes[i]->RefFrom(output_shapes[i]);
+    bg::ValueHolder::AddDependency(sync_stream, updated_shapes[i]);
+    bg::ValueHolder::AddDependency(updated_shapes[i], free_shape_buffer);
+  }
+  return updated_shapes;
+}
 }
 
 LowerResult LoweringCustomNode(const ge::NodePtr &node, const LowerInput &lower_input) {
@@ -82,6 +132,12 @@ LowerResult LoweringCustomNode(const ge::NodePtr &node, const LowerInput &lower_
   // Check inference_rule
   const auto op_desc = node->GetOpDesc();
   LOWER_REQUIRE_NOTNULL(op_desc);
+  bg::DevMemValueHolderPtr shape_buffer;
+  if (IsThirdClassOp(op_desc)) {
+    shape_buffer = AllocCustomOpShapeBuffer(node, lower_input);
+    LOWER_REQUIRE_NOTNULL(shape_buffer);
+    input_holders.emplace_back(shape_buffer);
+  }
   const std::string infer_rule = ge::InferenceRule::GetInferenceRule(op_desc);
   std::string kernel_type = "ExecuteCustomOp";
   std::vector<bg::ValueHolderPtr> infer_output_shapes;
@@ -105,6 +161,13 @@ LowerResult LoweringCustomNode(const ge::NodePtr &node, const LowerInput &lower_
         split_outputs[static_cast<size_t>(kernel::SplitTensorOutputs::kTensorData)], {}));
     output_shapes.emplace_back(split_outputs[static_cast<size_t>(kernel::SplitTensorOutputs::kShape)]);
     output_addrs.emplace_back(split_outputs[static_cast<size_t>(kernel::SplitTensorOutputs::kTensorData)]);
+  }
+  if (IsThirdClassOp(op_desc)) {
+    auto updated_shapes = UpdateCustomOpOutputShapes(node, lower_input, shape_buffer, output_tensor_holders,
+                                                     output_shapes);
+    if (!updated_shapes.empty()) {
+      output_shapes = std::move(updated_shapes);
+    }
   }
   LOWER_REQUIRE_NOTNULL(bg::ValueHolder::CreateVoidGuarder("FreeCustomOpWorkspaces",
       output_tensor_holders.back(), {allocator_holder}));
