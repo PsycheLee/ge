@@ -217,6 +217,9 @@ std::map<std::string, std::string> TilingLib::GenerateForInductor(
   ss << TilingFuncDefForInductor(fused_schedule_result) << std::endl;
   ss << this->GenCandidateSolutionProtocolForInductor("AutofuseTilingData") << std::endl;
   ss << this->GenTopnSelectorHelpersForInductor("AutofuseTilingData") << std::endl;
+  ss << this->GenSearchConfigProtocolForInductor() << std::endl;
+  ss << this->GenBuiltinTfPgoConfigsForInductor() << std::endl;
+  ss << this->GenInductorConfigParserForInductor() << std::endl;
   ss << this->GenGetTopnSolutionsFuncForInductor(fused_schedule_result, "AutofuseTilingData") << std::endl;
   ss << this->GenGetTilingDataReprFuncForInductor(fused_schedule_result, "AutofuseTilingData") << std::endl;
   // 生成GenConstTilingData方法
@@ -3291,6 +3294,79 @@ std::string TilingLib::GenTopnSelectorHelpersForInductor(const std::string &tili
   ss << "  if (topn > 0 && static_cast<int64_t>(solutions.size()) > topn) {" << std::endl;
   ss << "    solutions.resize(static_cast<size_t>(topn));" << std::endl;
   ss << "  }" << std::endl;
+  ss << "}" << std::endl;
+  ss << std::endl;
+  return ss.str();
+}
+
+std::string TilingLib::GenSearchConfigProtocolForInductor() const {
+  std::stringstream ss;
+  ss << "// SearchConfig for dual-path PGO: TF builtin and Inductor request configs." << std::endl;
+  ss << "struct SearchConfig {" << std::endl;
+  ss << "  bool ub_threshold_enabled = false;" << std::endl;
+  ss << "  double ub_threshold = 0.0;" << std::endl;
+  ss << "  bool corenum_threshold_enabled = false;" << std::endl;
+  ss << "  double corenum_threshold = 0.0;" << std::endl;
+  ss << "  bool enable_multicore_ub_tradeoff = false;" << std::endl;
+  ss << "};" << std::endl;
+  ss << std::endl;
+  return ss.str();
+}
+
+std::string TilingLib::GenBuiltinTfPgoConfigsForInductor() const {
+  std::stringstream ss;
+  ss << "// Builtin TF PGO search configs: 5 fixed threshold configurations." << std::endl;
+  ss << "inline std::vector<SearchConfig> GetBuiltinTfPgoConfigs() {" << std::endl;
+  ss << "  return {" << std::endl;
+  ss << "    {true, 0.2, true, 0.4, false}," << std::endl;
+  ss << "    {true, 0.1, true, 0.4, false}," << std::endl;
+  ss << "    {true, 0.0, true, 1.0, false}," << std::endl;
+  ss << "    {true, 0.05, true, 1.0, false}," << std::endl;
+  ss << "    {true, 0.1, true, 0.8, false}," << std::endl;
+  ss << "  };" << std::endl;
+  ss << "}" << std::endl;
+  ss << std::endl;
+  return ss.str();
+}
+
+std::string TilingLib::GenInductorConfigParserForInductor() const {
+  std::stringstream ss;
+  ss << "// Parse Inductor request configs from interface input." << std::endl;
+  ss << "inline bool ParseSearchConfig(const std::map<std::string, std::string> &raw, SearchConfig &out) {" << std::endl;
+  ss << "  out = SearchConfig();" << std::endl;
+  ss << "  auto ub_it = raw.find(\"ub_threshold\");" << std::endl;
+  ss << "  if (ub_it != raw.end()) {" << std::endl;
+  ss << "    out.ub_threshold_enabled = true;" << std::endl;
+  ss << "    try { out.ub_threshold = std::stod(ub_it->second); } catch (...) { return false; }" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  auto cn_it = raw.find(\"corenum_threshold\");" << std::endl;
+  ss << "  if (cn_it != raw.end()) {" << std::endl;
+  ss << "    out.corenum_threshold_enabled = true;" << std::endl;
+  ss << "    try { out.corenum_threshold = std::stod(cn_it->second); } catch (...) { return false; }" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  auto mc_it = raw.find(\"enable_multicore_ub_tradeoff\");" << std::endl;
+  ss << "  if (mc_it != raw.end()) {" << std::endl;
+  ss << "    out.enable_multicore_ub_tradeoff = (mc_it->second == \"true\");" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  for (const auto &kv : raw) {" << std::endl;
+  ss << "    if (kv.first != \"ub_threshold\" && kv.first != \"corenum_threshold\"" << std::endl;
+  ss << "        && kv.first != \"enable_multicore_ub_tradeoff\") { return false; }" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  return true;" << std::endl;
+  ss << "}" << std::endl;
+  ss << std::endl;
+  ss << "inline std::vector<SearchConfig> ParseSearchConfigs(" << std::endl;
+  ss << "    const std::vector<std::map<std::string, std::string>> &raws) {" << std::endl;
+  ss << "  if (raws.empty()) { return {SearchConfig()};" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  std::vector<SearchConfig> result;" << std::endl;
+  ss << "  for (const auto &raw : raws) {" << std::endl;
+  ss << "    SearchConfig cfg;" << std::endl;
+  ss << "    if (!ParseSearchConfig(raw, cfg)) { return {};" << std::endl;
+  ss << "    }" << std::endl;
+  ss << "    result.push_back(cfg);" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  return result;" << std::endl;
   ss << "}" << std::endl;
   ss << std::endl;
   return ss.str();
