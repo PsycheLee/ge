@@ -23,6 +23,25 @@
 #include "python_pass_adapter.h"
 #include "python_pass_bridge_c_api.h"
 
+namespace {
+void FinalizePythonIfNeeded() {
+  // 通过 dlsym 获取已加载 Python 库中的 C API
+  void *py_lib = dlopen(nullptr, RTLD_LAZY);
+  if (py_lib == nullptr) {
+    return;
+  }
+  using PyIsInitializedFunc = int (*)();
+  using PyFinalizeFunc = void (*)();
+  auto py_is_initialized = reinterpret_cast<PyIsInitializedFunc>(dlsym(py_lib, "Py_IsInitialized"));
+  auto py_finalize = reinterpret_cast<PyFinalizeFunc>(dlsym(py_lib, "Py_Finalize"));
+  if (py_is_initialized != nullptr && py_finalize != nullptr && py_is_initialized() != 0) {
+    GELOGI("Finalizing Python interpreter before dlclose.");
+    py_finalize();
+  }
+  dlclose(py_lib);
+}
+}  // namespace
+
 namespace ge {
 namespace fusion {
 namespace {
@@ -99,6 +118,7 @@ class PythonFusionPassBridgeLoader {
     }
     // 进程级 shutdown 后再显式 dlclose bridge so，
     // 既满足资源释放要求，也避免每轮业务 Unload 都热卸载 bridge。
+    FinalizePythonIfNeeded();
     api_ = nullptr;
     if (handle_ != nullptr) {
       if (dlclose(handle_) != 0) {
