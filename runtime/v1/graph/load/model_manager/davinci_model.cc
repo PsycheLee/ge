@@ -347,6 +347,35 @@ Status TransStrToMap(const std::string map_str, std::map<int64_t, int64_t> &resu
 
 }  // namespace
 
+void DavinciModel::RegisterDeviceArgForDebug(const std::string &op_name, const std::string &kernel_name,
+                                             void *device_args, const uint32_t args_size) {
+  device_arg_debug_infos_.push_back({op_name, kernel_name, device_args, args_size});
+}
+
+Status DavinciModel::DumpDeviceArgsForDebug() const {
+  for (const auto &info : device_arg_debug_infos_) {
+    std::vector<uint8_t> args_buffer(info.args_size, 0U);
+    const aclError ret = aclrtMemcpy(args_buffer.data(), info.args_size, info.device_args, info.args_size,
+                                     ACL_MEMCPY_DEVICE_TO_HOST);
+    if (ret != ACL_SUCCESS) {
+      GELOGW("[OM][DeviceArgsBeforeExecute] model_id[%u] op[%s] kernel_name[%s] device_args[%p] args_size[%u] "
+             "copy_ret[%d].",
+             model_id_, info.op_name.c_str(), info.kernel_name.c_str(), info.device_args, info.args_size,
+             static_cast<int32_t>(ret));
+      continue;
+    }
+    std::stringstream args_stream;
+    for (size_t i = 0UL; i < info.args_size; ++i) {
+      args_stream << "[offset:" << i << ",value:0x" << std::hex << static_cast<uint32_t>(args_buffer[i]) << std::dec
+                  << "]";
+    }
+    GELOGI("[OM][DeviceArgsBeforeExecute] model_id[%u] op[%s] kernel_name[%s] device_args[%p] args_size[%u] args[%s].",
+           model_id_, info.op_name.c_str(), info.kernel_name.c_str(), info.device_args, info.args_size,
+           args_stream.str().c_str());
+  }
+  return SUCCESS;
+}
+
 DavinciModel::DavinciModel(const int32_t priority, const std::shared_ptr<ModelListener> &listener)
     : listener_(listener), priority_(priority), data_dumper_(&runtime_param_) {
   op_list_.clear();
@@ -7687,6 +7716,7 @@ Status DavinciModel::NnExecute(aclrtStream const stream, const bool async_mode,
     GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_INFER_START));
     CANN_PROFILING_STEP_TRACE(model_id_, iterator_count_, 0U, rt_model_stream_);
     GetStageTimestampStart(kMdlExecute);
+    GE_ASSERT_SUCCESS(DumpDeviceArgsForDebug());
     rtError_t rt_ret;
     if (is_forbidden_stream_ && is_inner_model_stream_) {
       // MDC场景:使用的是forbidden流+模型执行时设置了超时时间时，调用rtModelExecuteSync接口，其内部会做流同步，超时会abort model
@@ -7792,6 +7822,7 @@ Status DavinciModel::NnExecute(aclrtStream const stream, const bool async_mode, 
     // tag_id 0 means step begin, 1 meas step end.
     GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_INFER_START));
     CANN_PROFILING_STEP_TRACE(model_id_, iterator_count_, 0U, rt_model_stream_);
+    GE_ASSERT_SUCCESS(DumpDeviceArgsForDebug());
 
     if (is_forbidden_stream_ && is_inner_model_stream_) {
       // MDC场景:使用的是forbidden流+模型执行时设置了超时时间时，调用rtModelExecuteSync接口，其内部会做流同步，超时会abort model

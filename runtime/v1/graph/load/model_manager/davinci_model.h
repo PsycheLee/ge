@@ -516,6 +516,9 @@ class DavinciModel {
 
   const RuntimeParam &GetRuntimeParam() const { return runtime_param_; }
 
+  void RegisterDeviceArgForDebug(const std::string &op_name, const std::string &kernel_name, void *device_args,
+                                 uint32_t args_size);
+
   fe::PlatFormInfos &MutablePlatformInfo() { return platform_infos_; }
 
   Status DisableZeroCopy(const void *const addr, const bool fusion_flag = false);
@@ -1546,6 +1549,16 @@ class DavinciModel {
 
   CopyOnlyAddrs copy_only_addrs_;     // Address need copy to original place.
 
+  struct DeviceArgDebugInfo {
+    std::string op_name;
+    std::string kernel_name;
+    void *device_args{nullptr};
+    uint32_t args_size{0U};
+  };
+
+  Status DumpDeviceArgsForDebug() const;
+
+  std::vector<DeviceArgDebugInfo> device_arg_debug_infos_;
   std::vector<TaskInfoPtr> task_list_;
   // rt_model_handle
   rtModel_t rt_model_handle_{nullptr};

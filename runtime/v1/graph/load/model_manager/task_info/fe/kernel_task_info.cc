@@ -394,6 +394,7 @@ aclrtFuncHandle KernelTaskInfo::GetFuncHandle(const domi::TaskDef &task_def) {
     }
     std::string kernel_name;
     (void)AttrUtils::GetStr(op_desc_, attr_kernel_name, "_kernelname", kernel_name);
+    kernel_name_ = kernel_name;
     GELOGD("[%s][%s] get kernel name: %s from attr: %s.", op_desc_->GetNamePtr(), op_desc_->GetTypePtr(),
         kernel_name.c_str(), attr_kernel_name.c_str());
     return KernelHandleUtils::GetFuncHandle(bin_handle, kernel_name);
@@ -540,6 +541,16 @@ Status KernelTaskInfo::InitKernelByContext(const domi::TaskDef &task_def, const 
   GE_ASSERT_TRUE((args[static_cast<size_t>(args_placement_)].dev_addr != 0U),
                  "[Check][Param] Op:%s, dev addr is nullptr.", op_desc_->GetName().c_str());
   args_ = ValueToPtr(args[static_cast<size_t>(args_placement_)].dev_addr + args_offset_from_pls_);
+  if (ModelUtils::IsAICoreKernel(kernel_type_)) {
+    std::string attr_kernel_name;
+    if (is_separately_clean_task_) {
+      attr_kernel_name = kAtomicPrefix + op_desc_->GetName() + "_kernelname";
+    } else {
+      attr_kernel_name = op_desc_->GetName() + "_kernelname";
+    }
+    (void)AttrUtils::GetStr(op_desc_, attr_kernel_name, "_kernelname", kernel_name_);
+    davinci_model_->RegisterDeviceArgForDebug(op_desc_->GetName(), kernel_name_, args_, args_size_);
+  }
 
   GE_ASSERT_SUCCESS(CopyTilingDataIfNeeded(), "Copy tiling data to device failid.");
 
@@ -955,11 +966,19 @@ void KernelTaskInfo::DumpLaunchArgsForDebug(const LaunchKernelParam &launch_kern
     args_stream << "[offset:" << i << ",value:0x" << std::hex << static_cast<uint32_t>(args_buffer[i]) << std::dec
                 << "]";
   }
-  GELOGI("[OM][LaunchArgs] op[%s] launch_args[%p] launch_args_size[%u] block_dim[%u] stream[%p] "
-         "kernel_type[%d] task_type[%d] io_addr_count[%zu] args[%s].",
-         op_name, launch_kernel_param.args, launch_kernel_param.args_size, launch_kernel_param.block_dim,
-         launch_kernel_param.stream, static_cast<int32_t>(kernel_type_), static_cast<int32_t>(task_type_),
-         io_addrs_.size(), args_stream.str().c_str());
+  GELOGI("[OM][LaunchArgs] op[%s] kernel_name[%s] launch_args[%p] launch_args_size[%u] block_dim[%u] stream[%p] "
+         "kernel_type[%d] task_type[%d] io_addr_count[%zu] schedule_mode[%u] local_memory_size[%u] "
+         "engine_type[%d] block_dim_offset[%u] is_block_task_prefetch[%d] is_data_dump[%d] time_out[%d] args[%s].",
+         op_name, kernel_name_.c_str(), launch_kernel_param.args, launch_kernel_param.args_size,
+         launch_kernel_param.block_dim, launch_kernel_param.stream, static_cast<int32_t>(kernel_type_),
+         static_cast<int32_t>(task_type_), io_addrs_.size(),
+         static_cast<uint32_t>(launch_kernel_param.launch_config.schedule_mode),
+         launch_kernel_param.launch_config.local_memory_size,
+         static_cast<int32_t>(launch_kernel_param.launch_config.engine_type),
+         launch_kernel_param.launch_config.block_dim_offset,
+         static_cast<int32_t>(launch_kernel_param.launch_config.is_block_task_prefetch),
+         static_cast<int32_t>(launch_kernel_param.launch_config.is_data_dump),
+         static_cast<int32_t>(launch_kernel_param.launch_config.time_out), args_stream.str().c_str());
 }
 
 void KernelTaskInfo::SaveL0DumpList(const size_t io_addr_size) {
