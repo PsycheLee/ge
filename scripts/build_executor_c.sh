@@ -11,30 +11,13 @@
 
 set -e
 
-# Detect lcov version and set appropriate ignore-errors flag for compatibility
-# lcov 1.x doesn't support --ignore-errors, but lcov 2.x requires it
-detect_lcov_ignore_errors() {
-  LCOV_VERSION=$(lcov --version 2>/dev/null | head -1 | grep -oE '[0-9]+\.[0-9]+' | head -1)
-  LCOV_IGNORE_ERRORS=""
-
-  if [ -n "$LCOV_VERSION" ]; then
-    # Extract major version number
-    LCOV_MAJOR="${LCOV_VERSION%%.*}"
-    # lcov 2.0+ requires --ignore-errors for compatibility
-    if [ "$LCOV_MAJOR" -ge 2 ] 2>/dev/null; then
-      LCOV_IGNORE_ERRORS="mismatch,unused,negative"
-      echo "Detected lcov version: $LCOV_VERSION, using --ignore-errors ${LCOV_IGNORE_ERRORS}"
-    else
-      echo "Detected lcov version: $LCOV_VERSION, not using --ignore-errors"
-    fi
-  else
-    echo "Warning: Unable to detect lcov version, assuming version < 2.0"
-  fi
-}
-
-# Call detection function at the start
-detect_lcov_ignore_errors
 BASEPATH=$(cd "$(dirname $0)/.."; pwd)
+
+# Source common lcov version detection functions
+source ${BASEPATH}/scripts/support_multiple_versions_of_lcov.sh
+
+# Detect lcov version and set appropriate ignore-errors flag
+detect_lcov_ignore_errors
 echo "ASCEND_INSTALL_PATH=${ASCEND_INSTALL_PATH}"
 echo "CANN_3RD_LIB_PATH=${CANN_3RD_LIB_PATH}"
 echo "BUILD_METADEF=${BUILD_METADEF}"
