@@ -53,6 +53,24 @@ class MyCustomOp : public EagerExecuteOp {
 };
 REG_AUTO_MAPPING_OP(MyCustomOp);
 
+class CustomShapeInferAddImpl : public ShapeInferOp {
+ public:
+  graphStatus InferShape(gert::InferShapeContext *ctx) override {
+    const auto input_shape = ctx->GetInputShape(0U);
+    auto output_shape = ctx->GetOutputShape(0U);
+    output_shape->AppendDim(input_shape->GetDim(0U));
+    output_shape->AppendDim(input_shape->GetDim(1U));
+    output_shape->AppendDim(16);
+    return GRAPH_SUCCESS;
+  }
+
+  graphStatus InferDataType(gert::InferDataTypeContext *ctx) override {
+    return ctx->SetOutputDataType(0U, DT_INT64);
+  }
+};
+static const CustomOpCreatorRegister g_custom_shape_infer_add_register(
+    "CustomShapeInferAdd", []() -> std::unique_ptr<BaseCustomOp> { return std::make_unique<CustomShapeInferAddImpl>(); });
+
 class ShapeInferenceUT : public testing::Test {};
 // infer from output
 REG_OP(FixIOOp_OutputIsFix)
@@ -1379,6 +1397,30 @@ TEST_F(ShapeInferenceUT, CallInferFunc_CustomOp_With_InferShape_Success) {
   ASSERT_EQ(op_desc->GetOutputDesc(0U).GetDataType(), DT_FLOAT16);
   ASSERT_EQ(op_desc->GetOutputDesc(0U).GetShape().GetDimNum(), 4);
   ASSERT_EQ(op_desc->GetOutputDesc(0U).GetShape().GetDim(0), 1);
+}
+
+REG_OP(CustomShapeInferAdd)
+    .INPUT(input1, "T")
+    .INPUT(input2, "T")
+    .OUTPUT(output, "T")
+    .OP_END_FACTORY_REG(CustomShapeInferAdd);
+
+TEST_F(ShapeInferenceUT, CallInferFunc_CustomOp_With_ShapeInferOp_Success) {
+  auto op = OperatorFactory::CreateOperator("test1", "CustomShapeInferAdd");
+  auto op_desc = OpDescUtils::GetOpDescFromOperator(op);
+  ASSERT_NE(op_desc, nullptr);
+  const GeShape input_shape({2, 3});
+  const GeTensorDesc input_desc(input_shape, Format::FORMAT_NCHW, DT_FLOAT16);
+  op_desc->UpdateInputDesc(0U, input_desc);
+  op_desc->UpdateInputDesc(1U, input_desc);
+
+  auto status = OpDescUtilsEx::CallInferFunc(op_desc, op);
+  ASSERT_EQ(status, GRAPH_SUCCESS);
+  EXPECT_EQ(op_desc->GetOutputDesc(0U).GetDataType(), DT_INT64);
+  EXPECT_EQ(op_desc->GetOutputDesc(0U).GetShape().GetDimNum(), 3);
+  EXPECT_EQ(op_desc->GetOutputDesc(0U).GetShape().GetDim(0), 2);
+  EXPECT_EQ(op_desc->GetOutputDesc(0U).GetShape().GetDim(1), 3);
+  EXPECT_EQ(op_desc->GetOutputDesc(0U).GetShape().GetDim(2), 16);
 }
 
 TEST_F(ShapeInferenceUT, CallInferFunc_CustomOp_Without_InferShape_Success) {
