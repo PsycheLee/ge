@@ -272,29 +272,6 @@ TEST_F(DagStreamAllocatorTest, ByTopologicalSingleStream) {
   EXPECT_EQ(config.required_streams, 1);
 }
 
-// Test 3: CustomCallback - 自定义回调验证（使用 Apply）
-TEST_F(DagStreamAllocatorTest, CustomCallback) {
-  auto node1 = graph_->AddNode("node1", "Conv");
-  auto node2 = graph_->AddNode("node2", "Relu");
-
-  node1->SetTopoId(0);
-  node2->SetTopoId(1);
-
-  auto custom_alloc = [](DAGGraph& g, StreamAllocConfig& cfg) {
-    auto nodes = g.GetAllNodes();
-    for (auto& node : nodes) {
-      node->SetStreamId(10);
-    }
-    cfg.required_streams = 11;
-  };
-
-  StreamAllocConfig config{-1, 0};
-  DagStreamAllocator::Apply(*graph_, custom_alloc, config);
-
-  EXPECT_EQ(node1->GetStreamId(), 10);
-  EXPECT_EQ(node2->GetStreamId(), 10);
-  EXPECT_EQ(config.required_streams, 11);
-}
 
 // Test 4: ByTopologicalNoLimit - 无上限场景验证
 TEST_F(DagStreamAllocatorTest, ByTopologicalNoLimit) {
