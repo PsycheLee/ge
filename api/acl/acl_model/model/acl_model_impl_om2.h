@@ -8,8 +8,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#ifndef ACL_MODEL_SRC_MODEL_ACL_MODEL_IMPL_OM2_H_
-#define ACL_MODEL_SRC_MODEL_ACL_MODEL_IMPL_OM2_H_
+#ifndef ACL_MODEL_SRC_MODEL_ACL_MODEL_IMPL_V2_H_
+#define ACL_MODEL_SRC_MODEL_ACL_MODEL_IMPL_V2_H_
 
 #include <stddef.h>
 #include <stdint.h>
@@ -359,4 +359,4 @@ ACL_FUNC_VISIBILITY aclError aclSetTensorPlaceMentImplOm2(aclTensorDesc *desc, a
 }
 #endif
 
-#endif // ACL_MODEL_SRC_MODEL_ACL_MODEL_IMPL_OM2_H_
+#endif // ACL_MODEL_SRC_MODEL_ACL_MODEL_IMPL_V2_H_

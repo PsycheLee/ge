@@ -193,6 +193,7 @@ add_library(acl_mdl_impl_om2 SHARED
     model/model_om2.cpp
     model/acl_aipp_om2.cpp
     model/model_config_om2.cpp
+    model/acl_resource_manager_om2.cpp
     types/tensor_desc_internal_om2.cpp
 )
 
