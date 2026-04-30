@@ -12,6 +12,7 @@
 #define __V2_ASCIR_CODEGEN_IMPL__
 
 #include <algorithm>
+#include <set>
 #include "ascendc_ir.h"
 #include "reg_func/defalut_reg_func.h"
 #include "reg_func/default_reg_func_v2.h"
@@ -252,32 +253,26 @@ class CastAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
 
   [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
-    std::map<ge::DataType, std::set<ge::DataType>> supported_map = {
- 	    {DT_FLOAT,   {DT_FLOAT16, DT_INT64, DT_INT16, DT_INT32, DT_BF16}},
- 	    {DT_FLOAT16, {DT_UINT8, DT_INT8, DT_FLOAT}},
- 	    {DT_INT32,   {DT_FLOAT, DT_INT16}},
- 	    {DT_INT64,   {DT_INT32, DT_FLOAT}},
- 	    {DT_BF16,    {DT_FLOAT}},
- 	    {DT_UINT8,   {DT_FLOAT16}},
- 	    {DT_INT8,    {DT_FLOAT16, DT_INT16}},
- 	    {DT_INT16,   {DT_FLOAT, DT_UINT8}},
- 	  };
-    AscNodeInputs node_inputs = node.inputs;
-    AscNodeOutputs node_outputs = node.outputs;
-    uint32_t input_dtype_size = GetSizeByDataType(node_inputs[0].attr.dtype);
-    uint32_t output_dtype_size = GetSizeByDataType(node_outputs[0].attr.dtype);
-    // Cast只能处理2倍及以内位宽变化的场景
-    if ((input_dtype_size > output_dtype_size * 2U) || (output_dtype_size > input_dtype_size * 2U)) {
+    static const std::set<std::pair<ge::DataType, ge::DataType>> unsupported_cast_types = {
+        {DT_FLOAT, DT_FLOAT},  {DT_UINT64, DT_INT64}, {DT_UINT16, DT_INT16}, {DT_UINT32, DT_INT32},
+        {DT_UINT8, DT_FLOAT},  {DT_UINT8, DT_INT32},  {DT_UINT8, DT_INT16},  {DT_UINT8, DT_INT8},
+        {DT_INT8, DT_UINT8},   {DT_INT8, DT_FLOAT},   {DT_INT16, DT_UINT16}, {DT_INT32, DT_UINT32},
+        {DT_INT64, DT_UINT64}, {DT_INT64, DT_UINT8},  {DT_INT64, DT_HALF},   {DT_HALF, DT_INT64},
+    };
+
+    // 获取输入和输出类型
+    auto input_dtype = node.GetInputDataType(0);
+    auto output_dtype = node.GetOutputDataType(0);
+
+    // 检查是否在不支持列表中
+    if (unsupported_cast_types.find({input_dtype, output_dtype}) != unsupported_cast_types.end()) {
+      GELOGD("Cast node [%s] type conversion [%s→%s] not supported by AscendC::Reg::Cast, disable VF fusion.",
+             node.GetNamePtr(), TypeUtils::DataTypeToSerialString(input_dtype).c_str(),
+             TypeUtils::DataTypeToSerialString(output_dtype).c_str());
       return false;
     }
 
-    auto iter = supported_map.find(node_inputs[0].attr.dtype);
-    if (iter != supported_map.end()) {
-      if (iter->second.find(node_outputs[0].attr.dtype) != iter->second.end()) {
-        return true;
-      }
-    }
-    return false;
+    return true;
   }
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {
