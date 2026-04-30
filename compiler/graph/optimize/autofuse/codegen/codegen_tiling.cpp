@@ -224,6 +224,7 @@ std::map<std::string, std::string> TilingLib::GenerateForInductor(
   ss << this->GenSearchConfigProtocolForInductor() << std::endl;
   ss << this->GenBuiltinTfPgoConfigsForInductor() << std::endl;
   ss << this->GenInductorConfigParserForInductor() << std::endl;
+  ss << GenGetTilingKeyCount(fused_schedule_result) << std::endl;
   ss << this->GenGetTopnSolutionsFuncForInductor(fused_schedule_result, "AutofuseTilingData") << std::endl;
   ss << this->GenGetTilingDataReprFuncForInductor(fused_schedule_result, "AutofuseTilingData") << std::endl;
   // 生成GenConstTilingData方法
@@ -3230,7 +3231,6 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
     }
   }
 
-  // Stage1: GenerateTopnSolutions always returns exactly 1 default solution regardless of topn value.
   ss << "extern \"C\" int64_t GenerateTopnSolutions(";
   ss << pgo_shape_dim.shape_dim_def.str();
   ss << "const std::vector<std::map<std::string, std::string>> &input_configs, int64_t topn, ";
@@ -3241,9 +3241,10 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
   ss << "  tiling_datas.clear();" << std::endl;
   ss << "  workspaces.clear();" << std::endl;
   ss << "  block_dims.clear();" << std::endl;
-  ss << "  if (topn <= 0) {" << std::endl;
-  ss << "    return -1;" << std::endl;
-  ss << "  }" << std::endl;
+  ss << "  if (topn <= 0) { return -1; }" << std::endl;
+  ss << std::endl;
+
+  // Get default solution
   ss << "  " << tiling << " default_tiling_data = {};" << std::endl;
   ss << "  uint32_t default_workspace = 0;" << std::endl;
   ss << "  uint32_t default_block_dim = 0;" << std::endl;
@@ -3251,9 +3252,69 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
      << "&default_tiling_data, &default_workspace, &default_block_dim, res_limit) != 0) {" << std::endl;
   ss << "    return -1;" << std::endl;
   ss << "  }" << std::endl;
-  ss << "  tiling_datas.push_back(default_tiling_data);" << std::endl;
-  ss << "  workspaces.push_back(static_cast<int64_t>(default_workspace));" << std::endl;
-  ss << "  block_dims.push_back(static_cast<int64_t>(default_block_dim));" << std::endl;
+  ss << std::endl;
+
+  // If topn == 1, return default only
+  ss << "  if (topn == 1) {" << std::endl;
+  ss << "    tiling_datas.push_back(default_tiling_data);" << std::endl;
+  ss << "    workspaces.push_back(static_cast<int64_t>(default_workspace));" << std::endl;
+  ss << "    block_dims.push_back(static_cast<int64_t>(default_block_dim));" << std::endl;
+  ss << "    return 0;" << std::endl;
+  ss << "  }" << std::endl;
+  ss << std::endl;
+
+  // Collect candidates: default first, then enumerate all tiling keys
+  ss << "  const ResLimit *limit = (res_limit == nullptr || res_limit->aiv_num == 0) ? &g_no_limit_res : res_limit;"
+     << std::endl;
+  ss << "  std::vector<CandidateSolution> candidates;" << std::endl;
+  ss << std::endl;
+
+  // Add default candidate
+  ss << "  {" << std::endl;
+  ss << "    CandidateSolution sol;" << std::endl;
+  ss << "    sol.tiling_data = default_tiling_data;" << std::endl;
+  ss << "    sol.is_default = true;" << std::endl;
+  ss << "    sol.canonical_repr = GetTilingDataRepr(&sol.tiling_data);" << std::endl;
+  ss << "    candidates.push_back(sol);" << std::endl;
+  ss << "  }" << std::endl;
+  ss << std::endl;
+
+  // Enumerate non-default candidates by tiling_key
+  ss << "  {" << std::endl;
+  ss << "    using namespace optiling;" << std::endl;
+  ss << "    const uint64_t key_count = GetTilingKeyCount();" << std::endl;
+  ss << "    for (uint64_t key = 0; key < key_count; ++key) {" << std::endl;
+  ss << "      " << tiling << " try_tiling = {};" << std::endl;
+  ss << "      try_tiling.set_block_dim(limit->aiv_num);" << std::endl;
+  ss << "      try_tiling.set_ub_size(limit->ub_size - 256);" << std::endl;
+  for (auto vars : fused_schedule_result.origin_vars) {
+    if (!(vars.IsConstExpr())) {
+      std::string var_define = std::string(vars.Str().get());
+      ss << "      try_tiling.set_" << var_define << "(" << var_define << ");" << std::endl;
+    }
+  }
+  ss << "      if (!GetTiling(try_tiling, static_cast<int32_t>(key))) { continue; }" << std::endl;
+  ss << "      CandidateSolution sol;" << std::endl;
+  ss << "      sol.tiling_data = try_tiling;" << std::endl;
+  ss << "      sol.is_default = false;" << std::endl;
+  ss << "      sol.canonical_repr = GetTilingDataRepr(&sol.tiling_data);" << std::endl;
+  ss << "      if (sol.canonical_repr == candidates[0].canonical_repr) { continue; }" << std::endl;
+  ss << "      candidates.push_back(sol);" << std::endl;
+  ss << "    }" << std::endl;
+  ss << "  }" << std::endl;
+  ss << std::endl;
+
+  // Select topn
+  ss << "  SelectTopnCandidateSolutions(candidates, topn);" << std::endl;
+  ss << "  if (candidates.empty()) { return -1; }" << std::endl;
+  ss << std::endl;
+
+  // Output
+  ss << "  for (const auto &sol : candidates) {" << std::endl;
+  ss << "    tiling_datas.push_back(sol.tiling_data);" << std::endl;
+  ss << "    workspaces.push_back(static_cast<int64_t>(GetWorkspaceSize(sol.tiling_data)));" << std::endl;
+  ss << "    block_dims.push_back(static_cast<int64_t>(sol.tiling_data.get_block_dim()));" << std::endl;
+  ss << "  }" << std::endl;
   ss << "  return 0;" << std::endl;
   ss << "}" << std::endl;
   return ss.str();
