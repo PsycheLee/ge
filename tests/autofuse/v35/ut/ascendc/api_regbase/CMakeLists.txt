@@ -12,6 +12,7 @@ add_library(test_regbase_ascendc OBJECT
     ./test_where.cpp
     ./test_reduce_init.cpp
     ./test_add.cpp
+    ./test_airy_ai.cpp
     ./test_bitwise_and.cpp
     ./test_rshift.cpp
     ./test_sin.cpp
@@ -32,6 +33,8 @@ add_library(test_regbase_ascendc OBJECT
     ./test_modified_bessel_k0.cpp
     ./test_modified_bessel_k1.cpp
     ./test_erfinv.cpp
+    ./test_laguerre_polynomial_l.cpp
+    ./test_legendre_polynomial_p.cpp
     )
 target_link_libraries(test_regbase_ascendc
     ascendc_api_regbase_extend
