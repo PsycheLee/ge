@@ -122,7 +122,9 @@ TEST_F(DAGAdapterGEIntegrationTest, FromGEGraph_NodeCount) {
   auto ge_graph = BuildGraphWithNodes();
   ASSERT_NE(ge_graph, nullptr);
 
-  auto dag = DAGAdapter::FromGEGraph(ge_graph);
+  std::shared_ptr<DAGGraph> dag;
+  auto ret = DAGAdapter::FromGEGraph(ge_graph, dag);
+  ASSERT_EQ(ret, ge::GRAPH_SUCCESS);
   ASSERT_NE(dag, nullptr);
 
   EXPECT_EQ(dag->GetNodeCount(), 3);  // data1, add1, NetOutput
@@ -133,7 +135,9 @@ TEST_F(DAGAdapterGEIntegrationTest, FromGEGraph_ControlEdgeCount) {
   auto ge_graph = BuildGraphWithControlEdge();
   ASSERT_NE(ge_graph, nullptr);
 
-  auto dag = DAGAdapter::FromGEGraph(ge_graph);
+  std::shared_ptr<DAGGraph> dag;
+  auto ret = DAGAdapter::FromGEGraph(ge_graph, dag);
+  ASSERT_EQ(ret, ge::GRAPH_SUCCESS);
   ASSERT_NE(dag, nullptr);
 
   EXPECT_EQ(dag->GetEdgeCount(), 2);  // 2 控制边
@@ -144,7 +148,9 @@ TEST_F(DAGAdapterGEIntegrationTest, FromGEGraph_TopoOrder) {
   auto ge_graph = BuildGraphWithNodes();
   ASSERT_NE(ge_graph, nullptr);
 
-  auto dag = DAGAdapter::FromGEGraph(ge_graph);
+  std::shared_ptr<DAGGraph> dag;
+  auto ret = DAGAdapter::FromGEGraph(ge_graph, dag);
+  ASSERT_EQ(ret, ge::GRAPH_SUCCESS);
   ASSERT_NE(dag, nullptr);
 
   auto nodes = dag->GetAllNodes();
@@ -160,7 +166,9 @@ TEST_F(DAGAdapterGEIntegrationTest, FromGEGraph_NodeTypes) {
   auto ge_graph = BuildGraphWithNodes();
   ASSERT_NE(ge_graph, nullptr);
 
-  auto dag = DAGAdapter::FromGEGraph(ge_graph);
+  std::shared_ptr<DAGGraph> dag;
+  auto ret = DAGAdapter::FromGEGraph(ge_graph, dag);
+  ASSERT_EQ(ret, ge::GRAPH_SUCCESS);
   ASSERT_NE(dag, nullptr);
 
   auto data1 = dag->FindNode("data1");
@@ -181,7 +189,9 @@ TEST_F(DAGAdapterGEIntegrationTest, FromGEGraph_OnlyDirectNodes) {
   auto ge_graph = BuildGraphWithNodes();
   ASSERT_NE(ge_graph, nullptr);
 
-  auto dag = DAGAdapter::FromGEGraph(ge_graph);
+  std::shared_ptr<DAGGraph> dag;
+  auto ret = DAGAdapter::FromGEGraph(ge_graph, dag);
+  ASSERT_EQ(ret, ge::GRAPH_SUCCESS);
   ASSERT_NE(dag, nullptr);
 
   // DAGGraph节点数应等于GE direct节点数
@@ -206,7 +216,9 @@ TEST_F(DAGAdapterGEIntegrationTest, FromGEGraph_EmptyGraph) {
   auto ge_graph = BuildEmptyGraph();
   ASSERT_NE(ge_graph, nullptr);
 
-  auto dag = DAGAdapter::FromGEGraph(ge_graph);
+  std::shared_ptr<DAGGraph> dag;
+  auto ret = DAGAdapter::FromGEGraph(ge_graph, dag);
+  ASSERT_EQ(ret, ge::GRAPH_SUCCESS);
   ASSERT_NE(dag, nullptr);
 
   EXPECT_EQ(dag->GetNodeCount(), 0);
@@ -215,7 +227,9 @@ TEST_F(DAGAdapterGEIntegrationTest, FromGEGraph_EmptyGraph) {
 
 // D2: null 输入
 TEST_F(DAGAdapterGEIntegrationTest, FromGEGraph_NullInput) {
-  auto dag = DAGAdapter::FromGEGraph(nullptr);
+  std::shared_ptr<DAGGraph> dag;
+  auto ret = DAGAdapter::FromGEGraph(nullptr, dag);
+  EXPECT_EQ(ret, ge::GRAPH_FAILED);
   EXPECT_EQ(dag, nullptr);
 }
 
