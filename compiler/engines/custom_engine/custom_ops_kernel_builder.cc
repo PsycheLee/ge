@@ -276,6 +276,13 @@ Status CustomOpsKernelBuilder::GenerateTask(const Node &node,
   }
 
   std::vector<ArgDesc> arg_descs;
+  for (size_t i = 0U; i < op_desc->GetInputsSize(); ++i) {
+    if (i > static_cast<size_t>(std::numeric_limits<int32_t>::max())) {
+      GELOGE(FAILED, "Input index overflow, node %s, index %zu", op_desc->GetNamePtr(), i);
+      return FAILED;
+    }
+    ArgsFormatDescUtils::Append(arg_descs, AddrType::INPUT, static_cast<int32_t>(i));
+  }
   arg_descs.reserve(op_desc->GetInputsSize() + op_desc->GetOutputsSize() + 1); // +1 for workspace
   for (size_t i = 0U; i < op_desc->GetOutputsSize(); ++i) {
     if (i > static_cast<size_t>(std::numeric_limits<int32_t>::max())) {
@@ -283,13 +290,6 @@ Status CustomOpsKernelBuilder::GenerateTask(const Node &node,
       return FAILED;
     }
     ArgsFormatDescUtils::Append(arg_descs, AddrType::OUTPUT, static_cast<int32_t>(i));
-  }
-  for (size_t i = 0U; i < op_desc->GetInputsSize(); ++i) {
-    if (i > static_cast<size_t>(std::numeric_limits<int32_t>::max())) {
-      GELOGE(FAILED, "Input index overflow, node %s, index %zu", op_desc->GetNamePtr(), i);
-      return FAILED;
-    }
-    ArgsFormatDescUtils::Append(arg_descs, AddrType::INPUT, static_cast<int32_t>(i));
   }
   ArgsFormatDescUtils::Append(arg_descs, AddrType::WORKSPACE, static_cast<int32_t>(0));
 
