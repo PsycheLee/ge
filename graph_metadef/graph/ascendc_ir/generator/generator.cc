@@ -1249,7 +1249,7 @@ Status GenInferDtypeWithNoCheckFuncDef(const AscIrDef &def, std::stringstream &s
 void GenCopyConstructor(const AscIrDef &def, std::stringstream &ss) {
   const std::string &ir_type = def.GetType();
   ss << "  inline " << ir_type << "& operator=(const " << ir_type << "&) = delete;" << std::endl;
-  ss << "  inline " << ir_type << "(" << ir_type << " &&);" << std::endl;
+  ss << "  inline " << ir_type << "(" << ir_type << " &&) = delete;" << std::endl;
   ss << "  inline " << ir_type << "(const " << ir_type << " &other)";
   ss << " : ge::Operator(other),";
   ss << " attr(other.attr)";
