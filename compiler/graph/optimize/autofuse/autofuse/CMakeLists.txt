@@ -19,6 +19,10 @@ add_library(aihac_autofusion SHARED
 
 add_dependencies(aihac_autofusion metadef_graph_protos_obj)
 
+if (TARGET graph_autofusion_build)
+    add_dependencies(aihac_autofusion graph_autofusion_build)
+endif ()
+
 target_include_directories(aihac_autofusion BEFORE PRIVATE
        ${AIR_CODE_DIR}/inc
        ${AIR_CODE_DIR}/inc/graph_metadef
