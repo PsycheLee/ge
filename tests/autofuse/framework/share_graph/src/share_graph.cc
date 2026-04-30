@@ -11203,4 +11203,320 @@ ge::ComputeGraphPtr ShareGraph::ArgMaxFusedGraph(size_t dims_size) {
   return compute_graph;
 }
 
+/**
+ * UbScalar 8字节场景测试图
+ *      output
+ *         |
+ *       store
+ *         |
+ *        add
+ *        / \
+ *     load0 load1(UbScalar, strides全为0)
+ *       |     |
+ *     data0  data1(8字节scalar)
+ */
+static void CreateUbScalar8ByteAddAscGraph(ge::AscGraph &graph, ge::DataType dtype) {
+  const Expression s0 = graph.CreateSizeVar(2);
+  const Expression s1 = graph.CreateSizeVar(8);
+  auto One = Symbol(1);
+  auto Zero = Symbol(0);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  ge::ascir_op::Data x0("data0", graph);
+  x0.attr.api.compute_type = ComputeType::kComputeInvalid;
+  x0.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  x0.ir_attr.SetIndex(0);
+  x0.y.dtype = dtype;
+
+  ge::ascir_op::Load load0("load0");
+  load0.x = x0.y;
+  load0.attr.api.compute_type = ComputeType::kComputeLoad;
+  load0.attr.api.type = ge::ApiType::kAPITypeCompute;
+  load0.attr.sched.axis = {z0.id, z1.id};
+  *load0.y.axis = {z0.id, z1.id};
+  *load0.y.repeats = {s0, s1};
+  *load0.y.strides = {s1, One};
+  load0.y.dtype = dtype;
+  load0.attr.api.unit = ComputeUnit::kUnitMTE2;
+
+  ge::ascir_op::Data x1("data1", graph);
+  x1.ir_attr.SetIndex(1);
+  x1.y.dtype = dtype;
+
+  // UbScalar: strides全部为0
+  ge::ascir_op::Load load1("load1");
+  load1.x = x1.y;
+  load1.attr.api.compute_type = ComputeType::kComputeLoad;
+  load1.attr.api.type = ge::ApiType::kAPITypeCompute;
+  load1.attr.sched.axis = {z0.id, z1.id};
+  *load1.y.axis = {z0.id, z1.id};
+  *load1.y.repeats = {One, One};
+  *load1.y.strides = {Zero, Zero};
+  load1.y.dtype = dtype;
+  load1.attr.api.unit = ComputeUnit::kUnitMTE2;
+
+  // Broadcast节点：UbScalar需要经过Broadcast才能被正确codegen处理
+  ge::ascir_op::Broadcast brc0("brc");
+  brc0.x = load1.y;
+  brc0.attr.api.compute_type = ComputeType::kComputeBroadcast;
+  brc0.attr.api.type = ge::ApiType::kAPITypeCompute;
+  brc0.attr.sched.axis = {z0.id, z1.id};
+  *brc0.y.axis = {z0.id, z1.id};
+  *brc0.y.repeats = {s0, s1};
+  *brc0.y.strides = {s1, One};
+  brc0.y.dtype = dtype;
+  brc0.attr.api.unit = ComputeUnit::kUnitVector;
+
+  // Abs节点：参考成功的ub_scalar_brc_abs_add_test结构
+  ge::ascir_op::Abs abs1("abs");
+  abs1.x = brc0.y;
+  abs1.attr.api.compute_type = ComputeType::kComputeLoad;
+  abs1.attr.api.type = ge::ApiType::kAPITypeCompute;
+  abs1.attr.sched.axis = {z0.id, z1.id};
+  *abs1.y.axis = {z0.id, z1.id};
+  *abs1.y.repeats = {s0, s1};
+  *abs1.y.strides = {s1, One};
+  abs1.y.dtype = dtype;
+  abs1.attr.api.unit = ComputeUnit::kUnitMTE2;
+
+  ge::ascir_op::Add add("add");
+  add.x1 = load0.y;
+  add.x2 = abs1.y;  // 使用Abs节点的输出
+  add.attr.api.compute_type = ComputeType::kComputeLoad;
+  add.attr.api.type = ge::ApiType::kAPITypeCompute;
+  add.attr.sched.axis = {z0.id, z1.id};
+  *add.y.axis = {z0.id, z1.id};
+  *add.y.repeats = {s0, s1};
+  *add.y.strides = {s1, One};
+  add.y.dtype = dtype;
+  add.attr.api.unit = ComputeUnit::kUnitMTE2;
+
+  ge::ascir_op::Store store("store");
+  store.x = add.y;
+  store.attr.api.compute_type = ComputeType::kComputeStore;
+  store.attr.api.type = ge::ApiType::kAPITypeCompute;
+  store.attr.sched.axis = {z0.id, z1.id};
+  *store.y.axis = {z0.id, z1.id};
+  *store.y.repeats = {s0, s1};
+  *store.y.strides = {s1, One};
+  store.y.dtype = dtype;
+  store.attr.api.unit = ComputeUnit::kUnitMTE3;
+
+  ge::ascir_op::Output y("output");
+  y.x = store.y;
+  y.attr.api.compute_type = ComputeType::kComputeInvalid;
+  y.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  y.y.dtype = dtype;
+  y.ir_attr.SetIndex(0);
+}
+
+ge::ComputeGraphPtr ShareGraph::UbScalar8ByteAddFusedGraph(ge::DataType dtype) {
+  auto builder = GraphBuilder("ub_scalar_8byte_add_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+  auto data1 = builder.AddNode("data1", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data1->GetOpDescBarePtr(), "_parent_node_index", 1);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 2, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(data1, 0, ascbc, 1);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("ub_scalar_8byte_add");
+  CreateUbScalar8ByteAddAscGraph(sub_graph, dtype);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+/**
+ * UbScalar串联融合场景测试图
+ *      output
+ *         |
+ *       store
+ *         |
+ *       minimum
+ *         |
+ *        mul
+ *        / \
+ *      add  load2(UbScalar)
+ *      / \
+ *   load0 load1(UbScalar)
+ *     |
+ *   data0
+ */
+static void CreateUbScalarChainedFusionAscGraph(ge::AscGraph &graph) {
+  const Expression s0 = graph.CreateSizeVar(2);
+  const Expression s1 = graph.CreateSizeVar(8);
+  auto One = Symbol(1);
+  auto Zero = Symbol(0);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  // Tensor输入
+  ge::ascir_op::Data x0("data0", graph);
+  x0.attr.api.compute_type = ComputeType::kComputeInvalid;
+  x0.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  x0.ir_attr.SetIndex(0);
+  x0.y.dtype = ge::DataType::DT_FLOAT;
+
+  ge::ascir_op::Load load0("load0");
+  load0.x = x0.y;
+  load0.attr.api.compute_type = ComputeType::kComputeLoad;
+  load0.attr.api.type = ge::ApiType::kAPITypeCompute;
+  load0.attr.sched.axis = {z0.id, z1.id};
+  *load0.y.axis = {z0.id, z1.id};
+  *load0.y.repeats = {s0, s1};
+  *load0.y.strides = {s1, One};
+  load0.y.dtype = ge::DataType::DT_FLOAT;
+  load0.attr.api.unit = ComputeUnit::kUnitMTE2;
+
+  // UbScalar输入1
+  ge::ascir_op::Data x1("data1", graph);
+  x1.ir_attr.SetIndex(1);
+  x1.y.dtype = ge::DataType::DT_FLOAT;
+
+  ge::ascir_op::Load load1("load1");
+  load1.x = x1.y;
+  load1.attr.api.compute_type = ComputeType::kComputeLoad;
+  load1.attr.api.type = ge::ApiType::kAPITypeCompute;
+  load1.attr.sched.axis = {z0.id, z1.id};
+  *load1.y.axis = {z0.id, z1.id};
+  *load1.y.repeats = {One, One};
+  *load1.y.strides = {Zero, Zero};
+  load1.y.dtype = ge::DataType::DT_FLOAT;
+  load1.attr.api.unit = ComputeUnit::kUnitMTE2;
+
+  // UbScalar输入2
+  ge::ascir_op::Data x2("data2", graph);
+  x2.ir_attr.SetIndex(2);
+  x2.y.dtype = ge::DataType::DT_FLOAT;
+
+  ge::ascir_op::Load load2("load2");
+  load2.x = x2.y;
+  load2.attr.api.compute_type = ComputeType::kComputeLoad;
+  load2.attr.api.type = ge::ApiType::kAPITypeCompute;
+  load2.attr.sched.axis = {z0.id, z1.id};
+  *load2.y.axis = {z0.id, z1.id};
+  *load2.y.repeats = {One, One};
+  *load2.y.strides = {Zero, Zero};
+  load2.y.dtype = ge::DataType::DT_FLOAT;
+  load2.attr.api.unit = ComputeUnit::kUnitMTE2;
+
+  // UbScalar输入3
+  ge::ascir_op::Data x3("data3", graph);
+  x3.ir_attr.SetIndex(3);
+  x3.y.dtype = ge::DataType::DT_FLOAT;
+
+  ge::ascir_op::Load load3("load3");
+  load3.x = x3.y;
+  load3.attr.api.compute_type = ComputeType::kComputeLoad;
+  load3.attr.api.type = ge::ApiType::kAPITypeCompute;
+  load3.attr.sched.axis = {z0.id, z1.id};
+  *load3.y.axis = {z0.id, z1.id};
+  *load3.y.repeats = {One, One};
+  *load3.y.strides = {Zero, Zero};
+  load3.y.dtype = ge::DataType::DT_FLOAT;
+  load3.attr.api.unit = ComputeUnit::kUnitMTE2;
+
+  // Add: tensor + ubscalar1
+  ge::ascir_op::Add add("add");
+  add.x1 = load0.y;
+  add.x2 = load1.y;
+  add.attr.api.compute_type = ComputeType::kComputeLoad;
+  add.attr.api.type = ge::ApiType::kAPITypeCompute;
+  add.attr.sched.axis = {z0.id, z1.id};
+  *add.y.axis = {z0.id, z1.id};
+  *add.y.repeats = {s0, s1};
+  *add.y.strides = {s1, One};
+  add.y.dtype = ge::DataType::DT_FLOAT;
+  add.attr.api.unit = ComputeUnit::kUnitVector;
+
+  // Mul: add_result + ubscalar2
+  ge::ascir_op::Mul mul("mul");
+  mul.x1 = add.y;
+  mul.x2 = load2.y;
+  mul.attr.api.compute_type = ComputeType::kComputeLoad;
+  mul.attr.api.type = ge::ApiType::kAPITypeCompute;
+  mul.attr.sched.axis = {z0.id, z1.id};
+  *mul.y.axis = {z0.id, z1.id};
+  *mul.y.repeats = {s0, s1};
+  *mul.y.strides = {s1, One};
+  mul.y.dtype = ge::DataType::DT_FLOAT;
+  mul.attr.api.unit = ComputeUnit::kUnitVector;
+
+  // Minimum: mul_result + ubscalar3
+  ge::ascir_op::Minimum minimum("minimum");
+  minimum.x1 = mul.y;
+  minimum.x2 = load3.y;
+  minimum.attr.api.compute_type = ComputeType::kComputeLoad;
+  minimum.attr.api.type = ge::ApiType::kAPITypeCompute;
+  minimum.attr.sched.axis = {z0.id, z1.id};
+  *minimum.y.axis = {z0.id, z1.id};
+  *minimum.y.repeats = {s0, s1};
+  *minimum.y.strides = {s1, One};
+  minimum.y.dtype = ge::DataType::DT_FLOAT;
+  minimum.attr.api.unit = ComputeUnit::kUnitVector;
+
+  ge::ascir_op::Store store("store");
+  store.x = minimum.y;
+  store.attr.api.compute_type = ComputeType::kComputeStore;
+  store.attr.api.type = ge::ApiType::kAPITypeCompute;
+  store.attr.sched.axis = {z0.id, z1.id};
+  *store.y.axis = {z0.id, z1.id};
+  *store.y.repeats = {s0, s1};
+  *store.y.strides = {s1, One};
+  store.y.dtype = ge::DataType::DT_FLOAT;
+  store.attr.api.unit = ComputeUnit::kUnitMTE3;
+
+  ge::ascir_op::Output y("output");
+  y.x = store.y;
+  y.attr.api.compute_type = ComputeType::kComputeInvalid;
+  y.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  y.y.dtype = ge::DataType::DT_FLOAT;
+  y.ir_attr.SetIndex(0);
+}
+
+ge::ComputeGraphPtr ShareGraph::UbScalarChainedFusionFusedGraph() {
+  auto builder = GraphBuilder("ub_scalar_chained_fusion_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+  auto data1 = builder.AddNode("data1", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data1->GetOpDescBarePtr(), "_parent_node_index", 1);
+  auto data2 = builder.AddNode("data2", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data2->GetOpDescBarePtr(), "_parent_node_index", 2);
+  auto data3 = builder.AddNode("data3", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data3->GetOpDescBarePtr(), "_parent_node_index", 3);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 4, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(data1, 0, ascbc, 1);
+  builder.AddDataEdge(data2, 0, ascbc, 2);
+  builder.AddDataEdge(data3, 0, ascbc, 3);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("ub_scalar_chained_fusion");
+  CreateUbScalarChainedFusionAscGraph(sub_graph);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
 }  // namespace ascir
