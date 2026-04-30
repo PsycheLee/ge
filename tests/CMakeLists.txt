@@ -12,6 +12,12 @@ set(METADEF_DIR ${AIR_CODE_DIR}/base/metadef)
 set(GE_METADEF_TEST_DIR ${AIR_CODE_DIR}/tests/graph_metadef)
 set(AIR_COMMON_COMPILE_OPTION ${AIR_COMMON_COMPILE_OPTION} -fno-access-control)
 
+# Restore default compile commands to preserve __FILE__ full path, which is needed by
+# tests that derive source directory paths from __FILE__ (e.g. opp_path resolution).
+# init_cann_project() redefines __FILE__ to filename-only via $(notdir), breaking that usage.
+set(CMAKE_CXX_COMPILE_OBJECT "<CMAKE_CXX_COMPILER> <DEFINES> <INCLUDES> <FLAGS> -o <OBJECT> -c <SOURCE>")
+set(CMAKE_C_COMPILE_OBJECT "<CMAKE_C_COMPILER> <DEFINES> <INCLUDES> <FLAGS> -o <OBJECT> -c <SOURCE>")
+
 include(cmake/intf_llt_pub.cmake)
 include(dflow/udf/cmake/third_party/boost.cmake)
 include(dflow/udf/cmake/third_party/mockcpp.cmake)
