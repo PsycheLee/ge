@@ -17,7 +17,6 @@
 #include <unordered_map>
 #include <set>
 #include <atomic>
-#include "acl/acl_base.h"
 #include "framework/runtime/om2_model_executor.h"
 #include "model_common.h"
 
@@ -36,6 +35,8 @@ public:
     aclError DeleteOm2Executor(const uint32_t modelId);
     bool IsOm2ModelById(const uint32_t modelId) const;
     bool IsOm2ModelByConfig(const aclmdlConfigHandle *handle) const;
+    bool IsOm2ModelByPath(const char *file_path) const;
+    bool IsOm2ModelByData(const void *data, size_t size) const;
 
     // Bundle管理
     void AddBundleSubmodelId(const uint32_t bundleId, uint32_t modelId);

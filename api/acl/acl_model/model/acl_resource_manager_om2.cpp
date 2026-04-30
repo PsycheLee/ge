@@ -189,4 +189,40 @@ bool AclResourceManagerOm2::IsOm2ModelByConfig(const aclmdlConfigHandle *handle)
     return false;
 }
 
+bool AclResourceManagerOm2::IsOm2ModelByPath(const char *file_path) const
+{
+    if (file_path == nullptr) {
+        ACL_LOG_WARN("file_path is nullptr, return false");
+        return false;
+    }
+
+    bool isOm2Model = false;
+    ge::Status ret = gert::IsOm2Model(file_path, isOm2Model);
+    if (ret != ge::SUCCESS) {
+        ACL_LOG_WARN("failed to check if model is OM2 by path, path=%s, result=%u", file_path, ret);
+        return false;
+    }
+
+    ACL_LOG_DEBUG("model type detected from file path: isOm2Model = %d", isOm2Model);
+    return isOm2Model;
+}
+
+bool AclResourceManagerOm2::IsOm2ModelByData(const void *data, size_t size) const
+{
+    if (data == nullptr || size == 0) {
+        ACL_LOG_WARN("data is nullptr or size is 0, return false");
+        return false;
+    }
+
+    bool isOm2Model = false;
+    ge::Status ret = gert::IsOm2Model(data, size, isOm2Model);
+    if (ret != ge::SUCCESS) {
+        ACL_LOG_WARN("failed to check if model is OM2 by data, size=%zu, result=%u", size, ret);
+        return false;
+    }
+
+    ACL_LOG_DEBUG("model type detected from memory data: isOm2Model = %d", isOm2Model);
+    return isOm2Model;
+}
+
 } // namespace acl

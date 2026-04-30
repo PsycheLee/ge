@@ -12,7 +12,6 @@
 #include "acl_model_impl_om2.h"
 #include "model_common.h"
 #include "acl_resource_manager_om2.h"
-#include "framework/runtime/om2_model_executor.h"
 #include "common/error_codes_inner.h"
 
 #ifdef __cplusplus
@@ -44,11 +43,7 @@ aclError aclmdlGetDesc(aclmdlDesc *modelDesc, uint32_t modelId)
 aclError aclmdlGetDescFromFile(aclmdlDesc *modelDesc, const char *modelPath)
 {
     // Route based on model type
-    bool isOm2Model = false;
-    ge::Status ret = gert::IsOm2Model(modelPath, isOm2Model);
-    if (ret != ge::SUCCESS) {
-        return ACL_GET_ERRCODE_GE(static_cast<int32_t>(ret));
-    }
+    bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByPath(modelPath);
 
     if (isOm2Model) {
         return aclmdlGetDescFromFileImplOm2(modelDesc, modelPath);
@@ -60,11 +55,7 @@ aclError aclmdlGetDescFromFile(aclmdlDesc *modelDesc, const char *modelPath)
 aclError aclmdlGetDescFromMem(aclmdlDesc *modelDesc, const void *model, size_t modelSize)
 {
     // Route based on model type
-    bool isOm2Model = false;
-    ge::Status ret = gert::IsOm2Model(model, modelSize, isOm2Model);
-    if (ret != ge::SUCCESS) {
-        return ACL_GET_ERRCODE_GE(static_cast<int32_t>(ret));
-    }
+    bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByData(model, modelSize);
 
     if (isOm2Model) {
         return aclmdlGetDescFromMemImplOm2(modelDesc, model, modelSize);
@@ -143,11 +134,7 @@ aclDataBuffer *aclmdlGetDatasetBuffer(const aclmdlDataset *dataset, size_t index
 aclError aclmdlLoadFromFile(const char *modelPath, uint32_t *modelId)
 {
     // Route based on model type
-    bool isOm2Model = false;
-    ge::Status ret = gert::IsOm2Model(modelPath, isOm2Model);
-    if (ret != ge::SUCCESS) {
-        return ACL_GET_ERRCODE_GE(static_cast<int32_t>(ret));
-    }
+    bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByPath(modelPath);
 
     if (isOm2Model) {
         return aclmdlLoadFromFileImplOm2(modelPath, modelId);
@@ -159,11 +146,7 @@ aclError aclmdlLoadFromFile(const char *modelPath, uint32_t *modelId)
 aclError aclmdlBundleLoadFromFile(const char *modelPath, uint32_t *bundleId)
 {
     // Route based on model type
-    bool isOm2Model = false;
-    ge::Status ret = gert::IsOm2Model(modelPath, isOm2Model);
-    if (ret != ge::SUCCESS) {
-        return ACL_GET_ERRCODE_GE(static_cast<int32_t>(ret));
-    }
+    bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByPath(modelPath);
 
     if (isOm2Model) {
         return aclmdlBundleLoadFromFileImplOm2(modelPath, bundleId);
@@ -237,11 +220,7 @@ aclError aclmdlBundleDestroyQueryInfo(aclmdlBundleQueryInfo *queryInfo)
 aclError aclmdlBundleQueryInfoFromFile(const char* fileName, aclmdlBundleQueryInfo *queryInfo)
 {
     // Route based on model type
-    bool isOm2Model = false;
-    ge::Status ret = gert::IsOm2Model(fileName, isOm2Model);
-    if (ret != ge::SUCCESS) {
-        return ACL_GET_ERRCODE_GE(static_cast<int32_t>(ret));
-    }
+    bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByPath(fileName);
 
     if (isOm2Model) {
         return aclmdlBundleQueryInfoFromFileImplOm2(fileName, queryInfo);
@@ -253,11 +232,7 @@ aclError aclmdlBundleQueryInfoFromFile(const char* fileName, aclmdlBundleQueryIn
 aclError aclmdlBundleQueryInfoFromMem(const void *model, size_t modelSize, aclmdlBundleQueryInfo *queryInfo)
 {
     // Route based on model type
-    bool isOm2Model = false;
-    ge::Status ret = gert::IsOm2Model(model, modelSize, isOm2Model);
-    if (ret != ge::SUCCESS) {
-        return ACL_GET_ERRCODE_GE(static_cast<int32_t>(ret));
-    }
+    bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByData(model, modelSize);
 
     if (isOm2Model) {
         return aclmdlBundleQueryInfoFromMemImplOm2(model, modelSize, queryInfo);
@@ -286,11 +261,7 @@ aclError aclmdlBundleInitFromFile(const char* modelPath, void *varWeightPtr,
                                   size_t varWeightSize, uint32_t *bundleId)
 {
     // Route based on model type
-    bool isOm2Model = false;
-    ge::Status ret = gert::IsOm2Model(modelPath, isOm2Model);
-    if (ret != ge::SUCCESS) {
-        return ACL_GET_ERRCODE_GE(static_cast<int32_t>(ret));
-    }
+    bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByPath(modelPath);
 
     if (isOm2Model) {
         return aclmdlBundleInitFromFileImplOm2(modelPath, varWeightPtr, varWeightSize, bundleId);
@@ -303,11 +274,7 @@ aclError aclmdlBundleInitFromMem(const void* model, size_t modelSize, void *varW
                                  size_t varWeightSize, uint32_t *bundleId)
 {
     // Route based on model type
-    bool isOm2Model = false;
-    ge::Status ret = gert::IsOm2Model(model, modelSize, isOm2Model);
-    if (ret != ge::SUCCESS) {
-        return ACL_GET_ERRCODE_GE(static_cast<int32_t>(ret));
-    }
+    bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByData(model, modelSize);
 
     if (isOm2Model) {
         return aclmdlBundleInitFromMemImplOm2(model, modelSize, varWeightPtr, varWeightSize, bundleId);
@@ -370,11 +337,7 @@ aclError aclmdlBundleUnloadModel(uint32_t bundleId, uint32_t modelId)
 aclError aclmdlLoadFromMem(const void *model,  size_t modelSize, uint32_t *modelId)
 {
     // Route based on model type
-    bool isOm2Model = false;
-    ge::Status ret = gert::IsOm2Model(model, modelSize, isOm2Model);
-    if (ret != ge::SUCCESS) {
-        return ACL_GET_ERRCODE_GE(static_cast<int32_t>(ret));
-    }
+    bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByData(model, modelSize);
 
     if (isOm2Model) {
         return aclmdlLoadFromMemImplOm2(model, modelSize, modelId);
@@ -388,11 +351,7 @@ aclError aclmdlLoadFromFileWithMem(const char *modelPath,
                                                        void *weightPtr, size_t weightSize)
 {
     // Route based on model type
-    bool isOm2Model = false;
-    ge::Status ret = gert::IsOm2Model(modelPath, isOm2Model);
-    if (ret != ge::SUCCESS) {
-        return ACL_GET_ERRCODE_GE(static_cast<int32_t>(ret));
-    }
+    bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByPath(modelPath);
 
     if (isOm2Model) {
         return aclmdlLoadFromFileWithMemImplOm2(modelPath, modelId, workPtr, workSize, weightPtr, weightSize);
@@ -406,11 +365,7 @@ aclError aclmdlLoadFromMemWithMem(const void *model, size_t modelSize,
                                                       void *weightPtr, size_t weightSize)
 {
     // Route based on model type
-    bool isOm2Model = false;
-    ge::Status ret = gert::IsOm2Model(model, modelSize, isOm2Model);
-    if (ret != ge::SUCCESS) {
-        return ACL_GET_ERRCODE_GE(static_cast<int32_t>(ret));
-    }
+    bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByData(model, modelSize);
 
     if (isOm2Model) {
         return aclmdlLoadFromMemWithMemImplOm2(model, modelSize, modelId, workPtr, workSize, weightPtr, weightSize);
@@ -423,11 +378,7 @@ aclError aclmdlLoadFromFileWithQ(const char *modelPath, uint32_t *modelId, const
                                                      size_t inputQNum, const uint32_t *outputQ, size_t outputQNum)
 {
     // Route based on model type
-    bool isOm2Model = false;
-    ge::Status ret = gert::IsOm2Model(modelPath, isOm2Model);
-    if (ret != ge::SUCCESS) {
-        return ACL_GET_ERRCODE_GE(static_cast<int32_t>(ret));
-    }
+    bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByPath(modelPath);
 
     if (isOm2Model) {
         return aclmdlLoadFromFileWithQImplOm2(modelPath, modelId, inputQ, inputQNum, outputQ, outputQNum);
@@ -441,11 +392,7 @@ aclError aclmdlLoadFromMemWithQ(const void *model, size_t modelSize, uint32_t *m
                                                     const uint32_t *outputQ, size_t outputQNum)
 {
     // Route based on model type
-    bool isOm2Model = false;
-    ge::Status ret = gert::IsOm2Model(model, modelSize, isOm2Model);
-    if (ret != ge::SUCCESS) {
-        return ACL_GET_ERRCODE_GE(static_cast<int32_t>(ret));
-    }
+    bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByData(model, modelSize);
 
     if (isOm2Model) {
         return aclmdlLoadFromMemWithQImplOm2(model, modelSize, modelId, inputQ, inputQNum, outputQ, outputQNum);
@@ -500,11 +447,7 @@ aclError aclmdlUnload(uint32_t modelId)
 aclError aclmdlQuerySize(const char *fileName, size_t *workSize, size_t *weightSize)
 {
     // Route based on model type
-    bool isOm2Model = false;
-    ge::Status ret = gert::IsOm2Model(fileName, isOm2Model);
-    if (ret != ge::SUCCESS) {
-        return ACL_GET_ERRCODE_GE(static_cast<int32_t>(ret));
-    }
+    bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByPath(fileName);
 
     if (isOm2Model) {
         return aclmdlQuerySizeImplOm2(fileName, workSize, weightSize);
@@ -517,11 +460,7 @@ aclError aclmdlQuerySizeFromMem(const void *model, size_t modelSize, size_t *wor
                                                     size_t *weightSize)
 {
     // Route based on model type
-    bool isOm2Model = false;
-    ge::Status ret = gert::IsOm2Model(model, modelSize, isOm2Model);
-    if (ret != ge::SUCCESS) {
-        return ACL_GET_ERRCODE_GE(static_cast<int32_t>(ret));
-    }
+    bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByData(model, modelSize);
 
     if (isOm2Model) {
         return aclmdlQuerySizeFromMemImplOm2(model, modelSize, workSize, weightSize);
