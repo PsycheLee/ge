@@ -38,7 +38,7 @@ constexpr size_t kLocationAttrIndex = 6U;
 constexpr int64_t kBlockSize = 10485760;
 
 struct FileConstantInfo {
-  std::string file_path
+  std::string file_path;
   size_t file_offset;
   size_t file_length;
 
