@@ -271,9 +271,11 @@ target_link_libraries(graph
         -ldl
     PUBLIC
         metadef_headers
+        graph_base
+        opp_registry
 )
 
-target_link_libraries(graph PRIVATE graph_base error_manager)
+target_link_libraries(graph PRIVATE error_manager)
 target_compile_options(graph PRIVATE ${OPTIMIZE_OPTION})
 
 if (${ENABLE_OPEN_SRC} STREQUAL "True")
@@ -322,6 +324,7 @@ else()
             json
             platform
             metadef
+            opp_registry
             -Wl,--as-needed
             $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
             -ldl
@@ -444,6 +447,8 @@ target_link_libraries(atc_stub_graph
         mmpa_headers
         c_sec
         slog_headers
+        graph_base
+        opp_registry
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
         -ldl
     PUBLIC
@@ -502,6 +507,8 @@ target_link_libraries(fwk_stub_graph
         -Wl,--no-as-needed
         slog
         json
+        graph_base
+        opp_registry
         -Wl,--as-needed
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
         -ldl
