@@ -117,8 +117,7 @@ list(APPEND STUB_LIBS
     error_manager
     ascend_protobuf
     metadef
-    $<TARGET_FILE:graph_base>
-    $<TARGET_FILE:opp_registry>
+    opp_registry
     json
 )
 
