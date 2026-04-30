@@ -238,6 +238,7 @@ class KernelTaskInfo : public TaskInfo {
   aclrtBinHandle GetBinHandle(const domi::TaskDef &task_def) const;
   aclrtFuncHandle GetFuncHandle(const domi::TaskDef &task_def);
   void DumpIoAddrsForDebug(const RuntimeParam &runtime_param) const;
+  void DumpLaunchArgsForDebug(const LaunchKernelParam &launch_kernel_param) const;
   void SetExceptionCallback(aclrtBinHandle bin_handle);
   Status DistributeTask();
   rtArgsEx_t args_ex_{};

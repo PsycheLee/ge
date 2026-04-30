@@ -595,6 +595,7 @@ Status KernelTaskInfo::DistributeTask() {
     launch_kernel_param.launch_config.time_out = 0;
     GELOGI("op %s type %s set never timeout", op_name.c_str(), op_desc_->GetTypePtr());
   }
+  DumpLaunchArgsForDebug(launch_kernel_param);
   GE_ASSERT_SUCCESS(KernelHandleUtils::LaunchKernel(func_handle_, launch_kernel_param));
   // set for task_id_
   UpdateTaskId();
@@ -937,6 +938,28 @@ void KernelTaskInfo::DumpIoAddrsForDebug(const RuntimeParam &runtime_param) cons
            "mem_type[%" PRIu64 "].",
            op_name, i, addr, base_kind, offset, mem_type);
   }
+}
+
+void KernelTaskInfo::DumpLaunchArgsForDebug(const LaunchKernelParam &launch_kernel_param) const {
+  const auto op_name = (op_desc_ == nullptr) ? "" : op_desc_->GetNamePtr();
+  std::vector<uint8_t> args_buffer(launch_kernel_param.args_size, 0U);
+  const aclError ret = aclrtMemcpy(args_buffer.data(), launch_kernel_param.args_size, launch_kernel_param.args,
+                                   launch_kernel_param.args_size, ACL_MEMCPY_DEVICE_TO_HOST);
+  if (ret != ACL_SUCCESS) {
+    GELOGW("[OM][LaunchArgs] op[%s] launch_args[%p] launch_args_size[%u] copy_ret[%d].",
+           op_name, launch_kernel_param.args, launch_kernel_param.args_size, static_cast<int32_t>(ret));
+    return;
+  }
+  std::stringstream args_stream;
+  for (size_t i = 0UL; i < launch_kernel_param.args_size; ++i) {
+    args_stream << "[offset:" << i << ",value:0x" << std::hex << static_cast<uint32_t>(args_buffer[i]) << std::dec
+                << "]";
+  }
+  GELOGI("[OM][LaunchArgs] op[%s] launch_args[%p] launch_args_size[%u] block_dim[%u] stream[%p] "
+         "kernel_type[%d] task_type[%d] io_addr_count[%zu] args[%s].",
+         op_name, launch_kernel_param.args, launch_kernel_param.args_size, launch_kernel_param.block_dim,
+         launch_kernel_param.stream, static_cast<int32_t>(kernel_type_), static_cast<int32_t>(task_type_),
+         io_addrs_.size(), args_stream.str().c_str());
 }
 
 void KernelTaskInfo::SaveL0DumpList(const size_t io_addr_size) {
