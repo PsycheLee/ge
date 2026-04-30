@@ -24,6 +24,7 @@ class MicroLoadApiCall final : public MicroApiCall {
  private:
   Status UpdateDistModeByStrideInfo(const TPipe &tpipe);
   std::string dist_ = "";
+  bool need_duplicate_for_broadcast_ = false;
 };
 }  // namespace codegen
 

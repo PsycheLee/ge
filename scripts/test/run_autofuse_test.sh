@@ -779,7 +779,9 @@ build_backend() {
                       atan2_bf16_test_e2e_v2 \
                       ceil2int_bf16_test_e2e_v2 \
                       copysign_bf16_test_e2e_v2  \
-                      vf_scalar_fusion_comprehensive_test_e2e_v2\
+                      vf_scalar_fusion_comprehensive_test_e2e_v2 \
+                      ub_scalar_8byte_add_test_e2e_v2 \
+                      ub_scalar_chained_fusion_test_e2e_v2 \
                       erfcx_test_e2e_v2 \
                       expm_test_e2e_v2 \
                       mask_reg_chain_test_e2e_v2"
