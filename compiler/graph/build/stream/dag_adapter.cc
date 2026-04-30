@@ -68,9 +68,8 @@ ge::graphStatus DAGAdapter::FromGEGraph(const ge::ConstGraphPtr& ge_graph,
 }
 
 ge::graphStatus DAGAdapter::ConvertNodes(const ge::ConstGraphPtr& ge_graph, DAGGraph& dag) {
-  auto gnodes = ge_graph->GetDirectNode();  // 改为GetDirectNode（仅主图direct节点）
+  auto gnodes = ge_graph->GetDirectNode();  // 仅主图direct节点
   int64_t topo_id = 0;
-  int64_t skip_count = 0;
 
   for (const auto& gnode : gnodes) {
     ge::AscendString name, type;
@@ -79,15 +78,15 @@ ge::graphStatus DAGAdapter::ConvertNodes(const ge::ConstGraphPtr& ge_graph, DAGG
 
     auto dag_node = dag.AddNode(name.GetString(), type.GetString());
     if (dag_node == nullptr) {
-      ++skip_count;  // 跳过重复节点
-      continue;
+      GELOGE(ge::GRAPH_FAILED, "ConvertNodes failed: duplicate node name %s",
+              name.GetString());
+      return ge::GRAPH_FAILED;
     }
 
-    // 直接使用GE的拓扑序作为topo_id
     dag_node->SetTopoId(topo_id++);
   }
 
-  GELOGD("ConvertNodes done: topo_count=%ld, skip_count=%ld", topo_id, skip_count);
+  GELOGD("ConvertNodes done: count=%ld", topo_id);
   return ge::GRAPH_SUCCESS;
 }
 
