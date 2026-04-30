@@ -10,6 +10,7 @@
 
 #include "acl_resource_manager_v2.h"
 #include "common/log_inner.h"
+#include "runtime/rt_session.h"
 
 namespace acl {
 
@@ -131,8 +132,10 @@ bool AclResourceManagerV2::IsOm2BundleById(const uint32_t bundleId) const
 
 std::shared_ptr<gert::RtSession> AclResourceManagerV2::CreateRtSession()
 {
-    // TODO: Implement RtSession creation
-    return nullptr;
+    const std::lock_guard<std::mutex> locker(mutex_);
+    ++sessionIdGenerator_;
+    auto sessionId = sessionIdGenerator_.load();
+    return std::make_shared<gert::RtSession>(sessionId);
 }
 
 std::shared_ptr<gert::RtSession> AclResourceManagerV2::GetRtSession(const uint64_t rtSessionId)

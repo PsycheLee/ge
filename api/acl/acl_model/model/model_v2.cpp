@@ -8,16 +8,16 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include <base.h>
+
 #include "model/acl_model_impl_v2.h"
 #include "model_desc_internal.h"
 #include "common/prof_api_reg.h"
 #include "common/log_inner.h"
 #include "common/error_codes_inner.h"
-#include "acl_resource_manager.h"
 #include "acl_resource_manager_v2.h"
 #include "framework/runtime/om2_context.h"
 #include "framework/runtime/om2_model_executor.h"
-#include "framework/runtime/gert_api.h"
 #include "types/tensor_desc_internal.h"
 #include "types/data_buffer_internal.h"
 #include "acl/acl_rt.h"
@@ -26,20 +26,6 @@
 
 namespace {
 constexpr int32_t DEFAULT_SYNC_TIMEOUT = -1;
-constexpr size_t DYNAMIC_BATCH_SIZE = 1U;
-constexpr size_t DYNAMIC_HW_SIZE = 2U;
-
-// OM2 supported load config options
-const std::unordered_set<aclmdlConfigAttr> kOm2SupportedLoadConfigOpts = {
-    ACL_MDL_LOAD_TYPE_SIZET,
-    ACL_MDL_PATH_PTR,
-    ACL_MDL_MEM_ADDR_PTR,
-    ACL_MDL_MEM_SIZET,
-    ACL_MDL_WEIGHT_ADDR_PTR,
-    ACL_MDL_WEIGHT_SIZET,
-    ACL_MDL_WORKSPACE_ADDR_PTR,
-    ACL_MDL_WORKSPACE_SIZET
-};
 
 // Helper function to set device ID in OM2 model load argument
 aclError SetOm2ModelLoadArgDevice(gert::Om2ModelLoadArg &loadArgs) {
@@ -51,20 +37,6 @@ aclError SetOm2ModelLoadArgDevice(gert::Om2ModelLoadArg &loadArgs) {
     }
     loadArgs.device_id = deviceId;
     return ACL_SUCCESS;
-}
-
-gert::Shape ConstructRtShapeFromShape(const ge::Shape &shape)
-{
-    std::vector<int64_t> dims;
-    for (size_t i = 0U; i < shape.GetDimNum(); ++i) {
-        dims.push_back(shape.GetDim(i));
-    }
-    // Use the vector constructor for gert::Shape
-    gert::Shape rtShape;
-    for (const auto &dim : dims) {
-        rtShape.AppendDim(dim);
-    }
-    return rtShape;
 }
 
 aclError PrepareOm2Tensor(std::vector<gert::Tensor> &tensor, std::vector<gert::Tensor *> &vec,
@@ -193,7 +165,7 @@ aclError ConstructOm2ModelLoadArg(void *workPtr, size_t workSize, void *weightPt
 
 aclError Om2ModelLoadFromFileWithMem(const char_t *const modelPath, uint32_t *const modelId,
                                             const gert::Om2ModelLoadArg &loadArgs) {
-    auto rtSession = acl::AclResourceManager::GetInstance().CreateRtSession();
+    auto rtSession = acl::AclResourceManagerV2::GetInstance().CreateRtSession();
     ACL_REQUIRES_NOT_NULL(rtSession);
     ge::ModelData modelData;
     auto ret = gert::LoadOm2DataFromFile(modelPath, modelData);
@@ -325,7 +297,7 @@ aclError Om2ModelExecuteCommon(uint32_t modelId, const aclmdlDataset *input, acl
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(input);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(output);
 
-    auto const executor = acl::AclResourceManager::GetInstance().GetOm2Executor(modelId);
+    auto const executor = acl::AclResourceManagerV2::GetInstance().GetOm2Executor(modelId);
     if (executor == nullptr) {
         ACL_LOG_ERROR("input modelId[%u] is invalid, please make sure model has been loaded", modelId);
         return static_cast<aclError>(ACL_ERROR_GE_EXEC_MODEL_ID_INVALID);
