@@ -149,7 +149,9 @@ TEST_F(DAGAdapterIntegrationTest, EndToEnd_FullPipeline) {
   ASSERT_NE(ge_graph, nullptr);
 
   // Step 3: 转换为 DAGGraph
-  auto dag = DAGAdapter::FromGEGraph(ge_graph);
+  std::shared_ptr<DAGGraph> dag;
+  auto ret = DAGAdapter::FromGEGraph(ge_graph, dag);
+  ASSERT_EQ(ret, ge::GRAPH_SUCCESS);
   ASSERT_NE(dag, nullptr);
   EXPECT_EQ(dag->GetNodeCount(), original_node_count);
 
@@ -171,7 +173,7 @@ TEST_F(DAGAdapterIntegrationTest, EndToEnd_FullPipeline) {
 
   // Step 5: 创建 StreamPassContext 并刷新到 GE
   ge::StreamPassContext context(config.required_streams);
-  auto ret = DAGAdapter::RefreshStreamIdsToGE(*dag, ge_graph, context);
+  ret = DAGAdapter::RefreshStreamIdsToGE(*dag, ge_graph, context);
   EXPECT_EQ(ret, ge::GRAPH_SUCCESS);
 
   // === 打印刷新后的 GE 图（stream_id 应与 DAG 一致）===
@@ -214,7 +216,9 @@ TEST_F(DAGAdapterIntegrationTest, EndToEnd_MultiNodeGraph) {
   auto ge_graph = ToConstGraphPtr(compute_graph);
   ASSERT_NE(ge_graph, nullptr);
 
-  auto dag = DAGAdapter::FromGEGraph(ge_graph);
+  std::shared_ptr<DAGGraph> dag;
+  auto ret = DAGAdapter::FromGEGraph(ge_graph, dag);
+  ASSERT_EQ(ret, ge::GRAPH_SUCCESS);
   ASSERT_NE(dag, nullptr);
   EXPECT_EQ(dag->GetNodeCount(), original_node_count);
 
@@ -222,7 +226,7 @@ TEST_F(DAGAdapterIntegrationTest, EndToEnd_MultiNodeGraph) {
   DagStreamAllocator::ByTopological(*dag, config);
 
   ge::StreamPassContext context(config.required_streams);
-  auto ret = DAGAdapter::RefreshStreamIdsToGE(*dag, ge_graph, context);
+  ret = DAGAdapter::RefreshStreamIdsToGE(*dag, ge_graph, context);
   EXPECT_EQ(ret, ge::GRAPH_SUCCESS);
 
   // 验证节点数量不变
@@ -253,7 +257,9 @@ TEST_F(DAGAdapterIntegrationTest, RefreshStreamIdsToGE_StreamIdSet) {
   auto ge_graph = ToConstGraphPtr(compute_graph);
   ASSERT_NE(ge_graph, nullptr);
 
-  auto dag = DAGAdapter::FromGEGraph(ge_graph);
+  std::shared_ptr<DAGGraph> dag;
+  auto ret = DAGAdapter::FromGEGraph(ge_graph, dag);
+  ASSERT_EQ(ret, ge::GRAPH_SUCCESS);
   ASSERT_NE(dag, nullptr);
 
   // 手动设置 stream_id
@@ -264,7 +270,7 @@ TEST_F(DAGAdapterIntegrationTest, RefreshStreamIdsToGE_StreamIdSet) {
   }
 
   ge::StreamPassContext context(static_cast<int64_t>(nodes.size()));
-  auto ret = DAGAdapter::RefreshStreamIdsToGE(*dag, ge_graph, context);
+  ret = DAGAdapter::RefreshStreamIdsToGE(*dag, ge_graph, context);
   EXPECT_EQ(ret, ge::GRAPH_SUCCESS);
 
   // 验证 stream_id 设置成功
@@ -298,7 +304,9 @@ TEST_F(DAGAdapterIntegrationTest, RefreshStreamIdsToGE_SkipInvalidStreamId) {
   auto ge_graph = ToConstGraphPtr(compute_graph);
   ASSERT_NE(ge_graph, nullptr);
 
-  auto dag = DAGAdapter::FromGEGraph(ge_graph);
+  std::shared_ptr<DAGGraph> dag;
+  auto ret = DAGAdapter::FromGEGraph(ge_graph, dag);
+  ASSERT_EQ(ret, ge::GRAPH_SUCCESS);
   ASSERT_NE(dag, nullptr);
 
   // 设置一些节点为无效 stream_id，其他为有效
@@ -312,7 +320,7 @@ TEST_F(DAGAdapterIntegrationTest, RefreshStreamIdsToGE_SkipInvalidStreamId) {
   }
 
   ge::StreamPassContext context(10);
-  auto ret = DAGAdapter::RefreshStreamIdsToGE(*dag, ge_graph, context);
+  ret = DAGAdapter::RefreshStreamIdsToGE(*dag, ge_graph, context);
   EXPECT_EQ(ret, ge::GRAPH_SUCCESS);
 
   // 验证流程不报错，有效节点被正确设置
@@ -340,7 +348,9 @@ TEST_F(DAGAdapterIntegrationTest, ByTopological_NoLimit) {
   auto ge_graph = ToConstGraphPtr(compute_graph);
   ASSERT_NE(ge_graph, nullptr);
 
-  auto dag = DAGAdapter::FromGEGraph(ge_graph);
+  std::shared_ptr<DAGGraph> dag;
+  auto ret = DAGAdapter::FromGEGraph(ge_graph, dag);
+  ASSERT_EQ(ret, ge::GRAPH_SUCCESS);
   ASSERT_NE(dag, nullptr);
 
   StreamAllocConfig config{-1, 0};  // max_stream_id = -1（无上限）
@@ -363,7 +373,9 @@ TEST_F(DAGAdapterIntegrationTest, ByTopological_WithLimit) {
   auto ge_graph = ToConstGraphPtr(compute_graph);
   ASSERT_NE(ge_graph, nullptr);
 
-  auto dag = DAGAdapter::FromGEGraph(ge_graph);
+  std::shared_ptr<DAGGraph> dag;
+  auto ret = DAGAdapter::FromGEGraph(ge_graph, dag);
+  ASSERT_EQ(ret, ge::GRAPH_SUCCESS);
   ASSERT_NE(dag, nullptr);
 
   StreamAllocConfig config{2, 0};  // max_stream_id = 2
@@ -412,7 +424,9 @@ TEST_F(DAGAdapterIntegrationTest, ByTopological_RequiredStreamsCorrect) {
   auto ge_graph = ToConstGraphPtr(compute_graph);
   ASSERT_NE(ge_graph, nullptr);
 
-  auto dag = DAGAdapter::FromGEGraph(ge_graph);
+  std::shared_ptr<DAGGraph> dag;
+  auto ret = DAGAdapter::FromGEGraph(ge_graph, dag);
+  ASSERT_EQ(ret, ge::GRAPH_SUCCESS);
   ASSERT_NE(dag, nullptr);
 
   StreamAllocConfig config{-1, 0};
@@ -442,14 +456,16 @@ TEST_F(DAGAdapterIntegrationTest, ByTopological_GEConsistency) {
   auto ge_graph = ToConstGraphPtr(compute_graph);
   ASSERT_NE(ge_graph, nullptr);
 
-  auto dag = DAGAdapter::FromGEGraph(ge_graph);
+  std::shared_ptr<DAGGraph> dag;
+  auto ret = DAGAdapter::FromGEGraph(ge_graph, dag);
+  ASSERT_EQ(ret, ge::GRAPH_SUCCESS);
   ASSERT_NE(dag, nullptr);
 
   StreamAllocConfig config{-1, 0};
   DagStreamAllocator::ByTopological(*dag, config);
 
   ge::StreamPassContext context(config.required_streams);
-  auto ret = DAGAdapter::RefreshStreamIdsToGE(*dag, ge_graph, context);
+  ret = DAGAdapter::RefreshStreamIdsToGE(*dag, ge_graph, context);
   EXPECT_EQ(ret, ge::GRAPH_SUCCESS);
 
   // 验证拓扑结构不变
