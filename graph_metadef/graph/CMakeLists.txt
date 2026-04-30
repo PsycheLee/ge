@@ -265,6 +265,7 @@ target_link_libraries(graph
         json
         platform
         metadef
+        opp_registry
         -Wl,--as-needed
         ascend_protobuf_shared_headers
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
@@ -322,6 +323,7 @@ else()
             json
             platform
             metadef
+            opp_registry
             -Wl,--as-needed
             $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
             -ldl
@@ -444,6 +446,8 @@ target_link_libraries(atc_stub_graph
         mmpa_headers
         c_sec
         slog_headers
+        graph_base
+        opp_registry
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
         -ldl
     PUBLIC
@@ -502,6 +506,8 @@ target_link_libraries(fwk_stub_graph
         -Wl,--no-as-needed
         slog
         json
+        graph_base
+        opp_registry
         -Wl,--as-needed
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
         -ldl
