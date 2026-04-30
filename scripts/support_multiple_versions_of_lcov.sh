@@ -26,16 +26,24 @@ add_lcov_ops_by_major_version() {
     fi
 }
 
-# Add geninfo rc parameters for lcov 2.0+
-add_geninfo_rc_params() {
-    if [ "$(get_lcov_major_version)" -ge 2 ]; then
-        echo "--rc geninfo_unexecuted_blocks=1"
-    fi
-}
+# Detect lcov version and set appropriate ignore-errors flag for compatibility
+# lcov 1.x doesn't support --ignore-errors, but lcov 2.x requires it
+# Sets global variables: LCOV_VERSION, LCOV_IGNORE_ERRORS
+detect_lcov_ignore_errors() {
+  LCOV_VERSION=$(lcov --version 2>/dev/null | head -1 | grep -oE '[0-9]+\.[0-9]+' | head -1)
+  LCOV_IGNORE_ERRORS=""
 
-# Get complete ignore-errors parameters for lcov 2.0+
-get_lcov_ignore_errors() {
-    if [ "$(get_lcov_major_version)" -ge 2 ]; then
-        echo "--ignore-errors mismatch,unused,negative"
+  if [ -n "$LCOV_VERSION" ]; then
+    # Extract major version number
+    LCOV_MAJOR="${LCOV_VERSION%%.*}"
+    # lcov 2.0+ requires --ignore-errors for compatibility
+    if [ "$LCOV_MAJOR" -ge 2 ] 2>/dev/null; then
+      LCOV_IGNORE_ERRORS="mismatch,unused,negative"
+      echo "Detected lcov version: $LCOV_VERSION, using --ignore-errors ${LCOV_IGNORE_ERRORS}"
+    else
+      echo "Detected lcov version: $LCOV_VERSION, not using --ignore-errors"
     fi
+  else
+    echo "Warning: Unable to detect lcov version, assuming version < 2.0"
+  fi
 }
