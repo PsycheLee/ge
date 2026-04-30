@@ -760,7 +760,7 @@ rtError_t rtCtxSetCurrent(rtContext_t ctx)
   return RT_ERROR_NONE;
 }
 
-rtError_t rtGetStreamId(rtStream_t stream, int32_t *stream_id) {
+rtError_t aclrtStreamGetId(rtStream_t stream, int32_t *stream_id) {
   *stream_id = 0;
   return RT_ERROR_NONE;
 }
@@ -1967,6 +1967,7 @@ rtError_t rtReleaseMemAddress(void* devPtr) {
 rtError_t rtMallocPhysical(rtDrvMemHandle* handle, size_t size, rtDrvMemProp_t* prop, uint64_t flags) {
   return ge::RuntimeStub::GetInstance()->rtMallocPhysical(handle, size, prop, flags);
 }
+
 
 rtError_t rtFreePhysical(rtDrvMemHandle handle) {
   return ge::RuntimeStub::GetInstance()->rtFreePhysical(handle);
