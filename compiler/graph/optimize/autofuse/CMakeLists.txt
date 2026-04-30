@@ -109,6 +109,14 @@ include_directories(${ASCEND_INSTALL_PATH}/pkg_inc)
 include_directories(${ASCEND_INSTALL_PATH}/pkg_inc/base)
 include_directories(${ASCEND_INSTALL_PATH}/include/autofuse/common)
 include_directories(${ASCEND_INSTALL_PATH}/include/autofuse/utils)
+if (NOT ENABLE_OPEN_SRC)
+    include_directories(${TOP_DIR}/graph-autofusion/autofuse/autofuse/utils)
+    include_directories(${TOP_DIR}/graph-autofusion/autofuse/inc/graph_metadef/graph/ascendc_ir/ascendc_ir_core)
+    include_directories(${TOP_DIR}/graph-autofusion/autofuse/inc/fusion)
+    include_directories(${TOP_DIR}/graph-autofusion/autofuse/ascir/meta)
+    include_directories(${TOP_DIR}/graph-autofusion/autofuse/inc/autofuse_frame)
+    include_directories(${TOP_DIR}/graph-autofusion/autofuse/inc/graph_metadef/graph/utils)
+endif ()
 
 if(DEFINED BUILD_COMPONENT)
     include_directories(${ASCEND_ROOT}/pkg_inc)
@@ -120,6 +128,30 @@ else()
     include_directories(${ASCEND_ROOT}/include/experiment/msprof)
 endif()
 include_directories(${CMAKE_BINARY_DIR}/proto/metadef_protos)
+
+if (NOT ENABLE_OPEN_SRC)
+    set(GRAPH_AUTOFUSION_SRC_DIR ${TOP_DIR}/graph-autofusion)
+    set(GRAPH_AUTOFUSION_BINARY_DIR ${CMAKE_BINARY_DIR}/graph_autofusion_build)
+    include(ExternalProject)
+    message(STATUS "XZXa CMAKE_MODULE_PATH: ${CMAKE_MODULE_PATH}")
+    message(STATUS "XZXb CMAKE_PREFIX_PATH: ${CMAKE_PREFIX_PATH}")
+    ExternalProject_Add(graph_autofusion_build
+        SOURCE_DIR      ${GRAPH_AUTOFUSION_SRC_DIR}/autofuse
+        BINARY_DIR      ${GRAPH_AUTOFUSION_BINARY_DIR}
+        CMAKE_ARGS
+            -DASCEND_INSTALL_PATH=${ASCEND_INSTALL_PATH}
+            -DASCEND_CANN_3RD_LIB_PATH=${CANN_3RD_LIB_PATH}
+            "-DCMAKE_MODULE_PATH=${CMAKE_SOURCE_DIR}/cmake/third_party/build/modules;${CMAKE_MODULE_PATH}"
+            "-DCMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}"
+            -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+        BUILD_COMMAND   ${CMAKE_COMMAND} --build <BINARY_DIR> --target ascir_builtin_ops_header metadef_protos -j
+        INSTALL_COMMAND ""
+        BUILD_ALWAYS    FALSE
+    )
+    include_directories(${GRAPH_AUTOFUSION_BINARY_DIR}/proto/metadef_protos)
+    include_directories(${GRAPH_AUTOFUSION_BINARY_DIR}/ascir_builtin_ops)
+endif ()
 
 if (ENABLE_OPEN_SRC)
     find_package(json REQUIRED)
