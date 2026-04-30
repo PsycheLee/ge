@@ -1018,7 +1018,9 @@ HcclResult HcomOpsKernelBuilder::SetAttachedStreamInfoList(ge::Node &node, const
 
   // 判断是否是 AIV 展开模式
   bool ifAiv = false;
-  // CHK_PRT(JudgeIsAivMode(node, node.GetOpDesc()->GetType(), ifAiv)); 
+  if( !IsOfflineCompileMode() ){
+    CHK_PRT(JudgeIsAivMode(node, node.GetOpDesc()->GetType(), ifAiv));
+  }
   HCCL_INFO("[%s] ifAiv[%d] should %s set attached stream info", __func__, ifAiv, ifAiv ? "not" : "");
 
   // AIV 模式不设置从流信息
@@ -1291,7 +1293,6 @@ HcclResult HcomOpsKernelBuilder::SetOpMemAttr(ge::Node &node, const std::string 
   // 板卡推理不需要设置申请内存为p2p
   u32 memType = 0;
   u32 p2pMemType = RT_MEMORY_P2P_DDR;
-  // CHK_RET(HcomGetMemType(sGroup.c_str(), socVersion.c_str(), false, &memType, nullptr, withoutImplCompile));
   bool isTsMem = true;
   CHK_RET(HcomGetMemType(sGroup.c_str(), socVersion.c_str(), false, &memType, &isTsMem, withoutImplCompile));
   if (memType == p2pMemType) {
