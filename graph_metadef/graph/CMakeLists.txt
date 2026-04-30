@@ -192,6 +192,7 @@ target_link_libraries(graph_base
         slog
         json
         metadef
+        $<TARGET_FILE:opp_registry>
         -Wl,--as-needed
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
         -ldl
@@ -199,7 +200,13 @@ target_link_libraries(graph_base
         metadef_headers
 )
 
-target_link_libraries(graph_base PRIVATE ascend_protobuf error_manager opp_registry)
+target_link_libraries(graph_base
+    PRIVATE
+        ascend_protobuf
+        error_manager
+    PUBLIC
+        opp_registry
+)
 target_compile_options(graph_base PRIVATE ${OPTIMIZE_OPTION} -DNO_METADEF_ABI_COMPATIABLE)
 
 ######### libgraph_base.a #############
@@ -265,6 +272,8 @@ target_link_libraries(graph
         json
         platform
         metadef
+        $<TARGET_FILE:graph_base>
+        $<TARGET_FILE:opp_registry>
         -Wl,--as-needed
         ascend_protobuf_shared_headers
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
@@ -324,7 +333,7 @@ else()
             json
             platform
             metadef
-            opp_registry
+            $<TARGET_FILE:opp_registry>
             -Wl,--as-needed
             $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
             -ldl
@@ -449,12 +458,16 @@ target_link_libraries(atc_stub_graph
         mmpa_headers
         c_sec
         slog_headers
-        graph_base
-        opp_registry
+        -Wl,--no-as-needed
+        $<TARGET_FILE:graph_base>
+        $<TARGET_FILE:opp_registry>
+        -Wl,--as-needed
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
         -ldl
     PUBLIC
         metadef_headers
+        graph_base
+        opp_registry
 )
 
 set_target_properties(atc_stub_graph PROPERTIES
@@ -509,13 +522,15 @@ target_link_libraries(fwk_stub_graph
         -Wl,--no-as-needed
         slog
         json
-        graph_base
-        opp_registry
+        $<TARGET_FILE:graph_base>
+        $<TARGET_FILE:opp_registry>
         -Wl,--as-needed
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
         -ldl
     PUBLIC
         metadef_headers
+        graph_base
+        opp_registry
 )
 
 set_target_properties(fwk_stub_graph PROPERTIES
