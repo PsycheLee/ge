@@ -19,11 +19,16 @@ execute_process(
 )
 string(TOLOWER "${CMAKE_SYSTEM_NAME}" GE_PYTHON_PASS_SYSTEM_NAME)
 set(GE_PYTHON_PASS_PLATFORM_TAG "${GE_PYTHON_PASS_SYSTEM_NAME}-${CMAKE_SYSTEM_PROCESSOR}")
+string(REPLACE "-" "_" GE_PYTHON_PASS_WHEEL_PLATFORM "${GE_PYTHON_PASS_PLATFORM_TAG}")
 set(GE_PYTHON_PASS_ARTIFACT_SET_NAME "${GE_PYTHON_PASS_PYTHON_TAG}-${GE_PYTHON_PASS_PLATFORM_TAG}")
 set(GE_PYTHON_PASS_ARTIFACT_DIR
         ${CMAKE_CURRENT_BINARY_DIR}/wheel/ge/passes/python_pass_artifacts/${GE_PYTHON_PASS_ARTIFACT_SET_NAME})
 set(GE_PYTHON_PASS_BRIDGE_ABI_VERSION 1)
 set(GE_PYTHON_PASS_ARTIFACT_MANIFEST ${CMAKE_CURRENT_BINARY_DIR}/python_pass_artifact_manifest.json)
+set(GE_PYTHON_PASS_NATIVE_WHEEL
+        ${CMAKE_CURRENT_BINARY_DIR}/ge_py_pass_bridge-0.0.1-${GE_PYTHON_PASS_PYTHON_TAG}-${GE_PYTHON_PASS_PYTHON_TAG}-${GE_PYTHON_PASS_WHEEL_PLATFORM}.whl)
+set(GE_PYTHON_PASS_NATIVE_WHEEL ${GE_PYTHON_PASS_NATIVE_WHEEL} CACHE INTERNAL "GE python pass native artifact wheel")
+set(GE_PYTHON_PASS_SUPPORTED_TAGS cp39 cp310 cp311 cp312 cp313 cp314)
 file(WRITE ${GE_PYTHON_PASS_ARTIFACT_MANIFEST}
         "{\n"
         "  \"python_tag\": \"${GE_PYTHON_PASS_PYTHON_TAG}\",\n"
@@ -36,9 +41,9 @@ file(WRITE ${GE_PYTHON_PASS_ARTIFACT_MANIFEST}
         "}\n"
 )
 
-add_custom_target(ge_python ALL DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/ge_py-0.0.1-py3-none-any.whl)
+add_custom_target(ge_python ALL DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/ge_py-0.0.1-py3-none-any.whl ${GE_PYTHON_PASS_NATIVE_WHEEL})
 add_custom_command(
-         OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/ge_py-0.0.1-py3-none-any.whl
+         OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/ge_py-0.0.1-py3-none-any.whl ${GE_PYTHON_PASS_NATIVE_WHEEL}
          COMMAND echo "Start to build ge-py wheel package"
          && rm -rf ${CMAKE_CURRENT_BINARY_DIR}/wheel
          && mkdir -p ${CMAKE_CURRENT_BINARY_DIR}/wheel
@@ -52,11 +57,16 @@ add_custom_command(
          && cp $<TARGET_FILE:ge_runtime_wrapper> ${CMAKE_CURRENT_BINARY_DIR}/wheel/ge/_capi/
          && cp $<TARGET_FILE:offline_compile_wrapper> ${CMAKE_CURRENT_BINARY_DIR}/wheel/ge/_capi/
          && cp $<TARGET_FILE:pyatc_wrapper> ${CMAKE_CURRENT_BINARY_DIR}/wheel/ge/_capi/
-         && cp $<TARGET_FILE:_ge_pass_native> ${CMAKE_CURRENT_BINARY_DIR}/wheel/ge/passes/
          && mkdir -p ${GE_PYTHON_PASS_ARTIFACT_DIR}
          && cp ${GE_PYTHON_PASS_ARTIFACT_MANIFEST} ${GE_PYTHON_PASS_ARTIFACT_DIR}/manifest.json
          && cp $<TARGET_FILE:ge_python_pass_bridge> ${GE_PYTHON_PASS_ARTIFACT_DIR}/libge_python_pass_bridge.so
          && cp $<TARGET_FILE:_ge_pass_native> ${GE_PYTHON_PASS_ARTIFACT_DIR}/_ge_pass_native.so
+         && ${HI_PYTHON} ${CMAKE_CURRENT_SOURCE_DIR}/build_python_pass_native_wheel.py
+            --artifact-dir ${GE_PYTHON_PASS_ARTIFACT_DIR}
+            --python-tag ${GE_PYTHON_PASS_PYTHON_TAG}
+            --platform-tag ${GE_PYTHON_PASS_PLATFORM_TAG}
+            --wheel-platform ${GE_PYTHON_PASS_WHEEL_PLATFORM}
+            --output-dir ${CMAKE_CURRENT_BINARY_DIR}
          && cd ${CMAKE_CURRENT_BINARY_DIR}/wheel
          && ${HI_PYTHON} setup.py bdist_wheel >/dev/null
          && cp -f dist/ge_py-0.0.1-py3-none-any.whl ${CMAKE_CURRENT_BINARY_DIR}/
@@ -65,5 +75,8 @@ add_custom_command(
                  ${GE_API_C_WRAPPER} ${GE_PYTHON_PASS_ARTIFACT_MANIFEST}
  )
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/ge_py-0.0.1-py3-none-any.whl ${INSTALL_OPTIONAL}
+        DESTINATION ${INSTALL_LIBRARY_DIR}
+)
+install(FILES ${GE_PYTHON_PASS_NATIVE_WHEEL} ${INSTALL_OPTIONAL}
         DESTINATION ${INSTALL_LIBRARY_DIR}
 )
