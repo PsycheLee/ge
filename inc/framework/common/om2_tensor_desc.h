@@ -14,11 +14,13 @@
 #include <vector>
 #include <string>
 #include <utility>
-#include "common/ge_common/ge_types.h"
+
+#include "framework/common/ge_visibility.h"
+#include "graph/types.h"
 
 namespace ge {
 
-class Om2TensorDesc {
+class VISIBILITY_EXPORT Om2TensorDesc {
  public:
   Om2TensorDesc();
   ~Om2TensorDesc() = default;
