@@ -639,6 +639,18 @@ aclError AclRuntimeStub::aclrtFreeHost(void *devPtr) {
   return ACL_SUCCESS;
 }
 
+aclError AclRuntimeStub::aclrtHostRegister(void *ptr, uint64_t size, aclrtHostRegisterType type, void **devPtr) {
+  if (std::string(__FUNCTION__) == g_acl_stub_mock) {
+    return ACL_ERROR_RT_INTERNAL_ERROR;
+  }
+  *devPtr = ptr;
+  return ACL_SUCCESS;
+}
+
+aclError AclRuntimeStub::aclrtHostUnregister(void *ptr) {
+  return ACL_SUCCESS;
+}
+
 aclError AclRuntimeStub::aclrtMemcpy(void *dst, size_t dest_max, const void *src, size_t count, aclrtMemcpyKind kind) {
   const char * const kEnvRecordPath = "CONSTANT_FOLDING_PASS";
   char record_path[MMPA_MAX_PATH] = {};
@@ -1528,6 +1540,14 @@ aclError aclrtFree(void *devPtr) {
 
 aclError aclrtFreeHost(void *devPtr) {
   return ge::AclRuntimeStub::GetInstance()->aclrtFreeHost(devPtr);
+}
+
+aclError aclrtHostRegister(void *ptr, uint64_t size, aclrtHostRegisterType type, void **devPtr) {
+  return ge::AclRuntimeStub::GetInstance()->aclrtHostRegister(ptr, size, type, devPtr);
+}
+
+aclError aclrtHostUnregister(void *ptr) {
+  return ge::AclRuntimeStub::GetInstance()->aclrtHostUnregister(ptr);
 }
 
 aclError aclrtMemcpy(void *dst, size_t dest_max, const void *src, size_t count, aclrtMemcpyKind kind) {

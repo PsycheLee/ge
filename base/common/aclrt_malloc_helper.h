@@ -11,106 +11,26 @@
 #ifndef GE_ACLRT_MALLOC_HELPER_H
 #define GE_ACLRT_MALLOC_HELPER_H
 
+#include <cstdint>
+
 #include "acl/acl_rt.h"
-#include "runtime/rt.h"
-#include <unordered_map>
+
+using rtMemType_t = uint32_t;
 
 namespace ge {
 
-// Helper inline function for aclrtMallocHost with module ID
-inline aclError AclrtMallocHost(void **ptr, size_t size, uint16_t module_id) {
-  *ptr = nullptr;
-  aclrtMallocAttribute attr;
-  attr.attr = ACL_RT_MEM_ATTR_MODULE_ID;
-  attr.value.moduleId = module_id;
-  aclrtMallocConfig cfg;
-  cfg.attrs = &attr;
-  cfg.numAttrs = 1;
-  const aclError ret = aclrtMallocHostWithCfg(ptr, size, &cfg);
-  if (ret != ACL_SUCCESS) {
-    *ptr = nullptr;
-  }
-  return ret;
-}
+void AdviseAndTouchHugePages(void *ptr, uint64_t size);
 
-// Helper inline function for aclrtMallocForTaskScheduler with module ID
-inline aclError AclrtMallocForTaskScheduler(void **ptr, size_t size, aclrtMemMallocPolicy policy, uint16_t module_id) {
-  *ptr = nullptr;
-  aclrtMallocAttribute attr;
-  attr.attr = ACL_RT_MEM_ATTR_MODULE_ID;
-  attr.value.moduleId = module_id;
-  aclrtMallocConfig cfg;
-  cfg.attrs = &attr;
-  cfg.numAttrs = 1;
-  const aclError ret = aclrtMallocForTaskScheduler(ptr, size, policy, &cfg);
-  if (ret != ACL_SUCCESS) {
-    *ptr = nullptr;
-  }
-  return ret;
-}
+aclError AclrtMallocHost(void **ptr, size_t size, uint16_t module_id);
 
-// Handler for standard device memory (HBM/DDR/P2P)
-inline aclError HandleDevice(void **ptr, size_t size, uint16_t module_id, aclrtMemMallocPolicy policy) {
-  aclrtMallocAttribute attr;
-  attr.attr = ACL_RT_MEM_ATTR_MODULE_ID;
-  attr.value.moduleId = module_id;
-  aclrtMallocConfig cfg;
-  cfg.attrs = &attr;
-  cfg.numAttrs = 1;
-  const aclError ret = aclrtMallocWithCfg(ptr, size, policy, &cfg);
-  if (ret != ACL_SUCCESS) {
-    *ptr = nullptr;
-  }
-  return ret;
-}
+aclError AclrtMallocForTaskScheduler(void **ptr, size_t size, aclrtMemMallocPolicy policy, uint16_t module_id);
 
-// Handler for Task Scheduler memory
-inline aclError HandleTs(void **ptr, size_t size, uint16_t module_id, aclrtMemMallocPolicy) {
-  return AclrtMallocForTaskScheduler(ptr, size, ACL_MEM_MALLOC_HUGE_FIRST, module_id);
-}
+aclError AclrtMallocHostSharedMemory(const char *name, uint64_t size, int32_t *fd, void **host_ptr,
+                                      void **dev_ptr);
 
-// Handler for Host memory
-inline aclError HandleHost(void **ptr, size_t size, uint16_t module_id, aclrtMemMallocPolicy) {
-  return AclrtMallocHost(ptr, size, module_id);
-}
+aclError AclrtFreeHostSharedMemory(const char *name, uint64_t size, int32_t fd, void *host_ptr);
 
-// Table-driven mapping for memory types
-struct MemTypeInfo {
-    aclrtMemMallocPolicy policy;
-    aclError (*handler)(void**, size_t, uint16_t, aclrtMemMallocPolicy);
-};
-
-// Helper inline function for aclrtMalloc with module ID
-inline aclError AclrtMalloc(void **ptr, size_t size, rtMemType_t mem_type, uint16_t module_id) {
-  *ptr = nullptr;
-
-  // Note: Duplicate values (e.g., RT_MEMORY_TS_4G == RT_MEMORY_TS) are handled by using the primary key.
-  static const std::unordered_map<rtMemType_t, MemTypeInfo> kMemTypeMap = {
-      // TS types (0x40U)
-      {RT_MEMORY_TS, {ACL_MEM_TYPE_HIGH_BAND_WIDTH, HandleTs}},
-      // Host types
-      {RT_MEMORY_HOST, {ACL_MEM_TYPE_HIGH_BAND_WIDTH, HandleHost}},
-      // Device types (HBM/Default)
-      {RT_MEMORY_HBM, {ACL_MEM_TYPE_HIGH_BAND_WIDTH, HandleDevice}},
-      {RT_MEMORY_DEFAULT, {ACL_MEM_TYPE_HIGH_BAND_WIDTH, HandleDevice}},
-      {RT_MEMORY_RDMA_HBM, {ACL_MEM_TYPE_HIGH_BAND_WIDTH, HandleDevice}},
-      {RT_MEMORY_SPM, {ACL_MEM_TYPE_HIGH_BAND_WIDTH, HandleDevice}},
-      // Device types (P2P HBM)
-      {RT_MEMORY_P2P_HBM, {ACL_MEM_MALLOC_HUGE_FIRST_P2P, HandleDevice}},
-      // Device types (DDR)
-      {RT_MEMORY_DDR, {ACL_MEM_TYPE_LOW_BAND_WIDTH, HandleDevice}},
-      {RT_MEMORY_DDR_NC, {ACL_MEM_TYPE_LOW_BAND_WIDTH, HandleDevice}},
-      // Device types (P2P DDR)
-      {RT_MEMORY_P2P_DDR, {ACL_MEM_MALLOC_HUGE_FIRST_P2P, HandleDevice}},
-  };
-
-  auto it = kMemTypeMap.find(mem_type);
-  if (it != kMemTypeMap.end()) {
-    return it->second.handler(ptr, size, module_id, it->second.policy);
-  }
-  // Default fallback for unknown types
-  return HandleDevice(ptr, size, module_id, ACL_MEM_TYPE_HIGH_BAND_WIDTH);
-}
+aclError AclrtMalloc(void **ptr, size_t size, rtMemType_t mem_type, uint16_t module_id);
 
 }  // namespace ge
 

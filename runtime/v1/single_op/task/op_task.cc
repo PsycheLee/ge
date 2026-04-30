@@ -353,7 +353,7 @@ Status OpTask::UpdateHostMemInputArgs(const std::vector<DataBuffer> &inputs, con
 
 TbeOpTask::~TbeOpTask() noexcept {
   if (sm_desc_ != nullptr) {
-    (void)rtMemFreeManaged(sm_desc_);
+    (void)aclrtFree(sm_desc_);
   }
 }
 
