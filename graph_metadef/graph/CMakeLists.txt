@@ -330,6 +330,8 @@ else()
             -ldl
             PUBLIC
             metadef_headers
+            graph_base
+            opp_registry
             )
 
     target_clone(graph_share graph_static STATIC)
