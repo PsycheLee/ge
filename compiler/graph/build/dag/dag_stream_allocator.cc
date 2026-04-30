@@ -50,18 +50,6 @@ void DagStreamAllocator::ByTopological(DAGGraph& graph, StreamAllocConfig& confi
   MINIDAG_LOG_INFO("ByTopological done: required_streams=%ld", config.required_streams);
 }
 
-void DagStreamAllocator::Apply(DAGGraph& graph,
-                                StreamAllocFunc func,
-                                StreamAllocConfig& config) {
-  if (func == nullptr) {
-    MINIDAG_LOG_WARN("Apply callback is null, skip stream allocation");
-    return;
-  }
-  MINIDAG_LOG_INFO("Apply custom stream allocation start");
-  func(graph, config);
-  MINIDAG_LOG_INFO("Apply custom stream allocation done: required_streams=%ld",
-                   config.required_streams);
-}
 
 bool DagStreamAllocator::IsDataOrOutputNode(const std::shared_ptr<DAGNode>& node) {
   if (node == nullptr) {
