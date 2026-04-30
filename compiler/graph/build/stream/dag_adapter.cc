@@ -30,10 +30,11 @@ ge::graphStatus DAGAdapter::ToGEStatus(graphStatus status) {
   }
 }
 
-std::shared_ptr<DAGGraph> DAGAdapter::FromGEGraph(const ge::ConstGraphPtr& ge_graph) {
+ge::graphStatus DAGAdapter::FromGEGraph(const ge::ConstGraphPtr& ge_graph,
+                                         std::shared_ptr<DAGGraph>& dag) {
   if (ge_graph == nullptr) {
-    GE_LOGE("FromGEGraph failed: ge_graph is null");
-    return nullptr;
+    GELOGE(ge::GRAPH_FAILED, "FromGEGraph failed: ge_graph is null");
+    return ge::GRAPH_FAILED;
   }
 
   // 1. 获取图名称
@@ -41,20 +42,32 @@ std::shared_ptr<DAGGraph> DAGAdapter::FromGEGraph(const ge::ConstGraphPtr& ge_gr
   (void)ge_graph->GetName(name);
   GELOGI("FromGEGraph start: graph name=%s", name.GetString());
 
-  auto dag = std::make_shared<DAGGraph>(name.GetString());
+  dag = std::make_shared<DAGGraph>(name.GetString());
+  if (dag == nullptr) {
+    GELOGE(ge::GRAPH_FAILED, "FromGEGraph failed: create DAGGraph failed");
+    return ge::GRAPH_FAILED;
+  }
 
   // 2. 转换节点（并设置topo_id）
-  ConvertNodes(ge_graph, *dag);
+  auto ret = ConvertNodes(ge_graph, *dag);
+  if (ret != ge::GRAPH_SUCCESS) {
+    GELOGE(ge::GRAPH_FAILED, "FromGEGraph failed: ConvertNodes error");
+    return ge::GRAPH_FAILED;
+  }
 
   // 3. 转换边（数据边和控制边）
-  ConvertEdges(ge_graph, *dag);
+  ret = ConvertEdges(ge_graph, *dag);
+  if (ret != ge::GRAPH_SUCCESS) {
+    GELOGE(ge::GRAPH_FAILED, "FromGEGraph failed: ConvertEdges error");
+    return ge::GRAPH_FAILED;
+  }
 
   GELOGI("FromGEGraph done: nodes=%zu, edges=%zu",
           dag->GetNodeCount(), dag->GetEdgeCount());
-  return dag;
+  return ge::GRAPH_SUCCESS;
 }
 
-void DAGAdapter::ConvertNodes(const ge::ConstGraphPtr& ge_graph, DAGGraph& dag) {
+ge::graphStatus DAGAdapter::ConvertNodes(const ge::ConstGraphPtr& ge_graph, DAGGraph& dag) {
   auto gnodes = ge_graph->GetDirectNode();  // 改为GetDirectNode（仅主图direct节点）
   int64_t topo_id = 0;
   int64_t skip_count = 0;
@@ -75,9 +88,10 @@ void DAGAdapter::ConvertNodes(const ge::ConstGraphPtr& ge_graph, DAGGraph& dag) 
   }
 
   GELOGD("ConvertNodes done: topo_count=%ld, skip_count=%ld", topo_id, skip_count);
+  return ge::GRAPH_SUCCESS;
 }
 
-void DAGAdapter::ConvertEdges(const ge::ConstGraphPtr& ge_graph, DAGGraph& dag) {
+ge::graphStatus DAGAdapter::ConvertEdges(const ge::ConstGraphPtr& ge_graph, DAGGraph& dag) {
   int64_t data_edge_count = 0;
   int64_t control_edge_count = 0;
 
@@ -128,6 +142,7 @@ void DAGAdapter::ConvertEdges(const ge::ConstGraphPtr& ge_graph, DAGGraph& dag) 
 
   GELOGD("ConvertEdges done: data_edges=%ld, control_edges=%ld",
           data_edge_count, control_edge_count);
+  return ge::GRAPH_SUCCESS;
 }
 
 ge::graphStatus DAGAdapter::RefreshStreamIdsToGE(
