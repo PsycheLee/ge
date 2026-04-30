@@ -115,22 +115,32 @@ Status MicroStoreApiCall::Generate(const codegen::TensorManager &tensor_mng, con
   DetermineStoreDistAndPackSequence(reg_dtype_size, output_dtype_size, this->dist_, pack_times, pack_sequence,
                                     current_dtype);
 
-  // Pack
-  for (int i = 0; i < pack_times && i < static_cast<int>(pack_sequence.size()); ++i) {
-    ss << "AscendC::Reg::Pack<" << pack_sequence[i] << ", " << current_dtype << ">((AscendC::Reg::RegTensor<"
-       << pack_sequence[i] << ">&)" << tensor_ptr->name << ", (AscendC::Reg::RegTensor<" << current_dtype << ">&)"
-       << tensor_ptr->name << ");" << std::endl;
-    current_dtype = pack_sequence[i];
+  // Pack 需要申请临时 MaskReg，并同步进行 MaskPack
+  std::string p_reg_for_store = param.p_reg;
+  if (pack_times > 0) {
+    // 声明并初始化临时 MaskReg
+    ss << "AscendC::MicroAPI::MaskReg " << tensor_ptr->name << "_temp = " << param.p_reg << ";" << std::endl;
+    p_reg_for_store = tensor_ptr->name + "_temp";
+
+    // Pack: 同时处理 RegTensor 和 MaskReg
+    for (int i = 0; i < pack_times && i < static_cast<int>(pack_sequence.size()); ++i) {
+      ss << "AscendC::Reg::Pack<" << pack_sequence[i] << ", " << current_dtype << ">((AscendC::Reg::RegTensor<"
+         << pack_sequence[i] << ">&)" << tensor_ptr->name << ", (AscendC::Reg::RegTensor<" << current_dtype << ">&)"
+         << tensor_ptr->name << ");" << std::endl;
+      // MaskReg 同步压缩
+      ss << "AscendC::Reg::MaskPack(" << p_reg_for_store << ", " << p_reg_for_store << ");" << std::endl;
+      current_dtype = pack_sequence[i];
+    }
   }
 
   // Store
   std::string ub_tensor_name = ub_tensor_ptr->name;
   std::string store_template_params = "";
   if (!this->dist_.empty()) {
-    store_template_params = "<" + dtype_name + ", AscendC::MicroAPI::StoreDist::" + this->dist_ + ">";
+    store_template_params = "<" + dtype_name + ", AscendC::MicroAPI::StoreDist::" << this->dist_ + ">";
   }
   ss << "AscendC::MicroAPI::StoreAlign" << store_template_params << "(" << ub_tensor_name << " + " << param.offset
-     << ", " << tensor_ptr->name << ", " << param.p_reg << ");" << std::endl;
+     << ", " << tensor_ptr->name << ", " << p_reg_for_store << ");" << std::endl;
 
   result = ss.str();
   return ge::SUCCESS;

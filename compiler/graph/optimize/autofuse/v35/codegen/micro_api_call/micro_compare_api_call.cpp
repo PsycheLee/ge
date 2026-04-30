@@ -45,7 +45,10 @@ Status MicroCompareApiCall::Generate(const codegen::TensorManager &tensor_mng, [
   ss << param.p_reg << ");" << std::endl;
   // 如果不是 MaskReg，Duplicate 转换到实际 RegTensor
   if (!is_mask_reg) {
-    ss << "AscendC::Reg::Duplicate(" << *output_tensor << ", static_cast<" << dtype_name << ">(1), " << output_name
+    // Duplicate 应使用输出 tensor 的类型
+    string output_dtype_name;
+    Tensor::DtypeName(output_tensor->dtype_, output_dtype_name);
+    ss << "AscendC::Reg::Duplicate(" << *output_tensor << ", static_cast<" << output_dtype_name << ">(1), " << output_name
        << ");" << std::endl;
   }
   result = ss.str();
