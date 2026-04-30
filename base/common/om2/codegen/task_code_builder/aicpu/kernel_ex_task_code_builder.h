@@ -25,7 +25,7 @@ class KernelExTaskCodeBuilder : public TaskCodeBuilder {
 private:
   Expr *BuildLaunchConfigExpr(const LaunchConfigSemantic &launch_config) const;
   VarRef AppendLaunchConfigSetup(size_t op_index, std::vector<BodyItem> &items) const;
-  FunctionDef *BuildAssembleAicpuArgs() const;
+  FunctionDef *BuildAssembleTfAicpuArgs() const;
 
   KernelTaskSemantic semantic_;
 };
