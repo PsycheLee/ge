@@ -20,7 +20,7 @@ namespace minidag {
 class DAGAdapter {
  public:
   static ge::graphStatus ToGEStatus(graphStatus status);
-  static std::shared_ptr<DAGGraph> FromGEGraph(const ge::ConstGraphPtr& ge_graph);
+  static ge::graphStatus FromGEGraph(const ge::ConstGraphPtr& ge_graph, std::shared_ptr<DAGGraph>& dag);
   static ge::graphStatus RefreshStreamIdsToGE(
       const DAGGraph& dag,
       const ge::ConstGraphPtr& ge_graph,
@@ -28,8 +28,8 @@ class DAGAdapter {
   DAGAdapter() = delete;
 
  private:
-  static void ConvertNodes(const ge::ConstGraphPtr& ge_graph, DAGGraph& dag);
-  static void ConvertEdges(const ge::ConstGraphPtr& ge_graph, DAGGraph& dag);
+  static ge::graphStatus ConvertNodes(const ge::ConstGraphPtr& ge_graph, DAGGraph& dag);
+  static ge::graphStatus ConvertEdges(const ge::ConstGraphPtr& ge_graph, DAGGraph& dag);
 };
 }  // namespace minidag
 #endif  // GE_GRAPH_BUILD_STREAM_DAG_ADAPTER_H_
