@@ -1033,7 +1033,7 @@ HcclResult HcomOpsKernelBuilder::SetAttachedStreamInfoList(ge::Node &node, const
   std::vector<ge::GeAttrValue::NAMED_ATTRS> attachedStreamInfo;
 
   // 判断是否是 AIV 展开模式
-  bool ifAiv = false;
+  bool ifAiv = false;  //离线模式默认没有AIV
   if( !IsOfflineCompileMode() ){
  	     CHK_PRT(JudgeIsAivMode(node, node.GetOpDesc()->GetType(), ifAiv));
  	}
