@@ -29,7 +29,9 @@ VarRef KernelExTaskCodeBuilder::AppendLaunchConfigSetup(size_t op_index, std::ve
   const std::string cfg_holder_var_name = "op" + std::to_string(op_index) + "_cfg_holder";
   auto cfg_holder = ast_.Var("LaunchKernelCfgHolder", cfg_holder_var_name);
   items.emplace_back(ast_.VarDecl(cfg_holder));
-  items.emplace_back(ast_.Call("AssembleLaunchConfig", {cfg_holder, BuildLaunchConfigExpr(semantic_.launch.config)}));
+  items.emplace_back(ast_.Call("AssembleLaunchConfig",{
+                                 cfg_holder,
+                                 BuildLaunchConfigExpr(semantic_.launch.config)}));
   return cfg_holder;
 }
 
@@ -63,9 +65,6 @@ Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items)
   auto args_var = ast_.Var("std::vector<uint8_t>", "op" + std::to_string(op_index) + "_args");
   items.emplace_back(ast_.VarDecl(args_var));
   items.emplace_back(args_var.Resize(static_cast<uint32_t>(sizeof(STR_FWK_OP_KERNEL))));
-  auto kernel_buf_dev_ptr = ast_.Var("void *", "kernel_buf_dev_ptr = nullptr");
-  ast_.VarDecl(kernel_buf_dev_ptr, nullptr);
-  items.emplace_back(ast_.VarDecl(kernel_buf_dev_ptr));
   auto cfg_holder = AppendLaunchConfigSetup(op_index, items);
   items.emplace_back(ChkStatus(ast_.Call("AicpuKernelTaskDistribute", {
     args_var,
