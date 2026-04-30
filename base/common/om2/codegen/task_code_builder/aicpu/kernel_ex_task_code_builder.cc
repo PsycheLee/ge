@@ -35,6 +35,14 @@ VarRef KernelExTaskCodeBuilder::AppendLaunchConfigSetup(size_t op_index, std::ve
   return cfg_holder;
 }
 
+FunctionDef *KernelExTaskCodeBuilder::BuildAssembleAicpuArgs() const {
+  auto target_args_ptr = ast_.Var("void *", "target_args_ptr");
+  return ast_.DefineFunction("AssembleAicpuArgs", {target_args_ptr},
+                             "aclError", {
+                                 ast_.Return("ACL_SUCCESS"),
+                             });
+}
+
 Status KernelExTaskCodeBuilder::Contribute(TaskSemanticContributeContext &context) {
   GE_ASSERT_SUCCESS(TaskCodeBuilder::Contribute(context));
   GE_ASSERT_NOTNULL(context.next_args_table_index);
@@ -65,6 +73,8 @@ Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items)
   auto args_var = ast_.Var("std::vector<uint8_t>", "op" + std::to_string(op_index) + "_args");
   items.emplace_back(ast_.VarDecl(args_var));
   items.emplace_back(args_var.Resize(static_cast<uint32_t>(sizeof(STR_FWK_OP_KERNEL))));
+  items.emplace_back(ast_.Call("AssembleAicpuArgs", {
+    args_var.Data()}));
   auto cfg_holder = AppendLaunchConfigSetup(op_index, items);
   items.emplace_back(ChkStatus(ast_.Call("AicpuKernelTaskDistribute", {
     args_var,
@@ -77,7 +87,7 @@ Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items)
 }
 
 Status KernelExTaskCodeBuilder::RenderDistHelper(std::vector<DeclNode *> &items) {
-  (void)items;
+  items.push_back(BuildAssembleAicpuArgs());
   return SUCCESS;
 }
 
