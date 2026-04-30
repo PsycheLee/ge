@@ -23,6 +23,7 @@
 #include "ge/ge_error_codes.h"
 #include "om2_external_weight_manager.h"
 #include "om2_var_manager.h"
+#include "common/aclrt_malloc_helper.h"
 #include "om2_file_utils.h"
 #include "om2_thread_pool.h"
 #include "runtime/mem.h"
@@ -47,14 +48,14 @@ ge::Status RtMallocAndCopyToDevice(const void *const host_addr, const size_t siz
   if (size == 0U) {
     return ge::SUCCESS;
   }
-  const auto malloc_ret = rtMalloc(&device_addr, size, RT_MEMORY_HBM, 0);
+  const auto malloc_ret = ge::AclrtMalloc(&device_addr, size, RT_MEMORY_HBM, 0);
   if (malloc_ret != RT_ERROR_NONE) {
-    GELOGE(ge::FAILED, "[OM2][Alloc] rtMalloc failed, size=%zu, rt_ret=%u", size, malloc_ret);
+    GELOGE(ge::FAILED, "[OM2][Alloc] aclrtMalloc failed, size=%zu, rt_ret=%u", size, malloc_ret);
     return ge::FAILED;
   }
   const auto memcpy_ret = RtMemcpyToDevice(host_addr, size, device_addr);
   if (memcpy_ret != ge::SUCCESS) {
-    (void)rtFree(device_addr);
+    (void)aclrtFree(device_addr);
     device_addr = nullptr;
     return memcpy_ret;
   }
