@@ -98,7 +98,9 @@ const std::string kCubeTilingHeadInclude = "#include \"autofuse_cube_tiling_data
     std::string GenInductorConfigParserForInductor() const;
     std::string GenGetTilingDataReprFuncForInductor(const ::ascir::FusedScheduledResult &fused_schedule_result,
                                                     const std::string &tiling) const;
-    std::string GenEvaluateModeledPerfForInductor(const std::string &tiling, bool is_single_group) const;
+    std::string GenEvaluateModeledPerfForInductor(const std::string &tiling,
+                                                   const ::ascir::FusedScheduledResult &fused_schedule_result) const;
+    std::string GenUpdateCurPerfAndBlockByGroupHelper() const;
     std::string GenAppendCandidateSolutionForInductor(const std::string &tiling) const;
     void GenReprScheduleGroupFields(std::stringstream &ss, const ::ascir::ScheduleGroup &sg,
                                     const std::string &field_prefix, const std::string &emit_fn,
