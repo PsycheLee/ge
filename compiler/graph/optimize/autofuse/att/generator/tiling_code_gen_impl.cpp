@@ -1478,7 +1478,7 @@ enum class PipeType : uint8_t {
    } else {
      tiling_func_.AddLine("  virtual void TilingSummary(" + data_type + " &tiling_data) = 0;");
    }
-   if (config_.enable_autofuse_pgo) {
+   if (config_.enable_autofuse_pgo || config_.is_inductor_scene) {
       tiling_func_.AddLine("  virtual bool ExecutePGOSolver(" + data_type +
                             " &tiling_data, std::vector<AutofuseTilingDataPerf>& tiling_data_list, AutofuseTilingData* "
                             "autofuse_tiling_data, " +
@@ -2472,7 +2472,9 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
      tiling_func_.AddLine("    }");
      tiling_func_.AddLine("  }");
      tiling_func_.AddLine("  workspaceSize += 16 * 1024 * 1024;");
-     tiling_func_.AddLine("  PgoConfig::Instance().batch_callback(" + GenLaunchLikeInputOutputDef(false) + "stream, workspaceSize, &tiling_data_list);");
+     tiling_func_.AddLine("  if (PgoConfig::Instance().batch_callback != nullptr) {");
+     tiling_func_.AddLine("    PgoConfig::Instance().batch_callback(" + GenLaunchLikeInputOutputDef(false) + "stream, workspaceSize, &tiling_data_list);");
+     tiling_func_.AddLine("  }");
      tiling_func_.AddLine("  for (const auto &tiling_data_perf : tiling_data_list) {");
      tiling_func_.AddLine("    if (best_perf > tiling_data_perf.best_perf) {");
      tiling_func_.AddLine("      best_perf = tiling_data_perf.best_perf;");
@@ -2582,7 +2584,7 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
 
  void TilingCodeGenImpl::GenTilingHeadMultiGroup() {
    std::string params = config_.tiling_data_type_name + " &tiling_data, int32_t tiling_case_id";
-   if (config_.enable_autofuse_pgo) {
+   if (config_.enable_autofuse_pgo || config_.is_inductor_scene) {
       tiling_head_.AddLine(
           "bool PGOSearchTilingKey(std::vector<AutofuseTilingDataPerf>& tiling_data_list, " + params +
           ", AutofuseTilingData* autofuseTilingData," + GenLaunchLikeInputOutputDef() +
@@ -2621,7 +2623,7 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
    if (!is_uniq_group_) {
       GenTilingHeadMultiGroup();
    }
-   if (config_.enable_autofuse_pgo) {
+   if (config_.enable_autofuse_pgo || config_.is_inductor_scene) {
       tiling_head_.AddLine("bool PGOByCoreNumSearchTilingKey(std::vector<AutofuseTilingData>& tiling_data_list, "
                            "AutofuseTilingData* tiling_data, uint32_t max_block_dim);");
    }
@@ -4080,11 +4082,11 @@ ge::Status TilingCodeGenImpl::ValidateGroupModeForceTilingCase(
    }
    GE_ASSERT_SUCCESS(GenImplPtr(), "Generate func call entrance failed.");
    GE_ASSERT_SUCCESS(GenGetTilingKey(), "Generate func call entrance failed.");
-   if (config_.enable_autofuse_pgo) {
+   if (config_.enable_autofuse_pgo || config_.is_inductor_scene) {
       GE_ASSERT_SUCCESS(GenPGOSearchTilingKey(), "Generate func call entrance failed.");
    }
    GE_ASSERT_SUCCESS(GenTilingFuncCallEntrance(), "Generate func call entrance failed.");
-   if (config_.enable_autofuse_pgo) {
+   if (config_.enable_autofuse_pgo || config_.is_inductor_scene) {
       GE_ASSERT_SUCCESS(GenPGOByCoreNumSearchTilingKey(), "Generate pgo by core num func call entrance failed.");
    }
    return ge::SUCCESS;
@@ -4095,7 +4097,7 @@ ge::Status TilingCodeGenImpl::ValidateGroupModeForceTilingCase(
                                          uint32_t cache_capacity,
                                          const EnableGroupParallels &enable_group_parallels) {
    enable_group_parallels_ = enable_group_parallels;
-   if (config_.enable_autofuse_pgo) {
+   if (config_.enable_autofuse_pgo || config_.is_inductor_scene) {
       GE_ASSERT_SUCCESS(GenEnableGroupParallelPgoInvoke("autofuse_tiling_data", true, "      ", arrange_code_));
    }
    cache_capacity_ = cache_capacity;
@@ -4123,7 +4125,7 @@ ge::Status TilingCodeGenImpl::ValidateGroupModeForceTilingCase(
    GELOGD("Generate tiling code for %s of %s reuse_ident is %s.", cur_ident.GetGroupPrefix().c_str(),
           op_name_.c_str(), tiling_model_info_[0].reuse_schedule_group->reuse_group_ident.GetGroupPrefix().c_str());
    if (tiling_model_info_[0].reuse_schedule_group->IsReuseGroup(cur_ident)) {
-     if (config_.enable_autofuse_pgo) {
+     if (config_.enable_autofuse_pgo || config_.is_inductor_scene) {
         GE_ASSERT_SUCCESS(GenPGOReuseGroupTilingWrapper(), "Generate func call entrance failed.");
      }
      return GenReuseGroupTilingWrapper(tiling_res);

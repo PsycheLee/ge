@@ -87,7 +87,7 @@ ge::Status AxesReorderTilingCodeGenImpl::GenSolverBaseClass() {
   tiling_head_.AddLine(basic_solvers_head);
   std::string basic_solvers_func = SolverPassManager::GenAxesReorderBaseClassesFunc(is_enable_equal_order_tiling);
   tiling_func_.AddLine(basic_solvers_func);
-  if (config_.enable_autofuse_pgo) {
+  if (config_.enable_autofuse_pgo || config_.is_inductor_scene) {
     std::string pgo_solver_head = SolverPassManager::GenAxesReorderPgoClassesHead(config_.pgo_step_max);
     tiling_head_.AddLine(pgo_solver_head);
     std::string pgo_solver_func = SolverPassManager::GenAxesReorderPgoClassesFunc();
