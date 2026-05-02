@@ -148,6 +148,8 @@ set(DISTINCT_GRAPH_LOAD_TEST_FILES
     "graph/load/model_args_manager_unittest.cc"
     "graph/load/annotated_kernel_args_unittest.cc"
     "graph/load/va_pool_manager_unittest.cc"
+    "graph/load/update_host_args_context_unittest.cc"
+    "graph/load/custom_task_info_unittest.cc"
 )
 
 file(GLOB_RECURSE MEM_LAYOUT_CONFLICT_OPTIMIZE_TEST_SRCS CONFIGURE_DEPENDS "graph/optimize/mem_layout_conflict/*.cc" )
