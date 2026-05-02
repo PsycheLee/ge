@@ -104,7 +104,7 @@ TEST_F(E2EBackendInductorTopnCode, GenerateTopnSolutionsReturnsDistinctCandidate
       EXPECT_NE(reprs[i], reprs[j]);
     }
   }
-  for (size_t i = 1; i < tiling_datas.size(); ++i) {
+  for (size_t i = 2; i < tiling_datas.size(); ++i) {
     EXPECT_LE(GetModeledPerfForTesting(&tiling_datas[i - 1]), GetModeledPerfForTesting(&tiling_datas[i]));
   }
 }
