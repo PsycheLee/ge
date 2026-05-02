@@ -852,6 +852,21 @@ Status DavinciModel::DoTaskSink() {
 
   GE_CHK_STATUS_RET(InitTaskInfo(*model_task_def), "[Init][TaskInfo] failed, model_id: %u.", model_id_);
 
+  has_custom_op_ = false;
+  for (const auto &task : model_task_def->task()) {
+    if (task.type() == static_cast<int32_t>(ModelTaskType::MODEL_TASK_CUSTOM_KERNEL)) {
+      has_custom_op_ = true;
+      break;
+    }
+  }
+
+  if (has_custom_op_) {
+    size_t built_in_total_len = args_manager_.GetModelArgsLen()[static_cast<size_t>(ArgsPlacement::kArgsPlacementHbm)];
+    GE_CHK_STATUS_RET(va_pool_manager_.Init(device_id_, built_in_total_len),
+                       "[Init][VaPoolManager] failed, model_id: %u.", model_id_);
+    GELOGI("VaPoolManager initialized for custom op, built_in_total_len:%zu", built_in_total_len);
+  }
+
   GE_CHK_STATUS_RET(LoadWithQueue(), "[Init][LoadWithQueue] failed, model_id: %u.", model_id_);
 
   GE_CHK_STATUS_RET(LaunchCustPlatformInfos(), "[Launch][CustPlatform] failed, model_id: %u.", model_id_);
@@ -861,6 +876,17 @@ Status DavinciModel::DoTaskSink() {
   GE_CHK_STATUS_RET(model_mgr.CheckAicpuOpList(ge_model_), "[Check][AicpuOpList] failed, model_id: %u.", model_id_);
 
   GE_CHK_STATUS_RET(DistributeTask(*model_task_def), "[Distribute][Task] failed, model_id: %u.", model_id_);
+
+  if (has_custom_op_) {
+    size_t built_in_total_len = args_manager_.GetModelArgsLen()[static_cast<size_t>(ArgsPlacement::kArgsPlacementHbm)];
+    size_t custom_op_total_len = va_pool_manager_.GetSegDefaultUsedOffset() - built_in_total_len;
+    GE_CHK_STATUS_RET(args_manager_.AppendCustomOpPartition(built_in_total_len, custom_op_total_len),
+                       "[Append][CustomOpPartition] failed, model_id: %u.", model_id_);
+    GE_CHK_STATUS_RET(va_pool_manager_.BindAllPhysicalMemory(),
+                       "[Bind][PhysicalMemory] failed, model_id: %u.", model_id_);
+    GELOGI("Custom op VA pool bound, built_in_total_len:%zu, custom_op_total_len:%zu",
+           built_in_total_len, custom_op_total_len);
+  }
 
   GE_CHK_STATUS_RET(CreateHcclGroupOrderedEvent());
 

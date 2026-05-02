@@ -28,6 +28,7 @@
 #include "graph/load/model_manager/data_inputer.h"
 #include "graph/load/model_manager/model_utils.h"
 #include "graph/load/model_manager/model_args_manager.h"
+#include "graph/load/model_manager/va_pool_manager.h"
 #include "graph/load/model_manager/tbe_kernel_handle.h"
 #include "graph/load/model_manager/zero_copy_offset.h"
 #include "graph/model.h"
@@ -1691,6 +1692,8 @@ class DavinciModel {
   uint32_t GetThreadId(const domi::FftsPlusCtxDef &ctx_def) const;
   uint32_t GetBlockDim(const ModelTaskType type, const domi::TaskDef &task_def, const OpDescPtr &op_desc) const;
   ModelArgsManager args_manager_;
+  VaPoolManager va_pool_manager_;
+  bool has_custom_op_{false};
   size_t logical_fm_mem_allocations_size_{0U};
   std::vector<MemAllocation> logical_mem_allocations_;
   uint64_t fm_hit_count_{0U};

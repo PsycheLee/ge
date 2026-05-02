@@ -201,6 +201,8 @@ class ModelArgsManager {
 
   Status AppendCustomOpPartition(int64_t built_in_total_len, int64_t custom_op_total_len);
   Status RegisterCustomOpRefreshInfos(const std::vector<TaskArgsRefreshInfo> &infos, int64_t args_offset);
+
+  const std::vector<uint64_t> &GetModelArgsLen() const { return model_args_len_; }
   void SetAllocationHitCount(const uint64_t fm_hit_count, const uint64_t model_io_hit_count) {
     fm_hit_count_ = fm_hit_count;
     model_io_hit_count_ = model_io_hit_count;
