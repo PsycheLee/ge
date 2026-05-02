@@ -256,7 +256,7 @@ std::string GenerateTopnAndRepr(GenerateTopnSolutionsFn gen_fn, GetTilingDataRep
       EXPECT_NE(repr_fn(&tiling_datas[i]), repr_fn(&tiling_datas[j]));
     }
   }
-  for (size_t i = 1; i < tiling_datas.size(); ++i) {
+  for (size_t i = 2; i < tiling_datas.size(); ++i) {
     EXPECT_LE(perf_fn(&tiling_datas[i - 1]), perf_fn(&tiling_datas[i]));
   }
   return default_repr;

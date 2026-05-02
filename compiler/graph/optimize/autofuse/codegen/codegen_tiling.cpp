@@ -2621,6 +2621,12 @@ std::string TilingLib::PGOProfilingCallbackDef(const ascir::FusedScheduledResult
   ss << "    static PgoConfig instance;" << std::endl;
   ss << "    return instance;" << std::endl;
   ss << "  }" << std::endl;
+  ss << "  void ResetRuntimeOverrides() {" << std::endl;
+  ss << "    need_change_solver_run = false;" << std::endl;
+  ss << "    pgo_threshold_index = 0;" << std::endl;
+  ss << "    pgo_ub_threshold_list = {0.2, 0.1, 0, 0.05, 0.1};" << std::endl;
+  ss << "    pgo_corenum_threshold_list = {0.4, 0.4, 1, 1, 0.8};" << std::endl;
+  ss << "  }" << std::endl;
   ss << "  ProfilingCallback single_callback;" << std::endl;
   ss << "  ProfilingBatchCallback batch_callback;" << std::endl;
   ss << "  int32_t pgo_algorithm = 1; // 0 for pruning, 1 for core num" << std::endl;
@@ -2634,6 +2640,11 @@ std::string TilingLib::PGOProfilingCallbackDef(const ascir::FusedScheduledResult
   ss << "  ~PgoConfig() = default;" << std::endl;
   ss << "  PgoConfig(const PgoConfig &) = delete;" << std::endl;
   ss << "  PgoConfig &operator=(const PgoConfig &) = delete;" << std::endl;
+  ss << "};" << std::endl;
+  ss << "class PgoConfigRuntimeGuard {" << std::endl;
+  ss << "public:" << std::endl;
+  ss << "  PgoConfigRuntimeGuard() { PgoConfig::Instance().ResetRuntimeOverrides(); }" << std::endl;
+  ss << "  ~PgoConfigRuntimeGuard() { PgoConfig::Instance().ResetRuntimeOverrides(); }" << std::endl;
   ss << "};" << std::endl;
   ss << std::endl;
 
@@ -3240,7 +3251,7 @@ std::string TilingLib::GenEvaluateModeledPerfForInductor(
   if (is_single_group) {
     ss << "  TilingCaseImplPtr impl = GetTilingImplPtr(tiling_data.get_tiling_key(), "
        << "tiling_data.get_block_dim());" << std::endl;
-    ss << "  if (impl == nullptr) { return 0.0; }" << std::endl;
+    ss << "  if (impl == nullptr) { return DBL_MAX; }" << std::endl;
     ss << "  " << tiling << " tmp = tiling_data;" << std::endl;
     ss << "  return impl->GetPerf(tmp);" << std::endl;
   } else {
@@ -3387,9 +3398,14 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
   ss << "static int64_t GetTiling(const GetTilingRequest &request, GetTilingResponse &response) {" << std::endl;
   ss << "  response.candidate_solutions.clear();" << std::endl;
   ss << "  if (request.topn <= 0) { return -1; }" << std::endl;
-  ss << "  if (request.input_configs == nullptr) { return -1; }" << std::endl;
-  ss << "  const auto configs = ParseSearchConfigs(*request.input_configs);" << std::endl;
-  ss << "  if (configs.empty()) { return -1; }" << std::endl;
+  ss << "  std::vector<SearchConfig> configs;" << std::endl;
+  ss << "  const bool internal_no_config_path = (request.input_configs == nullptr);" << std::endl;
+  ss << "  if (internal_no_config_path) {" << std::endl;
+  ss << "    configs.push_back(SearchConfig());" << std::endl;
+  ss << "  } else {" << std::endl;
+  ss << "    configs = ParseSearchConfigs(*request.input_configs);" << std::endl;
+  ss << "    if (configs.empty()) { return -1; }" << std::endl;
+  ss << "  }" << std::endl;
   ss << std::endl;
 
   ss << "  const ResLimit *limit = (request.res_limit == nullptr || request.res_limit->aiv_num == 0) "
@@ -3412,7 +3428,7 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
     }
   }
   if (var_idx2 > 0) ss << ", ";
-  ss << "&default_tiling_data, &default_workspace, &default_block_dim, request.res_limit) != 0) {" << std::endl;
+  ss << "&default_tiling_data, &default_workspace, &default_block_dim, const_cast<ResLimit *>(limit)) != 0) {" << std::endl;
   ss << "    return -1;" << std::endl;
   ss << "  }" << std::endl;
   ss << "  AppendCandidateSolution(response.candidate_solutions, default_tiling_data, true);" << std::endl;
@@ -3424,7 +3440,9 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
   ss << "  }" << std::endl;
   ss << std::endl;
 
+  ss << "  PgoConfig::Instance().ResetRuntimeOverrides();" << std::endl;
   ss << "  for (const auto &cfg : configs) {" << std::endl;
+  ss << "    PgoConfigRuntimeGuard pgo_config_guard;" << std::endl;
   ss << "    std::vector<AutofuseTilingDataPerf> raw_candidates;" << std::endl;
   ss << "    " << tiling << " search_tiling = default_tiling_data;" << std::endl;
   ss << "    search_tiling.set_block_dim(limit->aiv_num);" << std::endl;
@@ -3432,11 +3450,11 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
   ss << "    if (cfg.ub_threshold_enabled) {" << std::endl;
   ss << "      search_tiling.set_ub_size(static_cast<uint32_t>((limit->ub_size - 256) * (1.0 - cfg.ub_threshold)));" << std::endl;
   ss << "    }" << std::endl;
-  ss << "    if (cfg.corenum_threshold_enabled) {" << std::endl;
+  ss << "    if (cfg.corenum_threshold_enabled || cfg.enable_multicore_ub_tradeoff) {" << std::endl;
   ss << "      PgoConfig::Instance().need_change_solver_run = true;" << std::endl;
   ss << "      PgoConfig::Instance().pgo_threshold_index = 0;" << std::endl;
   ss << "      PgoConfig::Instance().pgo_ub_threshold_list[0] = cfg.ub_threshold_enabled ? cfg.ub_threshold : 0.2;" << std::endl;
-  ss << "      PgoConfig::Instance().pgo_corenum_threshold_list[0] = cfg.corenum_threshold;" << std::endl;
+  ss << "      PgoConfig::Instance().pgo_corenum_threshold_list[0] = cfg.corenum_threshold_enabled ? cfg.corenum_threshold : 0.4;" << std::endl;
   ss << "    }" << std::endl;
   ss << "    double best_perf = DBL_MAX;" << std::endl;
   ss << "    bool helper_ret = false;" << std::endl;
@@ -3556,13 +3574,20 @@ std::string TilingLib::GenTopnSelectorHelpersForInductor(const std::string &tili
   ss << "}" << std::endl;
   ss << std::endl;
   ss << "inline void DeduplicateCandidateSolutions(std::vector<CandidateSolution> &solutions) {" << std::endl;
-  ss << "  std::unordered_set<std::string> seen;" << std::endl;
+  ss << "  std::unordered_map<std::string, size_t> repr_to_index;" << std::endl;
   ss << "  std::vector<CandidateSolution> deduplicated;" << std::endl;
   ss << "  deduplicated.reserve(solutions.size());" << std::endl;
   ss << "  for (const auto &solution : solutions) {" << std::endl;
   ss << "    if (solution.canonical_repr.empty()) { continue; }" << std::endl;
-  ss << "    if (seen.insert(solution.canonical_repr).second) {" << std::endl;
+  ss << "    const auto iter = repr_to_index.find(solution.canonical_repr);" << std::endl;
+  ss << "    if (iter == repr_to_index.end()) {" << std::endl;
+  ss << "      repr_to_index.emplace(solution.canonical_repr, deduplicated.size());" << std::endl;
   ss << "      deduplicated.push_back(solution);" << std::endl;
+  ss << "      continue;" << std::endl;
+  ss << "    }" << std::endl;
+  ss << "    auto &kept = deduplicated[iter->second];" << std::endl;
+  ss << "    if (!kept.is_default && solution.is_default) {" << std::endl;
+  ss << "      kept = solution;" << std::endl;
   ss << "    }" << std::endl;
   ss << "  }" << std::endl;
   ss << "  solutions.swap(deduplicated);" << std::endl;
