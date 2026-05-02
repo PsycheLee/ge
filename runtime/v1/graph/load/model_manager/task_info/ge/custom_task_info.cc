@@ -204,9 +204,10 @@ Status CustomTaskInfo::Distribute() {
   GE_ASSERT_SUCCESS(ConstructCustomKernelContextInputsOutputs(op_desc_, inputs_holder, outputs_holder));
 
   std::vector<void *> ws_vec;
+  auto *va_pool_manager_ptr = davinci_model_->HasCustomOp() ? &davinci_model_->GetVaPoolManager() : nullptr;
   eager_context_holder_ = gert::KernelRunContextBuilder()
       .Inputs(GetHoldersRawPtr(inputs_holder))
-      .Inputs({sink_only_allocator_.get(), stream_})
+      .Inputs({sink_only_allocator_.get(), stream_, va_pool_manager_ptr})
       .Outputs(GetHoldersRawPtr(outputs_holder))
       .Outputs({&ws_vec})
       .Build(op_desc_);

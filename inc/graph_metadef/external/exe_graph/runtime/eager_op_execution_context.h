@@ -14,9 +14,15 @@
 #include <type_traits>
 #include "tensor.h"
 #include "exe_graph/runtime/extended_kernel_context.h"
+#include "exe_graph/runtime/annotated_kernel_args.h"
+
+namespace ge {
+class VaPoolManager;
+}
 
 namespace gert {
 using rtStream = void *;
+using aclrtFuncHandle = void *;
 class EagerOpExecutionContext : public ExtendedKernelContext {
  public:
   /**
@@ -101,10 +107,17 @@ class EagerOpExecutionContext : public ExtendedKernelContext {
     return GetOutputPointer<Tensor>(index);
   }
 
+  ge::VaPoolManager *GetVaPoolManager() const;
+
+  ge::graphStatus LaunchKernel(aclrtFuncHandle func, uint32_t block_dim, AnnotatedKernelArgs &args);
+
+  ge::graphStatus LaunchKernel(aclrtFuncHandle func, uint32_t block_dim, void *host_buf, size_t args_size);
+
  private:
   enum class AdditionalInputIndex : uint32_t {
     kDeviceAllocator = 0,
     kStream,
+    kVaPoolManager,
   };
 
   enum class AdditionalOutputIndex : uint32_t {
