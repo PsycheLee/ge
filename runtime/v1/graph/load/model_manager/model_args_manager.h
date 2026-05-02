@@ -198,6 +198,9 @@ class ModelArgsManager {
   void GenModelArgsAaddrAfterDistributed();
   Status ReportKernelLaunchOpProfilingData(const uint64_t begin_time) const;
   Status OnTaskDistributed(const size_t task_index, const TaskInfo *task_info);
+
+  Status AppendCustomOpPartition(int64_t built_in_total_len, int64_t custom_op_total_len);
+  Status RegisterCustomOpRefreshInfos(const std::vector<TaskArgsRefreshInfo> &infos, int64_t args_offset);
   void SetAllocationHitCount(const uint64_t fm_hit_count, const uint64_t model_io_hit_count) {
     fm_hit_count_ = fm_hit_count;
     model_io_hit_count_ = model_io_hit_count;

@@ -1369,8 +1369,9 @@ Status ModelArgsManager::ConstructH2DCopyParams(const ModelArgsManager::ModelArg
       cp_arg.len = 0UL;
       cp_arg.device_addr = std::numeric_limits<uint64_t>::max();
       for (const auto &partition : model_arg.model_args_partitions) {
-        if ((partition.partition_type == UpdateTriggerType::kTriggerByFmAndIo)||
-            (partition.partition_type == UpdateTriggerType::KTriggerByHostInput)) {
+        if ((partition.partition_type == UpdateTriggerType::kTriggerByFmAndIo) ||
+            (partition.partition_type == UpdateTriggerType::KTriggerByHostInput) ||
+            (partition.partition_type == UpdateTriggerType::kTriggerByCustomOp)) {
           cp_arg.len += static_cast<uint64_t>(partition.len);
           UseMin(model_arg.model_args_device_addr + static_cast<uint64_t>(partition.offset),
                  ValueToPtr(PtrToValue(model_arg.model_args_host_addr.get()) + static_cast<uint64_t>(partition.offset)),
@@ -1386,8 +1387,9 @@ Status ModelArgsManager::ConstructH2DCopyParams(const ModelArgsManager::ModelArg
       cp_arg.device_addr = std::numeric_limits<uint64_t>::max();
       for (const auto &partition : model_arg.model_args_partitions) {
         if ((partition.partition_type == UpdateTriggerType::kTriggerByFmAndIo) ||
-            (partition.partition_type == UpdateTriggerType::kTriggerByFm ) ||
-            (partition.partition_type == UpdateTriggerType::KTriggerByHostInput)) {
+            (partition.partition_type == UpdateTriggerType::kTriggerByFm) ||
+            (partition.partition_type == UpdateTriggerType::KTriggerByHostInput) ||
+            (partition.partition_type == UpdateTriggerType::kTriggerByCustomOp)) {
           cp_arg.len += static_cast<uint64_t>(partition.len);
           UseMin(model_arg.model_args_device_addr + static_cast<uint64_t>(partition.offset),
                  ValueToPtr(PtrToValue(model_arg.model_args_host_addr.get()) + static_cast<uint64_t>(partition.offset)),
@@ -1619,13 +1621,18 @@ ModelArgsManager::TriggerTypesToPolicies ModelArgsManager::GenerateTriggerTypesT
         SmallVector<UpdatePolicy, kUpdatePolicyEnd>{kUpdateModelIo, kUpdateFmAndModelIo, kInitOneTime},
 
         // KTriggerByHostInput: 在kUpdateModelIo和kUpdateFmAndModelIo和KUpdateHostInput三种策略中被使用
-        SmallVector<UpdatePolicy, kUpdatePolicyEnd>{KUpdateHostInput, kUpdateModelIo, kUpdateFmAndModelIo, kInitOneTime}};
+        SmallVector<UpdatePolicy, kUpdatePolicyEnd>{KUpdateHostInput, kUpdateModelIo, kUpdateFmAndModelIo, kInitOneTime},
+
+        // kTriggerByCustomOp: 在kUpdateModelIo和kUpdateFmAndModelIo两种策略中被使用
+        SmallVector<UpdatePolicy, kUpdatePolicyEnd>{kUpdateModelIo, kUpdateFmAndModelIo, kInitOneTime}};
   } else {
     return {SmallVector<UpdatePolicy, kUpdatePolicyEnd>{kInitOneTime},
             // kTriggerByFm： 在fm不支持刷新时，不可能出现，给一个错误值，如果出现了在外层报错
             SmallVector<UpdatePolicy, kUpdatePolicyEnd>{kUpdatePolicyEnd},
             SmallVector<UpdatePolicy, kUpdatePolicyEnd>{kUpdateModelIo, kInitOneTime},
-            SmallVector<UpdatePolicy, kUpdatePolicyEnd>{KUpdateHostInput, kUpdateModelIo, kInitOneTime}};
+            SmallVector<UpdatePolicy, kUpdatePolicyEnd>{KUpdateHostInput, kUpdateModelIo, kInitOneTime},
+            // kTriggerByCustomOp: 在fm不支持刷新时，在kUpdateModelIo策略中被使用
+            SmallVector<UpdatePolicy, kUpdatePolicyEnd>{kUpdateModelIo, kInitOneTime}};
   }
 }
 
@@ -1664,6 +1671,50 @@ Status ModelArgsManager::GetHostInputMem(uint64_t &host_addr, uint64_t &device_a
   }
 
   GE_ASSERT_TRUE((host_addr != 0U) && (device_addr != 0U));
+  return SUCCESS;
+}
+
+Status ModelArgsManager::AppendCustomOpPartition(int64_t built_in_total_len, int64_t custom_op_total_len) {
+  if (model_args_.empty()) {
+    GELOGE(FAILED, "[Check][State] model_args_ is empty");
+    return FAILED;
+  }
+
+  ModelArgs &hbm_args = model_args_[static_cast<size_t>(ArgsPlacement::kArgsPlacementHbm)];
+  ModelArgPartition custom_partition;
+  custom_partition.partition_type = UpdateTriggerType::kTriggerByCustomOp;
+  custom_partition.offset = built_in_total_len;
+  custom_partition.len = custom_op_total_len;
+  hbm_args.model_args_partitions.push_back(custom_partition);
+
+  GELOGI("AppendCustomOpPartition success, built_in_total_len:%ld, custom_op_total_len:%ld",
+         built_in_total_len, custom_op_total_len);
+  return SUCCESS;
+}
+
+Status ModelArgsManager::RegisterCustomOpRefreshInfos(const std::vector<TaskArgsRefreshInfo> &infos,
+                                                       int64_t args_offset) {
+  for (const auto &info : infos) {
+    if (info.id >= allocation_ids_to_model_args_refresh_infos_addr_all.size()) {
+      GELOGE(FAILED, "[Check][Param] info.id:%u >= size:%zu", info.id,
+             allocation_ids_to_model_args_refresh_infos_addr_all.size());
+      return FAILED;
+    }
+
+    ModelArgsRefreshInfo new_info;
+    new_info.id = info.id;
+    new_info.offset = info.offset;
+    new_info.host_args_addr = ValueToPtr(PtrToValue(model_args_[static_cast<size_t>(ArgsPlacement::kArgsPlacementHbm)]
+                                                        .model_args_host_addr.get()) +
+                                         static_cast<uint64_t>(args_offset) + info.args_offset);
+    new_info.device_args_addr = model_args_[static_cast<size_t>(ArgsPlacement::kArgsPlacementHbm)]
+                                   .model_args_device_addr +
+                                 static_cast<uint64_t>(args_offset) + info.args_offset;
+
+    allocation_ids_to_model_args_refresh_infos_addr_all[info.id].push_back(new_info);
+  }
+
+  GELOGI("RegisterCustomOpRefreshInfos success, infos count:%zu, args_offset:%ld", infos.size(), args_offset);
   return SUCCESS;
 }
 
