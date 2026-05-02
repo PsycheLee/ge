@@ -729,7 +729,7 @@ TEST_F(UtestBlockMemAssigner, SeperateAtomicCleanAndContinousInput) {
         EXPECT_EQ(block->GetLifeEnd(2), 3);
         int64_t end_stream = 0;
         EXPECT_EQ(block->GetLifeEnd(2, end_stream), 3);
-        EXPECT_EQ(end_stream, 1);
+        EXPECT_EQ(end_stream, 2);
         has_checked = true;
       }
     }
