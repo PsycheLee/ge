@@ -229,6 +229,9 @@ std::map<std::string, std::string> TilingLib::GenerateForInductor(
     ss << GenUpdateCurPerfAndBlockByGroupHelper() << std::endl;
   }
   ss << this->GenEvaluateModeledPerfForInductor("AutofuseTilingData", fused_schedule_result) << std::endl;
+  ss << "extern \"C\" double GetModeledPerfForTesting(const AutofuseTilingData *tiling_data) {\n"
+     << "  return tiling_data == nullptr ? 0.0 : EvaluateModeledPerf(*tiling_data);\n"
+     << "}\n" << std::endl;
   ss << this->GenAppendCandidateSolutionForInductor("AutofuseTilingData") << std::endl;
   ss << this->GenGetTopnSolutionsFuncForInductor(fused_schedule_result, "AutofuseTilingData") << std::endl;
   ss << this->GenGetTilingDataReprFuncForInductor(fused_schedule_result, "AutofuseTilingData") << std::endl;
@@ -1634,7 +1637,7 @@ std::map<std::string, std::string> TilingLib::GetTilingHeaders(const ascir::Fuse
     return tiling_file_name_to_content;
   }
 
-  if (enable_autofuse_pgo_){
+  if (enable_autofuse_pgo_ || is_inductor_scene){
     ss << PGOProfilingCallbackDef(fused_schedule_result, tiling_name);
   }
   if (this->codegen_func_ != nullptr && !IsEmptyTensorSence(fused_schedule_result)) {
@@ -3341,6 +3344,44 @@ std::string TilingLib::GenAppendCandidateSolutionForInductor(const std::string &
   ss << "  solution.canonical_repr = GetTilingDataRepr(&solution.tiling_data);" << std::endl;
   ss << "  solutions.push_back(solution);" << std::endl;
   ss << "}" << std::endl;
+  ss << std::endl;
+  ss << "static void AppendUniqueTilingCandidates(std::vector<CandidateSolution> &solutions," << std::endl;
+  ss << "                                      const std::vector<" << tiling << "> &raw_candidates," << std::endl;
+  ss << "                                      const std::string &default_repr) {" << std::endl;
+  ss << "  std::unordered_set<std::string> seen;" << std::endl;
+  ss << "  for (const auto &solution : solutions) {" << std::endl;
+  ss << "    if (!solution.canonical_repr.empty()) {" << std::endl;
+  ss << "      seen.insert(solution.canonical_repr);" << std::endl;
+  ss << "    }" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  for (const auto &raw_candidate : raw_candidates) {" << std::endl;
+  ss << "    const std::string repr = GetTilingDataRepr(&raw_candidate);" << std::endl;
+  ss << "    if (repr.empty() || repr == default_repr || seen.count(repr) > 0) {" << std::endl;
+  ss << "      continue;" << std::endl;
+  ss << "    }" << std::endl;
+  ss << "    seen.insert(repr);" << std::endl;
+  ss << "    AppendCandidateSolution(solutions, raw_candidate, false);" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "}" << std::endl;
+  ss << std::endl;
+  ss << "static void AppendUniquePerfCandidates(std::vector<CandidateSolution> &solutions," << std::endl;
+  ss << "                                    const std::vector<AutofuseTilingDataPerf> &raw_candidates," << std::endl;
+  ss << "                                    const std::string &default_repr) {" << std::endl;
+  ss << "  std::unordered_set<std::string> seen;" << std::endl;
+  ss << "  for (const auto &solution : solutions) {" << std::endl;
+  ss << "    if (!solution.canonical_repr.empty()) {" << std::endl;
+  ss << "      seen.insert(solution.canonical_repr);" << std::endl;
+  ss << "    }" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  for (const auto &raw_candidate : raw_candidates) {" << std::endl;
+  ss << "    const std::string repr = GetTilingDataRepr(&raw_candidate.tiling_data);" << std::endl;
+  ss << "    if (repr.empty() || repr == default_repr || seen.count(repr) > 0) {" << std::endl;
+  ss << "      continue;" << std::endl;
+  ss << "    }" << std::endl;
+  ss << "    seen.insert(repr);" << std::endl;
+  ss << "    AppendCandidateSolution(solutions, raw_candidate.tiling_data, false);" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "}" << std::endl;
   return ss.str();
 }
 
@@ -3348,107 +3389,116 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
                                                           const std::string &tiling) const {
   std::stringstream ss;
   codegen::PgoShapeStringStream pgo_shape_dim;
+  int symbol_value_count = 0;
   for (auto vars : fused_schedule_result.origin_vars) {
     if (!(vars.IsConstExpr())) {
       std::string var_define = std::string(vars.Str().get());
       pgo_shape_dim.shape_dim_def << "int64_t " << var_define << ", ";
       pgo_shape_dim.shape_dim_use << var_define << ", ";
       TilingSetShapeDim(pgo_shape_dim.tiling_set_shape_dim, var_define, fused_schedule_result);
+      symbol_value_count++;
     }
   }
 
-  // Generate internal GetTiling helper that enumerates per-config per-key candidates
-  ss << "static int64_t GetTilingForTopn(const GetTilingRequest &request, GetTilingResponse &response) {" << std::endl;
+  // Generate topn GetTiling overload: request/response driven candidate collection
+  ss << "static int64_t GetTiling(const GetTilingRequest &request, GetTilingResponse &response) {" << std::endl;
   ss << "  response.candidate_solutions.clear();" << std::endl;
   ss << "  if (request.topn <= 0) { return -1; }" << std::endl;
-  ss << "  auto configs = ParseSearchConfigs(*request.input_configs);" << std::endl;
+  ss << "  if (request.input_configs == nullptr) { return -1; }" << std::endl;
+  ss << "  const auto configs = ParseSearchConfigs(*request.input_configs);" << std::endl;
   ss << "  if (configs.empty()) { return -1; }" << std::endl;
+  ss << std::endl;
+
+  ss << "  const ResLimit *limit = (request.res_limit == nullptr || request.res_limit->aiv_num == 0) "
+     << "? &g_no_limit_res : request.res_limit;" << std::endl;
+  ss << "  if (request.symbol_values.size() != " << symbol_value_count << "ULL) { return -1; }" << std::endl;
   ss << std::endl;
 
   // Get default solution using symbol_values from request
   ss << "  " << tiling << " default_tiling_data = {};" << std::endl;
   ss << "  uint32_t default_workspace = 0;" << std::endl;
   ss << "  uint32_t default_block_dim = 0;" << std::endl;
-  // Build AutofuseTiling call using symbol_values
   ss << "  if (AutofuseTiling(";
-  // Extract symbol_values into the AutofuseTiling call
-  const auto &origin_vars = fused_schedule_result.origin_vars;
-  int var_idx = 0;
-  for (auto vars : origin_vars) {
+  const auto &origin_vars2 = fused_schedule_result.origin_vars;
+  int var_idx2 = 0;
+  for (auto vars : origin_vars2) {
     if (!(vars.IsConstExpr())) {
-      if (var_idx > 0) ss << ", ";
-      ss << "static_cast<int64_t>(request.symbol_values[" << var_idx << "])";
-      var_idx++;
+      if (var_idx2 > 0) ss << ", ";
+      ss << "static_cast<int64_t>(request.symbol_values[" << var_idx2 << "])";
+      var_idx2++;
     }
   }
-  if (var_idx > 0) ss << ", ";
+  if (var_idx2 > 0) ss << ", ";
   ss << "&default_tiling_data, &default_workspace, &default_block_dim, request.res_limit) != 0) {" << std::endl;
   ss << "    return -1;" << std::endl;
   ss << "  }" << std::endl;
+  ss << "  AppendCandidateSolution(response.candidate_solutions, default_tiling_data, true);" << std::endl;
+  ss << "  const std::string default_repr = response.candidate_solutions[0].canonical_repr;" << std::endl;
   ss << std::endl;
 
-  // If topn == 1, return default only
   ss << "  if (request.topn == 1) {" << std::endl;
-  ss << "    CandidateSolution sol;" << std::endl;
-  ss << "    sol.tiling_data = default_tiling_data;" << std::endl;
-  ss << "    sol.modeled_perf = EvaluateModeledPerf(default_tiling_data);" << std::endl;
-  ss << "    sol.is_default = true;" << std::endl;
-  ss << "    sol.canonical_repr = GetTilingDataRepr(&default_tiling_data);" << std::endl;
-  ss << "    response.candidate_solutions.push_back(sol);" << std::endl;
   ss << "    return 0;" << std::endl;
   ss << "  }" << std::endl;
   ss << std::endl;
 
-  // Collect candidates
-  ss << "  const ResLimit *limit = (request.res_limit == nullptr || request.res_limit->aiv_num == 0) "
-     << "? &g_no_limit_res : request.res_limit;" << std::endl;
-  ss << "  std::unordered_set<std::string> seen_reprs;" << std::endl;
-  ss << std::endl;
-
-  // Add default candidate
-  ss << "  AppendCandidateSolution(response.candidate_solutions, default_tiling_data, true);" << std::endl;
-  ss << "  seen_reprs.insert(response.candidate_solutions[0].canonical_repr);" << std::endl;
-  ss << std::endl;
-
-  // Per-config + per-key enumeration using GetTiling (ATT combination skeleton)
-  ss << "  {" << std::endl;
-  ss << "    using namespace optiling;" << std::endl;
-  ss << "    const uint64_t key_count = GetTilingKeyCount();" << std::endl;
-  ss << "    for (const auto &cfg : configs) {" << std::endl;
-  ss << "      uint32_t cfg_ub_size = limit->ub_size - 256;" << std::endl;
-  ss << "      if (cfg.ub_threshold_enabled) {" << std::endl;
-  ss << "        cfg_ub_size = static_cast<uint32_t>((limit->ub_size - 256) * (1.0 - cfg.ub_threshold));"
-     << std::endl;
-  ss << "      }" << std::endl;
-  ss << "      for (uint64_t key = 0; key < key_count; ++key) {" << std::endl;
-  ss << "        " << tiling << " try_tiling = {};" << std::endl;
-  ss << "        try_tiling.set_block_dim(limit->aiv_num);" << std::endl;
-  ss << "        try_tiling.set_ub_size(cfg_ub_size);" << std::endl;
-  int set_idx = 0;
-  for (auto vars : fused_schedule_result.origin_vars) {
-    if (!(vars.IsConstExpr())) {
-      std::string var_define = std::string(vars.Str().get());
-      ss << "        try_tiling.set_" << var_define << "(static_cast<int64_t>(request.symbol_values["
-         << set_idx << "]));" << std::endl;
-      set_idx++;
-    }
-  }
-  ss << "        if (!GetTiling(try_tiling, static_cast<int32_t>(key))) { continue; }" << std::endl;
-  ss << "        std::string try_repr = GetTilingDataRepr(&try_tiling);" << std::endl;
-  ss << "        if (seen_reprs.count(try_repr) > 0) { continue; }" << std::endl;
-  ss << "        seen_reprs.insert(try_repr);" << std::endl;
-  ss << "        AppendCandidateSolution(response.candidate_solutions, try_tiling, false);" << std::endl;
-  ss << "      }" << std::endl;
+  ss << "  for (const auto &cfg : configs) {" << std::endl;
+  ss << "    std::vector<AutofuseTilingDataPerf> raw_candidates;" << std::endl;
+  ss << "    " << tiling << " search_tiling = default_tiling_data;" << std::endl;
+  ss << "    search_tiling.set_block_dim(limit->aiv_num);" << std::endl;
+  ss << "    search_tiling.set_ub_size(limit->ub_size - 256);" << std::endl;
+  ss << "    if (cfg.ub_threshold_enabled) {" << std::endl;
+  ss << "      search_tiling.set_ub_size(static_cast<uint32_t>((limit->ub_size - 256) * (1.0 - cfg.ub_threshold)));" << std::endl;
   ss << "    }" << std::endl;
+  ss << "    if (cfg.corenum_threshold_enabled) {" << std::endl;
+  ss << "      PgoConfig::Instance().need_change_solver_run = true;" << std::endl;
+  ss << "      PgoConfig::Instance().pgo_threshold_index = 0;" << std::endl;
+  ss << "      PgoConfig::Instance().pgo_ub_threshold_list[0] = cfg.ub_threshold_enabled ? cfg.ub_threshold : 0.2;" << std::endl;
+  ss << "      PgoConfig::Instance().pgo_corenum_threshold_list[0] = cfg.corenum_threshold;" << std::endl;
+  ss << "    }" << std::endl;
+  ss << "    double best_perf = DBL_MAX;" << std::endl;
+  ss << "    bool helper_ret = false;" << std::endl;
+    if (ascgen_utils::IsSingleGroup(fused_schedule_result)) {
+    ss << "    std::unordered_map<int64_t, uint64_t> workspace_map;" << std::endl;
+    ss << "    helper_ret = optiling::PGOSearchTilingKey(raw_candidates, search_tiling, -1, &search_tiling, ";
+    for (auto input : fused_schedule_result.input_nodes) {
+      (void)input;
+      ss << "nullptr, ";
+    }
+    for (auto node : fused_schedule_result.output_nodes) {
+      if (IsOps<Output>(node)) {
+        ss << "nullptr, ";
+      }
+    }
+    ss << "nullptr, 0, best_perf, workspace_map);" << std::endl;
+    ss << "    if (!helper_ret || raw_candidates.empty()) {" << std::endl;
+    ss << "      std::vector<AutofuseTilingData> raw_tiling_candidates;" << std::endl;
+    ss << "      if (!optiling::PGOByCoreNumSearchTilingKey(raw_tiling_candidates, &search_tiling, limit->aiv_num)) { return -1; }" << std::endl;
+    ss << "      AppendUniqueTilingCandidates(response.candidate_solutions, raw_tiling_candidates, default_repr);" << std::endl;
+    ss << "      continue;" << std::endl;
+    ss << "    }" << std::endl;
+  } else {
+    ss << "    helper_ret = optiling::PGOSearchTilingKey(raw_candidates, search_tiling, -1, &search_tiling, ";
+    for (auto input : fused_schedule_result.input_nodes) {
+      (void)input;
+      ss << "nullptr, ";
+    }
+    for (auto node : fused_schedule_result.output_nodes) {
+      if (IsOps<Output>(node)) {
+        ss << "nullptr, ";
+      }
+    }
+    ss << "nullptr, 0, best_perf);" << std::endl;
+    ss << "    if (!helper_ret) { return -1; }" << std::endl;
+  }
+  ss << "    AppendUniquePerfCandidates(response.candidate_solutions, raw_candidates, default_repr);" << std::endl;
   ss << "  }" << std::endl;
   ss << std::endl;
 
-  ss << "  SelectTopnCandidateSolutions(response.candidate_solutions, request.topn);" << std::endl;
   ss << "  return response.candidate_solutions.empty() ? -1 : 0;" << std::endl;
   ss << "}" << std::endl;
   ss << std::endl;
 
-  // Generate public GenerateTopnSolutions that delegates to GetTilingForTopn
+  // Generate public GenerateTopnSolutions that delegates to GetTiling(request, response)
   ss << "extern \"C\" int64_t GenerateTopnSolutions(";
   ss << pgo_shape_dim.shape_dim_def.str();
   ss << "const std::vector<std::map<std::string, std::string>> &input_configs, int64_t topn, ";
@@ -3458,6 +3508,10 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
   ss << "  tiling_datas.clear();" << std::endl;
   ss << "  workspaces.clear();" << std::endl;
   ss << "  block_dims.clear();" << std::endl;
+  ss << "  if (topn <= 0) { return -1; }" << std::endl;
+  ss << "  std::vector<std::map<std::string, std::string>> normalized_configs = input_configs;" << std::endl;
+  ss << "  if (normalized_configs.empty()) { normalized_configs = std::vector<std::map<std::string, std::string>>{{}}; }"
+     << std::endl;
   ss << "  GetTilingRequest request;" << std::endl;
   // Set symbol_values from GenerateTopnSolutions parameters
   for (auto vars : fused_schedule_result.origin_vars) {
@@ -3467,11 +3521,13 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
     }
   }
   ss << "  request.symbol_values = {" << pgo_shape_dim.shape_dim_use.str() << "};" << std::endl;
-  ss << "  request.input_configs = &input_configs;" << std::endl;
+  ss << "  request.input_configs = &normalized_configs;" << std::endl;
   ss << "  request.res_limit = res_limit;" << std::endl;
   ss << "  request.topn = topn;" << std::endl;
   ss << "  GetTilingResponse response;" << std::endl;
-  ss << "  if (GetTilingForTopn(request, response) != 0) { return -1; }" << std::endl;
+  ss << "  if (GetTiling(request, response) != 0) { return -1; }" << std::endl;
+  ss << "  SelectTopnCandidateSolutions(response.candidate_solutions, topn);" << std::endl;
+  ss << "  if (response.candidate_solutions.empty()) { return -1; }" << std::endl;
   ss << "  for (const auto &sol : response.candidate_solutions) {" << std::endl;
   ss << "    tiling_datas.push_back(sol.tiling_data);" << std::endl;
   ss << "    workspaces.push_back(static_cast<int64_t>(GetWorkspaceSize(sol.tiling_data)));" << std::endl;
@@ -3546,6 +3602,9 @@ std::string TilingLib::GenSearchConfigProtocolForInductor() const {
   ss << "struct SearchConfig {" << std::endl;
   ss << "  bool ub_threshold_enabled = false;" << std::endl;
   ss << "  double ub_threshold = 0.0;" << std::endl;
+  ss << "  bool corenum_threshold_enabled = false;" << std::endl;
+  ss << "  double corenum_threshold = 0.0;" << std::endl;
+  ss << "  bool enable_multicore_ub_tradeoff = false;" << std::endl;
   ss << "};" << std::endl;
   ss << std::endl;
   return ss.str();
@@ -3556,11 +3615,11 @@ std::string TilingLib::GenBuiltinTfPgoConfigsForInductor() const {
   ss << "// Builtin TF PGO search configs: 5 fixed threshold configurations." << std::endl;
   ss << "inline std::vector<SearchConfig> GetBuiltinTfPgoConfigs() {" << std::endl;
   ss << "  return {" << std::endl;
-  ss << "    {true, 0.2}," << std::endl;
-  ss << "    {true, 0.1}," << std::endl;
-  ss << "    {true, 0.0}," << std::endl;
-  ss << "    {true, 0.05}," << std::endl;
-  ss << "    {true, 0.1}," << std::endl;
+  ss << "    {true, 0.2, true, 0.4, false}," << std::endl;
+  ss << "    {true, 0.1, true, 0.4, false}," << std::endl;
+  ss << "    {true, 0.0, true, 1.0, false}," << std::endl;
+  ss << "    {true, 0.05, true, 1.0, false}," << std::endl;
+  ss << "    {true, 0.1, true, 0.8, false}," << std::endl;
   ss << "  };" << std::endl;
   ss << "}" << std::endl;
   ss << std::endl;
@@ -3577,8 +3636,20 @@ std::string TilingLib::GenInductorConfigParserForInductor() const {
   ss << "    out.ub_threshold_enabled = true;" << std::endl;
   ss << "    try { out.ub_threshold = std::stod(ub_it->second); } catch (...) { return false; }" << std::endl;
   ss << "  }" << std::endl;
+  ss << "  auto cn_it = raw.find(\"corenum_threshold\");" << std::endl;
+  ss << "  if (cn_it != raw.end()) {" << std::endl;
+  ss << "    out.corenum_threshold_enabled = true;" << std::endl;
+  ss << "    try { out.corenum_threshold = std::stod(cn_it->second); } catch (...) { return false; }" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  auto mc_it = raw.find(\"enable_multicore_ub_tradeoff\");" << std::endl;
+  ss << "  if (mc_it != raw.end()) {" << std::endl;
+  ss << "    if (mc_it->second == \"true\") { out.enable_multicore_ub_tradeoff = true; }" << std::endl;
+  ss << "    else if (mc_it->second == \"false\") { out.enable_multicore_ub_tradeoff = false; }" << std::endl;
+  ss << "    else { return false; }" << std::endl;
+  ss << "  }" << std::endl;
   ss << "  for (const auto &kv : raw) {" << std::endl;
-  ss << "    if (kv.first != \"ub_threshold\") { return false; }" << std::endl;
+  ss << "    if (kv.first != \"ub_threshold\" && kv.first != \"corenum_threshold\"" << std::endl;
+  ss << "        && kv.first != \"enable_multicore_ub_tradeoff\") { return false; }" << std::endl;
   ss << "  }" << std::endl;
   ss << "  return true;" << std::endl;
   ss << "}" << std::endl;
