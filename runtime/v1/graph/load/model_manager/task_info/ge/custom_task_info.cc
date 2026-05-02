@@ -20,6 +20,7 @@
 #include "graph/custom_op_factory.h"
 #include "graph/custom_op.h"
 #include "graph/load/model_manager/sink_only_allocator.h"
+#include "graph/load/model_manager/va_pool_manager.h"
 
 namespace {
 bool IsInputDescValid(const ge::GeTensorDesc &input_desc, size_t &invalid_index_num) {
@@ -184,6 +185,20 @@ Status CustomTaskInfo::Distribute() {
   AscendString op_type(op_desc_->GetType().c_str());
   auto custom_op_ptr = CustomOpFactory::CreateOrGetCustomOp(op_type);
   GE_ASSERT_NOTNULL(custom_op_ptr);
+
+  args_update_op_ = dynamic_cast<ArgsUpdateSinkableOp *>(custom_op_ptr);
+  input_count_ = op_desc_->GetInputsSize();
+  output_count_ = op_desc_->GetOutputsSize();
+  workspace_count_ = op_desc_->GetWorkspaceNum();
+
+  if (davinci_model_->IsFeatureBaseRefreshable() && (args_io_addrs_updater_.Init(
+      davinci_model_->GetLogicalMemAllocation(), davinci_model_->GetLogicalMemAddrs(),
+      davinci_model_->GetRefreshableFlags(), op_desc_) == SUCCESS)) {
+    if (args_update_op_ != nullptr) {
+      update_host_args_ctx_ = UpdateHostArgsContext(input_count_, output_count_, workspace_count_);
+    }
+  }
+
   std::vector<std::unique_ptr<uint8_t[]>> inputs_holder;
   std::vector<std::unique_ptr<uint8_t[]>> outputs_holder;
   GE_ASSERT_SUCCESS(ConstructCustomKernelContextInputsOutputs(op_desc_, inputs_holder, outputs_holder));
@@ -202,6 +217,16 @@ Status CustomTaskInfo::Distribute() {
     return ge::GRAPH_FAILED;
   }
   GE_ASSERT_SUCCESS(eager_execute_op_ptr->Execute(eager_context));
+
+  if (davinci_model_->IsFeatureBaseRefreshable() && davinci_model_->HasCustomOp()) {
+    VaPoolManager::AllocationResult alloc_result = davinci_model_->GetVaPoolManager().Allocate(args_size_);
+    host_args_offset_ = davinci_model_->GetVaPoolManager().GetSegDefaultUsedOffset() - args_size_;
+    va_subseg_offset_ = reinterpret_cast<size_t>(alloc_result.va_ptr) -
+                        reinterpret_cast<size_t>(davinci_model_->GetVaPoolManager().GetDefaultSegInfo().va_base);
+    GELOGI("CustomTaskInfo VA allocated, args_size:%zu, host_args_offset:%zu, va_offset:%zu",
+           args_size_, host_args_offset_, va_subseg_offset_);
+  }
+
   GELOGI(
       "CustomTaskInfo Distribute Success, node: %s, stream_id: %u, stream: %p, task_id: %u",
       op_desc_->GetName().c_str(), stream_id_, stream_, task_id_);
@@ -225,6 +250,43 @@ void CustomTaskInfo::PostProcess(const domi::TaskDef &task_def) {
   const domi::KernelDef &kernel_def = task_def.kernel();
   const domi::KernelContext& context = kernel_def.context();
   davinci_model_->SaveDfxInfo(context.op_index(), task_def, *this);
+}
+
+Status CustomTaskInfo::GetTaskArgsRefreshInfos(std::vector<TaskArgsRefreshInfo> &infos) {
+  infos = refresh_infos_;
+  return SUCCESS;
+}
+
+Status CustomTaskInfo::UpdateHostArgs(const std::vector<uint64_t> &active_mem_base_addr,
+                                       void *const host_args,
+                                       const size_t host_args_max_len) {
+  if (!IsArgsUpdateSinkableOp()) {
+    return SUCCESS;
+  }
+
+  auto &updater_items = args_io_addrs_updater_.GetArgsMemAllocationAndOffset();
+  std::vector<void *> input_addrs(input_count_);
+  std::vector<void *> output_addrs(output_count_);
+  std::vector<void *> workspace_addrs(workspace_count_);
+
+  size_t idx = 0U;
+  for (size_t i = 0U; i < input_count_; i++, idx++) {
+    auto &item = updater_items[idx];
+    input_addrs[i] = reinterpret_cast<void *>(active_mem_base_addr[item.id] + item.offset);
+  }
+  for (size_t i = 0U; i < output_count_; i++, idx++) {
+    auto &item = updater_items[idx];
+    output_addrs[i] = reinterpret_cast<void *>(active_mem_base_addr[item.id] + item.offset);
+  }
+  for (size_t i = 0U; i < workspace_count_; i++, idx++) {
+    auto &item = updater_items[idx];
+    workspace_addrs[i] = reinterpret_cast<void *>(active_mem_base_addr[item.id] + item.offset);
+  }
+
+  update_host_args_ctx_.UpdateActiveAddrs(input_addrs, output_addrs, workspace_addrs);
+  update_host_args_ctx_.SetHostArgsBuffer(host_args, host_args_max_len);
+
+  return args_update_op_->UpdateHostArgs(update_host_args_ctx_);
 }
 
 

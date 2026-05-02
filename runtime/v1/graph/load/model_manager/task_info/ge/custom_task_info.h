@@ -16,12 +16,16 @@
 #include "graph/def_types.h"
 #include "graph/load/model_manager/task_info/task_info.h"
 #include "graph/load/model_manager/task_info/args_format/args_format_utils.h"
+#include "graph/load/model_manager/task_info/args_io_addrs_updater.h"
 #include "graph/ge_context.h"
 #include "graph/utils/attr_utils.h"
 #include "framework/omg/parser/parser_types.h"
 #include "framework/common/types.h"
 #include "graph/load/model_manager/sink_only_allocator.h"
 #include "register/op_tiling_registry.h"
+#include "exe_graph/runtime/annotated_kernel_args.h"
+#include "exe_graph/runtime/update_host_args_context.h"
+#include "external/graph/custom_op.h"
 
 namespace ge {
 class CustomTaskInfo : public TaskInfo {
@@ -54,6 +58,18 @@ class CustomTaskInfo : public TaskInfo {
 
   int64_t ParseOpIndex(const domi::TaskDef &task_def) const override;
 
+  Status GetTaskArgsRefreshInfos(std::vector<TaskArgsRefreshInfo> &infos) override;
+
+  Status UpdateHostArgs(const std::vector<uint64_t> &active_mem_base_addr,
+                         void *const host_args,
+                         const size_t host_args_max_len) override;
+
+  bool IsArgsUpdateSinkableOp() const { return args_update_op_ != nullptr; }
+
+  size_t GetArgsSize() const { return args_size_; }
+
+  size_t GetHostArgsOffset() const { return host_args_offset_; }
+
  private:
   void UpdateIoAndWorkspaceAddrs(const IowAddrs &iow_addrs);
 
@@ -74,6 +90,18 @@ class CustomTaskInfo : public TaskInfo {
   std::vector<uint64_t> workspace_mem_types_;
   gert::KernelContextHolder eager_context_holder_{};
   std::shared_ptr<gert::memory::SinkOnlyAllocator> sink_only_allocator_;
+
+  ArgsUpdateSinkableOp *args_update_op_{nullptr};
+  ArgsIoAddrsUpdater args_io_addrs_updater_;
+  UpdateHostArgsContext update_host_args_ctx_;
+  size_t input_count_{0U};
+  size_t output_count_{0U};
+  size_t workspace_count_{0U};
+  size_t host_args_offset_{0U};
+  size_t va_subseg_offset_{0U};
+  size_t args_size_{0U};
+  std::vector<AnnotatedKernelArgs::SlotDesc> slot_descs_;
+  std::vector<TaskArgsRefreshInfo> refresh_infos_;
 };
 }  // namespace ge
 #endif  // CANN_GRAPH_ENGINE_EAGER_TASK_INFO_H

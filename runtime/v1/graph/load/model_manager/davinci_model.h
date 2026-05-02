@@ -214,6 +214,10 @@ class DavinciModel {
   /// @return model ID
   uint32_t Id() const { return model_id_; }
 
+  bool HasCustomOp() const { return has_custom_op_; }
+
+  VaPoolManager &GetVaPoolManager() { return va_pool_manager_; }
+
   /// @ingroup ge
   /// @brief set model id
   /// @return model ID
