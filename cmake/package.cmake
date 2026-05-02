@@ -353,6 +353,10 @@ if("ge-executor" IN_LIST BUILD_COMPONENT)
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/op_lib_register.h
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/register_custom_pass.h
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/op_binary_resource_manager.h
+        ${ASCEND_INSTALL_PATH}/include/register/asc/op_config_registry.h
+        ${ASCEND_INSTALL_PATH}/include/register/asc/op_def.h
+        ${ASCEND_INSTALL_PATH}/include/register/asc/op_def_factory.h
+        ${ASCEND_INSTALL_PATH}/include/register/asc/op_def_registry.h
     )
     install(FILES ${EXTERNAL_REGISTER_FILES}
         DESTINATION ge-executor/include/register COMPONENT ge-executor
