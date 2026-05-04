@@ -233,8 +233,8 @@ bool IsSplitLowFusionRatio(const NodePtr &node, uint32_t &max_fusion_node_input_
   GE_ASSERT_NOTNULL(origin_node);
   uint32_t total = origin_node->GetAllOutDataAnchorsSize();
   for (auto anchor: node->GetAllOutDataAnchors()) {
-    for (auto peer_anchor: anchor->GetPeerInDataAnchorsPtr()) {
-      auto peer_node = peer_anchor->GetOwnerNodeBarePtr();
+    for (auto peer_anchor: anchor->GetPeerInDataAnchors()) {
+      auto peer_node = peer_anchor->GetOwnerNode();
       if (!BackendUtils::IsBackendFuseNode(peer_node)) {
         continue;
       }
@@ -1338,7 +1338,7 @@ Status BackendUtils::ProcessViewOps(const NodePtr &node1, const NodePtr &node2, 
     GE_ASSERT_NOTNULL(load_in_anchor);
     const auto node_out_anchor = load_in_anchor->GetPeerOutAnchor();
     GE_ASSERT_NOTNULL(node_out_anchor);
-    const auto pre_data_node = node_out_anchor->GetOwnerNodeBarePtr();
+    const auto pre_data_node = node_out_anchor->GetOwnerNode();
     GE_ASSERT_NOTNULL(pre_data_node);
     // 用备份的tensor_attr和node_attr恢复/还原load_node对应的attr
     GE_ASSERT_SUCCESS(RecoverNodeAscTensorAttrAndAscNodeAttr(load_node, backup_node_attr_and_tensor_attr));
@@ -2843,14 +2843,14 @@ bool BackendUtils::AscNodeInputIsSimplestLoad(const NodePtr &peer_node, const In
   GE_ASSERT_NOTNULL(store_in_anchor);
   auto in_anchor_peer = store_in_anchor->GetPeerOutAnchor();
   GE_ASSERT_NOTNULL(in_anchor_peer);
-  auto store_peer_node = in_anchor_peer->GetOwnerNodeBarePtr();
+  auto store_peer_node = in_anchor_peer->GetOwnerNode();
   GE_ASSERT_SUCCESS(BackendUtils::FindPrefaceLoadNodes(store_peer_node->GetOutDataAnchor(0), load_nodes));
   for (const auto &pre_load_node : load_nodes) {
     const auto &load_in_anchor = pre_load_node->GetInDataAnchor(0);
     GE_ASSERT_NOTNULL(load_in_anchor);
     const auto node_out_anchor = load_in_anchor->GetPeerOutAnchor();
     GE_ASSERT_NOTNULL(node_out_anchor);
-    const auto pre_data_node = node_out_anchor->GetOwnerNodeBarePtr();
+    const auto pre_data_node = node_out_anchor->GetOwnerNode();
     GE_ASSERT_NOTNULL(pre_data_node);
     if (!IsSimplestLoad(peer_node, pre_load_node, pre_data_node, attr_infos)) {
       GELOGD("cur node %s(%s) ascgraph date node %s(%s) have view op.", peer_node->GetNamePtr(),

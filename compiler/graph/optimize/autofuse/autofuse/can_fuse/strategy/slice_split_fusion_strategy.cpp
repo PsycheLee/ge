@@ -140,8 +140,8 @@ bool CheckIfSliceAscBackendNodeContainsBroadcast(const NodePtr &node) {
   for (auto &data_node: subgraph_input_nodes) {
     const auto data_out_anchor = data_node->GetOutDataAnchor(0);
     GE_ASSERT_NOTNULL(data_out_anchor);
-    for (const auto &node_peer_anchor : data_out_anchor->GetPeerInDataAnchorsPtr()) {
-      const auto load_node = node_peer_anchor->GetOwnerNodeBarePtr();
+    for (const auto &node_peer_anchor : data_out_anchor->GetPeerInDataAnchors()) {
+      const auto load_node = node_peer_anchor->GetOwnerNode();
       GE_ASSERT_NOTNULL(load_node);
       ViewOpAttrInfo attr_info;
       GE_ASSERT_SUCCESS(BackendUtils::FusedBackSteppingViewOp(data_node, load_node, attr_info, true));
