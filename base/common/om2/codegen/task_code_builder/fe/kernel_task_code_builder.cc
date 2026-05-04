@@ -32,6 +32,7 @@ const std::string kWspFoldedMode = "folded";
 const std::string kAttrNameAtomicWspMode = "wspMode";
 constexpr char_t const *kMaxTilingSize = "op_para_size";
 constexpr char_t const *kMaxAtomicCleanTilingSize = "atomic_op_para_size";
+constexpr char_t const *kLocalMemorySize = "local_memory_size";
 constexpr uint32_t kUBAlignedLen = 32U;
 constexpr int32_t kSessionInfoOffset = 8;
 constexpr int32_t kWidthPerChar = 3;
@@ -207,6 +208,7 @@ Status KernelTaskCodeBuilder::BuildLaunchSemantic(const TaskSemanticContributeCo
       op_exec_never_timeout) {
     launch_semantic.config.time_out = op_exec_never_timeout;
   }
+  (void)AttrUtils::GetInt(context.op_desc, kLocalMemorySize, launch_semantic.config.local_memory_size);
   if (IsAllKernelTask(semantic_)) {
     const auto &kernel_def = context.task_def.kernel_with_handle();
     launch_semantic.config.block_dim_offset = kernel_def.block_dim_offset();
@@ -371,6 +373,10 @@ FunctionDef *KernelTaskCodeBuilder::BuildAssembleLaunchConfig() const {
       ast_.Assign(attrs[actual_cfg_num].Attr("id"), "ACL_RT_LAUNCH_KERNEL_ATTR_DATA_DUMP"),
       ast_.Assign(attrs[actual_cfg_num].Attr("value").Attr("isDataDump"),
                   ast_.StaticCast("uint8_t", launch_config.Attr("is_data_dump"))),
+      ast_.PostInc(actual_cfg_num),
+      ast_.Assign(attrs[actual_cfg_num].Attr("id"), "ACL_RT_LAUNCH_KERNEL_ATTR_DYN_UBUF_SIZE"),
+      ast_.Assign(attrs[actual_cfg_num].Attr("value").Attr("dynUBufSize"),
+                  launch_config.Attr("local_memory_size")),
       ast_.PostInc(actual_cfg_num),
       ast_.Assign(attrs[actual_cfg_num].Attr("id"), "ACL_RT_LAUNCH_KERNEL_ATTR_TIMEOUT"),
       ast_.Assign(attrs[actual_cfg_num].Attr("value").Attr("timeout"), launch_config.Attr("time_out")),
@@ -652,7 +658,8 @@ Expr *KernelTaskCodeBuilder::BuildLaunchConfigExpr(const LaunchConfigSemantic &l
       ast_.UInt(launch_config.block_dim_offset),
       launch_config.is_block_task_prefetch,
       launch_config.is_data_dump,
-      ast_.UInt(launch_config.time_out)});
+      ast_.UInt(launch_config.time_out),
+      ast_.UInt(launch_config.local_memory_size)});
 }
 
 VarRef KernelTaskCodeBuilder::AppendLaunchConfigSetup(size_t op_index, std::vector<BodyItem> &items) const {
