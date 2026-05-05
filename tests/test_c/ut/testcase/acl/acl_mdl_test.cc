@@ -1298,18 +1298,21 @@ TEST_F(AclMdlDescTest, GetNumInputs_Success) {
     size_t numInputs = aclmdlGetNumInputs(desc);
 
     // 验证
-    ASSERT_EQ(numInputs, 3);
+    EXPECT_EQ(numInputs, 3);
 
     // 清理
     aclmdlDestroyDesc(desc);
 }
 
 TEST_F(AclMdlDescTest, GetNumInputs_NullDesc) {
+    // 准备
+    // (传入 nullptr，无需创建资源)
+
     // 执行
     size_t numInputs = aclmdlGetNumInputs(nullptr);
 
     // 验证
-    ASSERT_EQ(numInputs, 0);
+    EXPECT_EQ(numInputs, 0);
 }
 
 TEST_F(AclMdlDescTest, GetNumOutputs_Success) {
@@ -1324,18 +1327,21 @@ TEST_F(AclMdlDescTest, GetNumOutputs_Success) {
     size_t numOutputs = aclmdlGetNumOutputs(desc);
 
     // 验证
-    ASSERT_EQ(numOutputs, 2);
+    EXPECT_EQ(numOutputs, 2);
 
     // 清理
     aclmdlDestroyDesc(desc);
 }
 
 TEST_F(AclMdlDescTest, GetNumOutputs_NullDesc) {
+    // 准备
+    // (传入 nullptr，无需创建资源)
+
     // 执行
     size_t numOutputs = aclmdlGetNumOutputs(nullptr);
 
     // 验证
-    ASSERT_EQ(numOutputs, 0);
+    EXPECT_EQ(numOutputs, 0);
 }
 
 TEST_F(AclMdlDescTest, GetInputSizeByIndex_Success) {
@@ -1350,7 +1356,7 @@ TEST_F(AclMdlDescTest, GetInputSizeByIndex_Success) {
     size_t size = aclmdlGetInputSizeByIndex(desc, 0);
 
     // 验证
-    ASSERT_EQ(size, 1024);
+    EXPECT_EQ(size, 1024);
 
     // 清理
     aclmdlDestroyDesc(desc);
@@ -1368,7 +1374,7 @@ TEST_F(AclMdlDescTest, GetInputSizeByIndex_OutOfRange) {
     size_t size = aclmdlGetInputSizeByIndex(desc, 100);
 
     // 验证
-    ASSERT_EQ(size, 0);
+    EXPECT_EQ(size, 0);
 
     // 清理
     aclmdlDestroyDesc(desc);
@@ -1386,7 +1392,36 @@ TEST_F(AclMdlDescTest, GetOutputSizeByIndex_Success) {
     size_t size = aclmdlGetOutputSizeByIndex(desc, 0);
 
     // 验证
-    ASSERT_EQ(size, 2048);
+    EXPECT_EQ(size, 2048);
+
+    // 清理
+    aclmdlDestroyDesc(desc);
+}
+
+TEST_F(AclMdlDescTest, GetOutputSizeByIndex_NullDesc) {
+    // 准备
+    // (传入 nullptr，无需创建资源)
+
+    // 执行
+    size_t size = aclmdlGetOutputSizeByIndex(nullptr, 0);
+
+    // 验证
+    EXPECT_EQ(size, 0);
+}
+
+TEST_F(AclMdlDescTest, GetOutputSizeByIndex_OutOfRange) {
+    // 准备
+    aclmdlDesc *desc = aclmdlCreateDesc();
+    ASSERT_NE(desc, nullptr);
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), aclmdlGetOutputSizeByIndexImpl(desc, 100))
+        .WillOnce(Return(0));
+
+    // 执行
+    size_t size = aclmdlGetOutputSizeByIndex(desc, 100);
+
+    // 验证
+    EXPECT_EQ(size, 0);
 
     // 清理
     aclmdlDestroyDesc(desc);
