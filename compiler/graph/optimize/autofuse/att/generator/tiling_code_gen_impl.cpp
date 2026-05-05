@@ -3580,14 +3580,17 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
     tiling_func_.AddLine("  tilingTmp = tiling_data;");
     tiling_func_.AddLine("  uint32_t max_block_dim = 0U;");
     tiling_func_.AddLine("  std::vector<uint32_t*> multi_group_block_dim_list;");
+    int block_dim_idx = 0;
     for (const auto &asc_graph_namespace_map : namespace_map) {
       for (auto &asc_graph_map_iter : asc_graph_namespace_map.second) {
         auto &asc_graph_map = asc_graph_map_iter.second;
         for (const auto &graph_info : asc_graph_map) {
           auto &graph_info_map = graph_info.second;
           std::string tiling_item_name = graph_info_map.second + "_tiling_data";
-          tiling_func_.AddLine("  multi_group_block_dim_list.push_back(tilingTmp." + tiling_item_name +
-                               ".get_addr_block_dim());");
+          std::string var_name = "block_dim_" + std::to_string(block_dim_idx++);
+          tiling_func_.AddLine("  uint32_t " + var_name + " = tilingTmp." + tiling_item_name +
+                               ".get_block_dim();");
+          tiling_func_.AddLine("  multi_group_block_dim_list.push_back(&" + var_name + ");");
         }
       }
       asc_graph_id++;
