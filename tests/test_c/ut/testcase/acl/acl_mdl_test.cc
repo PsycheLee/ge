@@ -2914,6 +2914,933 @@ protected:
     }
 };
 
+// aclmdlGetInputNameByIndex 测试用例
+TEST_F(AclMdlDynamicQueryTest, GetInputNameByIndex_Success) {
+    // 准备
+    aclmdlDesc *desc = aclmdlCreateDesc();
+    ASSERT_NE(desc, nullptr);
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), aclmdlGetInputNameByIndexImpl(desc, 0))
+        .WillOnce(Return((const char*)"input_0"));
+
+    // 执行
+    const char *name = aclmdlGetInputNameByIndex(desc, 0);
+
+    // 验证
+    EXPECT_NE(name, nullptr);
+    EXPECT_STREQ(name, "input_0");
+
+    // 清理
+    aclmdlDestroyDesc(desc);
+}
+
+TEST_F(AclMdlDynamicQueryTest, GetInputNameByIndex_NullDesc) {
+    // 执行
+    const char *name = aclmdlGetInputNameByIndex(nullptr, 0);
+
+    // 验证
+    EXPECT_EQ(name, nullptr);
+}
+
+TEST_F(AclMdlDynamicQueryTest, GetInputNameByIndex_OutOfRange) {
+    // 准备
+    aclmdlDesc *desc = aclmdlCreateDesc();
+    ASSERT_NE(desc, nullptr);
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), aclmdlGetInputNameByIndexImpl(desc, 100))
+        .WillOnce(Return((const char*)nullptr));
+
+    // 执行
+    const char *name = aclmdlGetInputNameByIndex(desc, 100);
+
+    // 验证
+    EXPECT_EQ(name, nullptr);
+
+    // 清理
+    aclmdlDestroyDesc(desc);
+}
+
+// aclmdlGetOutputNameByIndex 测试用例
+TEST_F(AclMdlDynamicQueryTest, GetOutputNameByIndex_Success) {
+    // 准备
+    aclmdlDesc *desc = aclmdlCreateDesc();
+    ASSERT_NE(desc, nullptr);
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), aclmdlGetOutputNameByIndexImpl(desc, 0))
+        .WillOnce(Return((const char*)"output_0"));
+
+    // 执行
+    const char *name = aclmdlGetOutputNameByIndex(desc, 0);
+
+    // 验证
+    EXPECT_NE(name, nullptr);
+    EXPECT_STREQ(name, "output_0");
+
+    // 清理
+    aclmdlDestroyDesc(desc);
+}
+
+TEST_F(AclMdlDynamicQueryTest, GetOutputNameByIndex_NullDesc) {
+    // 执行
+    const char *name = aclmdlGetOutputNameByIndex(nullptr, 0);
+
+    // 验证
+    EXPECT_EQ(name, nullptr);
+}
+
+TEST_F(AclMdlDynamicQueryTest, GetOutputNameByIndex_OutOfRange) {
+    // 准备
+    aclmdlDesc *desc = aclmdlCreateDesc();
+    ASSERT_NE(desc, nullptr);
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), aclmdlGetOutputNameByIndexImpl(desc, 100))
+        .WillOnce(Return((const char*)nullptr));
+
+    // 执行
+    const char *name = aclmdlGetOutputNameByIndex(desc, 100);
+
+    // 验证
+    EXPECT_EQ(name, nullptr);
+
+    // 清理
+    aclmdlDestroyDesc(desc);
+}
+
+// aclmdlGetInputFormat 测试用例
+TEST_F(AclMdlDynamicQueryTest, GetInputFormat_Success) {
+    // 准备
+    aclmdlDesc *desc = aclmdlCreateDesc();
+    ASSERT_NE(desc, nullptr);
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), aclmdlGetInputFormatImpl(desc, 0))
+        .WillOnce(Return(ACL_FORMAT_NCHW));
+
+    // 执行
+    aclFormat format = aclmdlGetInputFormat(desc, 0);
+
+    // 验证
+    EXPECT_EQ(format, ACL_FORMAT_NCHW);
+
+    // 清理
+    aclmdlDestroyDesc(desc);
+}
+
+TEST_F(AclMdlDynamicQueryTest, GetInputFormat_NullDesc) {
+    // 执行
+    aclFormat format = aclmdlGetInputFormat(nullptr, 0);
+
+    // 验证
+    EXPECT_EQ(format, ACL_FORMAT_UNDEFINED);
+}
+
+TEST_F(AclMdlDynamicQueryTest, GetInputFormat_OutOfRange) {
+    // 准备
+    aclmdlDesc *desc = aclmdlCreateDesc();
+    ASSERT_NE(desc, nullptr);
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), aclmdlGetInputFormatImpl(desc, 100))
+        .WillOnce(Return(ACL_FORMAT_UNDEFINED));
+
+    // 执行
+    aclFormat format = aclmdlGetInputFormat(desc, 100);
+
+    // 验证
+    EXPECT_EQ(format, ACL_FORMAT_UNDEFINED);
+
+    // 清理
+    aclmdlDestroyDesc(desc);
+}
+
+// aclmdlGetOutputFormat 测试用例
+TEST_F(AclMdlDynamicQueryTest, GetOutputFormat_Success) {
+    // 准备
+    aclmdlDesc *desc = aclmdlCreateDesc();
+    ASSERT_NE(desc, nullptr);
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), aclmdlGetOutputFormatImpl(desc, 0))
+        .WillOnce(Return(ACL_FORMAT_NCHW));
+
+    // 执行
+    aclFormat format = aclmdlGetOutputFormat(desc, 0);
+
+    // 验证
+    EXPECT_EQ(format, ACL_FORMAT_NCHW);
+
+    // 清理
+    aclmdlDestroyDesc(desc);
+}
+
+TEST_F(AclMdlDynamicQueryTest, GetOutputFormat_NullDesc) {
+    // 执行
+    aclFormat format = aclmdlGetOutputFormat(nullptr, 0);
+
+    // 验证
+    EXPECT_EQ(format, ACL_FORMAT_UNDEFINED);
+}
+
+// aclmdlGetInputDataType 测试用例
+TEST_F(AclMdlDynamicQueryTest, GetInputDataType_Success) {
+    // 准备
+    aclmdlDesc *desc = aclmdlCreateDesc();
+    ASSERT_NE(desc, nullptr);
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), aclmdlGetInputDataTypeImpl(desc, 0))
+        .WillOnce(Return(ACL_FLOAT));
+
+    // 执行
+    aclDataType dataType = aclmdlGetInputDataType(desc, 0);
+
+    // 验证
+    EXPECT_EQ(dataType, ACL_FLOAT);
+
+    // 清理
+    aclmdlDestroyDesc(desc);
+}
+
+TEST_F(AclMdlDynamicQueryTest, GetInputDataType_NullDesc) {
+    // 执行
+    aclDataType dataType = aclmdlGetInputDataType(nullptr, 0);
+
+    // 验证
+    EXPECT_EQ(dataType, ACL_DT_UNDEFINED);
+}
+
+// aclmdlGetOutputDataType 测试用例
+TEST_F(AclMdlDynamicQueryTest, GetOutputDataType_Success) {
+    // 准备
+    aclmdlDesc *desc = aclmdlCreateDesc();
+    ASSERT_NE(desc, nullptr);
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), aclmdlGetOutputDataTypeImpl(desc, 0))
+        .WillOnce(Return(ACL_FLOAT));
+
+    // 执行
+    aclDataType dataType = aclmdlGetOutputDataType(desc, 0);
+
+    // 验证
+    EXPECT_EQ(dataType, ACL_FLOAT);
+
+    // 清理
+    aclmdlDestroyDesc(desc);
+}
+
+TEST_F(AclMdlDynamicQueryTest, GetOutputDataType_NullDesc) {
+    // 执行
+    aclDataType dataType = aclmdlGetOutputDataType(nullptr, 0);
+
+    // 验证
+    EXPECT_EQ(dataType, ACL_DT_UNDEFINED);
+}
+
+// aclmdlGetInputIndexByName 测试用例
+TEST_F(AclMdlDynamicQueryTest, GetInputIndexByName_Success) {
+    // 准备
+    aclmdlDesc *desc = aclmdlCreateDesc();
+    ASSERT_NE(desc, nullptr);
+    size_t index = 0;
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), aclmdlGetInputIndexByNameImpl(desc, "input_0", _))
+        .WillOnce(Return(ACL_SUCCESS));
+
+    // 执行
+    aclError ret = aclmdlGetInputIndexByName(desc, "input_0", &index);
+
+    // 验证
+    EXPECT_EQ(ret, ACL_SUCCESS);
+
+    // 清理
+    aclmdlDestroyDesc(desc);
+}
+
+TEST_F(AclMdlDynamicQueryTest, GetInputIndexByName_NullDesc) {
+    // 准备
+    size_t index = 0;
+
+    // 执行
+    aclError ret = aclmdlGetInputIndexByName(nullptr, "input_0", &index);
+
+    // 验证
+    EXPECT_NE(ret, ACL_SUCCESS);
+}
+
+TEST_F(AclMdlDynamicQueryTest, GetInputIndexByName_NullName) {
+    // 准备
+    aclmdlDesc *desc = aclmdlCreateDesc();
+    ASSERT_NE(desc, nullptr);
+    size_t index = 0;
+
+    // 执行
+    aclError ret = aclmdlGetInputIndexByName(desc, nullptr, &index);
+
+    // 验证
+    EXPECT_NE(ret, ACL_SUCCESS);
+
+    // 清理
+    aclmdlDestroyDesc(desc);
+}
+
+// aclmdlGetOutputIndexByName 测试用例
+TEST_F(AclMdlDynamicQueryTest, GetOutputIndexByName_Success) {
+    // 准备
+    aclmdlDesc *desc = aclmdlCreateDesc();
+    ASSERT_NE(desc, nullptr);
+    size_t index = 0;
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), aclmdlGetOutputIndexByNameImpl(desc, "output_0", _))
+        .WillOnce(Return(ACL_SUCCESS));
+
+    // 执行
+    aclError ret = aclmdlGetOutputIndexByName(desc, "output_0", &index);
+
+    // 验证
+    EXPECT_EQ(ret, ACL_SUCCESS);
+
+    // 清理
+    aclmdlDestroyDesc(desc);
+}
+
+TEST_F(AclMdlDynamicQueryTest, GetOutputIndexByName_NullDesc) {
+    // 准备
+    size_t index = 0;
+
+    // 执行
+    aclError ret = aclmdlGetOutputIndexByName(nullptr, "output_0", &index);
+
+    // 验证
+    EXPECT_NE(ret, ACL_SUCCESS);
+}
+
+// aclmdlGetDynamicBatch 测试用例
+TEST_F(AclMdlDynamicQueryTest, GetDynamicBatch_Success) {
+    // 准备
+    aclmdlDesc *desc = aclmdlCreateDesc();
+    ASSERT_NE(desc, nullptr);
+    aclmdlBatch batch;
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), aclmdlGetDynamicBatchImpl(desc, _))
+        .WillOnce(Return(ACL_SUCCESS));
+
+    // 执行
+    aclError ret = aclmdlGetDynamicBatch(desc, &batch);
+
+    // 验证
+    EXPECT_EQ(ret, ACL_SUCCESS);
+
+    // 清理
+    aclmdlDestroyDesc(desc);
+}
+
+TEST_F(AclMdlDynamicQueryTest, GetDynamicBatch_NullDesc) {
+    // 准备
+    aclmdlBatch batch;
+
+    // 执行
+    aclError ret = aclmdlGetDynamicBatch(nullptr, &batch);
+
+    // 验证
+    EXPECT_NE(ret, ACL_SUCCESS);
+}
+
+TEST_F(AclMdlDynamicQueryTest, GetDynamicBatch_NullBatch) {
+    // 准备
+    aclmdlDesc *desc = aclmdlCreateDesc();
+    ASSERT_NE(desc, nullptr);
+
+    // 执行
+    aclError ret = aclmdlGetDynamicBatch(desc, nullptr);
+
+    // 验证
+    EXPECT_NE(ret, ACL_SUCCESS);
+
+    // 清理
+    aclmdlDestroyDesc(desc);
+}
+
+// aclmdlGetDynamicHW 测试用例
+TEST_F(AclMdlDynamicQueryTest, GetDynamicHW_Success) {
+    // 准备
+    aclmdlDesc *desc = aclmdlCreateDesc();
+    ASSERT_NE(desc, nullptr);
+    aclmdlHW hw;
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), aclmdlGetDynamicHWImpl(desc, 0, _))
+        .WillOnce(Return(ACL_SUCCESS));
+
+    // 执行
+    aclError ret = aclmdlGetDynamicHW(desc, 0, &hw);
+
+    // 验证
+    EXPECT_EQ(ret, ACL_SUCCESS);
+
+    // 清理
+    aclmdlDestroyDesc(desc);
+}
+
+TEST_F(AclMdlDynamicQueryTest, GetDynamicHW_NullDesc) {
+    // 准备
+    aclmdlHW hw;
+
+    // 执行
+    aclError ret = aclmdlGetDynamicHW(nullptr, 0, &hw);
+
+    // 验证
+    EXPECT_NE(ret, ACL_SUCCESS);
+}
+
+// aclmdlGetInputDynamicGearCount 测试用例
+TEST_F(AclMdlDynamicQueryTest, GetInputDynamicGearCount_Success) {
+    // 准备
+    aclmdlDesc *desc = aclmdlCreateDesc();
+    ASSERT_NE(desc, nullptr);
+    size_t gearCount = 0;
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), aclmdlGetInputDynamicGearCountImpl(desc, 0, _))
+        .WillOnce(Return(ACL_SUCCESS));
+
+    // 执行
+    aclError ret = aclmdlGetInputDynamicGearCount(desc, 0, &gearCount);
+
+    // 验证
+    EXPECT_EQ(ret, ACL_SUCCESS);
+
+    // 清理
+    aclmdlDestroyDesc(desc);
+}
+
+TEST_F(AclMdlDynamicQueryTest, GetInputDynamicGearCount_NullDesc) {
+    // 准备
+    size_t gearCount = 0;
+
+    // 执行
+    aclError ret = aclmdlGetInputDynamicGearCount(nullptr, 0, &gearCount);
+
+    // 验证
+    EXPECT_NE(ret, ACL_SUCCESS);
+}
+
+// aclmdlGetInputDynamicDims 测试用例
+TEST_F(AclMdlDynamicQueryTest, GetInputDynamicDims_Success) {
+    // 准备
+    aclmdlDesc *desc = aclmdlCreateDesc();
+    ASSERT_NE(desc, nullptr);
+    aclmdlIODims dims;
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), aclmdlGetInputDynamicDimsImpl(desc, 0, _, 1))
+        .WillOnce(Return(ACL_SUCCESS));
+
+    // 执行
+    aclError ret = aclmdlGetInputDynamicDims(desc, 0, &dims, 1);
+
+    // 验证
+    EXPECT_EQ(ret, ACL_SUCCESS);
+
+    // 清理
+    aclmdlDestroyDesc(desc);
+}
+
+TEST_F(AclMdlDynamicQueryTest, GetInputDynamicDims_NullDesc) {
+    // 准备
+    aclmdlIODims dims;
+
+    // 执行
+    aclError ret = aclmdlGetInputDynamicDims(nullptr, 0, &dims, 1);
+
+    // 验证
+    EXPECT_NE(ret, ACL_SUCCESS);
+}
+
+// aclmdlGetTensorRealName 测试用例
+TEST_F(AclMdlDynamicQueryTest, GetTensorRealName_Success) {
+    // 准备
+    aclmdlDesc *desc = aclmdlCreateDesc();
+    ASSERT_NE(desc, nullptr);
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), aclmdlGetTensorRealNameImpl(desc, "tensor_0"))
+        .WillOnce(Return((const char*)"real_tensor_0"));
+
+    // 执行
+    const char *realName = aclmdlGetTensorRealName(desc, "tensor_0");
+
+    // 验证
+    EXPECT_NE(realName, nullptr);
+    EXPECT_STREQ(realName, "real_tensor_0");
+
+    // 清理
+    aclmdlDestroyDesc(desc);
+}
+
+TEST_F(AclMdlDynamicQueryTest, GetTensorRealName_NullDesc) {
+    // 执行
+    const char *realName = aclmdlGetTensorRealName(nullptr, "tensor_0");
+
+    // 验证
+    EXPECT_EQ(realName, nullptr);
+}
+
+// aclmdlCreateAndGetOpDesc 测试用例
+TEST_F(AclMdlDynamicQueryTest, CreateAndGetOpDesc_Success) {
+    // 准备
+    uint32_t deviceId = 0;
+    uint32_t streamId = 0;
+    uint32_t taskId = 0;
+    char opName[256] = {0};
+    aclTensorDesc *inputDesc = nullptr;
+    aclTensorDesc *outputDesc = nullptr;
+    size_t numInputs = 0;
+    size_t numOutputs = 0;
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), aclmdlCreateAndGetOpDescImpl(_, _, _, _, _, _, _, _, _))
+        .WillOnce(Return(ACL_SUCCESS));
+
+    // 执行
+    aclError ret = aclmdlCreateAndGetOpDesc(deviceId, streamId, taskId, opName, 256,
+                                            &inputDesc, &numInputs, &outputDesc, &numOutputs);
+
+    // 验证
+    EXPECT_EQ(ret, ACL_SUCCESS);
+}
+
+TEST_F(AclMdlDynamicQueryTest, CreateAndGetOpDesc_InvalidParams) {
+    // 执行
+    aclError ret = aclmdlCreateAndGetOpDesc(0, 0, 0, nullptr, 0, nullptr, nullptr, nullptr, nullptr);
+
+    // 验证
+    EXPECT_NE(ret, ACL_SUCCESS);
+}
+
+// aclRecoverAllHcclTasks 测试用例
+TEST_F(AclMdlDynamicQueryTest, RecoverAllHcclTasks_Success) {
+    // 准备
+    int32_t deviceId = 0;
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), aclRecoverAllHcclTasksImpl(deviceId))
+        .WillOnce(Return(ACL_SUCCESS));
+
+    // 执行
+    aclError ret = aclRecoverAllHcclTasks(deviceId);
+
+    // 验证
+    EXPECT_EQ(ret, ACL_SUCCESS);
+}
+
+TEST_F(AclMdlDynamicQueryTest, RecoverAllHcclTasks_InvalidDeviceId) {
+    // 准备
+    int32_t deviceId = -1;
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), aclRecoverAllHcclTasksImpl(deviceId))
+        .WillOnce(Return(ACL_ERROR_INVALID_PARAM));
+
+    // 执行
+    aclError ret = aclRecoverAllHcclTasks(deviceId);
+
+    // 验证
+    EXPECT_NE(ret, ACL_SUCCESS);
+}
+
+// aclCreateTensorDesc 测试用例
+TEST_F(AclMdlDynamicQueryTest, CreateTensorDesc_Success) {
+    // 准备
+    aclDataType dataType = ACL_FLOAT;
+    int numDims = 4;
+    int64_t dims[] = {1, 3, 224, 224};
+    aclFormat format = ACL_FORMAT_NCHW;
+
+    // 执行
+    aclTensorDesc *desc = aclCreateTensorDesc(dataType, numDims, dims, format);
+
+    // 验证
+    ASSERT_NE(desc, nullptr);
+
+    // 清理
+    aclDestroyTensorDesc(desc);
+}
+
+TEST_F(AclMdlDynamicQueryTest, CreateTensorDesc_NullDims) {
+    // 准备
+    aclDataType dataType = ACL_FLOAT;
+    int numDims = 0;
+    aclFormat format = ACL_FORMAT_NCHW;
+
+    // 执行
+    aclTensorDesc *desc = aclCreateTensorDesc(dataType, numDims, nullptr, format);
+
+    // 验证
+    ASSERT_NE(desc, nullptr);
+
+    // 清理
+    aclDestroyTensorDesc(desc);
+}
+
+// aclDestroyTensorDesc 测试用例
+TEST_F(AclMdlDynamicQueryTest, DestroyTensorDesc_Success) {
+    // 准备
+    aclDataType dataType = ACL_FLOAT;
+    int numDims = 4;
+    int64_t dims[] = {1, 3, 224, 224};
+    aclFormat format = ACL_FORMAT_NCHW;
+    aclTensorDesc *desc = aclCreateTensorDesc(dataType, numDims, dims, format);
+    ASSERT_NE(desc, nullptr);
+
+    // 执行
+    aclDestroyTensorDesc(desc);
+
+    // 验证 (无异常即为成功)
+}
+
+TEST_F(AclMdlDynamicQueryTest, DestroyTensorDesc_NullDesc) {
+    // 执行
+    aclDestroyTensorDesc(nullptr);
+
+    // 验证 (无异常即为成功)
+}
+
+// aclSetTensorShapeRange 测试用例
+TEST_F(AclMdlDynamicQueryTest, SetTensorShapeRange_Success) {
+    // 准备
+    aclDataType dataType = ACL_FLOAT;
+    int numDims = 4;
+    int64_t dims[] = {1, 3, 224, 224};
+    aclFormat format = ACL_FORMAT_NCHW;
+    aclTensorDesc *desc = aclCreateTensorDesc(dataType, numDims, dims, format);
+    ASSERT_NE(desc, nullptr);
+
+    int64_t dimsRange[4][2] = {{1, 1}, {3, 3}, {224, 224}, {224, 224}};
+
+    // 执行
+    aclError ret = aclSetTensorShapeRange(desc, 4, dimsRange);
+
+    // 验证
+    EXPECT_EQ(ret, ACL_SUCCESS);
+
+    // 清理
+    aclDestroyTensorDesc(desc);
+}
+
+TEST_F(AclMdlDynamicQueryTest, SetTensorShapeRange_NullDesc) {
+    // 准备
+    int64_t dimsRange[4][2] = {{1, 1}, {3, 3}, {224, 224}, {224, 224}};
+
+    // 执行
+    aclError ret = aclSetTensorShapeRange(nullptr, 4, dimsRange);
+
+    // 验证
+    EXPECT_NE(ret, ACL_SUCCESS);
+}
+
+// aclSetTensorValueRange 测试用例
+TEST_F(AclMdlDynamicQueryTest, SetTensorValueRange_Success) {
+    // 准备
+    aclDataType dataType = ACL_FLOAT;
+    int numDims = 1;
+    int64_t dims[] = {10};
+    aclFormat format = ACL_FORMAT_ND;
+    aclTensorDesc *desc = aclCreateTensorDesc(dataType, numDims, dims, format);
+    ASSERT_NE(desc, nullptr);
+
+    int64_t valueRange[1][2] = {{0, 255}};
+
+    // 执行
+    aclError ret = aclSetTensorValueRange(desc, 1, valueRange);
+
+    // 验证
+    EXPECT_EQ(ret, ACL_SUCCESS);
+
+    // 清理
+    aclDestroyTensorDesc(desc);
+}
+
+TEST_F(AclMdlDynamicQueryTest, SetTensorValueRange_NullDesc) {
+    // 准备
+    int64_t valueRange[1][2] = {{0, 255}};
+
+    // 执行
+    aclError ret = aclSetTensorValueRange(nullptr, 1, valueRange);
+
+    // 验证
+    EXPECT_NE(ret, ACL_SUCCESS);
+}
+
+// aclGetTensorDescType 测试用例
+TEST_F(AclMdlDynamicQueryTest, GetTensorDescType_Success) {
+    // 准备
+    aclDataType dataType = ACL_FLOAT;
+    int numDims = 4;
+    int64_t dims[] = {1, 3, 224, 224};
+    aclFormat format = ACL_FORMAT_NCHW;
+    aclTensorDesc *desc = aclCreateTensorDesc(dataType, numDims, dims, format);
+    ASSERT_NE(desc, nullptr);
+
+    // 执行
+    aclDataType retrievedType = aclGetTensorDescType(desc);
+
+    // 验证
+    EXPECT_EQ(retrievedType, ACL_FLOAT);
+
+    // 清理
+    aclDestroyTensorDesc(desc);
+}
+
+TEST_F(AclMdlDynamicQueryTest, GetTensorDescType_NullDesc) {
+    // 执行
+    aclDataType retrievedType = aclGetTensorDescType(nullptr);
+
+    // 验证
+    EXPECT_EQ(retrievedType, ACL_DT_UNDEFINED);
+}
+
+// 补充测试用例 - 增加覆盖率
+TEST_F(AclMdlDynamicQueryTest, GetInputFormat_DifferentFormats) {
+    // 准备
+    aclmdlDesc *desc = aclmdlCreateDesc();
+    ASSERT_NE(desc, nullptr);
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), aclmdlGetInputFormatImpl(desc, 1))
+        .WillOnce(Return(ACL_FORMAT_NHWC));
+
+    // 执行
+    aclFormat format = aclmdlGetInputFormat(desc, 1);
+
+    // 验证
+    EXPECT_EQ(format, ACL_FORMAT_NHWC);
+
+    // 清理
+    aclmdlDestroyDesc(desc);
+}
+
+TEST_F(AclMdlDynamicQueryTest, GetOutputFormat_DifferentFormats) {
+    // 准备
+    aclmdlDesc *desc = aclmdlCreateDesc();
+    ASSERT_NE(desc, nullptr);
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), aclmdlGetOutputFormatImpl(desc, 1))
+        .WillOnce(Return(ACL_FORMAT_NHWC));
+
+    // 执行
+    aclFormat format = aclmdlGetOutputFormat(desc, 1);
+
+    // 验证
+    EXPECT_EQ(format, ACL_FORMAT_NHWC);
+
+    // 清理
+    aclmdlDestroyDesc(desc);
+}
+
+TEST_F(AclMdlDynamicQueryTest, GetInputDataType_DifferentTypes) {
+    // 准备
+    aclmdlDesc *desc = aclmdlCreateDesc();
+    ASSERT_NE(desc, nullptr);
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), aclmdlGetInputDataTypeImpl(desc, 1))
+        .WillOnce(Return(ACL_INT32));
+
+    // 执行
+    aclDataType dataType = aclmdlGetInputDataType(desc, 1);
+
+    // 验证
+    EXPECT_EQ(dataType, ACL_INT32);
+
+    // 清理
+    aclmdlDestroyDesc(desc);
+}
+
+TEST_F(AclMdlDynamicQueryTest, GetOutputDataType_DifferentTypes) {
+    // 准备
+    aclmdlDesc *desc = aclmdlCreateDesc();
+    ASSERT_NE(desc, nullptr);
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), aclmdlGetOutputDataTypeImpl(desc, 1))
+        .WillOnce(Return(ACL_INT32));
+
+    // 执行
+    aclDataType dataType = aclmdlGetOutputDataType(desc, 1);
+
+    // 验证
+    EXPECT_EQ(dataType, ACL_INT32);
+
+    // 清理
+    aclmdlDestroyDesc(desc);
+}
+
+TEST_F(AclMdlDynamicQueryTest, GetInputIndexByName_NullIndex) {
+    // 准备
+    aclmdlDesc *desc = aclmdlCreateDesc();
+    ASSERT_NE(desc, nullptr);
+
+    // 执行
+    aclError ret = aclmdlGetInputIndexByName(desc, "input_0", nullptr);
+
+    // 验证
+    EXPECT_NE(ret, ACL_SUCCESS);
+
+    // 清理
+    aclmdlDestroyDesc(desc);
+}
+
+TEST_F(AclMdlDynamicQueryTest, GetOutputIndexByName_NullIndex) {
+    // 准备
+    aclmdlDesc *desc = aclmdlCreateDesc();
+    ASSERT_NE(desc, nullptr);
+
+    // 执行
+    aclError ret = aclmdlGetOutputIndexByName(desc, "output_0", nullptr);
+
+    // 验证
+    EXPECT_NE(ret, ACL_SUCCESS);
+
+    // 清理
+    aclmdlDestroyDesc(desc);
+}
+
+TEST_F(AclMdlDynamicQueryTest, GetDynamicHW_OutOfRange) {
+    // 准备
+    aclmdlDesc *desc = aclmdlCreateDesc();
+    ASSERT_NE(desc, nullptr);
+    aclmdlHW hw;
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), aclmdlGetDynamicHWImpl(desc, 100, _))
+        .WillOnce(Return(ACL_ERROR_INVALID_PARAM));
+
+    // 执行
+    aclError ret = aclmdlGetDynamicHW(desc, 100, &hw);
+
+    // 验证
+    EXPECT_NE(ret, ACL_SUCCESS);
+
+    // 清理
+    aclmdlDestroyDesc(desc);
+}
+
+TEST_F(AclMdlDynamicQueryTest, GetInputDynamicGearCount_OutOfRange) {
+    // 准备
+    aclmdlDesc *desc = aclmdlCreateDesc();
+    ASSERT_NE(desc, nullptr);
+    size_t gearCount = 0;
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), aclmdlGetInputDynamicGearCountImpl(desc, 100, _))
+        .WillOnce(Return(ACL_ERROR_INVALID_PARAM));
+
+    // 执行
+    aclError ret = aclmdlGetInputDynamicGearCount(desc, 100, &gearCount);
+
+    // 验证
+    EXPECT_NE(ret, ACL_SUCCESS);
+
+    // 清理
+    aclmdlDestroyDesc(desc);
+}
+
+TEST_F(AclMdlDynamicQueryTest, GetInputDynamicDims_OutOfRange) {
+    // 准备
+    aclmdlDesc *desc = aclmdlCreateDesc();
+    ASSERT_NE(desc, nullptr);
+    aclmdlIODims dims;
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), aclmdlGetInputDynamicDimsImpl(desc, 100, _, 1))
+        .WillOnce(Return(ACL_ERROR_INVALID_PARAM));
+
+    // 执行
+    aclError ret = aclmdlGetInputDynamicDims(desc, 100, &dims, 1);
+
+    // 验证
+    EXPECT_NE(ret, ACL_SUCCESS);
+
+    // 清理
+    aclmdlDestroyDesc(desc);
+}
+
+TEST_F(AclMdlDynamicQueryTest, GetTensorRealName_NullName) {
+    // 准备
+    aclmdlDesc *desc = aclmdlCreateDesc();
+    ASSERT_NE(desc, nullptr);
+
+    // 执行
+    const char *realName = aclmdlGetTensorRealName(desc, nullptr);
+
+    // 验证
+    EXPECT_EQ(realName, nullptr);
+
+    // 清理
+    aclmdlDestroyDesc(desc);
+}
+
+TEST_F(AclMdlDynamicQueryTest, CreateTensorDesc_DifferentDataTypes) {
+    // 准备
+    aclDataType dataType = ACL_INT32;
+    int numDims = 2;
+    int64_t dims[] = {10, 20};
+    aclFormat format = ACL_FORMAT_ND;
+
+    // 执行
+    aclTensorDesc *desc = aclCreateTensorDesc(dataType, numDims, dims, format);
+
+    // 验证
+    ASSERT_NE(desc, nullptr);
+
+    // 清理
+    aclDestroyTensorDesc(desc);
+}
+
+TEST_F(AclMdlDynamicQueryTest, SetTensorShapeRange_MultiDims) {
+    // 准备
+    aclDataType dataType = ACL_FLOAT;
+    int numDims = 2;
+    int64_t dims[] = {10, 20};
+    aclFormat format = ACL_FORMAT_ND;
+    aclTensorDesc *desc = aclCreateTensorDesc(dataType, numDims, dims, format);
+    ASSERT_NE(desc, nullptr);
+
+    int64_t dimsRange[2][2] = {{1, 10}, {20, 20}};
+
+    // 执行
+    aclError ret = aclSetTensorShapeRange(desc, 2, dimsRange);
+
+    // 验证
+    EXPECT_EQ(ret, ACL_SUCCESS);
+
+    // 清理
+    aclDestroyTensorDesc(desc);
+}
+
+TEST_F(AclMdlDynamicQueryTest, SetTensorValueRange_MultiDims) {
+    // 准备
+    aclDataType dataType = ACL_INT32;
+    int numDims = 2;
+    int64_t dims[] = {10, 20};
+    aclFormat format = ACL_FORMAT_ND;
+    aclTensorDesc *desc = aclCreateTensorDesc(dataType, numDims, dims, format);
+    ASSERT_NE(desc, nullptr);
+
+    int64_t valueRange[2][2] = {{0, 100}, {0, 200}};
+
+    // 执行
+    aclError ret = aclSetTensorValueRange(desc, 2, valueRange);
+
+    // 验证
+    EXPECT_EQ(ret, ACL_SUCCESS);
+
+    // 清理
+    aclDestroyTensorDesc(desc);
+}
+
+TEST_F(AclMdlDynamicQueryTest, GetTensorDescType_DifferentTypes) {
+    // 准备
+    aclDataType dataType = ACL_INT32;
+    int numDims = 2;
+    int64_t dims[] = {10, 20};
+    aclFormat format = ACL_FORMAT_ND;
+    aclTensorDesc *desc = aclCreateTensorDesc(dataType, numDims, dims, format);
+    ASSERT_NE(desc, nullptr);
+
+    // 执行
+    aclDataType retrievedType = aclGetTensorDescType(desc);
+
+    // 验证
+    EXPECT_EQ(retrievedType, ACL_INT32);
+
+    // 清理
+    aclDestroyTensorDesc(desc);
+}
+
 // 6. Bundle、AIPP 与配置测试
 class AclMdlBundleAippConfigTest : public testing::Test {
 protected:
