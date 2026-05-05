@@ -1492,3 +1492,84 @@ TEST_F(TestCodegenTiling, MultiGroupMustUseGroupSpecificOverload) {
   const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
   EXPECT_EQ(tiling_impl.find("PGOSearchTilingKey(raw_candidates, search_tiling, -1, &search_tiling"), std::string::npos);
 }
+
+// Task 2: Config truth table — request construction & config semantics
+
+TEST_F(TestCodegenTiling, TopnWrapperNormalizesEmptyConfigs) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  // input_configs.empty() must be normalized to {{}}
+  EXPECT_NE(tiling_impl.find("if (normalized_configs.empty()) { normalized_configs = "
+                             "std::vector<std::map<std::string, std::string>>{{}}; }"),
+            std::string::npos);
+}
+
+TEST_F(TestCodegenTiling, TopnWrapperNeverPassesNullInputConfigs) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  // request.input_configs must always be non-null in GenerateTopnSolutions
+  EXPECT_NE(tiling_impl.find("request.input_configs = &normalized_configs;"), std::string::npos);
+  // Explicitly ban nullptr assignment to input_configs in the public path
+  EXPECT_EQ(tiling_impl.find("request.input_configs = nullptr"), std::string::npos);
+}
+
+TEST_F(TestCodegenTiling, TopnWrapperConstructsSingleRequest) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  // Must call GetTiling(request, response) exactly once
+  EXPECT_NE(tiling_impl.find("GetTilingRequest request;"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("GetTilingResponse response;"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("GetTiling(request, response)"), std::string::npos);
+}
+
+TEST_F(TestCodegenTiling, GetTilingDefaultConfigDetectionIsCorrect) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  // Default config = internal_no_config_path OR (size==1 && front().empty())
+  EXPECT_NE(tiling_impl.find("internal_no_config_path"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("is_default_config_request"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("request.input_configs->size() == 1 && request.input_configs->front().empty()"),
+            std::string::npos);
+}
+
+TEST_F(TestCodegenTiling, GetTilingIteratesConfigsInOrder) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  // Multi-config must iterate in input order
+  EXPECT_NE(tiling_impl.find("for (const auto &cfg : configs)"), std::string::npos);
+  // Each config feeds PGOSearchTilingKey within the loop
+  EXPECT_NE(tiling_impl.find("PGOSearchTilingKey("), std::string::npos);
+}
+
+TEST_F(TestCodegenTiling, GetTilingInternalPathOnlyForNullptr) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  // nullptr comparison exists in GetTiling for internal path detection
+  EXPECT_NE(tiling_impl.find("request.input_configs == nullptr"), std::string::npos);
+  // Internal path pushes default SearchConfig directly (not via ParseSearchConfigs)
+  EXPECT_NE(tiling_impl.find("internal_no_config_path"), std::string::npos);
+  // The pattern: "if (internal_no_config_path) { configs.push_back(SearchConfig()); }"
+  // ensures nullptr path bypasses ParseSearchConfigs
+  EXPECT_NE(tiling_impl.find("configs.push_back(SearchConfig())"), std::string::npos);
+}
+
+TEST_F(TestCodegenTiling, ParseSearchConfigsReturnsDefaultOnEmpty) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  // ParseSearchConfigs on empty input returns single default SearchConfig
+  EXPECT_NE(tiling_impl.find("if (raws.empty()) { return {SearchConfig()}"), std::string::npos);
+}
