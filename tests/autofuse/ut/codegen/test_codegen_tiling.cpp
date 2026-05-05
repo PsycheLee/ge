@@ -1504,6 +1504,42 @@ TEST_F(TestCodegenTiling, MultiGroupCarriesWorkspaceMapAndBlockDimVec) {
   EXPECT_NE(tiling_impl.find("workspace_map"), std::string::npos);
 }
 
+// Task 6: Bridge layer — raw-candidate to CandidateSolution mapping
+
+TEST_F(TestCodegenTiling, BridgeMapsModeledPerf) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  // Bridge must map modeled_perf from raw candidate
+  EXPECT_NE(tiling_impl.find("solution.modeled_perf ="), std::string::npos);
+  // Bridge must use GetTilingDataRepr for canonical_repr
+  EXPECT_NE(tiling_impl.find("GetTilingDataRepr("), std::string::npos);
+  // Bridge must fallback to DBL_MAX for missing perf
+  EXPECT_NE(tiling_impl.find("DBL_MAX"), std::string::npos);
+}
+
+TEST_F(TestCodegenTiling, BridgeDefaultFromOriginalPath) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  // Default must come from default config path, not arbitrary first candidate
+  EXPECT_NE(tiling_impl.find("is_default_config_request && default_repr.empty()"), std::string::npos);
+  // First default candidate captures default_repr, preventing further defaults
+  EXPECT_NE(tiling_impl.find("default_repr = solutions.back().canonical_repr"), std::string::npos);
+}
+
+TEST_F(TestCodegenTiling, BridgeDoesNotWriteWorkspaceOrBlockDim) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  // Bridge layer must not write workspace into protocol object
+  EXPECT_EQ(tiling_impl.find("solution.workspace ="), std::string::npos);
+  EXPECT_EQ(tiling_impl.find("solution.block_dim ="), std::string::npos);
+}
+
 // Task 2: Config truth table — request construction & config semantics
 
 TEST_F(TestCodegenTiling, TopnWrapperNormalizesEmptyConfigs) {
