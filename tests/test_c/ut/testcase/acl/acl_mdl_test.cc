@@ -1189,3 +1189,95 @@ TEST_F(AclMdlQueryTest, aclmdlQuerySizeFromMem_paramInvalid_zeroSize) {
   aclError ret = aclmdlQuerySizeFromMem(modelPtr, 0, &memSize, &weightSize);
   EXPECT_NE(ret, ACL_SUCCESS);
 }
+
+// 1. 模型描述管理测试
+class AclMdlDescTest : public testing::Test {
+protected:
+    void SetUp() override {
+        ON_CALL(MmpaStubMock::GetInstance(), mmMalloc(_))
+            .WillByDefault(Invoke(mmMalloc_Normal_Invoke));
+        ON_CALL(GeExecutorStubMock::GetInstance(), aclmdlGetDescImpl(_, _))
+            .WillByDefault(Return(ACL_SUCCESS));
+    }
+
+    void TearDown() override {
+        Mock::VerifyAndClearExpectations(&MmpaStubMock::GetInstance());
+        Mock::VerifyAndClearExpectations(&MockFunctionTest::aclStubInstance());
+        Mock::VerifyAndClearExpectations(&GeExecutorStubMock::GetInstance());
+    }
+};
+
+// 2. 模型加载与卸载测试
+class AclMdlLoadUnloadTest : public testing::Test {
+protected:
+    void SetUp() override {
+        ON_CALL(MmpaStubMock::GetInstance(), mmMalloc(_))
+            .WillByDefault(Invoke(mmMalloc_Normal_Invoke));
+    }
+
+    void TearDown() override {
+        Mock::VerifyAndClearExpectations(&MmpaStubMock::GetInstance());
+        Mock::VerifyAndClearExpectations(&MockFunctionTest::aclStubInstance());
+        Mock::VerifyAndClearExpectations(&GeExecutorStubMock::GetInstance());
+    }
+};
+
+// 3. 模型执行测试
+class AclMdlExecutePublicTest : public testing::Test {
+protected:
+    void SetUp() override {
+        ON_CALL(MmpaStubMock::GetInstance(), mmMalloc(_))
+            .WillByDefault(Invoke(mmMalloc_Normal_Invoke));
+    }
+
+    void TearDown() override {
+        Mock::VerifyAndClearExpectations(&MmpaStubMock::GetInstance());
+        Mock::VerifyAndClearExpectations(&MockFunctionTest::aclStubInstance());
+        Mock::VerifyAndClearExpectations(&GeExecutorStubMock::GetInstance());
+    }
+};
+
+// 4. 数据集与缓冲区测试
+class AclMdlDatasetTest : public testing::Test {
+protected:
+    void SetUp() override {
+        ON_CALL(MmpaStubMock::GetInstance(), mmMalloc(_))
+            .WillByDefault(Invoke(mmMalloc_Normal_Invoke));
+    }
+
+    void TearDown() override {
+        Mock::VerifyAndClearExpectations(&MmpaStubMock::GetInstance());
+        Mock::VerifyAndClearExpectations(&MockFunctionTest::aclStubInstance());
+        Mock::VerifyAndClearExpectations(&GeExecutorStubMock::GetInstance());
+    }
+};
+
+// 5. 动态维度与查询测试
+class AclMdlDynamicQueryTest : public testing::Test {
+protected:
+    void SetUp() override {
+        ON_CALL(MmpaStubMock::GetInstance(), mmMalloc(_))
+            .WillByDefault(Invoke(mmMalloc_Normal_Invoke));
+    }
+
+    void TearDown() override {
+        Mock::VerifyAndClearExpectations(&MmpaStubMock::GetInstance());
+        Mock::VerifyAndClearExpectations(&MockFunctionTest::aclStubInstance());
+        Mock::VerifyAndClearExpectations(&GeExecutorStubMock::GetInstance());
+    }
+};
+
+// 6. Bundle、AIPP 与配置测试
+class AclMdlBundleAippConfigTest : public testing::Test {
+protected:
+    void SetUp() override {
+        ON_CALL(MmpaStubMock::GetInstance(), mmMalloc(_))
+            .WillByDefault(Invoke(mmMalloc_Normal_Invoke));
+    }
+
+    void TearDown() override {
+        Mock::VerifyAndClearExpectations(&MmpaStubMock::GetInstance());
+        Mock::VerifyAndClearExpectations(&MockFunctionTest::aclStubInstance());
+        Mock::VerifyAndClearExpectations(&GeExecutorStubMock::GetInstance());
+    }
+};
