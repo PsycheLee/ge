@@ -2368,6 +2368,537 @@ protected:
     }
 };
 
+// aclmdlCreateDataset 测试用例
+TEST_F(AclMdlDatasetTest, CreateDataset_Success) {
+    // 准备
+    // (无需特殊准备)
+
+    // 执行
+    aclmdlDataset *dataset = aclmdlCreateDataset();
+
+    // 验证
+    ASSERT_NE(dataset, nullptr);
+
+    // 清理
+    aclmdlDestroyDataset(dataset);
+}
+
+TEST_F(AclMdlDatasetTest, CreateDataset_MmMallocFail) {
+    // 准备
+    EXPECT_CALL(MmpaStubMock::GetInstance(), mmMalloc(_))
+        .WillOnce(Invoke(mmMalloc_Abnormal_Invoke));
+
+    // 执行
+    aclmdlDataset *dataset = aclmdlCreateDataset();
+
+    // 验证
+    EXPECT_EQ(dataset, nullptr);
+}
+
+TEST_F(AclMdlDatasetTest, CreateDataset_Multiple) {
+    // 准备
+    // (无需特殊准备)
+
+    // 执行
+    aclmdlDataset *dataset1 = aclmdlCreateDataset();
+    aclmdlDataset *dataset2 = aclmdlCreateDataset();
+
+    // 验证
+    ASSERT_NE(dataset1, nullptr);
+    ASSERT_NE(dataset2, nullptr);
+    EXPECT_NE(dataset1, dataset2);
+
+    // 清理
+    aclmdlDestroyDataset(dataset1);
+    aclmdlDestroyDataset(dataset2);
+}
+
+// aclmdlDestroyDataset 测试用例
+TEST_F(AclMdlDatasetTest, DestroyDataset_Success) {
+    // 准备
+    aclmdlDataset *dataset = aclmdlCreateDataset();
+    ASSERT_NE(dataset, nullptr);
+
+    // 执行
+    aclError ret = aclmdlDestroyDataset(dataset);
+
+    // 验证
+    EXPECT_EQ(ret, ACL_SUCCESS);
+}
+
+TEST_F(AclMdlDatasetTest, DestroyDataset_NullPointer) {
+    // 执行
+    aclError ret = aclmdlDestroyDataset(nullptr);
+
+    // 验证
+    EXPECT_NE(ret, ACL_SUCCESS);
+}
+
+TEST_F(AclMdlDatasetTest, DestroyDataset_WithBuffer) {
+    // 准备
+    aclmdlDataset *dataset = aclmdlCreateDataset();
+    ASSERT_NE(dataset, nullptr);
+
+    DataSet *dataSetTmp = (DataSet *)dataset;
+    dataSetTmp->io_addr = (uint64_t *)malloc(sizeof(uint64_t));
+    ASSERT_NE(dataSetTmp->io_addr, nullptr);
+
+    // 执行
+    aclError ret = aclmdlDestroyDataset(dataset);
+
+    // 验证
+    EXPECT_EQ(ret, ACL_SUCCESS);
+}
+
+// aclmdlAddDatasetBuffer 测试用例
+TEST_F(AclMdlDatasetTest, AddDatasetBuffer_Success) {
+    // 准备
+    aclmdlDataset *dataset = aclmdlCreateDataset();
+    ASSERT_NE(dataset, nullptr);
+
+    // 执行
+    aclError ret = aclmdlAddDatasetBuffer(dataset, (aclDataBuffer *)0x01);
+
+    // 验证
+    EXPECT_EQ(ret, ACL_SUCCESS);
+
+    // 清理
+    aclmdlDestroyDataset(dataset);
+}
+
+TEST_F(AclMdlDatasetTest, AddDatasetBuffer_NullDataset) {
+    // 执行
+    aclError ret = aclmdlAddDatasetBuffer(nullptr, (aclDataBuffer *)0x01);
+
+    // 验证
+    EXPECT_NE(ret, ACL_SUCCESS);
+}
+
+TEST_F(AclMdlDatasetTest, AddDatasetBuffer_NullBuffer) {
+    // 准备
+    aclmdlDataset *dataset = aclmdlCreateDataset();
+    ASSERT_NE(dataset, nullptr);
+
+    // 执行
+    aclError ret = aclmdlAddDatasetBuffer(dataset, nullptr);
+
+    // 验证
+    EXPECT_NE(ret, ACL_SUCCESS);
+
+    // 清理
+    aclmdlDestroyDataset(dataset);
+}
+
+TEST_F(AclMdlDatasetTest, AddDatasetBuffer_MultipleBuffers) {
+    // 准备
+    aclmdlDataset *dataset = aclmdlCreateDataset();
+    ASSERT_NE(dataset, nullptr);
+
+    // 执行
+    aclError ret1 = aclmdlAddDatasetBuffer(dataset, (aclDataBuffer *)0x01);
+    aclError ret2 = aclmdlAddDatasetBuffer(dataset, (aclDataBuffer *)0x02);
+    aclError ret3 = aclmdlAddDatasetBuffer(dataset, (aclDataBuffer *)0x03);
+
+    // 验证
+    EXPECT_EQ(ret1, ACL_SUCCESS);
+    EXPECT_EQ(ret2, ACL_SUCCESS);
+    EXPECT_EQ(ret3, ACL_SUCCESS);
+
+    // 清理
+    aclmdlDestroyDataset(dataset);
+}
+
+// aclmdlSetDatasetTensorDesc 测试用例
+TEST_F(AclMdlDatasetTest, SetDatasetTensorDesc_Success) {
+    // 准备
+    aclmdlDataset *dataset = aclmdlCreateDataset();
+    ASSERT_NE(dataset, nullptr);
+
+    aclmdlTensorDesc *tensorDesc = aclmdlCreateTensorDesc(ACL_FLOAT, 0, nullptr);
+    ASSERT_NE(tensorDesc, nullptr);
+
+    // 执行
+    aclError ret = aclmdlSetDatasetTensorDesc(dataset, 0, tensorDesc);
+
+    // 验证
+    EXPECT_EQ(ret, ACL_SUCCESS);
+
+    // 清理
+    aclmdlDestroyTensorDesc(tensorDesc);
+    aclmdlDestroyDataset(dataset);
+}
+
+TEST_F(AclMdlDatasetTest, SetDatasetTensorDesc_NullDataset) {
+    // 准备
+    aclmdlTensorDesc *tensorDesc = aclmdlCreateTensorDesc(ACL_FLOAT, 0, nullptr);
+    ASSERT_NE(tensorDesc, nullptr);
+
+    // 执行
+    aclError ret = aclmdlSetDatasetTensorDesc(nullptr, 0, tensorDesc);
+
+    // 验证
+    EXPECT_NE(ret, ACL_SUCCESS);
+
+    // 清理
+    aclmdlDestroyTensorDesc(tensorDesc);
+}
+
+TEST_F(AclMdlDatasetTest, SetDatasetTensorDesc_NullTensorDesc) {
+    // 准备
+    aclmdlDataset *dataset = aclmdlCreateDataset();
+    ASSERT_NE(dataset, nullptr);
+
+    // 执行
+    aclError ret = aclmdlSetDatasetTensorDesc(dataset, 0, nullptr);
+
+    // 验证
+    EXPECT_NE(ret, ACL_SUCCESS);
+
+    // 清理
+    aclmdlDestroyDataset(dataset);
+}
+
+// aclmdlGetDatasetTensorDesc 测试用例
+TEST_F(AclMdlDatasetTest, GetDatasetTensorDesc_Success) {
+    // 准备
+    aclmdlDataset *dataset = aclmdlCreateDataset();
+    ASSERT_NE(dataset, nullptr);
+
+    aclmdlTensorDesc *tensorDesc = aclmdlCreateTensorDesc(ACL_FLOAT, 0, nullptr);
+    ASSERT_NE(tensorDesc, nullptr);
+
+    aclmdlSetDatasetTensorDesc(dataset, 0, tensorDesc);
+
+    // 执行
+    aclmdlTensorDesc *retrievedDesc = aclmdlGetDatasetTensorDesc(dataset, 0);
+
+    // 验证
+    EXPECT_NE(retrievedDesc, nullptr);
+
+    // 清理
+    aclmdlDestroyTensorDesc(tensorDesc);
+    aclmdlDestroyDataset(dataset);
+}
+
+TEST_F(AclMdlDatasetTest, GetDatasetTensorDesc_NullDataset) {
+    // 执行
+    aclmdlTensorDesc *tensorDesc = aclmdlGetDatasetTensorDesc(nullptr, 0);
+
+    // 验证
+    EXPECT_EQ(tensorDesc, nullptr);
+}
+
+TEST_F(AclMdlDatasetTest, GetDatasetTensorDesc_InvalidIndex) {
+    // 准备
+    aclmdlDataset *dataset = aclmdlCreateDataset();
+    ASSERT_NE(dataset, nullptr);
+
+    // 执行
+    aclmdlTensorDesc *tensorDesc = aclmdlGetDatasetTensorDesc(dataset, 100);
+
+    // 验证
+    EXPECT_EQ(tensorDesc, nullptr);
+
+    // 清理
+    aclmdlDestroyDataset(dataset);
+}
+
+// aclmdlGetDatasetNumBuffers 测试用例
+TEST_F(AclMdlDatasetTest, GetDatasetNumBuffers_Success) {
+    // 准备
+    aclmdlDataset *dataset = aclmdlCreateDataset();
+    ASSERT_NE(dataset, nullptr);
+
+    aclmdlAddDatasetBuffer(dataset, (aclDataBuffer *)0x01);
+    aclmdlAddDatasetBuffer(dataset, (aclDataBuffer *)0x02);
+
+    // 执行
+    size_t numBuffers = aclmdlGetDatasetNumBuffers(dataset);
+
+    // 验证
+    EXPECT_EQ(numBuffers, 2);
+
+    // 清理
+    aclmdlDestroyDataset(dataset);
+}
+
+TEST_F(AclMdlDatasetTest, GetDatasetNumBuffers_NullDataset) {
+    // 执行
+    size_t numBuffers = aclmdlGetDatasetNumBuffers(nullptr);
+
+    // 验证
+    EXPECT_EQ(numBuffers, 0);
+}
+
+TEST_F(AclMdlDatasetTest, GetDatasetNumBuffers_EmptyDataset) {
+    // 准备
+    aclmdlDataset *dataset = aclmdlCreateDataset();
+    ASSERT_NE(dataset, nullptr);
+
+    // 执行
+    size_t numBuffers = aclmdlGetDatasetNumBuffers(dataset);
+
+    // 验证
+    EXPECT_EQ(numBuffers, 0);
+
+    // 清理
+    aclmdlDestroyDataset(dataset);
+}
+
+// aclmdlGetDatasetBuffer 测试用例
+TEST_F(AclMdlDatasetTest, GetDatasetBuffer_Success) {
+    // 准备
+    aclmdlDataset *dataset = aclmdlCreateDataset();
+    ASSERT_NE(dataset, nullptr);
+
+    aclDataBuffer *buffer = (aclDataBuffer *)0x01;
+    aclmdlAddDatasetBuffer(dataset, buffer);
+
+    // 执行
+    aclDataBuffer *retrievedBuffer = aclmdlGetDatasetBuffer(dataset, 0);
+
+    // 验证
+    EXPECT_NE(retrievedBuffer, nullptr);
+
+    // 清理
+    aclmdlDestroyDataset(dataset);
+}
+
+TEST_F(AclMdlDatasetTest, GetDatasetBuffer_NullDataset) {
+    // 执行
+    aclDataBuffer *buffer = aclmdlGetDatasetBuffer(nullptr, 0);
+
+    // 验证
+    EXPECT_EQ(buffer, nullptr);
+}
+
+TEST_F(AclMdlDatasetTest, GetDatasetBuffer_InvalidIndex) {
+    // 准备
+    aclmdlDataset *dataset = aclmdlCreateDataset();
+    ASSERT_NE(dataset, nullptr);
+
+    aclmdlAddDatasetBuffer(dataset, (aclDataBuffer *)0x01);
+
+    // 执行
+    aclDataBuffer *buffer = aclmdlGetDatasetBuffer(dataset, 100);
+
+    // 验证
+    EXPECT_EQ(buffer, nullptr);
+
+    // 清理
+    aclmdlDestroyDataset(dataset);
+}
+
+TEST_F(AclMdlDatasetTest, GetDatasetBuffer_MultipleBuffers) {
+    // 准备
+    aclmdlDataset *dataset = aclmdlCreateDataset();
+    ASSERT_NE(dataset, nullptr);
+
+    aclDataBuffer *buffer1 = (aclDataBuffer *)0x01;
+    aclDataBuffer *buffer2 = (aclDataBuffer *)0x02;
+    aclDataBuffer *buffer3 = (aclDataBuffer *)0x03;
+
+    aclmdlAddDatasetBuffer(dataset, buffer1);
+    aclmdlAddDatasetBuffer(dataset, buffer2);
+    aclmdlAddDatasetBuffer(dataset, buffer3);
+
+    // 执行
+    aclDataBuffer *retrieved1 = aclmdlGetDatasetBuffer(dataset, 0);
+    aclDataBuffer *retrieved2 = aclmdlGetDatasetBuffer(dataset, 1);
+    aclDataBuffer *retrieved3 = aclmdlGetDatasetBuffer(dataset, 2);
+
+    // 验证
+    EXPECT_NE(retrieved1, nullptr);
+    EXPECT_NE(retrieved2, nullptr);
+    EXPECT_NE(retrieved3, nullptr);
+
+    // 清理
+    aclmdlDestroyDataset(dataset);
+}
+
+// aclmdlCreateExecConfigHandle 测试用例
+TEST_F(AclMdlDatasetTest, CreateExecConfigHandle_Success) {
+    // 准备
+    // (无需特殊准备)
+
+    // 执行
+    aclmdlExecConfigHandle *handle = aclmdlCreateExecConfigHandle();
+
+    // 验证
+    ASSERT_NE(handle, nullptr);
+
+    // 清理
+    aclmdlDestroyExecConfigHandle(handle);
+}
+
+TEST_F(AclMdlDatasetTest, CreateExecConfigHandle_MmMallocFail) {
+    // 准备
+    EXPECT_CALL(MmpaStubMock::GetInstance(), mmMalloc(_))
+        .WillOnce(Invoke(mmMalloc_Abnormal_Invoke));
+
+    // 执行
+    aclmdlExecConfigHandle *handle = aclmdlCreateExecConfigHandle();
+
+    // 验证
+    EXPECT_EQ(handle, nullptr);
+}
+
+TEST_F(AclMdlDatasetTest, CreateExecConfigHandle_Multiple) {
+    // 准备
+    // (无需特殊准备)
+
+    // 执行
+    aclmdlExecConfigHandle *handle1 = aclmdlCreateExecConfigHandle();
+    aclmdlExecConfigHandle *handle2 = aclmdlCreateExecConfigHandle();
+
+    // 验证
+    ASSERT_NE(handle1, nullptr);
+    ASSERT_NE(handle2, nullptr);
+    EXPECT_NE(handle1, handle2);
+
+    // 清理
+    aclmdlDestroyExecConfigHandle(handle1);
+    aclmdlDestroyExecConfigHandle(handle2);
+}
+
+// aclmdlDestroyExecConfigHandle 测试用例
+TEST_F(AclMdlDatasetTest, DestroyExecConfigHandle_Success) {
+    // 准备
+    aclmdlExecConfigHandle *handle = aclmdlCreateExecConfigHandle();
+    ASSERT_NE(handle, nullptr);
+
+    // 执行
+    aclError ret = aclmdlDestroyExecConfigHandle(handle);
+
+    // 验证
+    EXPECT_EQ(ret, ACL_SUCCESS);
+}
+
+TEST_F(AclMdlDatasetTest, DestroyExecConfigHandle_NullPointer) {
+    // 执行
+    aclError ret = aclmdlDestroyExecConfigHandle(nullptr);
+
+    // 验证
+    EXPECT_NE(ret, ACL_SUCCESS);
+}
+
+TEST_F(AclMdlDatasetTest, DestroyExecConfigHandle_WithWorkPtr) {
+    // 准备
+    aclmdlExecConfigHandle *handle = aclmdlCreateExecConfigHandle();
+    ASSERT_NE(handle, nullptr);
+
+    void *workPtr = (void *)0x0001;
+    size_t workSize = 100;
+    aclmdlSetExecConfigOpt(handle, ACL_MDL_WORK_ADDR_PTR, &workPtr, sizeof(workPtr));
+    aclmdlSetExecConfigOpt(handle, ACL_MDL_WORK_SIZET, &workSize, sizeof(workSize));
+
+    // 执行
+    aclError ret = aclmdlDestroyExecConfigHandle(handle);
+
+    // 验证
+    EXPECT_EQ(ret, ACL_SUCCESS);
+}
+
+// aclmdlSetInputDynamicDims 测试用例
+TEST_F(AclMdlDatasetTest, SetInputDynamicDims_Success) {
+    // 准备
+    uint32_t modelId = 1;
+    aclmdlDataset *dataset = aclmdlCreateDataset();
+    ASSERT_NE(dataset, nullptr);
+
+    size_t index = 0;
+    int64_t dims[] = {1, 3, 224, 224};
+    size_t dimCount = 4;
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), SetInputDynamicDims(modelId, dataset, index, dims, dimCount))
+        .WillOnce(Return(SUCCESS));
+
+    // 执行
+    aclError ret = aclmdlSetInputDynamicDims(modelId, dataset, index, dims, dimCount);
+
+    // 验证
+    EXPECT_EQ(ret, ACL_SUCCESS);
+
+    // 清理
+    aclmdlDestroyDataset(dataset);
+}
+
+TEST_F(AclMdlDatasetTest, SetInputDynamicDims_NullDataset) {
+    // 准备
+    uint32_t modelId = 1;
+    size_t index = 0;
+    int64_t dims[] = {1, 3, 224, 224};
+    size_t dimCount = 4;
+
+    // 执行
+    aclError ret = aclmdlSetInputDynamicDims(modelId, nullptr, index, dims, dimCount);
+
+    // 验证
+    EXPECT_NE(ret, ACL_SUCCESS);
+}
+
+TEST_F(AclMdlDatasetTest, SetInputDynamicDims_NullDims) {
+    // 准备
+    uint32_t modelId = 1;
+    aclmdlDataset *dataset = aclmdlCreateDataset();
+    ASSERT_NE(dataset, nullptr);
+
+    size_t index = 0;
+    size_t dimCount = 4;
+
+    // 执行
+    aclError ret = aclmdlSetInputDynamicDims(modelId, dataset, index, nullptr, dimCount);
+
+    // 验证
+    EXPECT_NE(ret, ACL_SUCCESS);
+
+    // 清理
+    aclmdlDestroyDataset(dataset);
+}
+
+TEST_F(AclMdlDatasetTest, SetInputDynamicDims_ZeroDimCount) {
+    // 准备
+    uint32_t modelId = 1;
+    aclmdlDataset *dataset = aclmdlCreateDataset();
+    ASSERT_NE(dataset, nullptr);
+
+    size_t index = 0;
+    int64_t dims[] = {1, 3, 224, 224};
+    size_t dimCount = 0;
+
+    // 执行
+    aclError ret = aclmdlSetInputDynamicDims(modelId, dataset, index, dims, dimCount);
+
+    // 验证
+    EXPECT_NE(ret, ACL_SUCCESS);
+
+    // 清理
+    aclmdlDestroyDataset(dataset);
+}
+
+TEST_F(AclMdlDatasetTest, SetInputDynamicDims_GeCallFail) {
+    // 准备
+    uint32_t modelId = 1;
+    aclmdlDataset *dataset = aclmdlCreateDataset();
+    ASSERT_NE(dataset, nullptr);
+
+    size_t index = 0;
+    int64_t dims[] = {1, 3, 224, 224};
+    size_t dimCount = 4;
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), SetInputDynamicDims(modelId, dataset, index, dims, dimCount))
+        .WillOnce(Return(ACL_ERROR_INVALID_PARAM));
+
+    // 执行
+    aclError ret = aclmdlSetInputDynamicDims(modelId, dataset, index, dims, dimCount);
+
+    // 验证
+    EXPECT_NE(ret, ACL_SUCCESS);
+
+    // 清理
+    aclmdlDestroyDataset(dataset);
+}
+
 // 5. 动态维度与查询测试
 class AclMdlDynamicQueryTest : public testing::Test {
 protected:
