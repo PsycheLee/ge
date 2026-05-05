@@ -910,3 +910,136 @@ TEST_F(AclMdlLoadTest, aclmdlLoadFromFileWithMem_paramInvalid_nullPath) {
   aclError ret = aclmdlLoadFromFileWithMem(nullptr, memPtr, memSize, &modelId);
   EXPECT_NE(ret, ACL_SUCCESS);
 }
+
+// 执行阶段测试
+class AclMdlExecuteTest : public testing::Test {
+protected:
+  void SetUp() {
+    ON_CALL(MmpaStubMock::GetInstance(), mmMalloc(_))
+        .WillByDefault(Invoke(mmMalloc_Normal_Invoke));
+  }
+
+  void TearDown() {
+    Mock::VerifyAndClearExpectations(&MmpaStubMock::GetInstance());
+    Mock::VerifyAndClearExpectations(&MockFunctionTest::aclStubInstance());
+    Mock::VerifyAndClearExpectations(&GeExecutorStubMock::GetInstance());
+  }
+};
+
+// aclmdlExecuteImpl 正常流程测试
+TEST_F(AclMdlExecuteTest, aclmdlExecute_normal) {
+  uint32_t modelId = 1;
+  aclmdlDataset *inputDataset = aclmdlCreateDataset();
+  EXPECT_NE(inputDataset, nullptr);
+  aclmdlDataset *outputDataset = aclmdlCreateDataset();
+  EXPECT_NE(outputDataset, nullptr);
+
+  EXPECT_CALL(GeExecutorStubMock::GetInstance(), ExecModel(_, _, _, _, _))
+      .Times(1)
+      .WillOnce(Return(SUCCESS));
+
+  aclError ret = aclmdlExecute(modelId, inputDataset, outputDataset);
+  EXPECT_EQ(ret, ACL_SUCCESS);
+
+  aclmdlDestroyDataset(inputDataset);
+  aclmdlDestroyDataset(outputDataset);
+}
+
+// aclmdlExecuteImpl 参数无效测试 - 输入数据集为null
+TEST_F(AclMdlExecuteTest, aclmdlExecute_paramInvalid_nullInput) {
+  uint32_t modelId = 1;
+  aclmdlDataset *outputDataset = aclmdlCreateDataset();
+  EXPECT_NE(outputDataset, nullptr);
+
+  aclError ret = aclmdlExecute(modelId, nullptr, outputDataset);
+  EXPECT_NE(ret, ACL_SUCCESS);
+
+  aclmdlDestroyDataset(outputDataset);
+}
+
+// aclmdlExecuteImpl 参数无效测试 - 输出数据集为null
+TEST_F(AclMdlExecuteTest, aclmdlExecute_paramInvalid_nullOutput) {
+  uint32_t modelId = 1;
+  aclmdlDataset *inputDataset = aclmdlCreateDataset();
+  EXPECT_NE(inputDataset, nullptr);
+
+  aclError ret = aclmdlExecute(modelId, inputDataset, nullptr);
+  EXPECT_NE(ret, ACL_SUCCESS);
+
+  aclmdlDestroyDataset(inputDataset);
+}
+
+// aclmdlExecuteV2Impl 正常流程测试
+TEST_F(AclMdlExecuteTest, aclmdlExecuteV2_normal) {
+  uint32_t modelId = 1;
+  aclmdlDataset *inputDataset = aclmdlCreateDataset();
+  EXPECT_NE(inputDataset, nullptr);
+  aclmdlDataset *outputDataset = aclmdlCreateDataset();
+  EXPECT_NE(outputDataset, nullptr);
+  aclmdlExecConfigHandle *handle = aclmdlCreateExecConfigHandle();
+  EXPECT_NE(handle, nullptr);
+
+  void *workPtr = (void *)0x0003;
+  size_t workSize = 512;
+  aclmdlSetExecConfigOpt(handle, ACL_MDL_WORK_ADDR_PTR, &workPtr, sizeof(workPtr));
+  aclmdlSetExecConfigOpt(handle, ACL_MDL_WORK_SIZET, &workSize, sizeof(workSize));
+
+  EXPECT_CALL(GeExecutorStubMock::GetInstance(), ExecModel(_, _, _, _, _))
+      .Times(1)
+      .WillOnce(Return(SUCCESS));
+
+  aclError ret = aclmdlExecuteV2(modelId, inputDataset, outputDataset, nullptr, handle);
+  EXPECT_EQ(ret, ACL_SUCCESS);
+
+  aclmdlDestroyDataset(inputDataset);
+  aclmdlDestroyDataset(outputDataset);
+  aclmdlDestroyExecConfigHandle(handle);
+}
+
+// aclmdlExecuteV2Impl 参数无效测试
+TEST_F(AclMdlExecuteTest, aclmdlExecuteV2_paramInvalid_nullHandle) {
+  uint32_t modelId = 1;
+  aclmdlDataset *inputDataset = aclmdlCreateDataset();
+  EXPECT_NE(inputDataset, nullptr);
+  aclmdlDataset *outputDataset = aclmdlCreateDataset();
+  EXPECT_NE(outputDataset, nullptr);
+
+  aclError ret = aclmdlExecuteV2(modelId, inputDataset, outputDataset, nullptr, nullptr);
+  EXPECT_NE(ret, ACL_SUCCESS);
+
+  aclmdlDestroyDataset(inputDataset);
+  aclmdlDestroyDataset(outputDataset);
+}
+
+// aclmdlExecuteAsyncImpl 正常流程测试
+TEST_F(AclMdlExecuteTest, aclmdlExecuteAsync_normal) {
+  uint32_t modelId = 1;
+  aclmdlDataset *inputDataset = aclmdlCreateDataset();
+  EXPECT_NE(inputDataset, nullptr);
+  aclmdlDataset *outputDataset = aclmdlCreateDataset();
+  EXPECT_NE(outputDataset, nullptr);
+  aclrtStream stream = (void *)0x0004;
+
+  EXPECT_CALL(GeExecutorStubMock::GetInstance(), ExecModel(_, _, _, _, _))
+      .Times(1)
+      .WillOnce(Return(SUCCESS));
+
+  aclError ret = aclmdlExecuteAsync(modelId, inputDataset, outputDataset, stream);
+  EXPECT_EQ(ret, ACL_SUCCESS);
+
+  aclmdlDestroyDataset(inputDataset);
+  aclmdlDestroyDataset(outputDataset);
+}
+
+// aclmdlExecuteAsyncImpl 参数无效测试
+TEST_F(AclMdlExecuteTest, aclmdlExecuteAsync_paramInvalid_nullInput) {
+  uint32_t modelId = 1;
+  aclmdlDataset *outputDataset = aclmdlCreateDataset();
+  EXPECT_NE(outputDataset, nullptr);
+  aclrtStream stream = (void *)0x0004;
+
+  aclError ret = aclmdlExecuteAsync(modelId, nullptr, outputDataset, stream);
+  EXPECT_NE(ret, ACL_SUCCESS);
+
+  aclmdlDestroyDataset(outputDataset);
+}

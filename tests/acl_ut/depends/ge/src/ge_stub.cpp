@@ -2429,9 +2429,9 @@ namespace gert {
         (void)outputs;
         return ge::GRAPH_SUCCESS;
     }
-    ge::graphStatus Om2ModelExecutor::GetModelDescInfo(std::vector<ge::TensorDesc> &input_desc,
-                                                       std::vector<ge::TensorDesc> &output_desc,
-                                                       bool new_model_desc) const {
+    ge::Status Om2ModelExecutor::GetModelDescInfo(std::vector<ge::Om2TensorDesc> &input_desc,
+                                                  std::vector<ge::Om2TensorDesc> &output_desc,
+                                                  bool new_model_desc) const {
 
       return MockFunctionTest::aclStubInstance().GetModelDescInfo(input_desc, output_desc, new_model_desc);
     }
