@@ -557,4 +557,59 @@ TEST(GeneratorUT, GenHardwareCheckCode_UseDoubleType) {
   EXPECT_TRUE(found_double_type) << "Generated hardware check code should contain 'double ' type to prevent overflow";
 }
 
+// Task 3: Inductor scene must trigger ATT PGO main search skeleton
+
+TEST(GeneratorUT, InductorSceneTriggersPGOSkeleton) {
+  TilingCodeGenConfig config;
+  TilingModelInfo tiling_model_info;
+  ScoreFuncs score_funcs;
+  EnableGroupParallels enable_group_parallels;
+  std::map<std::string, std::string> tiling_res;
+  config.force_template_op_name = "test";
+  config.force_schedule_result = 0L;
+
+  ModelInfo info;
+  info.reuse_schedule_group = std::make_shared<ReuseScheduleGroup>();
+  tiling_model_info.push_back(info);
+  enable_group_parallels[0][0] = true;
+
+  MockHighPerfTilingCodeGenImpl genImpl("test", config, tiling_model_info, score_funcs, true);
+  genImpl.config_.is_inductor_scene = true;
+  genImpl.config_.gen_tiling_data = false;
+  EXPECT_EQ(genImpl.GenTiling(tiling_res, {}, 0, enable_group_parallels), ge::SUCCESS);
+
+  std::string tiling_func_output = genImpl.tiling_func_.GetOutputStr();
+  EXPECT_FALSE(tiling_func_output.empty());
+  // Inductor scene must generate ExecutePGOSolver override for single-group
+  EXPECT_NE(tiling_func_output.find("bool ExecutePGOSolver("), std::string::npos);
+  // Inductor scene must generate SearchAllTilingbyCaseId
+  EXPECT_NE(tiling_func_output.find("SearchAllTilingbyCaseId("), std::string::npos);
+}
+
+TEST(GeneratorUT, InductorSceneGeneratesPGOSearchTilingKey) {
+  TilingCodeGenConfig config;
+  TilingModelInfo tiling_model_info;
+  ScoreFuncs score_funcs;
+  EnableGroupParallels enable_group_parallels;
+  std::map<std::string, std::string> tiling_res;
+  config.force_template_op_name = "test";
+  config.force_schedule_result = 0L;
+
+  ModelInfo info;
+  info.reuse_schedule_group = std::make_shared<ReuseScheduleGroup>();
+  tiling_model_info.push_back(info);
+  enable_group_parallels[0][0] = true;
+
+  MockHighPerfTilingCodeGenImpl genImpl("test", config, tiling_model_info, score_funcs, true);
+  genImpl.config_.is_inductor_scene = true;
+  genImpl.config_.gen_tiling_data = false;
+  EXPECT_EQ(genImpl.GenTiling(tiling_res, {}, 0, enable_group_parallels), ge::SUCCESS);
+
+  std::string tiling_func_output = genImpl.tiling_func_.GetOutputStr();
+  // PGOSearchTilingKey must be generated
+  EXPECT_NE(tiling_func_output.find("PGOSearchTilingKey("), std::string::npos);
+  // GetPerf must be called inside ExecutePGOSolver override
+  EXPECT_NE(tiling_func_output.find("GetPerf(tiling_data)"), std::string::npos);
+}
+
 }  // namespace att

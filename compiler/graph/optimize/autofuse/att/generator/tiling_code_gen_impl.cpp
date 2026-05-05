@@ -1587,6 +1587,27 @@ enum class PipeType : uint8_t {
    }
    GE_ASSERT_SUCCESS(GenDoTiling(model_info), "Generate dotiling failed.");
    GE_ASSERT_SUCCESS(GenPostTiling(model_info), "Generate posttiling failed.");
+   if (is_uniq_group_ && config_.is_inductor_scene) {
+     tiling_func_.AddLine("  bool ExecutePGOSolver(" + config_.tiling_data_type_name +
+                          " &tiling_data, std::vector<AutofuseTilingDataPerf>& tiling_data_list, AutofuseTilingData* "
+                          "autofuse_tiling_data, " + GenLaunchLikeInputOutputDef() + "void* stream, "
+                          "std::unordered_map<int64_t, uint64_t> &workspace_map, "
+                          "std::vector<uint32_t*> block_dim_vec={}) override {");
+     tiling_func_.AddLine("    (void)autofuse_tiling_data;");
+     tiling_func_.AddLine("    (void)workspace_map;");
+     tiling_func_.AddLine("    (void)block_dim_vec;");
+     tiling_func_.AddLine("    (void)stream;");
+     tiling_func_.AddLine("    double cur_ub_ratio = -1.0;");
+     tiling_func_.AddLine("    if (!GetTiling(tiling_data, cur_ub_ratio)) {");
+     tiling_func_.AddLine("      return false;");
+     tiling_func_.AddLine("    }");
+     tiling_func_.AddLine("    AutofuseTilingDataPerf tiling_perf;");
+     tiling_func_.AddLine("    tiling_perf.tiling_data = tiling_data;");
+     tiling_func_.AddLine("    tiling_perf.best_perf = GetPerf(tiling_data);");
+     tiling_func_.AddLine("    tiling_data_list.push_back(tiling_perf);");
+     tiling_func_.AddLine("    return true;");
+     tiling_func_.AddLine("  }");
+   }
    tiling_func_.AddLine("};");
    tiling_func_.AddLine("");
    return ge::SUCCESS;
@@ -3999,9 +4020,9 @@ ge::Status TilingCodeGenImpl::ValidateGroupModeForceTilingCase(
    }
    if (!is_uniq_group_) {
      GE_ASSERT_SUCCESS(GenGetTilingForScheduleResult());
-     if (config_.enable_autofuse_pgo) {
-        GE_ASSERT_SUCCESS(GenPGOGetTilingForAll());
-        GE_ASSERT_SUCCESS(GenPGOByCoreNumTilingForAll());
+     if (config_.enable_autofuse_pgo || config_.is_inductor_scene) {
+       GE_ASSERT_SUCCESS(GenPGOGetTilingForAll());
+       GE_ASSERT_SUCCESS(GenPGOByCoreNumTilingForAll());
      }
    }
    return ge::SUCCESS;
