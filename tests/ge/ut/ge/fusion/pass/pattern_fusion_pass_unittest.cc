@@ -141,19 +141,7 @@ TEST_F(UtestPatternFusionPass, SingleNode_1Input_1Output_AfterInfershape) {
       for (const auto &node : GraphUtilsEx::GetComputeGraph(*repalcement_graph)->GetDirectNode()) {
         node->GetOpDesc()->AddInferFunc(stub_infer_func);
       }
-
-      std::vector<SubgraphInput> subgraph_inputs;
-      match_result->ToSubgraphBoundary()->GetAllInputs(subgraph_inputs);
-      std::vector<ge::Shape> input_shapes;
-      for (const auto &subgraph_input : subgraph_inputs) {
-        auto boundary_input = subgraph_input.GetAllInputs();
-
-        auto node_output = boundary_input.at(0);
-        TensorDesc tensor_desc;
-        node_output.node.GetOutputDesc(node_output.index, tensor_desc);
-        input_shapes.emplace_back(tensor_desc.GetShape());
-      }
-      GE_ASSERT_SUCCESS(GeUtils::InferShape(*repalcement_graph, input_shapes));
+      GE_ASSERT_SUCCESS(GeUtils::InferShape(*repalcement_graph, *match_result->ToSubgraphBoundary()));
       return repalcement_graph;
     }
   };
