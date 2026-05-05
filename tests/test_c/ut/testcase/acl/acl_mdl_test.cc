@@ -1043,3 +1043,58 @@ TEST_F(AclMdlExecuteTest, aclmdlExecuteAsync_paramInvalid_nullInput) {
 
   aclmdlDestroyDataset(outputDataset);
 }
+
+// 卸载阶段测试
+class AclMdlUnloadTest : public testing::Test {
+protected:
+  void SetUp() {
+    ON_CALL(MmpaStubMock::GetInstance(), mmMalloc(_))
+        .WillByDefault(Invoke(mmMalloc_Normal_Invoke));
+  }
+
+  void TearDown() {
+    Mock::VerifyAndClearExpectations(&MmpaStubMock::GetInstance());
+    Mock::VerifyAndClearExpectations(&MockFunctionTest::aclStubInstance());
+    Mock::VerifyAndClearExpectations(&GeExecutorStubMock::GetInstance());
+  }
+};
+
+// aclmdlUnloadImpl 正常流程测试
+TEST_F(AclMdlUnloadTest, aclmdlUnload_normal) {
+  uint32_t modelId = 1;
+
+  EXPECT_CALL(GeExecutorStubMock::GetInstance(), UnloadModel(_))
+      .Times(1)
+      .WillOnce(Return(SUCCESS));
+
+  aclError ret = aclmdlUnload(modelId);
+  EXPECT_EQ(ret, ACL_SUCCESS);
+}
+
+// aclmdlUnloadImpl GE 调用失败测试
+TEST_F(AclMdlUnloadTest, aclmdlUnload_geCallFail) {
+  uint32_t modelId = 1;
+
+  EXPECT_CALL(GeExecutorStubMock::GetInstance(), UnloadModel(_))
+      .Times(1)
+      .WillOnce(Return(ACL_ERROR_GE_PARAM_INVALID));
+
+  aclError ret = aclmdlUnload(modelId);
+  EXPECT_NE(ret, ACL_SUCCESS);
+}
+
+// aclmdlUnloadImpl 多次卸载测试
+TEST_F(AclMdlUnloadTest, aclmdlUnload_multipleModels) {
+  uint32_t modelId1 = 1;
+  uint32_t modelId2 = 2;
+
+  EXPECT_CALL(GeExecutorStubMock::GetInstance(), UnloadModel(_))
+      .Times(2)
+      .WillRepeatedly(Return(SUCCESS));
+
+  aclError ret1 = aclmdlUnload(modelId1);
+  EXPECT_EQ(ret1, ACL_SUCCESS);
+
+  aclError ret2 = aclmdlUnload(modelId2);
+  EXPECT_EQ(ret2, ACL_SUCCESS);
+}
