@@ -1208,11 +1208,17 @@ protected:
 };
 
 TEST_F(AclMdlDescTest, CreateDesc_Success) {
+    // 准备
+    // (无需特殊准备)
+
     // 执行
     aclmdlDesc *desc = aclmdlCreateDesc();
 
     // 验证
     ASSERT_NE(desc, nullptr);
+
+    // 清理
+    aclmdlDestroyDesc(desc);
 }
 
 TEST_F(AclMdlDescTest, DestroyDesc_Success) {
@@ -1232,7 +1238,7 @@ TEST_F(AclMdlDescTest, DestroyDesc_NullPointer) {
     aclError ret = aclmdlDestroyDesc(nullptr);
 
     // 验证
-    ASSERT_NE(ret, ACL_SUCCESS);
+    ASSERT_EQ(ret, ACL_ERROR_INVALID_PARAM);
 }
 
 TEST_F(AclMdlDescTest, GetDesc_Success) {
@@ -1259,7 +1265,7 @@ TEST_F(AclMdlDescTest, GetDesc_NullDesc) {
     aclError ret = aclmdlGetDesc(nullptr, 1);
 
     // 验证
-    ASSERT_NE(ret, ACL_SUCCESS);
+    ASSERT_EQ(ret, ACL_ERROR_INVALID_PARAM);
 }
 
 TEST_F(AclMdlDescTest, GetDesc_InvalidModelId) {
