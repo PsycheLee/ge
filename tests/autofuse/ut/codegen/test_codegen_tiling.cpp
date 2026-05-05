@@ -1540,6 +1540,28 @@ TEST_F(TestCodegenTiling, BridgeDoesNotWriteWorkspaceOrBlockDim) {
   EXPECT_EQ(tiling_impl.find("solution.block_dim ="), std::string::npos);
 }
 
+// Task 7: Selector + ABI backfill
+
+TEST_F(TestCodegenTiling, WrapperUsesSelectorForTopn) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  // Wrapper must call SelectTopnCandidateSolutions
+  EXPECT_NE(tiling_impl.find("SelectTopnCandidateSolutions(response.candidate_solutions, topn)"), std::string::npos);
+}
+
+TEST_F(TestCodegenTiling, WrapperBackfillsWorkspaceAndBlockDim) {
+  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  // Workspace must be dynamically computed from tiling_data
+  EXPECT_NE(tiling_impl.find("GetWorkspaceSize(sol.tiling_data)"), std::string::npos);
+  // Block dim must be dynamically extracted from tiling_data
+  EXPECT_NE(tiling_impl.find("sol.tiling_data.get_block_dim()"), std::string::npos);
+}
+
 // Task 2: Config truth table — request construction & config semantics
 
 TEST_F(TestCodegenTiling, TopnWrapperNormalizesEmptyConfigs) {
