@@ -1286,6 +1286,112 @@ TEST_F(AclMdlDescTest, GetDesc_InvalidModelId) {
     aclmdlDestroyDesc(desc);
 }
 
+TEST_F(AclMdlDescTest, GetNumInputs_Success) {
+    // 准备
+    aclmdlDesc *desc = aclmdlCreateDesc();
+    ASSERT_NE(desc, nullptr);
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), aclmdlGetNumInputsImpl(desc))
+        .WillOnce(Return(3));
+
+    // 执行
+    size_t numInputs = aclmdlGetNumInputs(desc);
+
+    // 验证
+    ASSERT_EQ(numInputs, 3);
+
+    // 清理
+    aclmdlDestroyDesc(desc);
+}
+
+TEST_F(AclMdlDescTest, GetNumInputs_NullDesc) {
+    // 执行
+    size_t numInputs = aclmdlGetNumInputs(nullptr);
+
+    // 验证
+    ASSERT_EQ(numInputs, 0);
+}
+
+TEST_F(AclMdlDescTest, GetNumOutputs_Success) {
+    // 准备
+    aclmdlDesc *desc = aclmdlCreateDesc();
+    ASSERT_NE(desc, nullptr);
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), aclmdlGetNumOutputsImpl(desc))
+        .WillOnce(Return(2));
+
+    // 执行
+    size_t numOutputs = aclmdlGetNumOutputs(desc);
+
+    // 验证
+    ASSERT_EQ(numOutputs, 2);
+
+    // 清理
+    aclmdlDestroyDesc(desc);
+}
+
+TEST_F(AclMdlDescTest, GetNumOutputs_NullDesc) {
+    // 执行
+    size_t numOutputs = aclmdlGetNumOutputs(nullptr);
+
+    // 验证
+    ASSERT_EQ(numOutputs, 0);
+}
+
+TEST_F(AclMdlDescTest, GetInputSizeByIndex_Success) {
+    // 准备
+    aclmdlDesc *desc = aclmdlCreateDesc();
+    ASSERT_NE(desc, nullptr);
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), aclmdlGetInputSizeByIndexImpl(desc, 0))
+        .WillOnce(Return(1024));
+
+    // 执行
+    size_t size = aclmdlGetInputSizeByIndex(desc, 0);
+
+    // 验证
+    ASSERT_EQ(size, 1024);
+
+    // 清理
+    aclmdlDestroyDesc(desc);
+}
+
+TEST_F(AclMdlDescTest, GetInputSizeByIndex_OutOfRange) {
+    // 准备
+    aclmdlDesc *desc = aclmdlCreateDesc();
+    ASSERT_NE(desc, nullptr);
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), aclmdlGetInputSizeByIndexImpl(desc, 100))
+        .WillOnce(Return(0));
+
+    // 执行
+    size_t size = aclmdlGetInputSizeByIndex(desc, 100);
+
+    // 验证
+    ASSERT_EQ(size, 0);
+
+    // 清理
+    aclmdlDestroyDesc(desc);
+}
+
+TEST_F(AclMdlDescTest, GetOutputSizeByIndex_Success) {
+    // 准备
+    aclmdlDesc *desc = aclmdlCreateDesc();
+    ASSERT_NE(desc, nullptr);
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), aclmdlGetOutputSizeByIndexImpl(desc, 0))
+        .WillOnce(Return(2048));
+
+    // 执行
+    size_t size = aclmdlGetOutputSizeByIndex(desc, 0);
+
+    // 验证
+    ASSERT_EQ(size, 2048);
+
+    // 清理
+    aclmdlDestroyDesc(desc);
+}
+
 // 2. 模型加载与卸载测试
 class AclMdlLoadUnloadTest : public testing::Test {
 protected:
