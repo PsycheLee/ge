@@ -1920,6 +1920,439 @@ protected:
     }
 };
 
+// aclmdlExecute 测试用例
+TEST_F(AclMdlExecutePublicTest, Execute_Success) {
+    // 准备
+    uint32_t modelId = 1;
+    aclmdlDataset *input = aclmdlCreateDataset();
+    ASSERT_NE(input, nullptr);
+    aclmdlDataset *output = aclmdlCreateDataset();
+    ASSERT_NE(output, nullptr);
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), ExecModel(_, _, _, _, _))
+        .WillOnce(Return(SUCCESS));
+
+    // 执行
+    aclError ret = aclmdlExecute(modelId, input, output);
+
+    // 验证
+    EXPECT_EQ(ret, ACL_SUCCESS);
+
+    // 清理
+    aclmdlDestroyDataset(input);
+    aclmdlDestroyDataset(output);
+}
+
+TEST_F(AclMdlExecutePublicTest, Execute_NullInput) {
+    // 准备
+    uint32_t modelId = 1;
+    aclmdlDataset *output = aclmdlCreateDataset();
+    ASSERT_NE(output, nullptr);
+
+    // 执行
+    aclError ret = aclmdlExecute(modelId, nullptr, output);
+
+    // 验证
+    EXPECT_NE(ret, ACL_SUCCESS);
+
+    // 清理
+    aclmdlDestroyDataset(output);
+}
+
+TEST_F(AclMdlExecutePublicTest, Execute_NullOutput) {
+    // 准备
+    uint32_t modelId = 1;
+    aclmdlDataset *input = aclmdlCreateDataset();
+    ASSERT_NE(input, nullptr);
+
+    // 执行
+    aclError ret = aclmdlExecute(modelId, input, nullptr);
+
+    // 验证
+    EXPECT_NE(ret, ACL_SUCCESS);
+
+    // 清理
+    aclmdlDestroyDataset(input);
+}
+
+TEST_F(AclMdlExecutePublicTest, Execute_GeCallFail) {
+    // 准备
+    uint32_t modelId = 1;
+    aclmdlDataset *input = aclmdlCreateDataset();
+    ASSERT_NE(input, nullptr);
+    aclmdlDataset *output = aclmdlCreateDataset();
+    ASSERT_NE(output, nullptr);
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), ExecModel(_, _, _, _, _))
+        .WillOnce(Return(ACL_ERROR_INVALID_PARAM));
+
+    // 执行
+    aclError ret = aclmdlExecute(modelId, input, output);
+
+    // 验证
+    EXPECT_NE(ret, ACL_SUCCESS);
+
+    // 清理
+    aclmdlDestroyDataset(input);
+    aclmdlDestroyDataset(output);
+}
+
+// aclmdlExecuteV2 测试用例
+TEST_F(AclMdlExecutePublicTest, ExecuteV2_Success) {
+    // 准备
+    uint32_t modelId = 1;
+    aclmdlDataset *input = aclmdlCreateDataset();
+    ASSERT_NE(input, nullptr);
+    aclmdlDataset *output = aclmdlCreateDataset();
+    ASSERT_NE(output, nullptr);
+    aclmdlExecConfigHandle *handle = aclmdlCreateExecConfigHandle();
+    ASSERT_NE(handle, nullptr);
+
+    void *workPtr = (void *)0x0003;
+    size_t workSize = 512;
+    aclmdlSetExecConfigOpt(handle, ACL_MDL_WORK_ADDR_PTR, &workPtr, sizeof(workPtr));
+    aclmdlSetExecConfigOpt(handle, ACL_MDL_WORK_SIZET, &workSize, sizeof(workSize));
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), ExecModel(_, _, _, _, _))
+        .WillOnce(Return(SUCCESS));
+
+    // 执行
+    aclError ret = aclmdlExecuteV2(modelId, input, output, nullptr, handle);
+
+    // 验证
+    EXPECT_EQ(ret, ACL_SUCCESS);
+
+    // 清理
+    aclmdlDestroyDataset(input);
+    aclmdlDestroyDataset(output);
+    aclmdlDestroyExecConfigHandle(handle);
+}
+
+TEST_F(AclMdlExecutePublicTest, ExecuteV2_NullHandle) {
+    // 准备
+    uint32_t modelId = 1;
+    aclmdlDataset *input = aclmdlCreateDataset();
+    ASSERT_NE(input, nullptr);
+    aclmdlDataset *output = aclmdlCreateDataset();
+    ASSERT_NE(output, nullptr);
+
+    // 执行
+    aclError ret = aclmdlExecuteV2(modelId, input, output, nullptr, nullptr);
+
+    // 验证
+    EXPECT_NE(ret, ACL_SUCCESS);
+
+    // 清理
+    aclmdlDestroyDataset(input);
+    aclmdlDestroyDataset(output);
+}
+
+TEST_F(AclMdlExecutePublicTest, ExecuteV2_NullInput) {
+    // 准备
+    uint32_t modelId = 1;
+    aclmdlDataset *output = aclmdlCreateDataset();
+    ASSERT_NE(output, nullptr);
+    aclmdlExecConfigHandle *handle = aclmdlCreateExecConfigHandle();
+    ASSERT_NE(handle, nullptr);
+
+    void *workPtr = (void *)0x0003;
+    size_t workSize = 512;
+    aclmdlSetExecConfigOpt(handle, ACL_MDL_WORK_ADDR_PTR, &workPtr, sizeof(workPtr));
+    aclmdlSetExecConfigOpt(handle, ACL_MDL_WORK_SIZET, &workSize, sizeof(workSize));
+
+    // 执行
+    aclError ret = aclmdlExecuteV2(modelId, nullptr, output, nullptr, handle);
+
+    // 验证
+    EXPECT_NE(ret, ACL_SUCCESS);
+
+    // 清理
+    aclmdlDestroyDataset(output);
+    aclmdlDestroyExecConfigHandle(handle);
+}
+
+TEST_F(AclMdlExecutePublicTest, ExecuteV2_GeCallFail) {
+    // 准备
+    uint32_t modelId = 1;
+    aclmdlDataset *input = aclmdlCreateDataset();
+    ASSERT_NE(input, nullptr);
+    aclmdlDataset *output = aclmdlCreateDataset();
+    ASSERT_NE(output, nullptr);
+    aclmdlExecConfigHandle *handle = aclmdlCreateExecConfigHandle();
+    ASSERT_NE(handle, nullptr);
+
+    void *workPtr = (void *)0x0003;
+    size_t workSize = 512;
+    aclmdlSetExecConfigOpt(handle, ACL_MDL_WORK_ADDR_PTR, &workPtr, sizeof(workPtr));
+    aclmdlSetExecConfigOpt(handle, ACL_MDL_WORK_SIZET, &workSize, sizeof(workSize));
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), ExecModel(_, _, _, _, _))
+        .WillOnce(Return(ACL_ERROR_INVALID_PARAM));
+
+    // 执行
+    aclError ret = aclmdlExecuteV2(modelId, input, output, nullptr, handle);
+
+    // 验证
+    EXPECT_NE(ret, ACL_SUCCESS);
+
+    // 清理
+    aclmdlDestroyDataset(input);
+    aclmdlDestroyDataset(output);
+    aclmdlDestroyExecConfigHandle(handle);
+}
+
+// aclmdlExecuteAsync 测试用例
+TEST_F(AclMdlExecutePublicTest, ExecuteAsync_Success) {
+    // 准备
+    uint32_t modelId = 1;
+    aclmdlDataset *input = aclmdlCreateDataset();
+    ASSERT_NE(input, nullptr);
+    aclmdlDataset *output = aclmdlCreateDataset();
+    ASSERT_NE(output, nullptr);
+    aclrtStream stream = (void *)0x0004;
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), ExecModel(_, _, _, _, _))
+        .WillOnce(Return(SUCCESS));
+
+    // 执行
+    aclError ret = aclmdlExecuteAsync(modelId, input, output, stream);
+
+    // 验证
+    EXPECT_EQ(ret, ACL_SUCCESS);
+
+    // 清理
+    aclmdlDestroyDataset(input);
+    aclmdlDestroyDataset(output);
+}
+
+TEST_F(AclMdlExecutePublicTest, ExecuteAsync_NullInput) {
+    // 准备
+    uint32_t modelId = 1;
+    aclmdlDataset *output = aclmdlCreateDataset();
+    ASSERT_NE(output, nullptr);
+    aclrtStream stream = (void *)0x0004;
+
+    // 执行
+    aclError ret = aclmdlExecuteAsync(modelId, nullptr, output, stream);
+
+    // 验证
+    EXPECT_NE(ret, ACL_SUCCESS);
+
+    // 清理
+    aclmdlDestroyDataset(output);
+}
+
+TEST_F(AclMdlExecutePublicTest, ExecuteAsync_NullOutput) {
+    // 准备
+    uint32_t modelId = 1;
+    aclmdlDataset *input = aclmdlCreateDataset();
+    ASSERT_NE(input, nullptr);
+    aclrtStream stream = (void *)0x0004;
+
+    // 执行
+    aclError ret = aclmdlExecuteAsync(modelId, input, nullptr, stream);
+
+    // 验证
+    EXPECT_NE(ret, ACL_SUCCESS);
+
+    // 清理
+    aclmdlDestroyDataset(input);
+}
+
+TEST_F(AclMdlExecutePublicTest, ExecuteAsync_GeCallFail) {
+    // 准备
+    uint32_t modelId = 1;
+    aclmdlDataset *input = aclmdlCreateDataset();
+    ASSERT_NE(input, nullptr);
+    aclmdlDataset *output = aclmdlCreateDataset();
+    ASSERT_NE(output, nullptr);
+    aclrtStream stream = (void *)0x0004;
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), ExecModel(_, _, _, _, _))
+        .WillOnce(Return(ACL_ERROR_INVALID_PARAM));
+
+    // 执行
+    aclError ret = aclmdlExecuteAsync(modelId, input, output, stream);
+
+    // 验证
+    EXPECT_NE(ret, ACL_SUCCESS);
+
+    // 清理
+    aclmdlDestroyDataset(input);
+    aclmdlDestroyDataset(output);
+}
+
+// aclmdlSetDynamicBatchSize 测试用例
+TEST_F(AclMdlExecutePublicTest, SetDynamicBatchSize_Success) {
+    // 准备
+    uint32_t modelId = 1;
+    aclmdlDataset *dataset = aclmdlCreateDataset();
+    ASSERT_NE(dataset, nullptr);
+    size_t index = 0;
+    uint64_t batchSize = 32;
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), SetDynamicBatchSize(modelId, dataset, index, batchSize))
+        .WillOnce(Return(SUCCESS));
+
+    // 执行
+    aclError ret = aclmdlSetDynamicBatchSize(modelId, dataset, index, batchSize);
+
+    // 验证
+    EXPECT_EQ(ret, ACL_SUCCESS);
+
+    // 清理
+    aclmdlDestroyDataset(dataset);
+}
+
+TEST_F(AclMdlExecutePublicTest, SetDynamicBatchSize_NullDataset) {
+    // 准备
+    uint32_t modelId = 1;
+    size_t index = 0;
+    uint64_t batchSize = 32;
+
+    // 执行
+    aclError ret = aclmdlSetDynamicBatchSize(modelId, nullptr, index, batchSize);
+
+    // 验证
+    EXPECT_NE(ret, ACL_SUCCESS);
+}
+
+TEST_F(AclMdlExecutePublicTest, SetDynamicBatchSize_InvalidBatchSize) {
+    // 准备
+    uint32_t modelId = 1;
+    aclmdlDataset *dataset = aclmdlCreateDataset();
+    ASSERT_NE(dataset, nullptr);
+    size_t index = 0;
+    uint64_t batchSize = 0;
+
+    // 执行
+    aclError ret = aclmdlSetDynamicBatchSize(modelId, dataset, index, batchSize);
+
+    // 验证
+    EXPECT_NE(ret, ACL_SUCCESS);
+
+    // 清理
+    aclmdlDestroyDataset(dataset);
+}
+
+TEST_F(AclMdlExecutePublicTest, SetDynamicBatchSize_GeCallFail) {
+    // 准备
+    uint32_t modelId = 1;
+    aclmdlDataset *dataset = aclmdlCreateDataset();
+    ASSERT_NE(dataset, nullptr);
+    size_t index = 0;
+    uint64_t batchSize = 32;
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), SetDynamicBatchSize(modelId, dataset, index, batchSize))
+        .WillOnce(Return(ACL_ERROR_INVALID_PARAM));
+
+    // 执行
+    aclError ret = aclmdlSetDynamicBatchSize(modelId, dataset, index, batchSize);
+
+    // 验证
+    EXPECT_NE(ret, ACL_SUCCESS);
+
+    // 清理
+    aclmdlDestroyDataset(dataset);
+}
+
+// aclmdlSetDynamicHWSize 测试用例
+TEST_F(AclMdlExecutePublicTest, SetDynamicHWSize_Success) {
+    // 准备
+    uint32_t modelId = 1;
+    aclmdlDataset *dataset = aclmdlCreateDataset();
+    ASSERT_NE(dataset, nullptr);
+    size_t index = 0;
+    uint64_t height = 224;
+    uint64_t width = 224;
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), SetDynamicHWSize(modelId, dataset, index, height, width))
+        .WillOnce(Return(SUCCESS));
+
+    // 执行
+    aclError ret = aclmdlSetDynamicHWSize(modelId, dataset, index, height, width);
+
+    // 验证
+    EXPECT_EQ(ret, ACL_SUCCESS);
+
+    // 清理
+    aclmdlDestroyDataset(dataset);
+}
+
+TEST_F(AclMdlExecutePublicTest, SetDynamicHWSize_NullDataset) {
+    // 准备
+    uint32_t modelId = 1;
+    size_t index = 0;
+    uint64_t height = 224;
+    uint64_t width = 224;
+
+    // 执行
+    aclError ret = aclmdlSetDynamicHWSize(modelId, nullptr, index, height, width);
+
+    // 验证
+    EXPECT_NE(ret, ACL_SUCCESS);
+}
+
+TEST_F(AclMdlExecutePublicTest, SetDynamicHWSize_InvalidHeight) {
+    // 准备
+    uint32_t modelId = 1;
+    aclmdlDataset *dataset = aclmdlCreateDataset();
+    ASSERT_NE(dataset, nullptr);
+    size_t index = 0;
+    uint64_t height = 0;
+    uint64_t width = 224;
+
+    // 执行
+    aclError ret = aclmdlSetDynamicHWSize(modelId, dataset, index, height, width);
+
+    // 验证
+    EXPECT_NE(ret, ACL_SUCCESS);
+
+    // 清理
+    aclmdlDestroyDataset(dataset);
+}
+
+TEST_F(AclMdlExecutePublicTest, SetDynamicHWSize_InvalidWidth) {
+    // 准备
+    uint32_t modelId = 1;
+    aclmdlDataset *dataset = aclmdlCreateDataset();
+    ASSERT_NE(dataset, nullptr);
+    size_t index = 0;
+    uint64_t height = 224;
+    uint64_t width = 0;
+
+    // 执行
+    aclError ret = aclmdlSetDynamicHWSize(modelId, dataset, index, height, width);
+
+    // 验证
+    EXPECT_NE(ret, ACL_SUCCESS);
+
+    // 清理
+    aclmdlDestroyDataset(dataset);
+}
+
+TEST_F(AclMdlExecutePublicTest, SetDynamicHWSize_GeCallFail) {
+    // 准备
+    uint32_t modelId = 1;
+    aclmdlDataset *dataset = aclmdlCreateDataset();
+    ASSERT_NE(dataset, nullptr);
+    size_t index = 0;
+    uint64_t height = 224;
+    uint64_t width = 224;
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), SetDynamicHWSize(modelId, dataset, index, height, width))
+        .WillOnce(Return(ACL_ERROR_INVALID_PARAM));
+
+    // 执行
+    aclError ret = aclmdlSetDynamicHWSize(modelId, dataset, index, height, width);
+
+    // 验证
+    EXPECT_NE(ret, ACL_SUCCESS);
+
+    // 清理
+    aclmdlDestroyDataset(dataset);
+}
+
 // 4. 数据集与缓冲区测试
 class AclMdlDatasetTest : public testing::Test {
 protected:
