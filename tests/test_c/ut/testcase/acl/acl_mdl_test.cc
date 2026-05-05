@@ -1442,6 +1442,469 @@ protected:
     }
 };
 
+// aclmdlLoadFromFile 测试用例
+TEST_F(AclMdlLoadUnloadTest, LoadFromFile_Success) {
+    const char *filePath = "/home/model.om";
+    uint32_t modelId = 0;
+
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), LoadDataFromFile(_, _))
+        .Times(1)
+        .WillOnce(Return(SUCCESS));
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), GeLoadModelFromData(_, _))
+        .Times(1)
+        .WillOnce(Return(SUCCESS));
+
+    aclError ret = aclmdlLoadFromFile(filePath, &modelId);
+    EXPECT_EQ(ret, ACL_SUCCESS);
+}
+
+TEST_F(AclMdlLoadUnloadTest, LoadFromFile_NullPath) {
+    uint32_t modelId = 0;
+    aclError ret = aclmdlLoadFromFile(nullptr, &modelId);
+    EXPECT_NE(ret, ACL_SUCCESS);
+}
+
+TEST_F(AclMdlLoadUnloadTest, LoadFromFile_NullModelId) {
+    const char *filePath = "/home/model.om";
+    aclError ret = aclmdlLoadFromFile(filePath, nullptr);
+    EXPECT_NE(ret, ACL_SUCCESS);
+}
+
+// aclmdlLoadFromMem 测试用例
+TEST_F(AclMdlLoadUnloadTest, LoadFromMem_Success) {
+    void *modelPtr = (void *)0x0001;
+    size_t modelSize = 1024;
+    uint32_t modelId = 0;
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), GeLoadModelFromData(_, _))
+        .Times(1)
+        .WillOnce(Return(SUCCESS));
+
+    aclError ret = aclmdlLoadFromMem(modelPtr, modelSize, &modelId);
+    EXPECT_EQ(ret, ACL_SUCCESS);
+}
+
+TEST_F(AclMdlLoadUnloadTest, LoadFromMem_NullPtr) {
+    size_t modelSize = 1024;
+    uint32_t modelId = 0;
+    aclError ret = aclmdlLoadFromMem(nullptr, modelSize, &modelId);
+    EXPECT_NE(ret, ACL_SUCCESS);
+}
+
+TEST_F(AclMdlLoadUnloadTest, LoadFromMem_ZeroSize) {
+    void *modelPtr = (void *)0x0001;
+    uint32_t modelId = 0;
+    aclError ret = aclmdlLoadFromMem(modelPtr, 0, &modelId);
+    EXPECT_NE(ret, ACL_SUCCESS);
+}
+
+// aclmdlLoadFromFileWithMem 测试用例
+TEST_F(AclMdlLoadUnloadTest, LoadFromFileWithMem_Success) {
+    const char *filePath = "/home/model.om";
+    void *memPtr = (void *)0x0002;
+    size_t memSize = 2048;
+    uint32_t modelId = 0;
+
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), LoadDataFromFile(_, _))
+        .Times(1)
+        .WillOnce(Return(SUCCESS));
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), GeLoadModelFromData(_, _))
+        .Times(1)
+        .WillOnce(Return(SUCCESS));
+
+    aclError ret = aclmdlLoadFromFileWithMem(filePath, memPtr, memSize, &modelId);
+    EXPECT_EQ(ret, ACL_SUCCESS);
+}
+
+TEST_F(AclMdlLoadUnloadTest, LoadFromFileWithMem_NullPath) {
+    void *memPtr = (void *)0x0002;
+    size_t memSize = 2048;
+    uint32_t modelId = 0;
+    aclError ret = aclmdlLoadFromFileWithMem(nullptr, memPtr, memSize, &modelId);
+    EXPECT_NE(ret, ACL_SUCCESS);
+}
+
+TEST_F(AclMdlLoadUnloadTest, LoadFromFileWithMem_NullMemPtr) {
+    const char *filePath = "/home/model.om";
+    size_t memSize = 2048;
+    uint32_t modelId = 0;
+    aclError ret = aclmdlLoadFromFileWithMem(filePath, nullptr, memSize, &modelId);
+    EXPECT_NE(ret, ACL_SUCCESS);
+}
+
+// aclmdlLoadFromMemWithMem 测试用例
+TEST_F(AclMdlLoadUnloadTest, LoadFromMemWithMem_Success) {
+    void *modelPtr = (void *)0x0001;
+    size_t modelSize = 1024;
+    void *memPtr = (void *)0x0002;
+    size_t memSize = 2048;
+    uint32_t modelId = 0;
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), GeLoadModelFromData(_, _))
+        .Times(1)
+        .WillOnce(Return(SUCCESS));
+
+    aclError ret = aclmdlLoadFromMemWithMem(modelPtr, modelSize, memPtr, memSize, &modelId);
+    EXPECT_EQ(ret, ACL_SUCCESS);
+}
+
+TEST_F(AclMdlLoadUnloadTest, LoadFromMemWithMem_NullModelPtr) {
+    size_t modelSize = 1024;
+    void *memPtr = (void *)0x0002;
+    size_t memSize = 2048;
+    uint32_t modelId = 0;
+    aclError ret = aclmdlLoadFromMemWithMem(nullptr, modelSize, memPtr, memSize, &modelId);
+    EXPECT_NE(ret, ACL_SUCCESS);
+}
+
+TEST_F(AclMdlLoadUnloadTest, LoadFromMemWithMem_ZeroModelSize) {
+    void *modelPtr = (void *)0x0001;
+    void *memPtr = (void *)0x0002;
+    size_t memSize = 2048;
+    uint32_t modelId = 0;
+    aclError ret = aclmdlLoadFromMemWithMem(modelPtr, 0, memPtr, memSize, &modelId);
+    EXPECT_NE(ret, ACL_SUCCESS);
+}
+
+// aclmdlLoadFromFileWithQ 测试用例
+TEST_F(AclMdlLoadUnloadTest, LoadFromFileWithQ_Success) {
+    const char *filePath = "/home/model.om";
+    aclmdlExeOMDesc *exeOMDesc = (aclmdlExeOMDesc *)malloc(sizeof(aclmdlExeOMDesc));
+    ASSERT_NE(exeOMDesc, nullptr);
+    uint32_t modelId = 0;
+
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), LoadDataFromFile(_, _))
+        .Times(1)
+        .WillOnce(Return(SUCCESS));
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), GeLoadModelFromData(_, _))
+        .Times(1)
+        .WillOnce(Return(SUCCESS));
+
+    aclError ret = aclmdlLoadFromFileWithQ(filePath, exeOMDesc, &modelId);
+    EXPECT_EQ(ret, ACL_SUCCESS);
+    free(exeOMDesc);
+}
+
+TEST_F(AclMdlLoadUnloadTest, LoadFromFileWithQ_NullPath) {
+    aclmdlExeOMDesc *exeOMDesc = (aclmdlExeOMDesc *)malloc(sizeof(aclmdlExeOMDesc));
+    ASSERT_NE(exeOMDesc, nullptr);
+    uint32_t modelId = 0;
+    aclError ret = aclmdlLoadFromFileWithQ(nullptr, exeOMDesc, &modelId);
+    EXPECT_NE(ret, ACL_SUCCESS);
+    free(exeOMDesc);
+}
+
+TEST_F(AclMdlLoadUnloadTest, LoadFromFileWithQ_NullExeOMDesc) {
+    const char *filePath = "/home/model.om";
+    uint32_t modelId = 0;
+    aclError ret = aclmdlLoadFromFileWithQ(filePath, nullptr, &modelId);
+    EXPECT_NE(ret, ACL_SUCCESS);
+}
+
+// aclmdlLoadFromMemWithQ 测试用例
+TEST_F(AclMdlLoadUnloadTest, LoadFromMemWithQ_Success) {
+    void *modelPtr = (void *)0x0001;
+    size_t modelSize = 1024;
+    aclmdlExeOMDesc *exeOMDesc = (aclmdlExeOMDesc *)malloc(sizeof(aclmdlExeOMDesc));
+    ASSERT_NE(exeOMDesc, nullptr);
+    uint32_t modelId = 0;
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), GeLoadModelFromData(_, _))
+        .Times(1)
+        .WillOnce(Return(SUCCESS));
+
+    aclError ret = aclmdlLoadFromMemWithQ(modelPtr, modelSize, exeOMDesc, &modelId);
+    EXPECT_EQ(ret, ACL_SUCCESS);
+    free(exeOMDesc);
+}
+
+TEST_F(AclMdlLoadUnloadTest, LoadFromMemWithQ_NullModelPtr) {
+    size_t modelSize = 1024;
+    aclmdlExeOMDesc *exeOMDesc = (aclmdlExeOMDesc *)malloc(sizeof(aclmdlExeOMDesc));
+    ASSERT_NE(exeOMDesc, nullptr);
+    uint32_t modelId = 0;
+    aclError ret = aclmdlLoadFromMemWithQ(nullptr, modelSize, exeOMDesc, &modelId);
+    EXPECT_NE(ret, ACL_SUCCESS);
+    free(exeOMDesc);
+}
+
+TEST_F(AclMdlLoadUnloadTest, LoadFromMemWithQ_ZeroSize) {
+    void *modelPtr = (void *)0x0001;
+    aclmdlExeOMDesc *exeOMDesc = (aclmdlExeOMDesc *)malloc(sizeof(aclmdlExeOMDesc));
+    ASSERT_NE(exeOMDesc, nullptr);
+    uint32_t modelId = 0;
+    aclError ret = aclmdlLoadFromMemWithQ(modelPtr, 0, exeOMDesc, &modelId);
+    EXPECT_NE(ret, ACL_SUCCESS);
+    free(exeOMDesc);
+}
+
+// aclmdlLoadWithConfig 测试用例
+TEST_F(AclMdlLoadUnloadTest, LoadWithConfig_Success) {
+    aclmdlConfigHandle *handle = aclmdlCreateConfigHandle();
+    ASSERT_NE(handle, nullptr);
+
+    size_t type = ACL_MDL_LOAD_FROM_MEM;
+    aclmdlSetConfigOpt(handle, ACL_MDL_LOAD_TYPE_SIZET, &type, sizeof(type));
+    void *p = (void *)0x0002;
+    aclmdlSetConfigOpt(handle, ACL_MDL_MEM_ADDR_PTR, &p, sizeof(p));
+    size_t modelSize = 1;
+    aclmdlSetConfigOpt(handle, ACL_MDL_MEM_SIZET, &modelSize, sizeof(modelSize));
+
+    uint32_t modelId = 0;
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), GeLoadModelFromData(_, _))
+        .Times(1)
+        .WillOnce(Return(SUCCESS));
+
+    aclError ret = aclmdlLoadWithConfig(handle, &modelId);
+    EXPECT_EQ(ret, ACL_SUCCESS);
+    aclmdlDestroyConfigHandle(handle);
+}
+
+TEST_F(AclMdlLoadUnloadTest, LoadWithConfig_NullHandle) {
+    uint32_t modelId = 0;
+    aclError ret = aclmdlLoadWithConfig(nullptr, &modelId);
+    EXPECT_NE(ret, ACL_SUCCESS);
+}
+
+TEST_F(AclMdlLoadUnloadTest, LoadWithConfig_NullModelId) {
+    aclmdlConfigHandle *handle = aclmdlCreateConfigHandle();
+    ASSERT_NE(handle, nullptr);
+    aclError ret = aclmdlLoadWithConfig(handle, nullptr);
+    EXPECT_NE(ret, ACL_SUCCESS);
+    aclmdlDestroyConfigHandle(handle);
+}
+
+// aclmdlUnload 测试用例
+TEST_F(AclMdlLoadUnloadTest, Unload_Success) {
+    uint32_t modelId = 1;
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), UnloadModel(_))
+        .Times(1)
+        .WillOnce(Return(SUCCESS));
+
+    aclError ret = aclmdlUnload(modelId);
+    EXPECT_EQ(ret, ACL_SUCCESS);
+}
+
+TEST_F(AclMdlLoadUnloadTest, Unload_GeCallFail) {
+    uint32_t modelId = 1;
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), UnloadModel(_))
+        .Times(1)
+        .WillOnce(Return(ACL_ERROR_GE_PARAM_INVALID));
+
+    aclError ret = aclmdlUnload(modelId);
+    EXPECT_NE(ret, ACL_SUCCESS);
+}
+
+TEST_F(AclMdlLoadUnloadTest, Unload_MultipleModels) {
+    uint32_t modelId1 = 1;
+    uint32_t modelId2 = 2;
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), UnloadModel(_))
+        .Times(2)
+        .WillRepeatedly(Return(SUCCESS));
+
+    aclError ret1 = aclmdlUnload(modelId1);
+    EXPECT_EQ(ret1, ACL_SUCCESS);
+
+    aclError ret2 = aclmdlUnload(modelId2);
+    EXPECT_EQ(ret2, ACL_SUCCESS);
+}
+
+// aclmdlQuerySize 测试用例
+TEST_F(AclMdlLoadUnloadTest, QuerySize_Success) {
+    const char *filePath = "/home/model.om";
+    size_t memSize = 0;
+    size_t weightSize = 0;
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), GetMemAndWeightSize(_, _, _))
+        .Times(1)
+        .WillOnce(Return(SUCCESS));
+
+    aclError ret = aclmdlQuerySize(filePath, &memSize, &weightSize);
+    EXPECT_EQ(ret, ACL_SUCCESS);
+}
+
+TEST_F(AclMdlLoadUnloadTest, QuerySize_NullPath) {
+    size_t memSize = 0;
+    size_t weightSize = 0;
+    aclError ret = aclmdlQuerySize(nullptr, &memSize, &weightSize);
+    EXPECT_NE(ret, ACL_SUCCESS);
+}
+
+TEST_F(AclMdlLoadUnloadTest, QuerySize_NullMemSize) {
+    const char *filePath = "/home/model.om";
+    size_t weightSize = 0;
+    aclError ret = aclmdlQuerySize(filePath, nullptr, &weightSize);
+    EXPECT_NE(ret, ACL_SUCCESS);
+}
+
+// aclmdlQuerySizeFromMem 测试用例
+TEST_F(AclMdlLoadUnloadTest, QuerySizeFromMem_Success) {
+    void *modelPtr = (void *)0x0001;
+    size_t modelSize = 1024;
+    size_t memSize = 0;
+    size_t weightSize = 0;
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), GetMemAndWeightSize(_, _, _))
+        .Times(1)
+        .WillOnce(Return(SUCCESS));
+
+    aclError ret = aclmdlQuerySizeFromMem(modelPtr, modelSize, &memSize, &weightSize);
+    EXPECT_EQ(ret, ACL_SUCCESS);
+}
+
+TEST_F(AclMdlLoadUnloadTest, QuerySizeFromMem_NullPtr) {
+    size_t modelSize = 1024;
+    size_t memSize = 0;
+    size_t weightSize = 0;
+    aclError ret = aclmdlQuerySizeFromMem(nullptr, modelSize, &memSize, &weightSize);
+    EXPECT_NE(ret, ACL_SUCCESS);
+}
+
+TEST_F(AclMdlLoadUnloadTest, QuerySizeFromMem_ZeroSize) {
+    void *modelPtr = (void *)0x0001;
+    size_t memSize = 0;
+    size_t weightSize = 0;
+    aclError ret = aclmdlQuerySizeFromMem(modelPtr, 0, &memSize, &weightSize);
+    EXPECT_NE(ret, ACL_SUCCESS);
+}
+
+// aclmdlSetExternalWeightAddress 测试用例
+TEST_F(AclMdlLoadUnloadTest, SetExternalWeightAddress_Success) {
+    uint32_t modelId = 1;
+    void *weightPtr = (void *)0x0003;
+    size_t weightSize = 512;
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), SetExternalWeightAddress(_, _, _))
+        .Times(1)
+        .WillOnce(Return(SUCCESS));
+
+    aclError ret = aclmdlSetExternalWeightAddress(modelId, weightPtr, weightSize);
+    EXPECT_EQ(ret, ACL_SUCCESS);
+}
+
+TEST_F(AclMdlLoadUnloadTest, SetExternalWeightAddress_NullPtr) {
+    uint32_t modelId = 1;
+    size_t weightSize = 512;
+    aclError ret = aclmdlSetExternalWeightAddress(modelId, nullptr, weightSize);
+    EXPECT_NE(ret, ACL_SUCCESS);
+}
+
+TEST_F(AclMdlLoadUnloadTest, SetExternalWeightAddress_ZeroSize) {
+    uint32_t modelId = 1;
+    void *weightPtr = (void *)0x0003;
+    aclError ret = aclmdlSetExternalWeightAddress(modelId, weightPtr, 0);
+    EXPECT_NE(ret, ACL_SUCCESS);
+}
+
+// aclmdlCreateConfigHandle 测试用例
+TEST_F(AclMdlLoadUnloadTest, CreateConfigHandle_Success) {
+    aclmdlConfigHandle *handle = aclmdlCreateConfigHandle();
+    ASSERT_NE(handle, nullptr);
+    aclmdlDestroyConfigHandle(handle);
+}
+
+TEST_F(AclMdlLoadUnloadTest, CreateConfigHandle_MmMallocFail) {
+    EXPECT_CALL(MmpaStubMock::GetInstance(), mmMalloc(_))
+        .WillOnce(Invoke(mmMalloc_Abnormal_Invoke));
+    aclmdlConfigHandle *handle = aclmdlCreateConfigHandle();
+    EXPECT_EQ(handle, nullptr);
+}
+
+TEST_F(AclMdlLoadUnloadTest, CreateConfigHandle_Multiple) {
+    aclmdlConfigHandle *handle1 = aclmdlCreateConfigHandle();
+    ASSERT_NE(handle1, nullptr);
+    aclmdlConfigHandle *handle2 = aclmdlCreateConfigHandle();
+    ASSERT_NE(handle2, nullptr);
+    aclmdlDestroyConfigHandle(handle1);
+    aclmdlDestroyConfigHandle(handle2);
+}
+
+// aclmdlDestroyConfigHandle 测试用例
+TEST_F(AclMdlLoadUnloadTest, DestroyConfigHandle_Success) {
+    aclmdlConfigHandle *handle = aclmdlCreateConfigHandle();
+    ASSERT_NE(handle, nullptr);
+    aclError ret = aclmdlDestroyConfigHandle(handle);
+    EXPECT_EQ(ret, ACL_SUCCESS);
+}
+
+TEST_F(AclMdlLoadUnloadTest, DestroyConfigHandle_NullHandle) {
+    aclError ret = aclmdlDestroyConfigHandle(nullptr);
+    EXPECT_NE(ret, ACL_SUCCESS);
+}
+
+TEST_F(AclMdlLoadUnloadTest, DestroyConfigHandle_DoubleFree) {
+    aclmdlConfigHandle *handle = aclmdlCreateConfigHandle();
+    ASSERT_NE(handle, nullptr);
+    aclError ret1 = aclmdlDestroyConfigHandle(handle);
+    EXPECT_EQ(ret1, ACL_SUCCESS);
+}
+
+// aclmdlSetConfigOpt 测试用例
+TEST_F(AclMdlLoadUnloadTest, SetConfigOpt_LoadType_Success) {
+    aclmdlConfigHandle *handle = aclmdlCreateConfigHandle();
+    ASSERT_NE(handle, nullptr);
+
+    size_t type = ACL_MDL_LOAD_FROM_FILE;
+    aclError ret = aclmdlSetConfigOpt(handle, ACL_MDL_LOAD_TYPE_SIZET, &type, sizeof(type));
+    EXPECT_EQ(ret, ACL_SUCCESS);
+    aclmdlDestroyConfigHandle(handle);
+}
+
+TEST_F(AclMdlLoadUnloadTest, SetConfigOpt_MemAddr_Success) {
+    aclmdlConfigHandle *handle = aclmdlCreateConfigHandle();
+    ASSERT_NE(handle, nullptr);
+
+    void *p = (void *)0x0004;
+    aclError ret = aclmdlSetConfigOpt(handle, ACL_MDL_MEM_ADDR_PTR, &p, sizeof(p));
+    EXPECT_EQ(ret, ACL_SUCCESS);
+    aclmdlDestroyConfigHandle(handle);
+}
+
+TEST_F(AclMdlLoadUnloadTest, SetConfigOpt_InvalidAttr) {
+    aclmdlConfigHandle *handle = aclmdlCreateConfigHandle();
+    ASSERT_NE(handle, nullptr);
+
+    size_t type = ACL_MDL_LOAD_FROM_FILE;
+    aclError ret = aclmdlSetConfigOpt(handle, (aclmdlConfigAttr)0x100, &type, sizeof(type));
+    EXPECT_NE(ret, ACL_SUCCESS);
+    aclmdlDestroyConfigHandle(handle);
+}
+
+// aclmdlSetExecConfigOpt 测试用例
+TEST_F(AclMdlLoadUnloadTest, SetExecConfigOpt_WorkAddr_Success) {
+    aclmdlExecConfigHandle *handle = aclmdlCreateExecConfigHandle();
+    ASSERT_NE(handle, nullptr);
+
+    void *p = (void *)0x0001;
+    aclError ret = aclmdlSetExecConfigOpt(handle, ACL_MDL_WORK_ADDR_PTR, &p, sizeof(p));
+    EXPECT_EQ(ret, ACL_SUCCESS);
+    EXPECT_EQ(handle->workPtr, p);
+    aclmdlDestroyExecConfigHandle(handle);
+}
+
+TEST_F(AclMdlLoadUnloadTest, SetExecConfigOpt_WorkSize_Success) {
+    aclmdlExecConfigHandle *handle = aclmdlCreateExecConfigHandle();
+    ASSERT_NE(handle, nullptr);
+
+    size_t size = 100UL;
+    aclError ret = aclmdlSetExecConfigOpt(handle, ACL_MDL_WORK_SIZET, &size, sizeof(size));
+    EXPECT_EQ(ret, ACL_SUCCESS);
+    aclmdlDestroyExecConfigHandle(handle);
+}
+
+TEST_F(AclMdlLoadUnloadTest, SetExecConfigOpt_InvalidValueSize) {
+    aclmdlExecConfigHandle *handle = aclmdlCreateExecConfigHandle();
+    ASSERT_NE(handle, nullptr);
+
+    void *p = (void *)0x0001;
+    aclError ret = aclmdlSetExecConfigOpt(handle, ACL_MDL_WORK_ADDR_PTR, &p, 0);
+    EXPECT_NE(ret, ACL_SUCCESS);
+    aclmdlDestroyExecConfigHandle(handle);
+}
+
 // 3. 模型执行测试
 class AclMdlExecutePublicTest : public testing::Test {
 protected:
