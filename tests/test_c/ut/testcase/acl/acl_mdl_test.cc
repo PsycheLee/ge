@@ -1207,6 +1207,79 @@ protected:
     }
 };
 
+TEST_F(AclMdlDescTest, CreateDesc_Success) {
+    // 执行
+    aclmdlDesc *desc = aclmdlCreateDesc();
+
+    // 验证
+    ASSERT_NE(desc, nullptr);
+}
+
+TEST_F(AclMdlDescTest, DestroyDesc_Success) {
+    // 准备
+    aclmdlDesc *desc = aclmdlCreateDesc();
+    ASSERT_NE(desc, nullptr);
+
+    // 执行
+    aclError ret = aclmdlDestroyDesc(desc);
+
+    // 验证
+    ASSERT_EQ(ret, ACL_SUCCESS);
+}
+
+TEST_F(AclMdlDescTest, DestroyDesc_NullPointer) {
+    // 执行
+    aclError ret = aclmdlDestroyDesc(nullptr);
+
+    // 验证
+    ASSERT_NE(ret, ACL_SUCCESS);
+}
+
+TEST_F(AclMdlDescTest, GetDesc_Success) {
+    // 准备
+    aclmdlDesc *desc = aclmdlCreateDesc();
+    ASSERT_NE(desc, nullptr);
+    uint32_t modelId = 1;
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), aclmdlGetDescImpl(desc, modelId))
+        .WillOnce(Return(ACL_SUCCESS));
+
+    // 执行
+    aclError ret = aclmdlGetDesc(desc, modelId);
+
+    // 验证
+    ASSERT_EQ(ret, ACL_SUCCESS);
+
+    // 清理
+    aclmdlDestroyDesc(desc);
+}
+
+TEST_F(AclMdlDescTest, GetDesc_NullDesc) {
+    // 执行
+    aclError ret = aclmdlGetDesc(nullptr, 1);
+
+    // 验证
+    ASSERT_NE(ret, ACL_SUCCESS);
+}
+
+TEST_F(AclMdlDescTest, GetDesc_InvalidModelId) {
+    // 准备
+    aclmdlDesc *desc = aclmdlCreateDesc();
+    ASSERT_NE(desc, nullptr);
+
+    EXPECT_CALL(GeExecutorStubMock::GetInstance(), aclmdlGetDescImpl(desc, _))
+        .WillOnce(Return(ACL_ERROR_INVALID_PARAM));
+
+    // 执行
+    aclError ret = aclmdlGetDesc(desc, 0xFFFFFFFF);
+
+    // 验证
+    ASSERT_NE(ret, ACL_SUCCESS);
+
+    // 清理
+    aclmdlDestroyDesc(desc);
+}
+
 // 2. 模型加载与卸载测试
 class AclMdlLoadUnloadTest : public testing::Test {
 protected:
