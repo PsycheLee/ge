@@ -1098,3 +1098,94 @@ TEST_F(AclMdlUnloadTest, aclmdlUnload_multipleModels) {
   aclError ret2 = aclmdlUnload(modelId2);
   EXPECT_EQ(ret2, ACL_SUCCESS);
 }
+
+// 查询阶段测试
+class AclMdlQueryTest : public testing::Test {
+protected:
+  void SetUp() {
+    ON_CALL(MmpaStubMock::GetInstance(), mmMalloc(_))
+        .WillByDefault(Invoke(mmMalloc_Normal_Invoke));
+  }
+
+  void TearDown() {
+    Mock::VerifyAndClearExpectations(&MmpaStubMock::GetInstance());
+    Mock::VerifyAndClearExpectations(&MockFunctionTest::aclStubInstance());
+    Mock::VerifyAndClearExpectations(&GeExecutorStubMock::GetInstance());
+  }
+};
+
+// aclmdlQuerySizeImpl 正常流程测试
+TEST_F(AclMdlQueryTest, aclmdlQuerySize_normal) {
+  const char *filePath = "/home/model.om";
+  size_t memSize;
+  size_t weightSize;
+
+  EXPECT_CALL(GeExecutorStubMock::GetInstance(), GetMemAndWeightSize(_, _, _))
+      .Times(1)
+      .WillOnce(Return(SUCCESS));
+
+  aclError ret = aclmdlQuerySize(filePath, &memSize, &weightSize);
+  EXPECT_EQ(ret, ACL_SUCCESS);
+}
+
+// aclmdlQuerySizeImpl 参数无效测试 - 文件路径为null
+TEST_F(AclMdlQueryTest, aclmdlQuerySize_paramInvalid_nullPath) {
+  size_t memSize;
+  size_t weightSize;
+
+  aclError ret = aclmdlQuerySize(nullptr, &memSize, &weightSize);
+  EXPECT_NE(ret, ACL_SUCCESS);
+}
+
+// aclmdlQuerySizeImpl 参数无效测试 - memSize为null
+TEST_F(AclMdlQueryTest, aclmdlQuerySize_paramInvalid_nullMemSize) {
+  const char *filePath = "/home/model.om";
+  size_t weightSize;
+
+  aclError ret = aclmdlQuerySize(filePath, nullptr, &weightSize);
+  EXPECT_NE(ret, ACL_SUCCESS);
+}
+
+// aclmdlQuerySizeImpl 参数无效测试 - weightSize为null
+TEST_F(AclMdlQueryTest, aclmdlQuerySize_paramInvalid_nullWeightSize) {
+  const char *filePath = "/home/model.om";
+  size_t memSize;
+
+  aclError ret = aclmdlQuerySize(filePath, &memSize, nullptr);
+  EXPECT_NE(ret, ACL_SUCCESS);
+}
+
+// aclmdlQuerySizeFromMemImpl 正常流程测试
+TEST_F(AclMdlQueryTest, aclmdlQuerySizeFromMem_normal) {
+  void *modelPtr = (void *)0x0001;
+  size_t modelSize = 1024;
+  size_t memSize;
+  size_t weightSize;
+
+  EXPECT_CALL(GeExecutorStubMock::GetInstance(), GetMemAndWeightSize(_, _, _))
+      .Times(1)
+      .WillOnce(Return(SUCCESS));
+
+  aclError ret = aclmdlQuerySizeFromMem(modelPtr, modelSize, &memSize, &weightSize);
+  EXPECT_EQ(ret, ACL_SUCCESS);
+}
+
+// aclmdlQuerySizeFromMemImpl 参数无效测试 - 模型指针为null
+TEST_F(AclMdlQueryTest, aclmdlQuerySizeFromMem_paramInvalid_nullPtr) {
+  size_t modelSize = 1024;
+  size_t memSize;
+  size_t weightSize;
+
+  aclError ret = aclmdlQuerySizeFromMem(nullptr, modelSize, &memSize, &weightSize);
+  EXPECT_NE(ret, ACL_SUCCESS);
+}
+
+// aclmdlQuerySizeFromMemImpl 参数无效测试 - 模型大小为0
+TEST_F(AclMdlQueryTest, aclmdlQuerySizeFromMem_paramInvalid_zeroSize) {
+  void *modelPtr = (void *)0x0001;
+  size_t memSize;
+  size_t weightSize;
+
+  aclError ret = aclmdlQuerySizeFromMem(modelPtr, 0, &memSize, &weightSize);
+  EXPECT_NE(ret, ACL_SUCCESS);
+}
