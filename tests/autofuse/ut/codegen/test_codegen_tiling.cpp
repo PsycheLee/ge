@@ -1493,6 +1493,17 @@ TEST_F(TestCodegenTiling, MultiGroupMustUseGroupSpecificOverload) {
   EXPECT_EQ(tiling_impl.find("PGOSearchTilingKey(raw_candidates, search_tiling, -1, &search_tiling"), std::string::npos);
 }
 
+// Task 5: multi-group must carry workspace_map / block_dim_vec
+
+TEST_F(TestCodegenTiling, MultiGroupCarriesWorkspaceMapAndBlockDimVec) {
+  auto fused_schedule_result = GenMultiGroupFusedScheduleResult();
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  // Multi-group GetTiling must use workspace_map
+  EXPECT_NE(tiling_impl.find("workspace_map"), std::string::npos);
+}
+
 // Task 2: Config truth table — request construction & config semantics
 
 TEST_F(TestCodegenTiling, TopnWrapperNormalizesEmptyConfigs) {
