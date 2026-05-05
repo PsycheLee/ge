@@ -794,3 +794,119 @@ TEST_F(AclMdlTest, aclmdlExecConfigAttr)
     configExecAttr = (aclmdlExecConfigAttr)7;
     EXPECT_EQ(configExecAttr, ACL_MDL_MEC_TIMETHR_SIZET);
 }
+
+// 加载阶段测试
+class AclMdlLoadTest : public testing::Test {
+protected:
+  void SetUp() {
+    ON_CALL(MmpaStubMock::GetInstance(), mmMalloc(_))
+        .WillByDefault(Invoke(mmMalloc_Normal_Invoke));
+  }
+
+  void TearDown() {
+    Mock::VerifyAndClearExpectations(&MmpaStubMock::GetInstance());
+    Mock::VerifyAndClearExpectations(&MockFunctionTest::aclStubInstance());
+    Mock::VerifyAndClearExpectations(&GeExecutorStubMock::GetInstance());
+  }
+};
+
+// aclmdlLoadFromMemImpl 正常流程测试
+TEST_F(AclMdlLoadTest, aclmdlLoadFromMem_normal) {
+  void *modelPtr = (void *)0x0001;
+  size_t modelSize = 1024;
+  uint32_t modelId;
+
+  EXPECT_CALL(GeExecutorStubMock::GetInstance(), GeLoadModelFromData(_, _))
+      .Times(1)
+      .WillOnce(Return(SUCCESS));
+
+  aclError ret = aclmdlLoadFromMem(modelPtr, modelSize, &modelId);
+  EXPECT_EQ(ret, ACL_SUCCESS);
+}
+
+// aclmdlLoadFromMemImpl 参数无效测试
+TEST_F(AclMdlLoadTest, aclmdlLoadFromMem_paramInvalid_nullPtr) {
+  size_t modelSize = 1024;
+  uint32_t modelId;
+
+  aclError ret = aclmdlLoadFromMem(nullptr, modelSize, &modelId);
+  EXPECT_NE(ret, ACL_SUCCESS);
+}
+
+// aclmdlLoadFromMemImpl 参数无效测试 - 大小为0
+TEST_F(AclMdlLoadTest, aclmdlLoadFromMem_paramInvalid_zeroSize) {
+  void *modelPtr = (void *)0x0001;
+  uint32_t modelId;
+
+  aclError ret = aclmdlLoadFromMem(modelPtr, 0, &modelId);
+  EXPECT_NE(ret, ACL_SUCCESS);
+}
+
+// aclmdlLoadFromMemImpl 参数无效测试 - modelId为null
+TEST_F(AclMdlLoadTest, aclmdlLoadFromMem_paramInvalid_nullModelId) {
+  void *modelPtr = (void *)0x0001;
+  size_t modelSize = 1024;
+
+  aclError ret = aclmdlLoadFromMem(modelPtr, modelSize, nullptr);
+  EXPECT_NE(ret, ACL_SUCCESS);
+}
+
+// aclmdlLoadFromFileImpl 正常流程测试
+TEST_F(AclMdlLoadTest, aclmdlLoadFromFile_normal) {
+  const char *filePath = "/home/model.om";
+  uint32_t modelId;
+
+  EXPECT_CALL(MockFunctionTest::aclStubInstance(), LoadDataFromFile(_, _))
+      .Times(1)
+      .WillOnce(Return(SUCCESS));
+  EXPECT_CALL(GeExecutorStubMock::GetInstance(), GeLoadModelFromData(_, _))
+      .Times(1)
+      .WillOnce(Return(SUCCESS));
+
+  aclError ret = aclmdlLoadFromFile(filePath, &modelId);
+  EXPECT_EQ(ret, ACL_SUCCESS);
+}
+
+// aclmdlLoadFromFileImpl 参数无效测试
+TEST_F(AclMdlLoadTest, aclmdlLoadFromFile_paramInvalid_nullPath) {
+  uint32_t modelId;
+
+  aclError ret = aclmdlLoadFromFile(nullptr, &modelId);
+  EXPECT_NE(ret, ACL_SUCCESS);
+}
+
+// aclmdlLoadFromFileImpl 参数无效测试 - modelId为null
+TEST_F(AclMdlLoadTest, aclmdlLoadFromFile_paramInvalid_nullModelId) {
+  const char *filePath = "/home/model.om";
+
+  aclError ret = aclmdlLoadFromFile(filePath, nullptr);
+  EXPECT_NE(ret, ACL_SUCCESS);
+}
+
+// aclmdlLoadFromFileWithMemImpl 正常流程测试
+TEST_F(AclMdlLoadTest, aclmdlLoadFromFileWithMem_normal) {
+  const char *filePath = "/home/model.om";
+  void *memPtr = (void *)0x0002;
+  size_t memSize = 2048;
+  uint32_t modelId;
+
+  EXPECT_CALL(MockFunctionTest::aclStubInstance(), LoadDataFromFile(_, _))
+      .Times(1)
+      .WillOnce(Return(SUCCESS));
+  EXPECT_CALL(GeExecutorStubMock::GetInstance(), GeLoadModelFromData(_, _))
+      .Times(1)
+      .WillOnce(Return(SUCCESS));
+
+  aclError ret = aclmdlLoadFromFileWithMem(filePath, memPtr, memSize, &modelId);
+  EXPECT_EQ(ret, ACL_SUCCESS);
+}
+
+// aclmdlLoadFromFileWithMemImpl 参数无效测试
+TEST_F(AclMdlLoadTest, aclmdlLoadFromFileWithMem_paramInvalid_nullPath) {
+  void *memPtr = (void *)0x0002;
+  size_t memSize = 2048;
+  uint32_t modelId;
+
+  aclError ret = aclmdlLoadFromFileWithMem(nullptr, memPtr, memSize, &modelId);
+  EXPECT_NE(ret, ACL_SUCCESS);
+}
