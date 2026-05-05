@@ -142,7 +142,7 @@ void GeGraphDefSetName(GeGraphDefHandle handle, const char* name) {
  * @param data base addr of graph
  * @param len size of graph
  */
-void GeGraphDefSetGraph(GeGraphDefHandle handle, const uint8_t* data, size_t len) {
+void GeGraphDefSetGraph(GeGraphDefHandle handle, const uint8_t* data, std::size_t len) {
   if (handle == nullptr) {
     LOGE("handle is nullptr");
     return;

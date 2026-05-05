@@ -225,7 +225,7 @@ def find_so_path():
     1. toolkit run package structure
         - xxx/Ascend/cann/ <-- env:ASCNED_HOME_PATH / env:ASCEND_TOOLKIT_HOME
             - lib64/libfunc2graph.so
-            - x86_64-linux/python/func2graph/func2graph.py
+            - <arch>-linux/python/func2graph/func2graph.py
 
     2. if func2graph.py is moved to another directory, you need to source set_env.bash before execution
     """
@@ -316,8 +316,6 @@ def convert_subgraphs(graph_def, filename):
         lib.GeGraphDefSetGraph(ge_graph_def, data_buffer, data_len)
 
         lib.GraphDefLibAddGraphDef(graph_def_library, ge_graph_def)
-        print(graph_def_library.graph_def[i])
-
         print(lib.GeGraphDefToString(lib.GraphDefLibGetGraphDef(graph_def_library, i)).decode('utf-8'))
 
     # Write to prototxt
@@ -328,7 +326,7 @@ def convert_subgraphs(graph_def, filename):
             print(lib.GraphDefLibGetPbtxt(graph_def_library).decode('utf-8'), file=f)
     except IOError:
         print("Could not open file. Creating a new one.")
-    lib.GraphDefLibDestroy(ctypes.byref(graph_def_library))
+    lib.GraphDefLibDestroy(ctypes.byref(c_void_p(graph_def_library)))
 
 
 def usage():

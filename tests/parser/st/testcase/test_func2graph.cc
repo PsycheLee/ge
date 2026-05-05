@@ -74,7 +74,32 @@ TEST_F(STestFuncToGraph, GraphDefLibrary_construct_success) {
   pbSS << "}\n";
   EXPECT_EQ(pbtxt, pbSS.str());
 
-  GraphDefLibDestroy(graphDefLib);
+  GraphDefLibDestroy(&graphDefLib);
+}
+
+TEST_F(STestFuncToGraph, GraphDefLibrary_construct_test) {
+  GraphDefLibHandle graphDefLib = nullptr;
+  EXPECT_EQ(GraphDefLibGetPbtxt(graphDefLib), nullptr);
+
+  graphDefLib = GraphDefLibCreate();
+  GeGraphDefHandle geGraphDef = nullptr;
+  GraphDefLibAddGraphDef(graphDefLib, geGraphDef);
+  EXPECT_EQ(GraphDefLibGetGraphDef(graphDefLib, 0U), nullptr);
+
+  GraphDefLibDestroy(&graphDefLib);
+}
+
+TEST_F(STestFuncToGraph, GeGraphDef_construct_test) {
+  GeGraphDefHandle geGraphDef = nullptr;
+  GeGraphDefSetName(geGraphDef, "scale_func");
+  GeGraphDefSetGraph(geGraphDef, nullptr, 0);
+  EXPECT_EQ(GeGraphDefToString(geGraphDef), nullptr);
+
+  geGraphDef = GeGraphDefCreate();
+  GeGraphDefSetName(geGraphDef, nullptr);
+  GeGraphDefSetGraph(geGraphDef, nullptr, 0);
+
+  GeGraphDefDestroy(&geGraphDef);
 }
 
 } // namespace ge

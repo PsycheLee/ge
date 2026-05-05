@@ -8,8 +8,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#ifndef parser_parser_func_to_graph_FUNC2GRAPH_H
-#define parser_parser_func_to_graph_FUNC2GRAPH_H
+#ifndef PARSER_PARSER_FUNC_TO_GRAPH_FUNC2GRAPH_H
+#define PARSER_PARSER_FUNC_TO_GRAPH_FUNC2GRAPH_H
 
 #include "tensorflow/graph_library.pb.h"
 #include <cstdint>
@@ -81,7 +81,7 @@ void GeGraphDefSetName(GeGraphDefHandle handle, const char* name);
  * @param data base addr of graph
  * @param len size of graph
  */
-void GeGraphDefSetGraph(GeGraphDefHandle handle, const uint8_t* data, size_t len);
+void GeGraphDefSetGraph(GeGraphDefHandle handle, const uint8_t* data, std::size_t len);
 
 /**
  * Convert GeGraphDef instance to string for debug
@@ -94,4 +94,4 @@ const char* GeGraphDefToString(GeGraphDefHandle handle);
 }
 #endif
 
-#endif //parser_parser_func_to_graph_FUNC2GRAPH_H
+#endif // PARSER_PARSER_FUNC_TO_GRAPH_FUNC2GRAPH_H

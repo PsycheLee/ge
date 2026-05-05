@@ -31,7 +31,7 @@ TEST_F(UtestFuncToGraph, GeGraphDefSetName_invalid_value_failed) {
   geGraphDef = GeGraphDefCreate();
   GeGraphDefSetName(geGraphDef, nullptr);
 
-  GeGraphDefDestroy(geGraphDef);
+  GeGraphDefDestroy(&geGraphDef);
 }
 
 TEST_F(UtestFuncToGraph, GeGraphDefSetName_success) {
@@ -42,7 +42,7 @@ TEST_F(UtestFuncToGraph, GeGraphDefSetName_success) {
   auto* graph = static_cast<GeGraphDef *>(geGraphDef);
   EXPECT_EQ(graph->name(), graphName);
 
-  GeGraphDefDestroy(geGraphDef);
+  GeGraphDefDestroy(&geGraphDef);
 }
 
 TEST_F(UtestFuncToGraph, GeGraphDefSetGraph_invalid_value_failed) {
@@ -53,7 +53,7 @@ TEST_F(UtestFuncToGraph, GeGraphDefSetGraph_invalid_value_failed) {
   geGraphDef = GeGraphDefCreate();
   GeGraphDefSetGraph(geGraphDef, nullptr, 0);
 
-  GeGraphDefDestroy(geGraphDef);
+  GeGraphDefDestroy(&geGraphDef);
 }
 
 TEST_F(UtestFuncToGraph, GeGraphDefSetGraph_success) {
@@ -87,7 +87,7 @@ TEST_F(UtestFuncToGraph, GeGraphDefSetGraph_success) {
 
   EXPECT_EQ(debugString, ss.str());
 
-  GeGraphDefDestroy(geGraphDef);
+  GeGraphDefDestroy(&geGraphDef);
 }
 
 TEST_F(UtestFuncToGraph, GraphDefLibGetGraphDef_invalid_value_failed) {
@@ -118,6 +118,6 @@ TEST_F(UtestFuncToGraph, GraphDefLibGetGraphDef_success) {
   constexpr int index = 0;
   EXPECT_NE(GraphDefLibGetGraphDef(graphDefLib, index), nullptr);
 
-  GraphDefLibDestroy(graphDefLib);
+  GraphDefLibDestroy(&graphDefLib);
 }
 } // namespace ge
