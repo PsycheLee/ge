@@ -370,7 +370,7 @@ TEST_F(HcomOpUtilsTest, Ut_CalcCommonCount_When_AllGather4MContinuousInput_Expec
   EXPECT_EQ(ret, HCCL_SUCCESS) << "Expected HCCL_SUCCESS, got " << ret;
   EXPECT_EQ(count, 1048576) << "Expected count 1048576, got " << count;
 }
-
+sk-cp-7ZLD1a3lO97w9a45Jta1GX1xdcBr-xtuDTcvb62_VZ0mXTy13pyG0FUegM4myl6xXLutxp8MQKYbzwExH0fZryVFg4ofvyummOYqFMayHkP1yX9lW1rfEo
 // 测试场景：验证 ALLGATHER 算子 4M 数据量非连续内存输入时的 count 计算
 // 预期行为：inputSize=4,194,304字节, is_continuous_input=false
 // blockSize = 4,194,304 (不对齐)
@@ -497,4 +497,251 @@ TEST_F(HcomOpUtilsTest, Ut_CalcCommonCount_When_DefaultAlignedOp_Expect_Success)
 
   EXPECT_EQ(ret, HCCL_SUCCESS) << "Expected HCCL_SUCCESS, got " << ret;
   EXPECT_EQ(count, 128) << "Expected count 128, got " << count;
+}
+
+// ========================================
+// GetRankIdsFromGroupListV2 函数测试用例
+// 测试场景：成功查询单个组
+// 预期行为：函数返回HCCL_SUCCESS，rankIds正确填充
+TEST_F(HcomOpUtilsTest, Ut_GetRankIdsFromGroupListV2_When_SingleGroup_Expect_Success) {
+  std::string groupName = "group1";
+  std::string groupListString = R"({
+    "GroupList": [
+      {
+        "HcclCommconfig": {
+          "hcclCommName": "group1"
+        },
+        "RankIds": [0, 1, 2, 3]
+      }
+    ]
+  })";
+  std::vector<u32> rankIds;
+
+  HcclResult ret = GetRankIdsFromGroupListV2(groupName, groupListString, rankIds);
+
+  EXPECT_EQ(ret, HCCL_SUCCESS) << "Expected HCCL_SUCCESS, got " << ret;
+  EXPECT_EQ(rankIds.size(), 4) << "Expected 4 rankIds, got " << rankIds.size();
+  EXPECT_EQ(rankIds[0], 0) << "Expected rankIds[0] = 0, got " << rankIds[0];
+  EXPECT_EQ(rankIds[1], 1) << "Expected rankIds[1] = 1, got " << rankIds[1];
+  EXPECT_EQ(rankIds[2], 2) << "Expected rankIds[2] = 2, got " << rankIds[2];
+  EXPECT_EQ(rankIds[3], 3) << "Expected rankIds[3] = 3, got " << rankIds[3];
+}
+
+// 测试场景：成功查询多个组中的中间组
+// 预期行为：函数返回HCCL_SUCCESS，返回中间组的RankIds
+TEST_F(HcomOpUtilsTest, Ut_GetRankIdsFromGroupListV2_When_MultipleGroups_Expect_Success) {
+  std::string groupName = "group2";
+  std::string groupListString = R"({
+    "GroupList": [
+      {
+        "HcclCommconfig": {
+          "hcclCommName": "group1"
+        },
+        "RankIds": [0, 1]
+      },
+      {
+        "HcclCommconfig": {
+          "hcclCommName": "group2"
+        },
+        "RankIds": [2, 3, 4]
+      },
+      {
+        "HcclCommconfig": {
+          "hcclCommName": "group3"
+        },
+        "RankIds": [5, 6]
+      }
+    ]
+  })";
+  std::vector<u32> rankIds;
+
+  HcclResult ret = GetRankIdsFromGroupListV2(groupName, groupListString, rankIds);
+
+  EXPECT_EQ(ret, HCCL_SUCCESS) << "Expected HCCL_SUCCESS, got " << ret;
+  EXPECT_EQ(rankIds.size(), 3) << "Expected 3 rankIds, got " << rankIds.size();
+  EXPECT_EQ(rankIds[0], 2) << "Expected rankIds[0] = 2, got " << rankIds[0];
+  EXPECT_EQ(rankIds[1], 3) << "Expected rankIds[1] = 3, got " << rankIds[1];
+  EXPECT_EQ(rankIds[2], 4) << "Expected rankIds[2] = 4, got " << rankIds[2];
+}
+
+// 测试场景：RankIds为空数组
+// 预期行为：函数返回HCCL_SUCCESS，rankIds为空
+TEST_F(HcomOpUtilsTest, Ut_GetRankIdsFromGroupListV2_When_EmptyRankIds_Expect_Success) {
+  std::string groupName = "group1";
+  std::string groupListString = R"({
+    "GroupList": [
+      {
+        "HcclCommconfig": {
+          "hcclCommName": "group1"
+        },
+        "RankIds": []
+      }
+    ]
+  })";
+  std::vector<u32> rankIds;
+
+  HcclResult ret = GetRankIdsFromGroupListV2(groupName, groupListString, rankIds);
+
+  EXPECT_EQ(ret, HCCL_SUCCESS) << "Expected HCCL_SUCCESS, got " << ret;
+  EXPECT_EQ(rankIds.size(), 0) << "Expected 0 rankIds, got " << rankIds.size();
+}
+
+// 测试场景：JSON格式错误
+// 预期行为：函数返回HCCL_E_PARA
+TEST_F(HcomOpUtilsTest, Ut_GetRankIdsFromGroupListV2_When_InvalidJson_Expect_E_PARA) {
+  std::string groupName = "group1";
+  std::string groupListString = "{invalid json";
+  std::vector<u32> rankIds;
+
+  HcclResult ret = GetRankIdsFromGroupListV2(groupName, groupListString, rankIds);
+
+  EXPECT_EQ(ret, HCCL_E_PARA) << "Expected HCCL_E_PARA, got " << ret;
+}
+
+// 测试场景：缺少GroupList字段
+// 预期行为：函数返回HCCL_E_PARA
+TEST_F(HcomOpUtilsTest, Ut_GetRankIdsFromGroupListV2_When_MissingGroupList_Expect_E_PARA) {
+  std::string groupName = "group1";
+  std::string groupListString = R"({
+    "OtherField": []
+  })";
+  std::vector<u32> rankIds;
+
+  HcclResult ret = GetRankIdsFromGroupListV2(groupName, groupListString, rankIds);
+
+  EXPECT_EQ(ret, HCCL_E_PARA) << "Expected HCCL_E_PARA, got " << ret;
+}
+
+// 测试场景：GroupList不是数组
+// 预期行为：函数返回HCCL_E_PARA
+TEST_F(HcomOpUtilsTest, Ut_GetRankIdsFromGroupListV2_When_GroupListNotArray_Expect_E_PARA) {
+  std::string groupName = "group1";
+  std::string groupListString = R"({
+    "GroupList": "not an array"
+  })";
+  std::vector<u32> rankIds;
+
+  HcclResult ret = GetRankIdsFromGroupListV2(groupName, groupListString, rankIds);
+
+  EXPECT_EQ(ret, HCCL_E_PARA) << "Expected HCCL_E_PARA, got " << ret;
+}
+
+// 测试场景：groupInfo缺少必需字段
+// 预期行为：函数返回HCCL_E_PARA
+TEST_F(HcomOpUtilsTest, Ut_GetRankIdsFromGroupListV2_When_MissingRequiredFields_Expect_E_PARA) {
+  std::string groupName = "group1";
+  std::string groupListString = R"({
+    "GroupList": [
+      {
+        "HcclCommconfig": {
+          "hcclCommName": "group1"
+        }
+      }
+    ]
+  })";
+  std::vector<u32> rankIds;
+
+  HcclResult ret = GetRankIdsFromGroupListV2(groupName, groupListString, rankIds);
+
+  EXPECT_EQ(ret, HCCL_E_PARA) << "Expected HCCL_E_PARA, got " << ret;
+}
+
+// 测试场景：hcclCommName不是字符串
+// 预期行为：函数返回HCCL_E_PARA
+TEST_F(HcomOpUtilsTest, Ut_GetRankIdsFromGroupListV2_When_HcclCommNameNotString_Expect_E_PARA) {
+  std::string groupName = "group1";
+  std::string groupListString = R"({
+    "GroupList": [
+      {
+        "HcclCommconfig": {
+          "hcclCommName": 123
+        },
+        "RankIds": [0, 1, 2, 3]
+      }
+    ]
+  })";
+  std::vector<u32> rankIds;
+
+  HcclResult ret = GetRankIdsFromGroupListV2(groupName, groupListString, rankIds);
+
+  EXPECT_EQ(ret, HCCL_E_PARA) << "Expected HCCL_E_PARA, got " << ret;
+}
+
+// 测试场景：未找到指定的groupName
+// 预期行为：函数返回HCCL_E_NOT_FOUND
+TEST_F(HcomOpUtilsTest, Ut_GetRankIdsFromGroupListV2_When_GroupNotFound_Expect_E_NOT_FOUND) {
+  std::string groupName = "group_not_exist";
+  std::string groupListString = R"({
+    "GroupList": [
+      {
+        "HcclCommconfig": {
+          "hcclCommName": "group1"
+        },
+        "RankIds": [0, 1, 2, 3]
+      }
+    ]
+  })";
+  std::vector<u32> rankIds;
+
+  HcclResult ret = GetRankIdsFromGroupListV2(groupName, groupListString, rankIds);
+
+  EXPECT_EQ(ret, HCCL_E_NOT_FOUND) << "Expected HCCL_E_NOT_FOUND, got " << ret;
+}
+
+// 测试场景：groupListString为空字符串
+// 预期行为：函数返回HCCL_E_PARA
+TEST_F(HcomOpUtilsTest, Ut_GetRankIdsFromGroupListV2_When_EmptyGroupListString_Expect_E_PARA) {
+  std::string groupName = "group1";
+  std::string groupListString = "";
+  std::vector<u32> rankIds;
+
+  HcclResult ret = GetRankIdsFromGroupListV2(groupName, groupListString, rankIds);
+
+  EXPECT_EQ(ret, HCCL_E_PARA) << "Expected HCCL_E_PARA, got " << ret;
+}
+
+// 测试场景：groupName包含特殊字符
+// 预期行为：正确匹配或返回HCCL_E_NOT_FOUND
+TEST_F(HcomOpUtilsTest, Ut_GetRankIdsFromGroupListV2_When_SpecialCharsInGroupName_Expect_Success) {
+  std::string groupName = "group@#$%";
+  std::string groupListString = R"({
+    "GroupList": [
+      {
+        "HcclCommconfig": {
+          "hcclCommName": "group@#$%"
+        },
+        "RankIds": [0, 1, 2, 3]
+      }
+    ]
+  })";
+  std::vector<u32> rankIds;
+
+  HcclResult ret = GetRankIdsFromGroupListV2(groupName, groupListString, rankIds);
+
+  EXPECT_EQ(ret, HCCL_SUCCESS) << "Expected HCCL_SUCCESS, got " << ret;
+  EXPECT_EQ(rankIds.size(), 4) << "Expected 4 rankIds, got " << rankIds.size();
+}
+
+// 测试场景：RankIds包含最大值
+// 预期行为：函数返回HCCL_SUCCESS，正确解析最大值
+TEST_F(HcomOpUtilsTest, Ut_GetRankIdsFromGroupListV2_When_MaxRankId_Expect_Success) {
+  std::string groupName = "group1";
+  std::string groupListString = R"({
+    "GroupList": [
+      {
+        "HcclCommconfig": {
+          "hcclCommName": "group1"
+        },
+        "RankIds": [0, 4294967295]
+      }
+    ]
+  })";
+  std::vector<u32> rankIds;
+
+  HcclResult ret = GetRankIdsFromGroupListV2(groupName, groupListString, rankIds);
+
+  EXPECT_EQ(ret, HCCL_SUCCESS) << "Expected HCCL_SUCCESS, got " << ret;
+  EXPECT_EQ(rankIds.size(), 2) << "Expected 2 rankIds, got " << rankIds.size();
+  EXPECT_EQ(rankIds[0], 0) << "Expected rankIds[0] = 0, got " << rankIds[0];
+  EXPECT_EQ(rankIds[1], 4294967295) << "Expected rankIds[1] = 4294967295, got " << rankIds[1];
 }
