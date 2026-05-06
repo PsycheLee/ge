@@ -32,14 +32,14 @@ pyatc <与 atc 相同的参数>
 ```
 
 - 命令行参数原样交给 ATC。
-- `pyatc --help` 与 `atc --help` 输出一致。
+- `pyatc --help` 与 `atc --help` 参数内容一致，usage、示例和失败提示中的入口名显示为 `pyatc`。
 - `python -m ge.pyatc` 使用用户显式调用的 `python` 解释器。
 - `pyatc` 是安装在 `<cann_install>/bin` 下的 shell wrapper，默认使用当前 `PATH` 解析到的 `python3`，可通过 `PYTHON=/path/to/python pyatc ...` 显式指定解释器。
 
 ## 4. 总体架构
 
 - **薄入口**：Python 侧只做参数转发与调用约定适配；ATC 业务逻辑仍在 `main_impl` 与各既有模块中。
-- **CANN bin wrapper**：`<cann_install>/bin/pyatc` 只负责补充 CANN `PYTHONPATH` / `LD_LIBRARY_PATH` 并执行 `${PYTHON:-python3} -m ge.pyatc`；不依赖 wheel `console_scripts`，避免绑定安装 wheel 时的 Python 解释器。
+- **CANN bin wrapper**：`<cann_install>/bin/pyatc` 只负责补充 CANN `PYTHONPATH` / `LD_LIBRARY_PATH`、设置 `GE_PYATC_PROGRAM_NAME=pyatc` 和用于记录原始命令的 `GE_PYATC_CMDLINE_ARGV0=<cann_install>/bin/pyatc`，并执行 `${PYTHON:-python3} -m ge.pyatc`；不依赖 wheel `console_scripts`，避免绑定安装 wheel 时的 Python 解释器。
 - **独立 `libpyatc_wrapper.so`**：链接 `atc_static`，经薄 C 封装进入 `ge::main_impl`；与 `libgraph_wrapper.so` 分离，避免 ATC 全局状态影响其他 ge-py 用法。
 
 ## 5. 兼容性

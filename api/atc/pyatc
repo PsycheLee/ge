@@ -17,5 +17,9 @@ PYTHON_PATH="${PKG_PATH}/python/site-packages"
 
 export LD_LIBRARY_PATH="${LIB64_PATH}:${LD_LIBRARY_PATH}"
 export PYTHONPATH="${PYTHON_PATH}:${PYTHONPATH}"
+if [ -z "${GE_PYATC_PROGRAM_NAME}" ]; then
+  export GE_PYATC_PROGRAM_NAME="$(basename "$0")"
+fi
+export GE_PYATC_CMDLINE_ARGV0="${real_path}"
 
 exec "${PYTHON:-python3}" -m ge.pyatc "$@"

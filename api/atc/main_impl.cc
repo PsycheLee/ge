@@ -435,6 +435,29 @@ const std::unordered_set<std::string> kOm2UnsuppotedFlag = {
 };
 
 namespace ge {
+const std::string kAtcUsageProgramName = "atc";
+const std::string kPyatcUsageProgramName = "pyatc";
+const std::string kPyatcModuleUsageProgramName = "python -m ge.pyatc";
+std::string g_usage_program_name = kAtcUsageProgramName;
+
+std::string ResolveUsageProgramName(int32_t argc, char *argv[]) {
+  const char *const program_name = std::getenv("GE_PYATC_PROGRAM_NAME");
+  if (program_name != nullptr) {
+    const std::string name(program_name);
+    if ((name == kPyatcUsageProgramName) || (name == kPyatcModuleUsageProgramName)) {
+      return name;
+    }
+  }
+  if ((argc <= 0) || (argv == nullptr) || (argv[0] == nullptr)) {
+    return kAtcUsageProgramName;
+  }
+  const std::string argv0(argv[0]);
+  if ((argv0 == kPyatcUsageProgramName) || (argv0 == kPyatcModuleUsageProgramName)) {
+    return argv0;
+  }
+  return kAtcUsageProgramName;
+}
+
 class GFlagUtils {
  public:
   /**
@@ -453,12 +476,14 @@ class GFlagUtils {
     if (ret == flgs::GF_FAILED) {
       return ret;
     }
+    g_usage_program_name = ResolveUsageProgramName(argc, argv);
     flgs::SetUsageMessage(
-        "usage: atc <args>\n"
-        "generate offline model example:\n"
-        "atc --model=./alexnet.prototxt --weight=./alexnet.caffemodel --framework=0 --output=./domi --soc_version=<soc_version> \n"
-        "generate offline model for single op example:\n"
-        "atc --singleop=./op_list.json --output=./op_model --soc_version=<soc_version> \n"
+        "usage: " + g_usage_program_name + " <args>\n"
+        "generate offline model example:\n" +
+        g_usage_program_name +
+        " --model=./alexnet.prototxt --weight=./alexnet.caffemodel --framework=0 --output=./domi --soc_version=<soc_version> \n"
+        "generate offline model for single op example:\n" +
+        g_usage_program_name + " --singleop=./op_list.json --output=./op_model --soc_version=<soc_version> \n"
         "\n===== Basic Functionality =====\n"
         "[General]\n"
         "  --h/help            Show this help message\n"
@@ -497,7 +522,7 @@ class GFlagUtils {
         "  --dynamic_dims      Set dynamic dims. Separate multiple nodes with semicolons (;). "
         "Use double quotation marks (\") to enclose each argument.\n"
         "                       E.g.: \"dims1_n1,dims1_n2;dims2_n1,dims2_n2\"\n"
-        "  --singleop          Single op definition file. atc will generate offline."
+        "  --singleop          Single op definition file. " + g_usage_program_name + " will generate offline."
         "model(s) for single op if --singleop is set.\n"
         + oo_help_info[static_cast<size_t>(OoCategory::kInput)] +
         "\n[Output]\n"
@@ -2054,7 +2079,8 @@ Status CheckRet(Status ret) {
   }
   if (ret != SUCCESS) {
     GELOGW("%s", (info + "failed.").c_str());
-    std::cout << "ATC run failed, Please check the detail log, Try \'atc --help\' for more information" << std::endl;
+    std::cout << "ATC run failed, Please check the detail log, Try \'" << g_usage_program_name
+              << " --help\' for more information" << std::endl;
     int32_t result = OutputErrMessageToStdout();
     if (result != 0) {
       DOMI_LOGE("ErrorManager outputErrMessage fail !");
