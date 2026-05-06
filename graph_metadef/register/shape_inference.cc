@@ -183,6 +183,18 @@ ge::graphStatus ConstructInferShapeContextInputs(const ge::Operator &op, const g
   return ge::GRAPH_SUCCESS;
 }
 
+ge::graphStatus PrepareInferShapeCompileContext(const ge::Operator &op, const ge::OpDescPtr &op_desc,
+                                                ge::NodeShapeTransUtils &transformer,
+                                                std::vector<std::unique_ptr<uint8_t[]>> &inputs_holder,
+                                                std::vector<std::unique_ptr<ge::Tensor>> &ge_tensors_holder) {
+  GE_CHK_BOOL_RET_STATUS(transformer.Init(), ge::GRAPH_FAILED, "Failed to init transformer for %s",
+                         op_desc->GetNamePtr());
+  GE_CHK_BOOL_RET_STATUS(transformer.CatchFormatAndShape(), ge::GRAPH_FAILED,
+                         "Failed to catch format and shape for %s", op_desc->GetNamePtr());
+  ge_tensors_holder.resize(op_desc->GetAllInputsSize());
+  return ConstructInferShapeContextInputs(op, op_desc, inputs_holder, ge_tensors_holder);
+}
+
 ge::graphStatus ConstructInferShapeRangeContextInputs(
     const ge::Operator &op, const ge::OpDescPtr &op_desc, std::vector<std::unique_ptr<uint8_t[]>> &inputs,
     std::vector<std::unique_ptr<ge::Tensor>> &ge_tensors_holder,
@@ -612,15 +624,10 @@ ge::graphStatus CustomOpInferShapeOnCompile(ge::ShapeInferOp *shape_infer_op, co
                                             const ge::OpDescPtr &op_desc) {
   GE_ASSERT_NOTNULL(shape_infer_op);
   ge::NodeShapeTransUtils transformer(op_desc);
-  GE_CHK_BOOL_RET_STATUS(transformer.Init(), ge::GRAPH_FAILED, "Failed to init transformer for %s",
-                         op_desc->GetNamePtr());
-  GE_CHK_BOOL_RET_STATUS(transformer.CatchFormatAndShape(), ge::GRAPH_FAILED, "Failed to catch format and shape for %s",
-                         op_desc->GetNamePtr());
   std::vector<std::unique_ptr<uint8_t[]>> inputs_holder;
   std::vector<std::unique_ptr<uint8_t[]>> outputs_holder;
   std::vector<std::unique_ptr<ge::Tensor>> ge_tensors_holder;
-  ge_tensors_holder.resize(op_desc->GetAllInputsSize());
-  auto ret = ConstructInferShapeContextInputs(op, op_desc, inputs_holder, ge_tensors_holder);
+  auto ret = PrepareInferShapeCompileContext(op, op_desc, transformer, inputs_holder, ge_tensors_holder);
   if (ret == ge::GRAPH_PARAM_INVALID) {
     return ret;
   }
@@ -699,15 +706,10 @@ ge::graphStatus InferShapeOnCompile(const ge::Operator &op, const ge::OpDescPtr 
   GE_ASSERT_NOTNULL(space_registry);
 
   ge::NodeShapeTransUtils transformer(op_desc);
-  GE_CHK_BOOL_RET_STATUS(transformer.Init(), ge::GRAPH_FAILED, "Failed to init transformer for %s",
-                         op_desc->GetNamePtr());
-  GE_CHK_BOOL_RET_STATUS(transformer.CatchFormatAndShape(), ge::GRAPH_FAILED, "Failed to catch format and shape for %s",
-                         op_desc->GetNamePtr());
   std::vector<std::unique_ptr<uint8_t[]>> inputs_holder;
   std::vector<std::unique_ptr<uint8_t[]>> outputs_holder;
   std::vector<std::unique_ptr<ge::Tensor>> ge_tensors_holder;
-  ge_tensors_holder.resize(op_desc->GetAllInputsSize());
-  auto ret = ConstructInferShapeContextInputs(op, op_desc, inputs_holder, ge_tensors_holder);
+  auto ret = PrepareInferShapeCompileContext(op, op_desc, transformer, inputs_holder, ge_tensors_holder);
   if (ret == ge::GRAPH_PARAM_INVALID) {
     return ret;
   }
