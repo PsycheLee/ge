@@ -37,54 +37,52 @@ inline __aicore__ void CompareNormalNoLoop(const AscendC::LocalTensor<uint8_t> &
   }
   // 处理 float/half 数据类型输入tensor存在NaN场景
   // NE模式下，Compare对NaN总是返回0，但期望NaN与任何值做NE比较返回1
-  // 使用位掩码修正法：result = NE_mask | is_nan0 | is_nan1
-  // 其中 is_nan = ~Compare(x, x, EQ)，通过Not翻转EQ结果得到
+  // 使用Compares直接检测NaN：result = NE_mask | is_nan0 | is_nan1
+  // 方案: Compares(src, POS_NAN_scalar, EQ)检测NaN → Or合并NaN mask与NE mask
+  // Compare/Compares结果为uint8_t，Or只支持int16_t，需ReinterpretCast
   if constexpr ((AscendC::IsSameType<T, float>::value || AscendC::IsSameType<T, half>::value) && mode == CMPMODE::NE) {
     uint32_t elements_per_repeat = ONE_REPEAT_BYTE_SIZE / sizeof(T);
     uint32_t select_bits_per_repeat = ONE_REPEAT_BYTE_SIZE / sizeof(half);
     uint8_t cast_dst_blk_stride = dst_repeat_stride;
-    // compare_out的bit数按int16对齐（Not/Or只支持int16），每个int16包含16个比较bit
+    // Compare/Compares结果为uint8_t bit mask，Or只支持int16_t，需ReinterpretCast
     uint32_t mask_int16_count = (compare_element_num + 15) / 16;
-    // nan_buf复用select_out空间（步骤1-7使用，步骤8的Duplicate会覆盖）
+    // nan_buf复用select_out空间
     LocalTensor<uint8_t> nan_buf = select_out.ReinterpretCast<uint8_t>();
     LocalTensor<int16_t> nan_buf_int16 = select_out.ReinterpretCast<int16_t>();
     LocalTensor<int16_t> compare_out_int16 = compare_out.ReinterpretCast<int16_t>();
-    BinaryRepeatParams src1_repeat_params = {1, 1, 1, 8, src_repeat_stride, src_repeat_stride};
-    if (src1.GetSize() * sizeof(T) == 32) {
-      src1_repeat_params = {1, 1, 0, 8, src_repeat_stride, 0};
+    // 构造NaN标量用于Compares比较
+    T nan_scalar;
+    if constexpr (AscendC::IsSameType<T, float>::value) {
+      *reinterpret_cast<uint32_t*>(&nan_scalar) = 0x7FFFFFFFU;
+    } else {
+      *reinterpret_cast<uint16_t*>(&nan_scalar) = 0x7FFFU;
     }
 
     for (uint8_t r = 0; r < repeat_times; r++) {
-      // Step 1: Compare(src0, src0, EQ) → nan_buf (NaN=0, 非NaN=1)
+      // Step 1: Compares(src0, NAN_scalar, EQ) → nan_buf (mask1: is_nan0)
       AscendC::PipeBarrier<PIPE_V>();
-      Compare(nan_buf, src0[r * elements_per_repeat], src0[r * elements_per_repeat], CMPMODE::EQ,
-              mask, 1, {1, 1, 1, 8, src_repeat_stride, src_repeat_stride});
-      // Step 2: Not → is_nan0 (NaN=1, 非NaN=0)
-      AscendC::PipeBarrier<PIPE_V>();
-      Not(nan_buf_int16, nan_buf_int16, mask_int16_count);
+      Compares(nan_buf, src0[r * elements_per_repeat], nan_scalar, CMPMODE::EQ,
+               static_cast<uint64_t>(elements_per_repeat), 1, {1, 1, 8, 8});
 
-      // Step 3: Compare(src1, src1, EQ) → compare_out (NaN=0, 非NaN=1)
+      // Step 2: Compares(src1, NAN_scalar, EQ) → compare_out (mask2: is_nan1)
       AscendC::PipeBarrier<PIPE_V>();
-      Compare(compare_out, src1[r * elements_per_repeat], src1[r * elements_per_repeat], CMPMODE::EQ,
-              mask, 1, src1_repeat_params);
-      // Step 4: Not → is_nan1 (NaN=1, 非NaN=0)
-      AscendC::PipeBarrier<PIPE_V>();
-      Not(compare_out_int16, compare_out_int16, mask_int16_count);
+      Compares(compare_out, src1[r * elements_per_repeat], nan_scalar, CMPMODE::EQ,
+               static_cast<uint64_t>(elements_per_repeat), 1, {1, 1, 8, 8});
 
-      // Step 5: Or → is_nan = is_nan0 | is_nan1
+      // Step 3: Or → is_nan = mask1 | mask2 (Or只支持int16_t，需ReinterpretCast)
       AscendC::PipeBarrier<PIPE_V>();
       Or(compare_out_int16, compare_out_int16, nan_buf_int16, mask_int16_count);
 
-      // Step 6: Compare(src0, src1, NE) → nan_buf (原始NE结果)
+      // Step 4: Compare(src0, src1, NE) → nan_buf (原始NE结果)
       AscendC::PipeBarrier<PIPE_V>();
       Compare(nan_buf, src0[r * elements_per_repeat], src1[r * elements_per_repeat], mode,
               mask, 1, repeat_params);
 
-      // Step 7: Or → 修正后的NE结果 (NE | is_nan)，写入compare_out
+      // Step 5: Or → 修正后的NE结果 (NE | is_nan)，写入compare_out
       AscendC::PipeBarrier<PIPE_V>();
       Or(compare_out_int16, nan_buf_int16, compare_out_int16, mask_int16_count);
 
-      // Step 8: Select+Cast → dst（与非NE路径相同）
+      // Step 6: Select+Cast → dst（与非NE路径相同）
       AscendC::PipeBarrier<PIPE_V>();
       Duplicate<half, true>(select_out, (half)1, select_bits_per_repeat, 1, 1, 8);
       AscendC::PipeBarrier<PIPE_V>();
@@ -143,63 +141,51 @@ inline __aicore__ void CompareNormal(const AscendC::LocalTensor<uint8_t> &dst,  
       for (uint32_t outer_for = 0; outer_for < element_extent; outer_for++) {
         uint32_t mask = elem_in_one_repeat;
         // 处理 T = float/half, mode = NE 存在NaN场景
-        // NE模式下，Compare对NaN总是返回0，需要先将NaN替换后再做Compare
+        // NE模式下，Compare对NaN总是返回0，但期望NaN与任何值做NE比较返回1
+        // 方案: Compares(src, POS_NAN_scalar, EQ)检测NaN → Or合并NaN mask与NE mask
+        // Compare/Compares结果为uint8_t，Or只支持int16_t，需ReinterpretCast
         if constexpr ((AscendC::IsSameType<T, float>::value || AscendC::IsSameType<T, half>::value) && mode == CMPMODE::NE) {
           // 逐repeat处理，复用select_out空间作为nan_buf
           uint32_t select_bits_per_repeat = ONE_REPEAT_BYTE_SIZE / sizeof(half);
-          // compare_out的bit数按int16对齐（Not/Or只支持int16），每个int16包含16个比较bit
+          // Compare/Compares结果为uint8_t bit mask，Or只支持int16_t，需ReinterpretCast
           uint32_t mask_int16_count = (elem_in_one_repeat + 15) / 16;
           LocalTensor<uint8_t> nan_buf = select_out.ReinterpretCast<uint8_t>();
           LocalTensor<int16_t> nan_buf_int16 = select_out.ReinterpretCast<int16_t>();
           LocalTensor<int16_t> compare_out_int16 = compare_out.ReinterpretCast<int16_t>();
-          BinaryRepeatParams src1_repeat_params = {1, 1, 1, 8, src_repeat_stride, src_repeat_stride};
-          if (src1.GetSize() * sizeof(T) == 32) {
-            src1_repeat_params = {1, 1, 0, 8, src_repeat_stride, 0};
+          // 构造NaN标量用于Compares比较
+          T nan_scalar;
+          if constexpr (AscendC::IsSameType<T, float>::value) {
+            *reinterpret_cast<uint32_t*>(&nan_scalar) = 0x7FFFFFFFU;
+          } else {
+            *reinterpret_cast<uint16_t*>(&nan_scalar) = 0x7FFFU;
           }
 
           for (uint8_t r = 0; r < repeat_times; r++) {
-            // Step 1: Compare(src0, src0, EQ) → nan_buf (NaN=0, 非NaN=1)
+            // Step 1: Compares(src0, NAN_scalar, EQ) → nan_buf (mask1: is_nan0)
             AscendC::PipeBarrier<PIPE_V>();
-            Compare(nan_buf, src0[outer_for * elem_in_one_repeat + r * elem_in_one_repeat],
-                    src0[outer_for * elem_in_one_repeat + r * elem_in_one_repeat],
-                    CMPMODE::EQ, mask, 1, {1, 1, 1, 8, src_repeat_stride, src_repeat_stride});
-            // Step 2: Not → is_nan0
-            AscendC::PipeBarrier<PIPE_V>();
-            Not(nan_buf_int16, nan_buf_int16, mask_int16_count);
+            Compares(nan_buf, src0[outer_for * elem_in_one_repeat + r * elem_in_one_repeat], nan_scalar, CMPMODE::EQ,
+                     static_cast<uint64_t>(elem_in_one_repeat), 1, {1, 1, 8, 8});
 
-            // Step 3: Compare(src1, src1, EQ) → compare_out
+            // Step 2: Compares(src1, NAN_scalar, EQ) → compare_out (mask2: is_nan1)
             AscendC::PipeBarrier<PIPE_V>();
-            if (src1.GetSize() * sizeof(T) == 32) {
-              Compare(compare_out, src1[0], src1[0], CMPMODE::EQ, mask, 1, src1_repeat_params);
-            } else {
-              Compare(compare_out, src1[outer_for * elem_in_one_repeat + r * elem_in_one_repeat],
-                      src1[outer_for * elem_in_one_repeat + r * elem_in_one_repeat],
-                      CMPMODE::EQ, mask, 1, src1_repeat_params);
-            }
-            // Step 4: Not → is_nan1
-            AscendC::PipeBarrier<PIPE_V>();
-            Not(compare_out_int16, compare_out_int16, mask_int16_count);
+            Compares(compare_out, src1[outer_for * elem_in_one_repeat + r * elem_in_one_repeat], nan_scalar, CMPMODE::EQ,
+                     static_cast<uint64_t>(elem_in_one_repeat), 1, {1, 1, 8, 8});
 
-            // Step 5: Or → is_nan = is_nan0 | is_nan1
+            // Step 3: Or → is_nan = mask1 | mask2
             AscendC::PipeBarrier<PIPE_V>();
             Or(compare_out_int16, compare_out_int16, nan_buf_int16, mask_int16_count);
 
-            // Step 6: Compare(src0, src1, NE) → nan_buf
+            // Step 4: Compare(src0, src1, NE) → nan_buf (原始NE结果)
             AscendC::PipeBarrier<PIPE_V>();
-            if (src1.GetSize() * sizeof(T) == 32) {
-              Compare(nan_buf, src0[outer_for * elem_in_one_repeat + r * elem_in_one_repeat],
-                      src1[0], mode, mask, 1, src1_repeat_params);
-            } else {
-              Compare(nan_buf, src0[outer_for * elem_in_one_repeat + r * elem_in_one_repeat],
-                      src1[outer_for * elem_in_one_repeat + r * elem_in_one_repeat],
-                      mode, mask, 1, {1, 1, 1, 8, src_repeat_stride, src_repeat_stride});
-            }
+            Compare(nan_buf, src0[outer_for * elem_in_one_repeat + r * elem_in_one_repeat],
+                    src1[outer_for * elem_in_one_repeat + r * elem_in_one_repeat],
+                    mode, mask, 1, {1, 1, 1, 8, src_repeat_stride, src_repeat_stride});
 
-            // Step 7: Or → 修正后的NE结果
+            // Step 5: Or → 修正后的NE结果 (NE | is_nan)
             AscendC::PipeBarrier<PIPE_V>();
             Or(compare_out_int16, nan_buf_int16, compare_out_int16, mask_int16_count);
 
-            // Step 8: Select+Cast → dst
+            // Step 6: Select+Cast → dst
             AscendC::PipeBarrier<PIPE_V>();
             Duplicate<half, true>(select_out, (half)1, select_bits_per_repeat, 1, 1, 8);
             AscendC::PipeBarrier<PIPE_V>();
@@ -234,60 +220,48 @@ inline __aicore__ void CompareNormal(const AscendC::LocalTensor<uint8_t> &dst,  
       if (element_reminder != 0) {
         uint32_t mask = element_reminder;
         // 处理 T = float/half, mode = NE 存在NaN场景
+        // 方案: Compares(src, POS_NAN_scalar, EQ)检测NaN → Or合并NaN mask与NE mask
+        // Compare/Compares结果为uint8_t，Or只支持int16_t，需ReinterpretCast
         if constexpr ((AscendC::IsSameType<T, float>::value || AscendC::IsSameType<T, half>::value) && mode == CMPMODE::NE) {
           uint32_t select_bits_per_repeat = ONE_REPEAT_BYTE_SIZE / sizeof(half);
           uint32_t mask_int16_count = (elem_in_one_repeat + 15) / 16;
           LocalTensor<uint8_t> nan_buf = select_out.ReinterpretCast<uint8_t>();
           LocalTensor<int16_t> nan_buf_int16 = select_out.ReinterpretCast<int16_t>();
           LocalTensor<int16_t> compare_out_int16 = compare_out.ReinterpretCast<int16_t>();
-          BinaryRepeatParams src1_repeat_params = {1, 1, 1, 8, src_repeat_stride, src_repeat_stride};
-          if (src1.GetSize() * sizeof(T) == 32) {
-            src1_repeat_params = {1, 1, 0, 8, src_repeat_stride, 0};
+          // 构造NaN标量用于Compares比较
+          T nan_scalar;
+          if constexpr (AscendC::IsSameType<T, float>::value) {
+            *reinterpret_cast<uint32_t*>(&nan_scalar) = 0x7FFFFFFFU;
+          } else {
+            *reinterpret_cast<uint16_t*>(&nan_scalar) = 0x7FFFU;
           }
 
           for (uint8_t r = 0; r < repeat_times; r++) {
-            // Step 1: Compare(src0, src0, EQ) → nan_buf
+            // Step 1: Compares(src0, NAN_scalar, EQ) → nan_buf (mask1: is_nan0)
             AscendC::PipeBarrier<PIPE_V>();
-            Compare(nan_buf, src0[element_extent * elem_in_one_repeat + r * elem_in_one_repeat],
-                    src0[element_extent * elem_in_one_repeat + r * elem_in_one_repeat],
-                    CMPMODE::EQ, mask, 1, {1, 1, 1, 8, src_repeat_stride, src_repeat_stride});
-            // Step 2: Not → is_nan0
-            AscendC::PipeBarrier<PIPE_V>();
-            Not(nan_buf_int16, nan_buf_int16, mask_int16_count);
+            Compares(nan_buf, src0[element_extent * elem_in_one_repeat + r * elem_in_one_repeat], nan_scalar, CMPMODE::EQ,
+                     static_cast<uint64_t>(elem_in_one_repeat), 1, {1, 1, 8, 8});
 
-            // Step 3: Compare(src1, src1, EQ) → compare_out
+            // Step 2: Compares(src1, NAN_scalar, EQ) → compare_out (mask2: is_nan1)
             AscendC::PipeBarrier<PIPE_V>();
-            if (src1.GetSize() * sizeof(T) == 32) {
-              Compare(compare_out, src1[0], src1[0], CMPMODE::EQ, mask, 1, src1_repeat_params);
-            } else {
-              Compare(compare_out, src1[element_extent * elem_in_one_repeat + r * elem_in_one_repeat],
-                      src1[element_extent * elem_in_one_repeat + r * elem_in_one_repeat],
-                      CMPMODE::EQ, mask, 1, src1_repeat_params);
-            }
-            // Step 4: Not → is_nan1
-            AscendC::PipeBarrier<PIPE_V>();
-            Not(compare_out_int16, compare_out_int16, mask_int16_count);
+            Compares(compare_out, src1[element_extent * elem_in_one_repeat + r * elem_in_one_repeat], nan_scalar, CMPMODE::EQ,
+                     static_cast<uint64_t>(elem_in_one_repeat), 1, {1, 1, 8, 8});
 
-            // Step 5: Or → is_nan
+            // Step 3: Or → is_nan = mask1 | mask2
             AscendC::PipeBarrier<PIPE_V>();
             Or(compare_out_int16, compare_out_int16, nan_buf_int16, mask_int16_count);
 
-            // Step 6: Compare(src0, src1, NE) → nan_buf
+            // Step 4: Compare(src0, src1, NE) → nan_buf (原始NE结果)
             AscendC::PipeBarrier<PIPE_V>();
-            if (src1.GetSize() * sizeof(T) == 32) {
-              Compare(nan_buf, src0[element_extent * elem_in_one_repeat + r * elem_in_one_repeat],
-                      src1[0], mode, mask, 1, src1_repeat_params);
-            } else {
-              Compare(nan_buf, src0[element_extent * elem_in_one_repeat + r * elem_in_one_repeat],
-                      src1[element_extent * elem_in_one_repeat + r * elem_in_one_repeat],
-                      mode, mask, 1, {1, 1, 1, 8, src_repeat_stride, src_repeat_stride});
-            }
+            Compare(nan_buf, src0[element_extent * elem_in_one_repeat + r * elem_in_one_repeat],
+                    src1[element_extent * elem_in_one_repeat + r * elem_in_one_repeat],
+                    mode, mask, 1, {1, 1, 1, 8, src_repeat_stride, src_repeat_stride});
 
-            // Step 7: Or → 修正后的NE结果
+            // Step 5: Or → 修正后的NE结果 (NE | is_nan)
             AscendC::PipeBarrier<PIPE_V>();
             Or(compare_out_int16, nan_buf_int16, compare_out_int16, mask_int16_count);
 
-            // Step 8: Select+Cast → dst
+            // Step 6: Select+Cast → dst
             AscendC::PipeBarrier<PIPE_V>();
             Duplicate<half, true>(select_out, (half)1, select_bits_per_repeat, 1, 1, 8);
             AscendC::PipeBarrier<PIPE_V>();
@@ -330,49 +304,41 @@ inline __aicore__ void CompareNormal(const AscendC::LocalTensor<uint8_t> &dst,  
       select_out.SetSize(last_axis);
       for (auto outer_for = 0; outer_for < repeat_times; outer_for++) {
         // 处理 T = float/half, mode = NE 存在NaN场景
+        // 方案: Compares(src, POS_NAN_scalar, EQ)检测NaN → Or合并NaN mask与NE mask
+        // Compare/Compares结果为uint8_t，Or只支持int16_t，需ReinterpretCast
         if constexpr ((AscendC::IsSameType<T, float>::value || AscendC::IsSameType<T, half>::value) && mode == CMPMODE::NE) {
           LocalTensor<uint8_t> nan_buf = select_out.ReinterpretCast<uint8_t>();
           LocalTensor<int16_t> nan_buf_int16 = select_out.ReinterpretCast<int16_t>();
           LocalTensor<int16_t> compare_out_int16 = compare_out.ReinterpretCast<int16_t>();
           // last_axis个元素 → ceil(last_axis/16)个int16元素
           uint32_t mask_int16_count = (last_axis + 15) / 16;
-
-          // Step 1: Compare(src0, src0, EQ) → nan_buf
-          AscendC::PipeBarrier<PIPE_V>();
-          Compare(nan_buf, src0[outer_for * input_last_dim_stride],
-                  src0[outer_for * input_last_dim_stride], CMPMODE::EQ, last_axis);
-          // Step 2: Not → is_nan0
-          AscendC::PipeBarrier<PIPE_V>();
-          Not(nan_buf_int16, nan_buf_int16, mask_int16_count);
-
-          // Step 3: Compare(src1, src1, EQ) → compare_out
-          AscendC::PipeBarrier<PIPE_V>();
-          if (src1.GetSize() * sizeof(T) == 32) {
-            Compare(compare_out, src1, src1, CMPMODE::EQ, src1.GetSize());
+          // 构造NaN标量用于Compares比较
+          T nan_scalar;
+          if constexpr (AscendC::IsSameType<T, float>::value) {
+            *reinterpret_cast<uint32_t*>(&nan_scalar) = 0x7FFFFFFFU;
           } else {
-            Compare(compare_out, src1[outer_for * input_last_dim_stride],
-                    src1[outer_for * input_last_dim_stride], CMPMODE::EQ, last_axis);
+            *reinterpret_cast<uint16_t*>(&nan_scalar) = 0x7FFFU;
           }
-          // Step 4: Not → is_nan1
-          AscendC::PipeBarrier<PIPE_V>();
-          Not(compare_out_int16, compare_out_int16, mask_int16_count);
 
-          // Step 5: Or → is_nan
+          // Step 1: Compares(src0, NAN_scalar, EQ) → nan_buf (mask1: is_nan0)
+          AscendC::PipeBarrier<PIPE_V>();
+          Compares(nan_buf, src0[outer_for * input_last_dim_stride], nan_scalar, CMPMODE::EQ, last_axis);
+
+          // Step 2: Compares(src1, NAN_scalar, EQ) → compare_out (mask2: is_nan1)
+          AscendC::PipeBarrier<PIPE_V>();
+          Compares(compare_out, src1[outer_for * input_last_dim_stride], nan_scalar, CMPMODE::EQ, last_axis);
+
+          // Step 3: Or → is_nan = mask1 | mask2
           AscendC::PipeBarrier<PIPE_V>();
           Or(compare_out_int16, compare_out_int16, nan_buf_int16, mask_int16_count);
 
-          // Step 6: Compare(src0, src1, NE) → nan_buf
+          // Step 4: Compare(src0, src1, NE) → nan_buf (原始NE结果)
           AscendC::PipeBarrier<PIPE_V>();
-          if (src1.GetSize() * sizeof(T) == 32) {
-            uint32_t calcount_aligned = (last_axis + elem_in_one_repeat - 1) / elem_in_one_repeat * elem_in_one_repeat;
-            Compare(nan_buf, src0[outer_for * input_last_dim_stride], src1, mode, calcount_aligned);
-          } else {
-            uint32_t calcount_aligned = (last_axis + elem_in_one_repeat - 1) / elem_in_one_repeat * elem_in_one_repeat;
-            Compare(nan_buf, src0[outer_for * input_last_dim_stride],
-                    src1[outer_for * input_last_dim_stride], mode, calcount_aligned);
-          }
+          uint32_t calcount_aligned = (last_axis + elem_in_one_repeat - 1) / elem_in_one_repeat * elem_in_one_repeat;
+          Compare(nan_buf, src0[outer_for * input_last_dim_stride],
+                  src1[outer_for * input_last_dim_stride], mode, calcount_aligned);
 
-          // Step 7: Or → 修正后的NE结果
+          // Step 5: Or → 修正后的NE结果 (NE | is_nan)
           AscendC::PipeBarrier<PIPE_V>();
           Or(compare_out_int16, nan_buf_int16, compare_out_int16, mask_int16_count);
         } else {
