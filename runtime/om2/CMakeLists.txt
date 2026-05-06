@@ -15,6 +15,8 @@ add_library(om2_executor SHARED
         # 此处仅添加执行时依赖的源文件
 )
 
+add_dependencies(om2_executor graphengine_protos)
+
 target_compile_options(om2_executor PRIVATE ${AIR_COMMON_COMPILE_OPTION}
         $<$<STREQUAL:${CMAKE_CXX_COMPILER_ID},Clang>:-fblocks>
         -fno-strict-aliasing
@@ -28,6 +30,9 @@ target_include_directories(om2_executor PRIVATE
         ${AIR_CODE_DIR}/inc/
         ${AIR_CODE_DIR}/inc/framework
         ${AIR_CODE_DIR}/inc/external
+        ${CMAKE_BINARY_DIR}
+        ${CMAKE_BINARY_DIR}/proto/graphengine_protos
+        ${PROTOBUF_INCLUDE_DIR}
 )
 
 target_link_libraries(om2_executor PRIVATE
@@ -44,6 +49,7 @@ target_link_libraries(om2_executor PRIVATE
         runtime
         json
         minizip_static
+        ascend_protobuf_static
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
         -ldl
 )
