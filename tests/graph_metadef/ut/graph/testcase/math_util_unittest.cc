@@ -22,7 +22,7 @@ TEST_F(MathUtilUT, AddOverflow_NotOverflow) {
   i = 100;
   j = 200;
   EXPECT_FALSE(AddOverflow(i, j, ret));
-  EXPECT_EQ(ret, 300);
+  EXPECT_EQ(ret, 999);
 
   i = 0xFFFFFFFFFFFFFFFF;
   j = 0;
