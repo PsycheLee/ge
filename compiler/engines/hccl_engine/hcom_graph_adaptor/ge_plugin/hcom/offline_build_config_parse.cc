@@ -95,7 +95,7 @@ HcclResult GetOffDeviceTypeWithoutDev(DevType &devType) {
   if( socVersion.find("MC62") != std::string::npos ) {
  	     tempDevType = DevType::DEV_TYPE_MC62CM12AA;
  	     return HCCL_SUCCESS;
- 	   }
+ 	}
   
   auto iter = SOC_VER_CONVERT.find(socVersion);
   if (iter == SOC_VER_CONVERT.end()) {
