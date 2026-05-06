@@ -1139,44 +1139,4 @@ TEST_F(UtestOpDesc, TestGetOrderedSubgraphs) {
   EXPECT_EQ("static_graph", subgraph_pair[1].first);
   EXPECT_EQ(kStatic, subgraph_pair[1].second);
 }
-
-class TestShapeInferOp : public ShapeInferOp {
-public:
-  graphStatus InferShape(gert::InferShapeContext *ctx) override {
-    auto input_shape = ctx->GetInputShape(0);
-    auto output = ctx->GetOutputShape(0);
-    for (size_t dim = 0UL; dim < input_shape->GetDimNum(); dim++) {
-      output->AppendDim(input_shape->GetDim(dim));
-    }
-    return ge::GRAPH_SUCCESS;
-  }
-
-  graphStatus InferDataType(gert::InferDataTypeContext *ctx) override {
-    auto input_dtype = ctx->GetInputDataType(0);
-    ctx->SetOutputDataType(0, input_dtype);
-    return ge::GRAPH_SUCCESS;
-  }
-};
-
-REG_OP(TestShapeInferOp)
-    .INPUT(x, TensorType({DT_FLOAT}))
-    .OUTPUT(y, TensorType({DT_FLOAT}))
-    .OP_END_FACTORY_REG(TestShapeInferOp)
-
-TEST_F(UtestOpDesc, TestInferCustomOpShape_Success) {
-  CustomOpFactory::RegisterCustomOpCreator(
-      "TestShapeInferOp", []() -> std::unique_ptr<ge::BaseCustomOp> { return std::make_unique<TestShapeInferOp>(); });
-
-  auto op = OperatorFactory::CreateOperator("test_custom_op", "TestShapeInferOp");
-  auto op_desc = OpDescUtils::GetOpDescFromOperator(op);
-  ASSERT_NE(op_desc, nullptr);
-  const GeTensorDesc tensor_desc(GeShape({2, 3, 4}), FORMAT_NCHW, DT_FLOAT);
-  op_desc->UpdateInputDesc(0U, tensor_desc);
-
-  auto ret = OpDescUtilsEx::InferCustomOpShape(op_desc, op);
-
-  EXPECT_EQ(ge::GRAPH_SUCCESS, ret);
-  EXPECT_EQ(op_desc->GetOutputDesc(0U).GetDataType(), DT_FLOAT);
-  EXPECT_EQ(op_desc->GetOutputDesc(0U).GetShape().GetDims(), std::vector<int64_t>({2, 3, 4}));
-}
 }

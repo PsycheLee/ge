@@ -1423,6 +1423,58 @@ TEST_F(ShapeInferenceUT, CallInferFunc_CustomOp_With_ShapeInferOp_Success) {
   EXPECT_EQ(op_desc->GetOutputDesc(0U).GetShape().GetDim(2), 16);
 }
 
+TEST_F(ShapeInferenceUT, CustomOpInferShapeOnCompile_Success) {
+  auto op = OperatorFactory::CreateOperator("test_shape", "CustomShapeInferAdd");
+  auto op_desc = OpDescUtils::GetOpDescFromOperator(op);
+  ASSERT_NE(op_desc, nullptr);
+  const GeShape input_shape({2, 3});
+  GeTensorDesc input_desc(input_shape, Format::FORMAT_NCHW, DT_FLOAT16);
+  input_desc.SetOriginShape(input_shape);
+  input_desc.SetOriginFormat(Format::FORMAT_NCHW);
+  input_desc.SetOriginDataType(DT_FLOAT16);
+  ASSERT_EQ(op_desc->UpdateInputDesc(0U, input_desc), GRAPH_SUCCESS);
+  ASSERT_EQ(op_desc->UpdateInputDesc(1U, input_desc), GRAPH_SUCCESS);
+
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2(true);
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry, nullptr);
+
+  const auto custom_op_infer_shape_func = OperatorFactoryImpl::GetCustomOpInferShapeFunc();
+  ASSERT_NE(custom_op_infer_shape_func, nullptr);
+  auto *shape_infer_op =
+      dynamic_cast<ShapeInferOp *>(CustomOpFactory::CreateOrGetCustomOp("CustomShapeInferAdd"));
+  ASSERT_NE(shape_infer_op, nullptr);
+
+  const auto status = custom_op_infer_shape_func(shape_infer_op, op, op_desc);
+  ASSERT_EQ(status, GRAPH_SUCCESS);
+  EXPECT_EQ(op_desc->GetOutputDesc(0U).GetShape().GetDims(), std::vector<int64_t>({2, 3, 16}));
+  EXPECT_EQ(op_desc->GetOutputDesc(0U).GetOriginShape().GetDims(), std::vector<int64_t>({2, 3, 16}));
+}
+
+TEST_F(ShapeInferenceUT, CustomOpInferDataTypeOnCompile_Success) {
+  auto op = OperatorFactory::CreateOperator("test_dtype", "CustomShapeInferAdd");
+  auto op_desc = OpDescUtils::GetOpDescFromOperator(op);
+  ASSERT_NE(op_desc, nullptr);
+  const GeShape input_shape({2, 3});
+  GeTensorDesc input_desc(input_shape, Format::FORMAT_NCHW, DT_FLOAT16);
+  input_desc.SetOriginShape(input_shape);
+  input_desc.SetOriginFormat(Format::FORMAT_NCHW);
+  input_desc.SetOriginDataType(DT_FLOAT16);
+  ASSERT_EQ(op_desc->UpdateInputDesc(0U, input_desc), GRAPH_SUCCESS);
+  ASSERT_EQ(op_desc->UpdateInputDesc(1U, input_desc), GRAPH_SUCCESS);
+
+  const auto custom_op_infer_datatype_func = OperatorFactoryImpl::GetCustomOpInferDataTypeFunc();
+  ASSERT_NE(custom_op_infer_datatype_func, nullptr);
+  auto *shape_infer_op =
+      dynamic_cast<ShapeInferOp *>(CustomOpFactory::CreateOrGetCustomOp("CustomShapeInferAdd"));
+  ASSERT_NE(shape_infer_op, nullptr);
+
+  const auto status = custom_op_infer_datatype_func(shape_infer_op, op_desc);
+  ASSERT_EQ(status, GRAPH_SUCCESS);
+  EXPECT_EQ(op_desc->GetOutputDesc(0U).GetDataType(), DT_INT64);
+  EXPECT_EQ(op_desc->GetOutputDesc(0U).GetOriginDataType(), DT_INT64);
+}
+
 TEST_F(ShapeInferenceUT, CallInferFunc_CustomOp_Without_InferShape_Success) {
   auto op = OperatorFactory::CreateOperator("test1", "CustomAdd");
   auto op_desc = OpDescUtils::GetOpDescFromOperator(op);
