@@ -230,7 +230,7 @@ int32_t UdfDumpTaskDevice::ProcessDumpTensor(const std::string &dump_file_path) 
     offset_ += base_dump_data_.ByteSizeLong();
 
     const uint64_t dump_file_path_length = dump_file_path.length();
-    // can not change to uint64_t ptr to assign value, as (buff_.get() + offset_) maybe not 8 byte alignment.
+    // cannot change to uint64_t ptr to assign value, as (buff_.get() + offset_) maybe not 8 byte alignment.
     errno_t ret =
         memcpy_s(buff_.get() + offset_, buff_size_ - offset_, &dump_file_path_length, sizeof(dump_file_path_length));
     if (ret != EOK) {

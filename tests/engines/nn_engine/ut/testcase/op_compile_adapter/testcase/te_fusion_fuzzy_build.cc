@@ -1089,7 +1089,7 @@ TEST(FuzzyBuildUTest, FuzzyBuildCompileLockFailUt) {
     pTbeOp->SetNode(nodePtr);
     TbeOpInfoCache::Instance().UpdateTbeOpInfo(opName, pTbeOp);
 
-    // fcntl can not manually create build lock file, so this case will lock and run
+    // fcntl cannot manually create build lock file, so this case will lock and run
     std::string lockFile = te::fusion::TeConfigInfo::Instance().GetDebugDir() + "/kernel_meta/kernel_meta_temp/te_Activation_success.lock";
 
     std::string strategy;

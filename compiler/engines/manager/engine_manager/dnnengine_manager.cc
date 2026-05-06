@@ -278,7 +278,7 @@ void DNNEngineManager::GetExcludeEngines(const std::string &option, std::set<std
       engine_names.insert(iter->second);
       oss << iter->second << ",";
     } else {
-      GELOGW("can not get engine name. please check value of option %s. option value[%s], failed engine[%s] ",
+      GELOGW("cannot get engine name. please check value of option %s. option value[%s], failed engine[%s] ",
              EXCLUDE_ENGINES.c_str(), option.c_str(), after_trim.c_str());
     }
   }
@@ -334,7 +334,7 @@ std::string DNNEngineManager::GetDNNEngineName(const ge::NodePtr &node_ptr,
   bool is_op_specified_engine = false;
   GetOpInfos(op_infos, op_desc, is_op_specified_engine);
   if (op_infos.empty()) {
-    GELOGI("DNNEngineManager: Can not get op info by op type %s", op_desc->GetType().c_str());
+    GELOGI("DNNEngineManager: Cannot get op info by op type %s", op_desc->GetType().c_str());
     return "";
   }
   GE_IF_BOOL_EXEC(ExecOnHostCpu(op_desc), return GetHostCpuEngineName(op_infos, op_desc, matched_op_info));
@@ -346,7 +346,7 @@ std::string DNNEngineManager::GetDNNEngineName(const ge::NodePtr &node_ptr,
     const auto &kernel_name = it.opKernelLib;
     auto kernel_info_store = OpsKernelManager::GetInstance().GetOpsKernelInfoStore(kernel_name);
     if (kernel_info_store == nullptr) {
-      GELOGW("DNNEngineManager:Can not find any supported ops kernel info store by kernel_name %s, op type is %s, "
+      GELOGW("DNNEngineManager:Cannot find any supported ops kernel info store by kernel_name %s, op type is %s, "
              "op name is %s", kernel_name.c_str(), op_desc->GetType().c_str(), op_desc->GetName().c_str());
       return "";
     }

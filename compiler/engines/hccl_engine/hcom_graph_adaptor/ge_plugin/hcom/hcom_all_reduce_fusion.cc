@@ -562,7 +562,7 @@ HcclResult HcomAllReduceFusion::GetInfoFromContentedLibrary(std::string fusionPa
     HCCL_RUN_INFO("[Get][Info]Use fusion library value [%s].", segmentvalue.c_str());
     ret = HCCL_SUCCESS;
   } else {
-    HCCL_WARNING("Can not match the same hash value in library, This may be due to the following reasons:");
+    HCCL_WARNING("Cannot match the same hash value in library, This may be due to the following reasons:");
     HCCL_WARNING("    1. It could be a Dynamic Shape Network;");
     HCCL_WARNING("    2. It may not contain value of the Network;");
     HCCL_WARNING("    3. The Optimized Graph is different from Training Graph.");

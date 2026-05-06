@@ -510,7 +510,7 @@ void FusionConfigParser::ConstructFusionSwitchMap(const nlohmann::json &custom_p
                                                   const nlohmann::json &builtin_pass_config_json,
                                                   const std::map<string, bool> &old_fusion_switch_map) {
   for (const std::string &fusion_type : kFusionTypeVec) {
-    // for the old fusion switch version, we can not tell whether it is graph fusion or ub fusion
+    // for the old fusion switch version, we cannot tell whether it is graph fusion or ub fusion
     std::map<std::string, bool> fusion_switch_map = old_fusion_switch_map;
     // here deal with the custom first, in ModifyFusionSwitchMap function, data will not be coverd
     ModifyFusionSwitchMap(fusion_type, custom_pass_config_json, fusion_switch_map);

@@ -653,7 +653,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT_COMPLEX_2, merge_two_transdata_with_diff_shape_08
 
 
 /* shape's total product is the same, NHWC is the same, but C is not the same
- * and they can not be divided by 16. */
+ * and they cannot be divided by 16. */
 TEST_F(STEST_FE_TRANSOP_INSERT_COMPLEX_2, merge_two_transdata_with_diff_shape_09) {
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test_graph");
   GraphConstructor test(graph, "", ge::FORMAT_NHWC, ge::DT_INT8);

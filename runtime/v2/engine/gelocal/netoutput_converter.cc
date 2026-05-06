@@ -25,15 +25,15 @@ LowerResult LoweringNetOutput(const ge::NodePtr &node, const LowerInput &lower_i
     // todo 使用lower_input中的shape和addr就好了，应该不用去前面的节点上取
     auto place_in_ret = in_node_and_anchor.first->GetOpDescBarePtr()->GetExtAttr<PlacedLoweringResult>(kLoweringResult);
     LOWER_REQUIRE_NOTNULL(place_in_ret,
-                          "Failed to lowering Netoutput, can not find the PlacedLowerResult from its input node %s",
+                          "Failed to lowering Netoutput, cannot find the PlacedLowerResult from its input node %s",
                           in_node_and_anchor.first->GetNamePtr());
     auto in_ret = place_in_ret->GetResult();
-    LOWER_REQUIRE_NOTNULL(in_ret, "Failed to lowering Netoutput, can not find the LowerResult from its input node %s",
+    LOWER_REQUIRE_NOTNULL(in_ret, "Failed to lowering Netoutput, cannot find the LowerResult from its input node %s",
                           in_node_and_anchor.first->GetNamePtr());
 
     if (!in_ret->result.IsSuccess()) {
       return CreateErrorLowerResult(
-          "Failed to lowering Netoutput, can not find the LowerResult of input node %s is error",
+          "Failed to lowering Netoutput, cannot find the LowerResult of input node %s is error",
           in_node_and_anchor.first->GetName().c_str());
     }
     // todo placement需要根据实际情况填入

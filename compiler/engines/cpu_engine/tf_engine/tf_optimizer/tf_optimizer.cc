@@ -364,7 +364,7 @@ ge::Status TfOptimizer::GetOutNoSafeEdgeList(const ge::NodePtr &node, bool &no_s
       ge::OpDescPtr peer_op_desc_ptr = peer_node->GetOpDesc();
       AICPU_CHECK_NOTNULL(peer_op_desc_ptr)
 
-      // if op type is PhonyConcat, it can not fuse
+      // if op type is PhonyConcat, it cannot fuse
       if ((peer_op_desc_ptr->GetType() == "PhonyConcat") || (node->GetOpDesc()->GetType() == "PhonyConcat")) {
         no_safe_flag = true;
         continue;
@@ -372,7 +372,7 @@ ge::Status TfOptimizer::GetOutNoSafeEdgeList(const ge::NodePtr &node, bool &no_s
 
       int in_index = peer_in_anchor->GetIdx();
       ge::GeShape in_shape = peer_op_desc_ptr->GetInputDescPtr(in_index)->GetShape();
-      // if the shape of current op output is different with peer op input , it can not fuse
+      // if the shape of current op output is different with peer op input , it cannot fuse
       if (!IsSameShape(out_shape, in_shape)) {
         no_safe_flag = true;
         continue;
@@ -666,7 +666,7 @@ ge::Status TfOptimizer::FuseNodesForGraph(ge::ComputeGraph &graph, std::vector<g
       "cluster[%s] to sub graph[%s].", node_cluster_name.c_str(), sub_graph->GetName().c_str())
 
   if (!CheckSubGraphSupportFuse(node_cluster, sub_graph_info, isolated_node_map)) {
-    AICPUE_LOG_RUN_INFO("SubGraph[%s] has ref input or output, it can not be fused", node_cluster_name.c_str());
+    AICPUE_LOG_RUN_INFO("SubGraph[%s] has ref input or output, it cannot be fused", node_cluster_name.c_str());
     return ge::SUCCESS;
   }
 

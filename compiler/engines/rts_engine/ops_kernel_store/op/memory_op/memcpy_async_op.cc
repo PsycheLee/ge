@@ -233,7 +233,7 @@ Status MemcpyAsyncOp::FillContextInfo(const Node &node, size_t index) {
 
 Status MemcpyAsyncOp::GenerateCtxDef(const Node &node) {
   if (node.GetOpDesc() == nullptr) {
-    RTS_REPORT_CALL_ERROR("Create op failed, param can not be NULL.");
+    RTS_REPORT_CALL_ERROR("Create op failed, param cannot be NULL.");
     return FAILED;
   }
   if (dynamic_flag_) {
