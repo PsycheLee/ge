@@ -405,7 +405,6 @@ set(BASE_COMMON_TEST_FILES
     "common/om2_codegen_unittest.cc"
     "common/om2_codegen_model_builder_unittest.cc"
     "common/control_task_code_builder_unittest.cc"
-    "common/memcpy_async_task_code_builder_unittest.cc"
     "common/program_generator_unittest.cc"
 )
 
