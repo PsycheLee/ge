@@ -1168,13 +1168,14 @@ TEST_F(UtestOpDesc, TestInferCustomOpShape_Success) {
       "TestShapeInferOp", []() -> std::unique_ptr<ge::BaseCustomOp> { return std::make_unique<TestShapeInferOp>(); });
 
   auto op = OperatorFactory::CreateOperator("test_custom_op", "TestShapeInferOp");
-  auto op_desc = OpDescUtils::GetOpDescFromOperator(op);
-  ASSERT_NE(op_desc, nullptr);
-  const GeTensorDesc tensor_desc(GeShape({2, 3, 4}), FORMAT_NCHW, DT_FLOAT);
-  op_desc->UpdateInputDesc(0U, tensor_desc);
-
+  auto op_desc = std::make_shared<OpDesc>("test_custom_op", "TestShapeInferOp");
+  auto tensor_desc = std::make_shared<GeTensorDesc>();
+  tensor_desc->SetShape(GeShape({2, 3, 4}));
+  tensor_desc->SetFormat(FORMAT_NCHW);
+  tensor_desc->SetDataType(DT_FLOAT);
+  op_desc->AddInputDesc(tensor_desc->Clone());
+  op_desc->AddOutputDesc(tensor_desc->Clone());
   auto ret = OpDescUtilsEx::InferCustomOpShape(op_desc, op);
-
   EXPECT_EQ(ge::GRAPH_SUCCESS, ret);
   EXPECT_EQ(op_desc->GetOutputDesc(0U).GetDataType(), DT_FLOAT);
   EXPECT_EQ(op_desc->GetOutputDesc(0U).GetShape().GetDims(), std::vector<int64_t>({2, 3, 4}));
