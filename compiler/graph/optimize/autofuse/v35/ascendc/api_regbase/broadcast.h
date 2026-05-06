@@ -12,8 +12,8 @@
 
 #if defined(__DAV_C310__) || defined(__DAV_310R6__) || (__NPU_ARCH__ == 5102)
 
-#include "broadcast_impl.h"
-#include "broadcast_gather_impl.h"
+// #include "broadcast_impl.h"
+// #include "broadcast_gather_impl.h"
 
 template <typename T, int32_t constRank>
 __aicore__ inline void BroadcastExtendCompute(
