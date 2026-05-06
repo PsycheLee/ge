@@ -14,7 +14,7 @@
 
 // #include "broadcast_impl.h"
 // #include "broadcast_gather_impl.h"
-
+namespace AscendC{
 template <typename T, int32_t constRank>
 __aicore__ inline void BroadcastExtendCompute(
     const LocalTensor<T>& dst, const LocalTensor<T>& src, const uint32_t* dstShape, const uint32_t* dstStride,
@@ -163,6 +163,7 @@ inline __aicore__ void BroadcastExtend(const LocalTensor<T> &dst, const LocalTen
   AscendC::GetBroadcastTilingInfo<T>(constRank, dst_shape, src_shape, false, runningTiling);
   BroadcastExtendImpl<T>(dst, src, dst_shape, src_shape, &runningTiling);
 }
+} // namespace AscendC
 #endif
 
 #endif  // __ASCENDC_API_REGBASE_BROADCAST_H
