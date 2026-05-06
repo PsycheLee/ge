@@ -78,13 +78,13 @@ class NativePattern {
 }  // namespace
 
 void BindPattern(py::module_ &m) {
-  py::class_<NativePattern>(m, "Pattern")
+  py::class_<NativePattern>(m, "Pattern", "用于在目标图中做匹配的模板")
       .def(py::init<py::object>(), py::arg("graph"))
       .def("capture_tensor", &NativePattern::CaptureTensor, py::return_value_policy::reference_internal,
-           py::arg("source"), py::arg("index") = py::none())
-      .def("get_captured_tensors", &NativePattern::GetCapturedTensors)
-      .def("release", &NativePattern::Release)
-      .def("is_valid", &NativePattern::IsValid);
+           py::arg("source"), py::arg("index") = py::none(), "记录 capture tensor")
+      .def("get_captured_tensors", &NativePattern::GetCapturedTensors, "获取 capture 列表")
+      .def("release", &NativePattern::Release, "获取资源所有权")
+      .def("is_valid", &NativePattern::IsValid, "判断对象是否为空");
 }
 
 }  // namespace python_pass_native
