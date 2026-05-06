@@ -884,14 +884,12 @@ HcclResult GetRankIdsFromGroupListV1(const std::string &groupName, const std::st
   nlohmann::json groupListConf;
   CHK_RET(SalParseInformation(groupListConf, groupListString));
   std::vector<nlohmann::json> groupList = groupListConf.get<std::vector<nlohmann::json>>();
-    for (const auto &groupInfo : groupList) {
-    HCCL_DEBUG("groupInfo:%s", groupInfo.dump().c_str()); 
+  for (const auto &groupInfo : groupList) {
+    HCCL_DEBUG("[GetRankIdsFromGroupListV1] groupInfo:%s", groupInfo.dump().c_str()); 
     
     // 优化：使用 string_view 避免 std::string 拷贝
-    const std::string& nameRef = groupInfo["group_name"].get_ref<const std::string&>();
-    std::string_view curGroupName(nameRef);
-    
-    HCCL_DEBUG("curGroupName:%s", curGroupName.data());
+    absl::string_view curGroupName = groupInfo["group_name"];
+    HCCL_DEBUG("[GetRankIdsFromGroupListV1] curGroupName:%s", curGroupName.data());
     
     if (curGroupName == groupName) { 
       rankIds = groupInfo["group_rank_list"].get<std::vector<u32>>(); 
@@ -953,15 +951,12 @@ HcclResult GetRankIdsFromGroupListV2(const std::string &groupName, const std::st
 }
 
 HcclResult HcomOpUtils::GetRankIdsFromGroupList(const std::string &groupName, std::vector<u32> &rankIds) {
-// 当前主要使用的是最新的V2格式json文件，尝试V2格式
+  std::string groupListString;	 
+
+// V2和旧的json格式上有差异，当前主要使用的是最新的V2格式json文件，优先判断尝试解析V2格式
   if (ge::GetThreadLocalContext().GetOption(ge::OPTION_EXEC_HCOM_GROUPLIST_V2, groupListString) == ge::GRAPH_SUCCESS) {
-    try {
-      CHK_RET(GetRankIdsFromGroupListV2(groupName, groupListString, rankIds));
-      return HCCL_SUCCESS;
-    } catch (const std::exception &e) {
-      HCCL_ERROR("[GetRankIdsFromGroupList] v2 format exception: %s", e.what());
-      return HCCL_E_INTERNAL;
-    }
+    CHK_RET(GetRankIdsFromGroupListV2(groupName, groupListString, rankIds));
+    return HCCL_SUCCESS;    
   }
   // 尝试旧格式
   if (ge::GetThreadLocalContext().GetOption(ge::OPTION_EXEC_HCOM_GROUPLIST, groupListString) == ge::GRAPH_SUCCESS) {
