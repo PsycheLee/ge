@@ -856,29 +856,26 @@ HcclResult HcomOpUtils::GetHcclCommNameFromConfig(std::string &commName) {
   string commConfig;
   
   if (ge::GetThreadLocalContext().GetOption(ge::OPTION_EXEC_GLOBAL_HCCL_COMM_CONFIG, commConfig) != ge::GRAPH_SUCCESS) {
-    HCCL_DEBUG("[GetHcclCommNameFromConfig] no cluster config option found");
+    HCCL_INFO("[GetHcclCommNameFromConfig] no cluster config option found");
     return HCCL_SUCCESS;
   }
   
-  try {
-    nlohmann::json commConfigJsom;
-    HcclResult ret = SalParseInformation(commConfigJsom, commConfig);
-    if (ret != HCCL_SUCCESS) {
-      HCCL_ERROR("[GetHcclCommNameFromConfig] parse commConfig failed, ret[%d]", ret);
-      return ret;
-    }
-    
-    if (!commConfigJsom.contains("hcclCommName") || !commConfigJsom["hcclCommName"].is_string()  ) {
-      HCCL_ERROR("[GetHcclCommNameFromConfig] hcclCommName not found or not string");
-      return HCCL_E_PARA;
-    }
-    
-    commName = commConfigJsom["hcclCommName"].get<std::string>();
-    HCCL_DEBUG("get hccl comm name from config: %s", commName.c_str());
-  } catch (const std::exception &e) {
-    HCCL_ERROR("[GetHcclCommNameFromConfig] exception: %s", e.what());
+  nlohmann::json commConfigJsom;
+  HcclResult ret = SalParseInformation(commConfigJsom, commConfig);
+  if (ret != HCCL_SUCCESS) {
+    HCCL_ERROR("[GetHcclCommNameFromConfig] parse commConfig failed, ret[%d]", ret);
+    return ret;
+  }
+  
+  // 严格校验字段存在性及类型，避免后续 .get<> 抛出异常
+  if (!commConfigJsom.contains("hcclCommName") || !commConfigJsom["hcclCommName"].is_string()) {
+    HCCL_ERROR("[GetHcclCommNameFromConfig] hcclCommName not found or not string");
     return HCCL_E_PARA;
   }
+  
+  // 此时可以安全获取，因为已校验 is_string
+  commName = commConfigJsom["hcclCommName"].get<std::string>();
+  HCCL_DEBUG("get hccl comm name from config: %s", commName.c_str());
   
   return HCCL_SUCCESS;
 }
@@ -887,10 +884,15 @@ HcclResult GetRankIdsFromGroupListV1(const std::string &groupName, const std::st
   nlohmann::json groupListConf;
   CHK_RET(SalParseInformation(groupListConf, groupListString));
   std::vector<nlohmann::json> groupList = groupListConf.get<std::vector<nlohmann::json>>();
-  for (const auto &groupInfo : groupList) {
+    for (const auto &groupInfo : groupList) {
     HCCL_DEBUG("groupInfo:%s", groupInfo.dump().c_str()); 
-    std::string curGroupName = groupInfo["group_name"]; 
-    HCCL_DEBUG("curGroupName:%s", curGroupName.c_str());
+    
+    // 优化：使用 string_view 避免 std::string 拷贝
+    const std::string& nameRef = groupInfo["group_name"].get_ref<const std::string&>();
+    std::string_view curGroupName(nameRef);
+    
+    HCCL_DEBUG("curGroupName:%s", curGroupName.data());
+    
     if (curGroupName == groupName) { 
       rankIds = groupInfo["group_rank_list"].get<std::vector<u32>>(); 
       break; 
@@ -951,8 +953,7 @@ HcclResult GetRankIdsFromGroupListV2(const std::string &groupName, const std::st
 }
 
 HcclResult HcomOpUtils::GetRankIdsFromGroupList(const std::string &groupName, std::vector<u32> &rankIds) {
-  std::string groupListString;
-  // 优先尝试 V2 格式
+// 当前主要使用的是最新的V2格式json文件，尝试V2格式
   if (ge::GetThreadLocalContext().GetOption(ge::OPTION_EXEC_HCOM_GROUPLIST_V2, groupListString) == ge::GRAPH_SUCCESS) {
     try {
       CHK_RET(GetRankIdsFromGroupListV2(groupName, groupListString, rankIds));
@@ -962,7 +963,6 @@ HcclResult HcomOpUtils::GetRankIdsFromGroupList(const std::string &groupName, st
       return HCCL_E_INTERNAL;
     }
   }
-
   // 尝试旧格式
   if (ge::GetThreadLocalContext().GetOption(ge::OPTION_EXEC_HCOM_GROUPLIST, groupListString) == ge::GRAPH_SUCCESS) {
     try {
