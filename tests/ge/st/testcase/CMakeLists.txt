@@ -93,7 +93,6 @@ add_executable(graph_engine_test
     "${AIR_CODE_DIR}/tests/ge/st/testcase/test_single_op_profiling.cc"
     "${AIR_CODE_DIR}/tests/ge/st/testcase/test_dynamic_stack_execute.cc"
     "${AIR_CODE_DIR}/tests/ge/st/testcase/test_dynamic_hccl_execute.cc"
-    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_atc.cc"
     "${AIR_CODE_DIR}/tests/ge/st/testcase/test_multi_dims.cc"
     "${AIR_CODE_DIR}/tests/ge/st/testcase/test_aipp.cc"
     "${AIR_CODE_DIR}/tests/ge/st/testcase/test_aoe.cc"
@@ -138,6 +137,63 @@ target_include_directories(graph_engine_test PRIVATE
 )
 
 target_link_libraries(graph_engine_test
+    intf_llt_pub
+    ascendcl_stub
+    -Wl,-z,muldefs
+    ge_compiler
+    ge_runner
+    ge_runner_v2
+    om2_executor
+    ge_common_base
+    gert
+    cpu_compiler
+    aihacb_autofusion_stub
+    ge_local_opskernel_builder
+    symengine
+    minizip_static
+    -Wl,--whole-archive
+    rt2_registry_static
+    atc_static
+    ge_running_env
+    ge_runtime_stub
+    -Wl,--no-whole-archive gert_op_impl
+    es_ge_test ge_graph_dsl st_stubs GTest::gtest GTest::gmock GTest::gmock_main
+    -ldl
+)
+
+################################################################################
+# build atc_test
+add_executable(atc_test
+    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_atc.cc"
+    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_main.cc"
+)
+
+add_dependencies(atc_test mdat fmk_parser engine optimizer_priority_pbtxt)
+
+target_compile_definitions(atc_test PRIVATE
+    google=ascend_private
+    CMAKE_BINARY_DIR=\"${CMAKE_BINARY_DIR}\"
+)
+
+target_compile_options(atc_test PRIVATE
+    -Wno-write-strings
+    -Wno-deprecated-declarations
+    -Wall -Wfloat-equal -Werror
+)
+
+target_include_directories(atc_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${AIR_CODE_DIR}
+    ${AIR_CODE_DIR}/tests/framework/ge_runtime_stub/include
+    ${AIR_CODE_DIR}/tests/framework/ge_running_env/include
+    ${AIR_CODE_DIR}/tests/framework/macro_utils
+    ${ASCGEN_DIR}/inc
+    ${AIR_CODE_DIR}/inc
+    ${CMAKE_BINARY_DIR}/proto/data_flow_protos
+    ${AIR_CODE_DIR}/inc/graph_metadef
+)
+
+target_link_libraries(atc_test
     intf_llt_pub
     ascendcl_stub
     -Wl,-z,muldefs
@@ -279,6 +335,8 @@ add_subdirectory(autofuse)
 
 include(CTest)
 enable_testing()
-add_test(NAME test COMMAND graph_engine_test)
+add_test(NAME ge_common_st COMMAND graph_engine_test)
+add_test(NAME atc_st COMMAND atc_test)
+set_tests_properties(ge_common_st atc_st PROPERTIES LABELS "st;ge_common")
 
 
