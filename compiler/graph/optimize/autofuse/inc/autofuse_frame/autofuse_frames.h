@@ -13,7 +13,7 @@
 
 #include <cstdint>
 
-#include "autofuse/autofuse_frame/autofuse_frames.h"
+#include "autofuse_frame/autofuse_frames_af.h"
 
 namespace ge {
 extern "C" {
