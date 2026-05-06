@@ -20,6 +20,7 @@
 #include <atomic>
 #include "acl/acl_base.h"
 #include "model_desc_internal.h"
+#include "model_common.h"
 #include "graph/ge_attr_value.h"
 #include "mmpa/mmpa_api.h"
 #include "framework/runtime/mem_allocator.h"
@@ -60,17 +61,6 @@ public:
     aclrtAllocatorGetAddrFromBlockFunc getAddrFromBlockFunc;
 };
 
-struct BundleModelInfo {
-  bool isInit = false; // aclmdlBundleInit scene means true
-  std::shared_ptr<gert::RtSession> rtSession;
-  size_t varSize = 0U;
-  std::string fromFilePath;
-  std::shared_ptr<const uint8_t> bundleModelData;
-  size_t bundleModelSize = 0U;
-  std::vector<BundleSubModelInfo> subModelInfos;
-  std::vector<uint32_t> loadedSubModelId; // aclmdlBundleGetModelId use this when aclmdlBundleLoadFromxx is called
-  std::set<uint32_t> loadedSubModelIdSet;
-};
 
 class ACL_FUNC_VISIBILITY AclResourceManager {
 public:

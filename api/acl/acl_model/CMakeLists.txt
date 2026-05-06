@@ -11,6 +11,7 @@
 ############ libacl_mdl_impl.so ############
 add_library(acl_mdl_impl SHARED
     model/model.cpp
+    model/model_common.cpp
     model/acl_aipp.cpp
     model/aipp_param_check.cpp
     model/model_config.cpp
@@ -110,6 +111,86 @@ target_link_libraries(acl_mdl_impl PRIVATE
     json
 )
 
+############ libacl_mdl_impl_om2.so ############
+add_library(acl_mdl_impl_om2 SHARED
+    model/model_om2.cpp
+    model/model_common.cpp
+    model/acl_aipp_om2.cpp
+    model/model_config_om2.cpp
+    model/acl_resource_manager_om2.cpp
+    types/tensor_desc_internal_om2.cpp
+)
+
+target_include_directories(acl_mdl_impl_om2 PRIVATE
+    ${CMAKE_CURRENT_LIST_DIR}
+    ${CMAKE_CURRENT_LIST_DIR}/..
+    ${CMAKE_CURRENT_LIST_DIR}/../common
+    ${CMAKE_CURRENT_LIST_DIR}/../utils
+
+    ${AIR_CODE_DIR}/inc
+    ${AIR_CODE_DIR}/inc/external
+    ${AIR_CODE_DIR}/inc/external/acl
+    ${AIR_CODE_DIR}/inc/graph_metadef
+    ${AIR_CODE_DIR}/inc/graph_metadef/external
+
+    ${ASCEND_INSTALL_PATH}/pkg_inc/base
+    ${ASCEND_INSTALL_PATH}/pkg_inc/profiling
+    ${ASCEND_INSTALL_PATH}/pkg_inc/common
+    ${ASCEND_INSTALL_PATH}/include/prof
+
+    ${AIR_CODE_DIR}/inc/framework
+    ${ASCEND_INSTALL_PATH}/include
+    ${ASCEND_INSTALL_PATH}/include/acl
+    ${ASCEND_INSTALL_PATH}/include/external
+    ${ASCEND_INSTALL_PATH}/include/external/ge_common
+    ${AIR_CODE_DIR}/base/metadef/pkg_inc
+    ${ASCEND_INSTALL_PATH}/pkg_inc
+    ${ASCEND_INSTALL_PATH}/pkg_inc/runtime
+    ${ASCEND_INSTALL_PATH}/pkg_inc/runtime/runtime
+
+    ${TOP_DIR}/air/inc/external
+    ${TOP_DIR}/runtime/include/external
+    ${TOP_DIR}/runtime/include/external/acl
+)
+
+target_compile_options(acl_mdl_impl_om2 PRIVATE
+    $<$<STREQUAL:${TARGET_SYSTEM_NAME},Linux>:-fvisibility=hidden>
+    $<$<CONFIG:Release>:-O2>
+)
+
+target_compile_definitions(acl_mdl_impl_om2 PRIVATE
+    $<IF:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>,OS_TYPE=WIN,OS_TYPE=0>
+    FUNC_VISIBILITY
+    google=ascend_private
+    acl_mdl_impl_om2_EXPORTS
+)
+
+target_link_options(acl_mdl_impl_om2 PRIVATE
+    -rdynamic
+    -Wl,-Bsymbolic
+    -Wl,--exclude-libs,ALL
+)
+
+target_link_libraries(acl_mdl_impl_om2 PRIVATE
+    $<BUILD_INTERFACE:intf_pub>
+    $<$<NOT:$<BOOL:${ENABLE_OPEN_SRC}>>:$<BUILD_INTERFACE:slog_headers>>
+    $<$<NOT:$<BOOL:${ENABLE_OPEN_SRC}>>:$<BUILD_INTERFACE:msprof_headers>>
+    $<$<NOT:$<BOOL:${ENABLE_OPEN_SRC}>>:$<BUILD_INTERFACE:mmpa_headers>>
+    $<$<NOT:$<BOOL:${ENABLE_OPEN_SRC}>>:$<BUILD_INTERFACE:runtime_headers>>
+    -Wl,--whole-archive
+    -Wl,--no-whole-archive
+    -Wl,--no-as-needed
+    acl_mdl_impl
+    gert
+    ge_executor_shared
+    ge_common_base
+    graph_base
+    graph
+    om2_executor
+    -Wl,--as-needed
+    $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
+    -ldl
+)
 
 ############ libacl_mdl.so ############
 add_library(acl_mdl SHARED
@@ -117,11 +198,20 @@ add_library(acl_mdl SHARED
 )
 
 target_include_directories(acl_mdl PRIVATE
+    ${CMAKE_CURRENT_LIST_DIR}
+    ${CMAKE_CURRENT_LIST_DIR}/..
+    ${CMAKE_CURRENT_LIST_DIR}/../common
+    ${CMAKE_CURRENT_LIST_DIR}/../utils
+
     ${AIR_CODE_DIR}/inc
     ${AIR_CODE_DIR}/inc/graph_metadef
     ${AIR_CODE_DIR}/inc/external
     ${AIR_CODE_DIR}/inc/external/acl
+    ${AIR_CODE_DIR}/inc/graph_metadef/external
 
+    ${ASCEND_INSTALL_PATH}/pkg_inc/base
+    ${ASCEND_INSTALL_PATH}/pkg_inc/profiling
+    ${ASCEND_INSTALL_PATH}/include/prof
     ${ASCEND_INSTALL_PATH}/include
     ${ASCEND_INSTALL_PATH}/include/acl
 
@@ -129,6 +219,12 @@ target_include_directories(acl_mdl PRIVATE
     ${TOP_DIR}/air/inc/external/acl
     ${TOP_DIR}/runtime/include/external
     ${TOP_DIR}/runtime/include/external/acl
+
+    ${AIR_CODE_DIR}/inc/framework
+    ${AIR_CODE_DIR}/base/metadef/pkg_inc
+    ${ASCEND_INSTALL_PATH}/pkg_inc
+    ${ASCEND_INSTALL_PATH}/pkg_inc/runtime
+    ${ASCEND_INSTALL_PATH}/pkg_inc/runtime/runtime
 )
 
 target_compile_options(acl_mdl PRIVATE
@@ -165,11 +261,10 @@ target_link_libraries(acl_mdl PRIVATE
     $<$<NOT:$<BOOL:${ENABLE_OPEN_SRC}>>:$<BUILD_INTERFACE:mmpa_headers>>
     $<$<NOT:$<BOOL:${ENABLE_OPEN_SRC}>>:$<BUILD_INTERFACE:runtime_headers>>
     -Wl,--whole-archive
+    acl_mdl_impl
+    acl_mdl_impl_om2
     -Wl,--no-whole-archive
     -Wl,--no-as-needed
-
-    acl_mdl_impl
-
     -Wl,--as-needed
     $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
     -ldl
