@@ -1176,9 +1176,12 @@ V1 的设计原则是“把生命周期和并发复杂度收敛在 bridge 内部
 
 当前实现状态：
 
-- CMake 已声明 `GE_PYTHON_PASS_SUPPORTED_TAGS=cp39/cp310/cp311/cp312/cp313/cp314`，单个 Python 构建 job 输出当前解释器 tag 对应的 artifact set 和 `ge_py_pass_bridge` native 子 wheel
-- 仓内提供 `build_python_pass_native_matrix.py` 与 `ge_python_pass_native_wheel_matrix` 目标，用于在 CI 环境中自动嗅探 PATH 中可用的 `python3.9` 到 `python3.14`，并分别用独立 build dir 产出 native 子 wheel
-- 主 wheel 装配纯 Python 代码、当前构建 Python 的默认 artifact set，以及 fallback codegen 所需源码包
+- CMake 已声明 `GE_PYTHON_PASS_SUPPORTED_TAGS=cp39/cp310/cp311/cp312/cp313/cp314`
+- `ge_python` 正式 target 产出主 wheel，并触发 `ge_python_pass_native_wheel_matrix` 尽力构建可用 Python minor 版本的 native 子 wheel
+- `ge_python_native_wheel` 是单版本开发/矩阵子构建 target，只输出当前 `HI_PYTHON` 对应的 artifact set 和 `ge_py_pass_bridge` native 子 wheel
+- 仓内提供 `build_python_pass_native_matrix.py` 与 `ge_python_pass_native_wheel_matrix` 目标，用于在 CI 环境中自动嗅探 PATH 中可用的 `python3.9` 到 `python3.14`，并分别用独立 build dir 调用 `ge_python_native_wheel`
+- matrix 子构建继承父构建的核心配置，包括 `CMAKE_BUILD_TYPE`、`ASCEND_INSTALL_PATH`、`CANN_3RD_LIB_PATH`、`CMAKE_PREFIX_PATH`、`ENABLE_OPEN_SRC`、`ENABLE_TEST`、`BUILD_OPEN_PROJECT`、`USE_CXX11_ABI`、`ENABLE_BUILD_DEVICE` 和 `CMAKE_MAKE_PROGRAM`
+- 主 wheel 只装配纯 Python 代码和 fallback codegen 所需源码包，不再内置当前构建 Python 的默认 native artifact set
 - native 子 wheel 通过标准 `bdist_wheel` 生成，只承载 `ge/passes/python_pass_artifacts/<python_tag>-<platform>` 下的一套 bridge/native artifact set
 - 运行时选择优先级为“预制 artifact set > fallback 临时生成 artifact set > 同目录 legacy bridge”
 - fallback 不设计跨进程持久缓存路径；预制未命中时，当前进程按需在临时目录生成并使用本次 artifact set

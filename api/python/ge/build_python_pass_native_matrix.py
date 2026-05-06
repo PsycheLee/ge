@@ -86,14 +86,16 @@ def _configure_build(args: argparse.Namespace, tag: str, python: str, build_dir:
     if args.generator:
         command.extend(["-G", args.generator])
     command.append(f"-DHI_PYTHON={python}")
+    if args.cmake_prefix_path:
+        command.append(f"-DCMAKE_PREFIX_PATH={';'.join(args.cmake_prefix_path)}")
     command.extend(args.cmake_arg)
     completed = _run(command)
     if completed.returncode != 0:
         raise RuntimeError(f"Configure failed for {tag} with {python}:\n{completed.stdout}")
 
 
-def _build_native_wheel(tag: str, build_dir: Path, jobs: int) -> None:
-    command = ["cmake", "--build", os.fspath(build_dir), "--target", "ge_python", "--", f"-j{jobs}"]
+def _build_native_wheel(tag: str, build_dir: Path, target: str, jobs: int) -> None:
+    command = ["cmake", "--build", os.fspath(build_dir), "--target", target, "--", f"-j{jobs}"]
     completed = _run(command)
     if completed.returncode != 0:
         raise RuntimeError(f"Build failed for {tag}:\n{completed.stdout}")
@@ -121,7 +123,7 @@ def _build_one(args: argparse.Namespace, tag: str, python: str) -> List[Path]:
         print(f"{tag}: {python} -> {build_dir}")
         return []
     _configure_build(args, tag, python, build_dir)
-    _build_native_wheel(tag, build_dir, args.jobs)
+    _build_native_wheel(tag, build_dir, args.target, args.jobs)
     return _collect_wheels(tag, build_dir, args.dist_dir)
 
 
@@ -136,7 +138,11 @@ def parse_args() -> argparse.Namespace:
                         help="Optional supported Python tag filter.")
     parser.add_argument("--cmake-arg", action="append", default=[],
                         help="Extra -D arguments passed to each CMake configure, for example --cmake-arg=-DKEY=VALUE.")
+    parser.add_argument("--cmake-prefix-path", action="append", default=[],
+                        help="One CMAKE_PREFIX_PATH entry passed to each CMake configure.")
     parser.add_argument("--generator", default="")
+    parser.add_argument("--target", default="ge_python_native_wheel",
+                        help="CMake build target used in each per-Python build directory.")
     parser.add_argument("--jobs", type=int, default=2)
     parser.add_argument("--fresh", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
