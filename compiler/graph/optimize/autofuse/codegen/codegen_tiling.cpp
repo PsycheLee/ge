@@ -3476,8 +3476,8 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
 
   ss << "  PgoConfig::Instance().ResetRuntimeOverrides();" << std::endl;
   ss << "  std::string default_repr;" << std::endl;
+  ss << "  " << tiling << " default_tiling = search_tiling;" << std::endl;
   ss << "  if (is_default_config_request) {" << std::endl;
-  ss << "    " << tiling << " default_tiling = search_tiling;" << std::endl;
   ss << "    if (GetTiling(default_tiling, -1)) {" << std::endl;
   ss << "      default_repr = GetTilingDataRepr(&default_tiling);" << std::endl;
   ss << "    }" << std::endl;
@@ -3497,10 +3497,14 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
   ss << "    }" << std::endl;
   ss << "    double best_perf = DBL_MAX;" << std::endl;
   ss << "    bool helper_ret = false;" << std::endl;
-  const bool is_single_group = (fused_schedule_result.node_idx_to_scheduled_results.size() == 1 &&
-      fused_schedule_result.node_idx_to_scheduled_results[0].size() == 1);
+  const bool is_single_group = ascgen_utils::IsSingleGroup(fused_schedule_result);
   if (is_single_group) {
     ss << "    std::unordered_map<int64_t, uint64_t> workspace_map;" << std::endl;
+  } else {
+    ss << "    // default all-group candidate: all non-reuse groups use their default candidate (index 0)" << std::endl;
+    ss << "    // single-group variant candidate: replace one non-reuse group with a non-default candidate" << std::endl;
+    ss << "    // reuse group follows source group: reuse groups track their source group's candidate index" << std::endl;
+    ss << "    // no unrestricted cartesian product: group combinations follow TF PGO real implementation" << std::endl;
   }
   ss << "    helper_ret = optiling::PGOSearchTilingKey(raw_candidates, cur_search_tiling, -1, &cur_search_tiling, ";
   for (auto input : fused_schedule_result.input_nodes) {
@@ -3518,6 +3522,12 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
     ss << "nullptr, 0, best_perf);" << std::endl;
   }
   ss << "    if (!helper_ret) { continue; }" << std::endl;
+  ss << "    if (is_default_config_request && !default_repr.empty()) {" << std::endl;
+  ss << "      AutofuseTilingDataPerf default_perf;" << std::endl;
+  ss << "      default_perf.tiling_data = default_tiling;" << std::endl;
+  ss << "      default_perf.best_perf = DBL_MAX;" << std::endl;
+  ss << "      raw_candidates.push_back(default_perf);" << std::endl;
+  ss << "    }" << std::endl;
   ss << "    AppendUniquePerfCandidates(response.candidate_solutions, raw_candidates, default_repr, is_default_config_request);"
      << std::endl;
   ss << "  }" << std::endl;
