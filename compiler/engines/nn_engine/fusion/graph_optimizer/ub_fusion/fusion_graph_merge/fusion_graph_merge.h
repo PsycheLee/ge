@@ -112,6 +112,10 @@ class FusionGraphMerge {
   Status GetFusionAnchorInfo(const std::string &origin_name, std::map<std::int64_t, std::int64_t> &out_index_map,
                              ge::NodePtr &fusion_node) const;
 
+  uint8_t GetFusionOutputIndex(const std::string &orgin_name, uint8_t origin_output_index, uint32_t data_index,
+                               const std::map<std::int64_t, std::int64_t> &out_index_map,
+                               const ge::NodePtr &fusion_node) const;
+
   void CreateOriginalFusionOpGraph(ge::NodePtr &fus_node_ptr, vector<ge::NodePtr> &fus_nodelist) const;
 
   void DelAttrsInOriginalFusionOpGraph(ge::NodePtr &node) const;
