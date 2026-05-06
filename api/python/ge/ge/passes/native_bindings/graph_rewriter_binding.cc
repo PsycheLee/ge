@@ -33,7 +33,7 @@ NodeIo BuildNodeIo(const py::handle &node_obj, int64_t index) {
 }  // namespace
 
 void BindGraphRewriter(py::module_ &m) {
-  py::class_<SubgraphInput>(m, "SubgraphInput")
+  py::class_<SubgraphInput>(m, "SubgraphInput", "描述一个 subgraph 输入（一个输入可对应多个边界上的 node input）")
       .def(py::init<>())
       .def(py::init([](py::iterable node_inputs) {
         std::vector<NodeIo> inputs;
@@ -48,27 +48,27 @@ void BindGraphRewriter(py::module_ &m) {
       }))
       .def("add_input", [](SubgraphInput &self, const py::handle &node, int64_t out_index) -> uint32_t {
         return static_cast<uint32_t>(self.AddInput(BuildNodeIo(node, out_index)));
-      }, py::arg("node"), py::arg("out_index"));
+      }, py::arg("node"), py::arg("out_index"), "追加一个输入锚点");
 
-  py::class_<SubgraphOutput>(m, "SubgraphOutput")
+  py::class_<SubgraphOutput>(m, "SubgraphOutput", "描述一个 subgraph 输出")
       .def(py::init<>())
       .def(py::init([](const py::handle &node, int64_t out_index) {
         return SubgraphOutput(BuildNodeIo(node, out_index));
       }), py::arg("node"), py::arg("out_index"))
       .def("set_output", [](SubgraphOutput &self, const py::handle &node, int64_t out_index) -> uint32_t {
         return static_cast<uint32_t>(self.SetOutput(BuildNodeIo(node, out_index)));
-      }, py::arg("node"), py::arg("out_index"));
+      }, py::arg("node"), py::arg("out_index"), "设置输出锚点");
 
-  py::class_<SubgraphBoundary>(m, "SubgraphBoundary")
+  py::class_<SubgraphBoundary>(m, "SubgraphBoundary", "描述待替换子图的输入/输出边界")
       .def(py::init<>())
       .def("add_input", [](SubgraphBoundary &self, int64_t index, const SubgraphInput &input) -> uint32_t {
         return static_cast<uint32_t>(self.AddInput(index, input));
-      }, py::arg("index"), py::arg("input"))
+      }, py::arg("index"), py::arg("input"), "绑定第index个boundary input到SubgraphInput")
       .def("add_output", [](SubgraphBoundary &self, int64_t index, const SubgraphOutput &output) -> uint32_t {
         return static_cast<uint32_t>(self.AddOutput(index, output));
-      }, py::arg("index"), py::arg("output"));
+      }, py::arg("index"), py::arg("output"), "绑定第index个boundary output到SubgraphOutput");
 
-  py::class_<SubgraphRewriter>(m, "SubgraphRewriter")
+  py::class_<SubgraphRewriter>(m, "SubgraphRewriter", "子图替换器")
       .def_static("replace", [](const SubgraphBoundary &boundary, const py::handle &replacement_graph) -> uint32_t {
         auto *graph_ptr = BorrowGraphFromPython(replacement_graph);
         if (graph_ptr == nullptr) {
@@ -76,7 +76,7 @@ void BindGraphRewriter(py::module_ &m) {
         }
         // SubgraphRewriter::Replace(const Graph&) will copy the replacement graph internally.
         return static_cast<uint32_t>(SubgraphRewriter::Replace(boundary, *graph_ptr));
-      }, py::arg("boundary"), py::arg("replacement"));
+      }, py::arg("boundary"), py::arg("replacement"), "执行子图替换");
 }
 
 }  // namespace python_pass_native
