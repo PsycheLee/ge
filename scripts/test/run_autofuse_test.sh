@@ -1,10 +1,10 @@
 #!/bin/bash
 # -----------------------------------------------------------------------------------------------------------
 # Copyright (c) 2025 Huawei Technologies Co., Ltd.
-# This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
-# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
 # -----------------------------------------------------------------------------------------------------------
@@ -12,6 +12,12 @@
 set -e
 
 BASEPATH=$(cd "$(dirname $0)"; pwd)/../../
+
+# Source common lcov version detection functions
+source ${BASEPATH}/scripts/support_multiple_versions_of_lcov.sh
+
+# Detect lcov version and set appropriate ignore-errors flag
+detect_lcov_ignore_errors
 BUILD_RELATIVE_PATH="build"
 BUILD_PATH="${BASEPATH}/${BUILD_RELATIVE_PATH}/"
 OUTPUT_PATH="${BASEPATH}/output"
@@ -468,9 +474,10 @@ get_coverage() {
     mk_dir ${BASEPATH}/cov
     lcov -c \
       -d ${BUILD_RELATIVE_PATH}/ \
+      ${LCOV_IGNORE_ERRORS:+--ignore-errors ${LCOV_IGNORE_ERRORS}} \
       -o cov/tmp.info
     echo ${ASCEND_INSTALL_PATH}
-    lcov -r cov/tmp.info '${ASCEND_INSTALL_PATH}/*' '*/output/*' '*/base/metadef/*' '*/nlohmann/*' '*/${BUILD_RELATIVE_PATH}/opensrc/*' '*/${BUILD_RELATIVE_PATH}/proto/*' '*/third_party/*' '/usr/*' -o cov/coverage.info
+    lcov -r cov/tmp.info '${ASCEND_INSTALL_PATH}/*' '*/output/*' '*/base/metadef/*' '*/nlohmann/*' '*/${BUILD_RELATIVE_PATH}/opensrc/*' '*/${BUILD_RELATIVE_PATH}/proto/*' '*/third_party/*' '/usr/*' ${LCOV_IGNORE_ERRORS:+--ignore-errors ${LCOV_IGNORE_ERRORS},unused} -o cov/coverage.info
     genhtml cov/coverage.info --output-directory cov/coverage_report
 }
 
@@ -673,7 +680,9 @@ build_backend() {
                     matmul_elemwise_test_e2e \
                     axpy_abs_test_e2e \
                     argmax_test_e2e \
-                    load_logical_not_store_test_e2e"
+                    load_logical_not_store_test_e2e \
+                    inductor_topn_concat_test_e2e \
+                    inductor_topn_test_e2e"
   if [[ "X$RUN_V35_TESTS" = "Xon" ]]; then
     MAKE_TARGET_LIST="${MAKE_TARGET_LIST} \
                       load_loop_mode_test_e2e_v2\
@@ -786,7 +795,9 @@ build_backend() {
   echo "$(date '+%F %T') make build_backend_test1 end"
 
   export LD_LIBRARY_PATH=${METADEF_LIB_PATH}:${ASCEND_INSTALL_LIB_PATH}:${LD_LIBRARY_PATH}
-  ctest --output-on-failure -j${THREAD_NUM} -L st -L build_backend_test1 --test-dir ${BUILD_PATH}/tests/autofuse --no-tests=error \
+  CODEGEN_TEST_PATTERN=$(echo "${MAKE_TARGET_LIST_CODEGEN}" | sed 's/  */|/g' | sed 's/|*$//')
+  ctest --output-on-failure -j${THREAD_NUM} --test-dir ${BUILD_PATH}/tests/autofuse --no-tests=error \
+        -R "^(${CODEGEN_TEST_PATTERN})$" \
         -O ${BUILD_PATH}/ctest_build_backend_test1.log
   if [ $? -ne 0 ]; then
     echo "execute command: run build_backend_test1 failed."
@@ -801,8 +812,11 @@ build_backend() {
   fi
   echo "$(date '+%F %T') make build_backend_test2 end"
 
-  export LD_LIBRARY_PATH=${METADEF_LIB_PATH}:${ASCEND_INSTALL_LIB_PATH}:${LD_LIBRARY_PATH}
-  ctest --output-on-failure -j${THREAD_NUM} -L st -L build_backend_test2 --test-dir ${BUILD_PATH}/tests/autofuse --no-tests=error \
+  ASCEND_DEVLIB_PATH=${ASCEND_INSTALL_PATH}/$(uname -m)-linux/devlib
+  export LD_LIBRARY_PATH=${METADEF_LIB_PATH}:${ASCEND_INSTALL_LIB_PATH}:${ASCEND_DEVLIB_PATH}:${LD_LIBRARY_PATH}
+  E2E_TEST_PATTERN=$(echo "${MAKE_TARGET_LIST}" | sed 's/  */|/g' | sed 's/|*$//')
+  ctest --output-on-failure -j${THREAD_NUM} --test-dir ${BUILD_PATH}/tests/autofuse --no-tests=error \
+        -R "^(${E2E_TEST_PATTERN})$" \
         -O ${BUILD_PATH}/ctest_build_backend_test2.log
   if [ $? -ne 0 ]; then
     echo "execute command: run build_backend_test2 failed."
