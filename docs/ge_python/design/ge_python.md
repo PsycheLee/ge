@@ -171,6 +171,7 @@ graph TB
 - **内部依赖**:
   - Graph库
   - `ge._capi.pygraph_wrapper` - C API包装器
+  - `ge._capi.pytensor_runtime_wrapper` - Tensor Device/Host 拷贝运行时包装器
 
 - **外部依赖**:
   - ctypes库
