@@ -88,7 +88,7 @@ Status DimensionMerge(const std::vector<int64_t> &shape,
               slice_low, dim, blk.offset, stride);
     if (slice_high - slice_low != dim) {
       /* If current dim is equal to 3 and slice number is 4, we cannot describe the slicing.
-       * Because using inner len + outter len can not describe the 4th
+       * Because using inner len + outter len cannot describe the 4th
        * axis slicing. */
       if (curr_dim >= kBlockDim) {
         REPORT_FFTS_ERROR("[GenTsk][DataTsk][DimMerge] curr_dim %d is larger than max block dim(3).", curr_dim);

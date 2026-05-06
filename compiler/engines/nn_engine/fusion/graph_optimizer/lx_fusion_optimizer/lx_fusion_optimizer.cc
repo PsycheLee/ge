@@ -169,7 +169,7 @@ LxFusionOptimizeResult LxFusionOptimizer::GenerateLxFusionOptimizeResult(const S
 Status LxFusionOptimizer::DoLxFusionOptimize(ge::ComputeGraph& graph, LxFusionOptimizeResult &buffer_ret) {
   // 1. if find any unknown shape node, return success
   if (FeGraphCommon::IsUnknownGraph(graph.shared_from_this())) {
-    FE_LOGI("Graph [%s] contains unknown shape op, can not do lx fusion optimize.", graph.GetName().c_str());
+    FE_LOGI("Graph [%s] contains unknown shape op, cannot do lx fusion optimize.", graph.GetName().c_str());
     return SUCCESS;
   }
 
@@ -192,7 +192,7 @@ Status LxFusionOptimizer::DoLxFusionOptimize(ge::ComputeGraph& graph, LxFusionOp
       return FAILED;
     }
   }
-  // kb_hit log can not be deleted, other components are already in use.
+  // kb_hit log cannot be deleted, other components are already in use.
   FE_LOGI("[sg_kb_hit][%s][%u]", graph.GetName().c_str(), l2_buffer_ret);
 
   Status l1_buffer_ret = tune::NO_FUSION_STRATEGY;

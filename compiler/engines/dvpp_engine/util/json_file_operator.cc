@@ -21,7 +21,7 @@ bool JsonFileOperator::ReadJsonFile(const std::string& file_path_new,
     const std::string& file_path, nlohmann::json& json_file) {
   std::ifstream ifs(file_path_new);
   DVPP_CHECK_IF_THEN_DO(!ifs.is_open(),
-      DVPP_ENGINE_LOG_WARNING("can not open [%s]", file_path_new.c_str());
+      DVPP_ENGINE_LOG_WARNING("cannot open [%s]", file_path_new.c_str());
       ifs.open(file_path);
       DVPP_CHECK_IF_THEN_DO(!ifs.is_open(),
           DVPP_REPORT_INNER_ERR_MSG("open [%s] failed", file_path.c_str());

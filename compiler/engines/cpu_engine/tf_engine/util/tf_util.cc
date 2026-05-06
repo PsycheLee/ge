@@ -276,7 +276,7 @@ ge::Status CreateNodeDef(const ge::Node &node) {
   std::string op_type = op_desc->GetType();
   // check function op
   if (op_type == kFunctionOp) {
-    std::string err_msg = Stringcat("Can not create node def for function op[",
+    std::string err_msg = Stringcat("Cannot create node def for function op[",
         node_name, "] in graph compile phase, op type[", op_type, "].");
     AICPU_REPORT_INNER_ERR_MSG("%s.", err_msg.c_str());
     return ErrorCode::NODE_DEF_NOT_EXIST;

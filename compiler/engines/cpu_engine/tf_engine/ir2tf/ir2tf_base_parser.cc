@@ -286,7 +286,7 @@ ge::Status Ir2tfBaseParser::HandleAttrMapping(const ge::Node &node,
           " attr[%s], op[%s], op type[%s]",
           (iter->first).c_str(), node.GetName().c_str(), node.GetType().c_str())
     } else {
-      AICPU_REPORT_INNER_ERR_MSG("Can not find attr[%s], op[%s], op type[%s].",
+      AICPU_REPORT_INNER_ERR_MSG("Cannot find attr[%s], op[%s], op type[%s].",
           attr_mapping.src_field_name.c_str(), node.GetName().c_str(),
           node.GetType().c_str());
       return ErrorCode::IR2TF_SRC_ATTR_MISSING;
@@ -488,12 +488,12 @@ ge::Status Ir2tfBaseParser::ValidateAttrMapConfig(const OpMapInfo &op_map_info) 
   for (const ParserExpDesc &exp_desc : attr_mapping_list) {
     AICPU_IF_BOOL_EXEC(exp_desc.dst_field_name.empty(),
         AICPU_REPORT_INNER_ERR_MSG("dstFieldName of attrsMapDesc in IR config "
-            "can not be empty, op type[%s]", op_map_info.src_op_type.c_str());
+            "cannot be empty, op type[%s]", op_map_info.src_op_type.c_str());
         return ErrorCode::IR2TF_CONFIG_INVALID)
 
     AICPU_IF_BOOL_EXEC(exp_desc.parser_express.empty() && exp_desc.src_field_name.empty(),
         AICPU_REPORT_INNER_ERR_MSG("parserExpress and srcFieldName of attrsMapDesc"
-            " in IR config can not be empty at the same time, op type[%s].",
+            " in IR config cannot be empty at the same time, op type[%s].",
             op_map_info.src_op_type.c_str());
         return ErrorCode::IR2TF_CONFIG_INVALID)
   }
@@ -507,12 +507,12 @@ ge::Status Ir2tfBaseParser::ValidateOutputAttrMapConfig(const OpMapInfo &op_map_
   for (const ParserExpDesc &exp_desc : output_attr_map_desc_list) {
     AICPU_IF_BOOL_EXEC(exp_desc.src_field_name.empty(),
         AICPU_REPORT_INNER_ERR_MSG("srcFieldName of outputAttrMapDesc in IR config"
-            " can not be empty, op type[%s].", op_map_info.src_op_type.c_str());
+            " cannot be empty, op type[%s].", op_map_info.src_op_type.c_str());
         return ErrorCode::IR2TF_CONFIG_INVALID)
 
     AICPU_IF_BOOL_EXEC(exp_desc.parser_express.empty(),
         AICPU_REPORT_INNER_ERR_MSG("parserExpress of outputAttrMapDesc in IR config"
-            " can not be empty, op type[%s].", op_map_info.src_op_type.c_str());
+            " cannot be empty, op type[%s].", op_map_info.src_op_type.c_str());
         return ErrorCode::IR2TF_CONFIG_INVALID)
   }
   return ge::SUCCESS;
@@ -641,7 +641,7 @@ ge::Status Ir2tfBaseParser::GetAttrValueFromGe(const ge::Node &node,
       break;
     }
     default: {
-      AICPU_REPORT_INNER_ERR_MSG("Currently ir2tf can not support attr type[%d].",
+      AICPU_REPORT_INNER_ERR_MSG("Currently ir2tf cannot support attr type[%d].",
           ge_value_type);
       return ErrorCode::UNKNOWN_ATTR_TYPE;
     }
@@ -904,12 +904,12 @@ ge::Status Ir2tfBaseParser::ValidateRefTransDesc(const OpMapInfo &op_map_info) c
   for (const RefTransDesc &ref_trans_desc : ref_trans_list) {
     AICPU_IF_BOOL_EXEC(ref_trans_desc.src_inout_name.empty(),
         AICPU_REPORT_INNER_ERR_MSG(
-            "srcInOutputName of outputRefDesc in IR config can not be empty.");
+            "srcInOutputName of outputRefDesc in IR config cannot be empty.");
         return ErrorCode::IR2TF_CONFIG_INVALID)
 
     AICPU_IF_BOOL_EXEC(ref_trans_desc.dst_inout_name.empty(),
         AICPU_REPORT_INNER_ERR_MSG(
-            "dstInOutputName of outputRefDesc in IR config can not be empty.");
+            "dstInOutputName of outputRefDesc in IR config cannot be empty.");
         return ErrorCode::IR2TF_CONFIG_INVALID)
   }
   return ge::SUCCESS;

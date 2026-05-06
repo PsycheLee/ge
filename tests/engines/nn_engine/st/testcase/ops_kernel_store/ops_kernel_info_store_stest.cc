@@ -63,7 +63,7 @@ using FormatDtypeQuerierPtr = std::shared_ptr<FormatDtypeQuerier>;
 enum TestIter {
     TEST_SUCCESS = 0,
     TEST_HAVE_ALL,        // have one "all" type for attr check
-    TEST_ATTR_NOT_FOUND,  // can not found attr ATTR_NAME_STR in OpDesc
+    TEST_ATTR_NOT_FOUND,  // cannot found attr ATTR_NAME_STR in OpDesc
     TEST_NOT_SUPPORT_DATA_TYPE,  // exit not support ValueType
     TEST_CHECK_FAILED,    // have one not match iter (ATTR_NAME_FLOAT)
     TEST_INT,

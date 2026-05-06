@@ -13,7 +13,7 @@
 namespace fe {
 namespace {
 /* In Pytorch: The Data op's output format will be heavy format and there are
- * only Data->Op->NetOutput(three ops) in each build graph. So we can not
+ * only Data->Op->NetOutput(three ops) in each build graph. So we cannot
  * distribute heavy format from heavy op. The only way to reduce the number of
  * TransData is using concecutive principle. The Op's input format will
  * follow the output format out Data. */

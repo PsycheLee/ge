@@ -551,7 +551,7 @@ TEST_F(fusion_pass_conv_weight_compress_ut, insert_compress_case4)
   }
 }
 
-// can not get attr
+// cannot get attr
 TEST_F(fusion_pass_conv_weight_compress_ut, insert_compress_case5)
 {
   ComputeGraphPtr graph = CreateGraphWithOneConvCompress(-1);
