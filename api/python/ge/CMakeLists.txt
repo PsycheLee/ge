@@ -26,7 +26,11 @@ add_custom_command(
          && find ${CMAKE_CURRENT_BINARY_DIR}/wheel/ge -name __pycache__ -type d -exec rm -rf {} +
          && cp $<TARGET_FILE:graph_wrapper> ${CMAKE_CURRENT_BINARY_DIR}/wheel/ge/_capi/
          && cp $<TARGET_FILE:_ge_pass_native> ${CMAKE_CURRENT_BINARY_DIR}/wheel/ge/passes/
+         && echo "Start to generate .pyi stub for _ge_pass_native"
+         && ${HI_PYTHON} -m pip install --quiet pybind11-stubgen
          && cd ${CMAKE_CURRENT_BINARY_DIR}/wheel
+         && PYTHONPATH="${CMAKE_CURRENT_BINARY_DIR}/wheel" ${HI_PYTHON} -m pybind11_stubgen ge.passes._ge_pass_native --output-dir .
+         && echo "stub generation end"
          && ${HI_PYTHON} setup.py bdist_wheel >/dev/null
          && cp -f dist/ge_py-0.0.1-py3-none-any.whl ${CMAKE_CURRENT_BINARY_DIR}/
          && echo "Build ge-py wheel package end"

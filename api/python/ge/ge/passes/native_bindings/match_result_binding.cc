@@ -81,10 +81,10 @@ BorrowedMatchResult BorrowMatchResult(uintptr_t match_result_handle) {
 }  // namespace
 
 void BindMatchResult(py::module_ &m) {
-  py::class_<BorrowedMatchResult>(m, "MatchResult")
-      .def("get_matched_nodes", &BorrowedMatchResult::GetMatchedNodes)
-      .def("get_captured_tensor", &BorrowedMatchResult::GetCapturedTensor, py::arg("capture_index"))
-      .def("get_pattern_graph_name", &BorrowedMatchResult::GetPatternGraphName)
+  py::class_<BorrowedMatchResult>(m, "MatchResult", "模式匹配结果")
+      .def("get_matched_nodes", &BorrowedMatchResult::GetMatchedNodes, "获取当前匹配命中的节点列表")
+      .def("get_captured_tensor", &BorrowedMatchResult::GetCapturedTensor, py::arg("capture_index"), "获取指定索引的capture tensor")
+      .def("get_pattern_graph_name", &BorrowedMatchResult::GetPatternGraphName, "获取 pattern graph 名称")
       .def("_invalidate", &BorrowedMatchResult::Invalidate)
       .def("__str__", &BorrowedMatchResult::ToString);
 
