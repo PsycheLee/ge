@@ -65,7 +65,7 @@ REGISTER_CUSTOM_PASS("MiniDAGStreamPass")
                                     ge::StreamPassContext& context) -> ge::Status {
         // 开关控制：检查 option
         std::string multi_stream_mode;
-        if (ge::GetContext().GetOption("ge.autoMultistreamParallelMode", multi_stream_mode) != ge::GRAPH_SUCCESS ||
+        if (ge::GetContext().GetOption("ge.autoMultistreamMode", multi_stream_mode) != ge::GRAPH_SUCCESS ||
             multi_stream_mode != "dag_multi_stream") {
             GELOGI("MiniDAGStreamPass skipped: ge.autoMultistreamParallelMode=%s (require dag_multi_stream)",
                    multi_stream_mode.empty() ? "not set" : multi_stream_mode.c_str());
