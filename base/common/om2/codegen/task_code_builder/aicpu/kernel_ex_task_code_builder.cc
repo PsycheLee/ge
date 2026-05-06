@@ -36,15 +36,21 @@ VarRef KernelExTaskCodeBuilder::AppendLaunchConfigSetup(size_t op_index, std::ve
 }
 
 FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuArgs() const {
+  auto kernel_ex_args = ast_.Var("uint8_t *", "kernel_ex_args");
+  auto kernel_ex_args_len = ast_.Var("size_t", "kernel_ex_args_len");
   auto target_args_ptr = ast_.Var("void *", "target_args_ptr");
-  return ast_.DefineFunction("AssembleTfAicpuArgs", {target_args_ptr},
+  auto args_len = ast_.Var("size_t", "args_len");
+  return ast_.DefineFunction("AssembleTfAicpuArgs", { kernel_ex_args, kernel_ex_args_len, target_args_ptr, args_len},
                              "aclError", {
-                                 ast_.Return("ACL_SUCCESS"),
+                               MemcpyS(target_args_ptr, args_len, kernel_ex_args, kernel_ex_args_len),
+                               ast_.Return("ACL_SUCCESS")
                              });
 }
 
 Status KernelExTaskCodeBuilder::Contribute(TaskSemanticContributeContext &context) {
   GE_ASSERT_SUCCESS(TaskCodeBuilder::Contribute(context));
+  kernel_ex_args_size_ = context.task_def.kernel_ex().args().size();
+  kernel_ex_args_ = context.task_def.kernel_ex().args();
   GE_ASSERT_NOTNULL(context.next_args_table_index);
   GE_ASSERT_NOTNULL(context.next_host_args_offset);
   semantic_.launch.block_dim = 1U;
@@ -73,8 +79,14 @@ Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items)
   auto args_var = ast_.Var("std::vector<uint8_t>", "op" + std::to_string(op_index) + "_args");
   items.emplace_back(ast_.VarDecl(args_var));
   items.emplace_back(args_var.Resize(sizeof(STR_FWK_OP_KERNEL)));
+  const std::string &kernel_ex_args_str_var_name = "op" + std::to_string(header_.op_index) + "kernel_ex_args_str";
+  auto kernel_ex_args_str_var = ast_.Var("const char *", kernel_ex_args_str_var_name);
+  items.emplace_back(ast_.VarDecl(kernel_ex_args_str_var, Arg::StringLiteral(kernel_ex_args_)));
   items.emplace_back(ast_.Call("AssembleTfAicpuArgs", {
-    args_var.Data()}));
+    ast_.ReinterpretCast("uint8_t *", ast_.ConstCast("char *", kernel_ex_args_str_var)),
+    static_cast<int64_t>(kernel_ex_args_size_),
+    args_var.Data(),
+    sizeof(STR_FWK_OP_KERNEL)}));
   auto cfg_holder = AppendLaunchConfigSetup(op_index, items);
   items.emplace_back(ChkStatus(ast_.Call("AicpuKernelTaskDistribute", {
     args_var,

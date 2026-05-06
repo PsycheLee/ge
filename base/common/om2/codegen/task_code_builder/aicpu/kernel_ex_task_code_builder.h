@@ -23,11 +23,14 @@ class KernelExTaskCodeBuilder : public TaskCodeBuilder {
   int64_t ParseOpIndex(const domi::TaskDef &task_def) override;
 
 private:
+  std::string SerializeBytesToOctalString(const std::vector<uint8_t> &buffer) const;
   Expr *BuildLaunchConfigExpr(const LaunchConfigSemantic &launch_config) const;
   VarRef AppendLaunchConfigSetup(size_t op_index, std::vector<BodyItem> &items) const;
   FunctionDef *BuildAssembleTfAicpuArgs() const;
 
   KernelTaskSemantic semantic_;
+  size_t kernel_ex_args_size_;
+  std::string kernel_ex_args_;
 };
 }  // namespace ge
 
