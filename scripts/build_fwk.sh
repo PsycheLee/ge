@@ -556,11 +556,11 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
     #execute st testcase with memory leak detection by default
     if [[ "X$ENABLE_GE_ST" = "Xon" ]];then
       cp ${BUILD_PATH}/compiler/plugin/nnengine/*engine*.so ${BUILD_PATH}/compiler/plugin/opskernel/
-      echo "Run tests with leaks check"
-      RUN_TEST_CASE="${BUILD_PATH}/tests/ge/st/testcase/graph_engine_test --gtest_output=xml:${report_dir}/st/graph_engine_test.xml" && ${RUN_TEST_CASE}
+      echo "Run tests with leaks check (graph_engine_test & atc_test in parallel via ctest)"
+      ctest --verbose -j ${THREAD_NUM} -L st -L ge_common_st --test-dir ${BUILD_PATH} --no-tests=error \
+            --output-log ${BUILD_PATH}/ctest_st_ge_common.log
       if [[ "$?" -ne 0 ]]; then
         echo "!!! ST FAILED, PLEASE CHECK YOUR CHANGES !!!"
-        echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
         exit 1;
       fi
       rm -rf ${BUILD_PATH}/compiler/plugin/opskernel
