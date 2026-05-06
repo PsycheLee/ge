@@ -229,11 +229,13 @@ std::string GenerateTopnAndRepr(GenerateTopnSolutionsFn gen_fn, GetTilingDataRep
   EXPECT_EQ(tiling_datas.size(), 1U);
   EXPECT_EQ(workspaces.size(), 1U);
   EXPECT_EQ(block_dims.size(), 1U);
-  EXPECT_GE(workspaces[0], 0);
-  EXPECT_GT(block_dims[0], 0);
+  EXPECT_EQ(workspaces[0], static_cast<int64_t>(default_workspace));
+  EXPECT_EQ(block_dims[0], static_cast<int64_t>(default_block_dim));
 
   const std::string tiling_repr = repr_fn(&tiling_datas[0]);
+  const std::string default_repr = repr_fn(&default_tiling_data);
   EXPECT_FALSE(tiling_repr.empty());
+  EXPECT_EQ(tiling_repr, default_repr);
   EXPECT_NE(tiling_repr.find("AutofuseTilingData{"), std::string::npos);
   return tiling_repr;
 }

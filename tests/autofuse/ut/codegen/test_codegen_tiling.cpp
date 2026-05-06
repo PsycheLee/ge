@@ -1642,3 +1642,32 @@ TEST_F(TestCodegenTiling, ParseSearchConfigsReturnsDefaultOnEmpty) {
   // ParseSearchConfigs on empty input returns single default SearchConfig
   EXPECT_NE(tiling_impl.find("if (raws.empty()) { return {SearchConfig()}"), std::string::npos);
 }
+
+// Task 1 Step 2: multi-group semantic annotations — must match TF PGO real implementation
+
+TEST_F(TestCodegenTiling, MultiGroupCombinationSemantics) {
+  auto fused_schedule_result = GenMultiGroupFusedScheduleResult();
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  // Must contain semantic annotation for default all-group candidate
+  EXPECT_NE(tiling_impl.find("default all-group candidate"), std::string::npos);
+  // Must contain semantic annotation for single-group variant candidate
+  EXPECT_NE(tiling_impl.find("single-group variant candidate"), std::string::npos);
+  // Must contain semantic annotation for reuse group follows source group
+  EXPECT_NE(tiling_impl.find("reuse group follows source group"), std::string::npos);
+  // Must contain semantic annotation prohibiting unrestricted cartesian product
+  EXPECT_NE(tiling_impl.find("no unrestricted cartesian product"), std::string::npos);
+}
+
+TEST_F(TestCodegenTiling, MultiGroupMustNotUseBasicPGOSearchTilingKeyOverload) {
+  auto fused_schedule_result = GenMultiGroupFusedScheduleResult();
+  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
+  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
+  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
+  // Must not generate basic PGOSearchTilingKey that takes AutofuseTilingData & directly
+  EXPECT_EQ(tiling_impl.find("PGOSearchTilingKey(raw_candidates, AutofuseTilingData &"), std::string::npos);
+  // Must not generate basic PGOSearchTilingKey with search_tiling output at -1 case id
+  EXPECT_EQ(tiling_impl.find("PGOSearchTilingKey(raw_candidates, search_tiling, -1, &search_tiling"),
+            std::string::npos);
+}
