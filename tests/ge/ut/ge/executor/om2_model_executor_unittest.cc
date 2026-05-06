@@ -1107,8 +1107,8 @@ TEST_F(Om2ModelExecutorUt, get_model_desc_info_ok) {
   auto load_arg = MakeOm2LoadArg();
   ASSERT_EQ(executor.Load(model_data_holder.model_data, load_arg, 1U), SUCCESS);
 
-  std::vector<ge::TensorDesc> input_desc;
-  std::vector<ge::TensorDesc> output_desc;
+  std::vector<ge::Om2TensorDesc> input_desc;
+  std::vector<ge::Om2TensorDesc> output_desc;
   EXPECT_EQ(executor.GetModelDescInfo(input_desc, output_desc, false), SUCCESS);
   ASSERT_EQ(input_desc.size(), 2U);
   ASSERT_EQ(output_desc.size(), 1U);
@@ -1116,8 +1116,8 @@ TEST_F(Om2ModelExecutorUt, get_model_desc_info_ok) {
   EXPECT_EQ(input_desc[1].GetName(), "data2");
   EXPECT_EQ(output_desc[0].GetName(), "output_0_reshape1_0");
 
-  std::vector<ge::TensorDesc> input_desc_v2;
-  std::vector<ge::TensorDesc> output_desc_v2;
+  std::vector<ge::Om2TensorDesc> input_desc_v2;
+  std::vector<ge::Om2TensorDesc> output_desc_v2;
   EXPECT_EQ(executor.GetModelDescInfo(input_desc_v2, output_desc_v2, true), SUCCESS);
   EXPECT_EQ(input_desc_v2.size(), input_desc.size());
   EXPECT_EQ(output_desc_v2.size(), output_desc.size());
