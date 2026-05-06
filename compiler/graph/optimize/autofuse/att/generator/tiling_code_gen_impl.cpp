@@ -3309,7 +3309,9 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResultPerGroup(const size_t asc_g
   tiling_func_.AddLine("      }");
   tiling_func_.AddLine("    }");
   tiling_func_.AddLine("    workspaceSize += 16 * 1024 * 1024;");
-  tiling_func_.AddLine("    PgoConfig::Instance().batch_callback(" + GenLaunchLikeInputOutputDef(false) + "stream, workspaceSize, &tiling_data_list_tmp);");
+  tiling_func_.AddLine("    if (PgoConfig::Instance().batch_callback) {");
+  tiling_func_.AddLine("      PgoConfig::Instance().batch_callback(" + GenLaunchLikeInputOutputDef(false) + "stream, workspaceSize, &tiling_data_list_tmp);");
+  tiling_func_.AddLine("    }");
   tiling_func_.AddLine("    for (auto &tiling_data_perf : tiling_data_list_tmp) {");
   tiling_func_.AddLine("      tiling_data_list.push_back(tiling_data_perf);");
   tiling_func_.AddLine("      if (tiling_data_perf.best_perf < best_perf) {");
@@ -3646,8 +3648,10 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
     if (!config_.is_inductor_scene) {
       tiling_func_.AddLine("    workspaceSize += 16 * 1024 * 1024;");
     }
-    tiling_func_.AddLine("    PgoConfig::Instance().single_callback(" + GenLaunchLikeInputOutputDef(false) +
+    tiling_func_.AddLine("    if (PgoConfig::Instance().single_callback) {");
+    tiling_func_.AddLine("      PgoConfig::Instance().single_callback(" + GenLaunchLikeInputOutputDef(false) +
                          "stream, workspaceSize, tilingData, &cur_perf);");
+    tiling_func_.AddLine("    }");
     tiling_func_.AddLine("    AutofuseTilingDataPerf tiling_perf;");
     tiling_func_.AddLine("    tiling_perf.tiling_data = *tilingData;");
     tiling_func_.AddLine("    tiling_perf.best_perf = cur_perf;");
@@ -4306,8 +4310,10 @@ ge::Status TilingCodeGenImpl::ValidateGroupModeForceTilingCase(
    }
    std::string invoke_code;
    GE_ASSERT_SUCCESS(GenEnableGroupParallelPgoInvoke("autofuse_tiling_data_tmp", false, "      ", invoke_code));
-   tiling_func_.AddLine("  PgoConfig::Instance().single_callback(" + GenLaunchLikeInputOutputDef(false) +
+   tiling_func_.AddLine("  if (PgoConfig::Instance().single_callback) {");
+   tiling_func_.AddLine("    PgoConfig::Instance().single_callback(" + GenLaunchLikeInputOutputDef(false) +
                         "stream, workspaceSize, &autofuse_tiling_data_tmp, &cur_perf);");
+   tiling_func_.AddLine("  }");
    tiling_func_.AddLine("  AutofuseTilingDataPerf tiling_perf;");
    tiling_func_.AddLine("  tiling_perf.tiling_data = autofuse_tiling_data_tmp;");
    tiling_func_.AddLine("  tiling_perf.best_perf = cur_perf;");
