@@ -1177,8 +1177,9 @@ V1 的设计原则是“把生命周期和并发复杂度收敛在 bridge 内部
 当前实现状态：
 
 - CMake 已声明 `GE_PYTHON_PASS_SUPPORTED_TAGS=cp39/cp310/cp311/cp312/cp313/cp314`，单个 Python 构建 job 输出当前解释器 tag 对应的 artifact set 和 `ge_py_pass_bridge` native 子 wheel
+- 仓内提供 `build_python_pass_native_matrix.py` 与 `ge_python_pass_native_wheel_matrix` 目标，用于在 CI 环境中自动嗅探 PATH 中可用的 `python3.9` 到 `python3.14`，并分别用独立 build dir 产出 native 子 wheel
 - 主 wheel 装配纯 Python 代码、当前构建 Python 的默认 artifact set，以及 fallback codegen 所需源码包
-- native 子 wheel 只承载 `ge/passes/python_pass_artifacts/<python_tag>-<platform>` 下的一套 bridge/native artifact set
+- native 子 wheel 通过标准 `bdist_wheel` 生成，只承载 `ge/passes/python_pass_artifacts/<python_tag>-<platform>` 下的一套 bridge/native artifact set
 - 运行时选择优先级为“预制 artifact set > fallback 临时生成 artifact set > 同目录 legacy bridge”
 - fallback 不设计跨进程持久缓存路径；预制未命中时，当前进程按需在临时目录生成并使用本次 artifact set
 
@@ -1268,7 +1269,7 @@ V1 不做安装时 codegen，也不规划单独的 `prepare` 预编译命令。�
 - fallback codegen 的目标是生成可替换的 bridge artifact set，而不是局部 patch
 - fallback 产物需要同时覆盖 `libge_python_pass_bridge.so` 与 `_ge_pass_native.so`
 - fallback 产物承载完整的 Python 版本敏感 bridge 逻辑，并复用与 `ge_compiler.so` 约定好的稳定协议
-- fallback codegen 复用主 wheel 内的 `_fallback_codegen/sources` 源码包；开发态源码树运行时可直接从仓库源码定位
+- fallback codegen 复用主 wheel 内的 `_fallback_codegen/sources` 源码包
 - fallback codegen 依赖当前 Python 的 include/libpython/pybind11，以及当前 CANN 安装态暴露的 GE 运行库；缺少编译器、Python 开发库或 CANN 依赖时应清晰失败
 - fallback 产物不写入持久缓存目录，不作为后续进程的命中来源；下次仍先查预制 artifact set，未命中则重新现场编译
 
@@ -1328,6 +1329,7 @@ V1 建议把 pybind 侧内容控制在“pass bridge 必需能力”范围，不
 - native bridge wheel
 - 以单独包名承载，例如逻辑上可命名为 `ge_py_pass_bridge`
 - wheel tag 对应 `cp39-cp314`
+- 采用标准 `bdist_wheel` 生成，避免手工拼装 wheel metadata / RECORD / tag
 
 主 wheel 中的 `ge.passes.runtime` 负责：
 
