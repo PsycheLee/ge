@@ -97,7 +97,6 @@ class HcomGraphOptimizer : public ge::GraphOptimizer {
   HcclResult SetOpRunningParamAttributes(ge::Node &node, const std::string &sCollectiveType,
                                           u32 &streamNum, u64 opMemSize);
   bool TryGetOpDesc(const ge::NodePtr &nodePtr, ge::OpDescPtr &opDescPtr);
-  HcclResult GetGroupName(const ge::OpDescPtr &opDescPtr, std::string &group);
 
   bool IsSubgraphMultiBatch(ge::ComputeGraph &graph);
 

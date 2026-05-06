@@ -111,7 +111,7 @@ ge::Status HcomGraphOptimizer::OptimizeGraphPrepare(ge::ComputeGraph &graph) {
                              opDescPtr->GetName().c_str(), opDescPtr->GetType().c_str()),
                   ge::INTERNAL_ERROR);
       // 若节点没有group
-      CHK_RET(GetGroupName(opDescPtr, group));
+      CHK_RET(HcomOpUtils::GetGroupFromOpDesc(opDescPtr, group));
       std::string setLabel = "hcom_op_";
       auto iterNodeLabel = groupLabels.find(group);
       if (iterNodeLabel == groupLabels.end()) {
@@ -1567,22 +1567,3 @@ bool HcomGraphOptimizer::TryGetOpDesc(const ge::NodePtr &nodePtr, ge::OpDescPtr 
   return true;
 }
 
-HcclResult HcomGraphOptimizer::GetGroupName(const ge::OpDescPtr &opDescPtr, std::string &group) {
-  bool bRet = ge::AttrUtils::HasAttr(opDescPtr, "group");
-  if (!bRet) {
-    CHK_RET(hccl::HcomOpUtils::GetHcclCommNameFromConfig(group));
-    if (group.empty()) {
-      group = "hccl_world_group";
-    }
-  } else {
-    bRet = ge::AttrUtils::GetStr(opDescPtr, "group", group);
-    CHK_PRT_RET(!bRet,
-                HCCL_ERROR("[Optimize][Graph]node[%s] get attr \"group\" failed. ", opDescPtr->GetName().c_str()),
-                HCCL_E_INTERNAL);
-    CHK_PRT_RET(group.empty(),
-                HCCL_ERROR("[Optimize][Graph]node[%s] get group is empty.", opDescPtr->GetName().c_str()),
-                HCCL_E_INTERNAL);
-  }
-  return HCCL_SUCCESS;
-}
-}  // namespace hccl
