@@ -90,12 +90,13 @@ else ()
                graph_base
                mmpa_headers
                metadef_headers
+               ascir_ops_headers
                atrace_headers
                error_manager
                ascend_protobuf
                c_sec
                json
                aihac_symbolizer
-               aihac_codegen_toolkit
+               aihac_codegen
         )
 endif ()
