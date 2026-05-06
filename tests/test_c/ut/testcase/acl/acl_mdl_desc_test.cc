@@ -201,26 +201,15 @@ TEST_F(AclMdlDescTest, aclmdlCreateDesc_mmMallocErr) {
 }
 
 TEST_F(AclMdlDescTest, TestAclMdlDesc_Success) {
-  // 准备
-  // (无需特殊准备)
-
-  // 执行
   aclmdlDesc *desc = aclmdlCreateDesc();
-
-  // 验证
   EXPECT_NE(desc, nullptr);
-
-  // 清理
   aclError ret = aclmdlDestroyDesc(desc);
   EXPECT_EQ(ret, ACL_SUCCESS);
 }
 
 TEST_F(AclMdlDescTest, TestAclMdlDesc_Fail) {
-  // 执行
   aclError ret = aclmdlDestroyDesc(nullptr);
-
-  // 验证
-  ASSERT_EQ(ret, ACL_ERROR_INVALID_PARAM);
+  EXPECT_EQ(ret, ACL_ERROR_INVALID_PARAM);
 }
 
 TEST_F(AclMdlDescTest, Test_aclmdlGetDesc_Sussess) {
@@ -248,11 +237,8 @@ TEST_F(AclMdlDescTest, Test_aclmdlGetDesc_Sussess) {
 }
 
 TEST_F(AclMdlDescTest, Test_aclmdlGetDesc_Fail) {
-  // 执行
   aclError ret = aclmdlGetDesc(nullptr, 1);
-
-  // 验证
-  ASSERT_EQ(ret, ACL_ERROR_INVALID_PARAM);
+  EXPECT_EQ(ret, ACL_ERROR_INVALID_PARAM);
 }
 
 TEST_F(AclMdlDescTest, Test_aclmdlGetDesc_GE_GetModelDescInfo_Fail) {
