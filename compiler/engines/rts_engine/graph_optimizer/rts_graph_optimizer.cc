@@ -216,7 +216,7 @@ rtError_t RtsGraphOptimizer::CheckConditionOPAndGetInputNodeNum(const std::strin
     *inputNum = search->second;
     return RT_ERROR_NONE;
   }
-  RTS_LOGD("Can not find key:%s in op type map.", sCollectiveType.c_str());
+  RTS_LOGD("Cannot find key:%s in op type map.", sCollectiveType.c_str());
   return RT_ERROR_INVALID_VALUE;
 }
 

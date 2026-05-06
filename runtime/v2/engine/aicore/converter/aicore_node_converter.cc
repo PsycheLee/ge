@@ -163,7 +163,7 @@ bool IsSingleOpScene(const ge::NodePtr &node) {
   }
   const auto root_graph = ge::GraphUtils::FindRootGraph(owner_graph);
   if (root_graph == nullptr) {
-    GELOGE(ge::INTERNAL_ERROR, "Node[%s] can not get root graph.", node->GetName().c_str());
+    GELOGE(ge::INTERNAL_ERROR, "Node[%s] cannot get root graph.", node->GetName().c_str());
     return false;
   }
   bool is_single_op_scene = false;
@@ -1177,9 +1177,9 @@ LowerResult LoweringAiCoreNode(const ge::NodePtr &node, const LowerInput &lower_
   if (compile_result == nullptr) {
     REPORT_PREDEFINED_ERR_MSG("E22001", std::vector<const char *>({"opname", "optype"}),
                               std::vector<const char *>({node->GetName().c_str(), ge::NodeUtils::GetNodeType(node).c_str()}));
-    GELOGE(ge::PARAM_INVALID, "Can not find compile result for node %s type %s", node->GetName().c_str(),
+    GELOGE(ge::PARAM_INVALID, "Cannot find compile result for node %s type %s", node->GetName().c_str(),
            ge::NodeUtils::GetNodeType(node).c_str());
-    return {HyperStatus::ErrorStatus(static_cast<const char *>("Can not find compile result")), {}, {}, {}};
+    return {HyperStatus::ErrorStatus(static_cast<const char *>("Cannot find compile result")), {}, {}, {}};
   }
   if (compile_result->task_defs.empty()) {
     GELOGE(ge::PARAM_INVALID, "Unexpected task defs count %zu", compile_result->task_defs.size());

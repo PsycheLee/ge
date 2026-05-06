@@ -444,7 +444,7 @@ Status KernelBuilder::MakeBaseExtInfo(const ge::OpDescPtr &op_desc_ptr,
   // init ext info 3: topicType
   uint32_t type_value = 0;
   if (!AttrUtils::GetInt(op_desc_ptr, kTopicType, type_value)) {
-    AICPUE_LOGI("Can not get attr[topic_type], op[%s], use default value[DEVICE_ONLY].",
+    AICPUE_LOGI("Cannot get attr[topic_type], op[%s], use default value[DEVICE_ONLY].",
                 op_desc_ptr->GetName().c_str());
   }
   type_value = (type_value << kTopicTypePostion) & kTopicTypeMask;
@@ -554,7 +554,7 @@ Status KernelBuilder::MakeBaseExtInfo(const ge::OpDescPtr &op_desc_ptr,
 FWKAdapter::FWKExtTopicType KernelBuilder::GetOpNodeTopicType(const ge::OpDescPtr &op_desc_ptr) const {
   int32_t type;
   if (!AttrUtils::GetInt(op_desc_ptr, kTopicType, type)) {
-    AICPUE_LOGI("op[%s] Can not get attr of topic_type", op_desc_ptr->GetName().c_str());
+    AICPUE_LOGI("op[%s] Cannot get attr of topic_type", op_desc_ptr->GetName().c_str());
     type = FWK_ADPT_TOPIC_DEVICE_ONLY;
   }
   return FWKExtTopicType(type);

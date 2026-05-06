@@ -434,7 +434,7 @@ ge::Status AicpuOpsKernelInfoStore::CompileOp(vector<ge::NodePtr> &node_vec) {
     std::string op_type = op_desc_ptr->GetType();
     // check function op and framework op
     if ((op_type == kFunctionOp) || (op_type == kFrameworkOp)) {
-      std::string err_msg = Stringcat("Can not create node def for function op and framework op[",
+      std::string err_msg = Stringcat("Cannot create node def for function op and framework op[",
           node->GetName(), "] in CompileOp, op type[", op_type, "].");
       AICPU_REPORT_INNER_ERR_MSG("%s.", err_msg.c_str());
       return ErrorCode::NODE_DEF_NOT_EXIST;

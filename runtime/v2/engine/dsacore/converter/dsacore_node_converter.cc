@@ -196,9 +196,9 @@ LowerResult LoweringDsaCoreNode(const ge::NodePtr &node, const LowerInput &lower
   }
   auto compile_result = lower_input.global_data->FindCompiledResult(node);
   if (compile_result == nullptr) {
-    GELOGE(ge::PARAM_INVALID, "Can not find compile result for node %s type %s", node->GetName().c_str(),
+    GELOGE(ge::PARAM_INVALID, "Cannot find compile result for node %s type %s", node->GetName().c_str(),
            ge::NodeUtils::GetNodeType(node).c_str());
-    return {HyperStatus::ErrorStatus(static_cast<const char *>("Can not find compile result")), {}, {}, {}};
+    return {HyperStatus::ErrorStatus(static_cast<const char *>("Cannot find compile result")), {}, {}, {}};
   }
   if (compile_result->task_defs.empty() || compile_result->task_defs.size() != 1) {
     GELOGE(ge::PARAM_INVALID, "Unexpected task defs count %zu", compile_result->task_defs.size());

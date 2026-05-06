@@ -415,7 +415,7 @@ bool GetAttrValue(const ge::OpDescPtr& op_desc_ptr,
     default: {
       // ge_value_type 类型有很多 按照Dvpp实际需求支持
       DVPP_ENGINE_LOG_WARNING(
-          "op[%s] Currently can not support attr value type of [%d]",
+          "op[%s] Currently cannot support attr value type of [%d]",
           op_desc_ptr->GetType().c_str(), ge_value_type);
       ret = false;
       break;
@@ -573,7 +573,7 @@ bool CheckAttrValue(const ge::OpDescPtr& op_desc_ptr,
     default: {
       // ge_value_type 类型有很多 按照Dvpp实际需求支持
       DVPP_ENGINE_LOG_WARNING(
-          "op[%s] Currently can not support attr value type of [%d]",
+          "op[%s] Currently cannot support attr value type of [%d]",
           op_desc_ptr->GetType().c_str(), ge_value_type);
       ret = false;
       break;
@@ -808,7 +808,7 @@ std::string RealPath(const std::string &path) {
   }
 
   // PATH_MAX is the system marco，indicate the maximum length for file path
-  // pclint check，one param in stack can not exceed 1K bytes
+  // pclint check，one param in stack cannot exceed 1K bytes
   char resoved_path[PATH_MAX] = {0x00};
 
   // path not exists or not allowed to read，return nullptr
