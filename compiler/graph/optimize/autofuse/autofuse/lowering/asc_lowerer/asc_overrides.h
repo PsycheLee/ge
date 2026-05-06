@@ -18,9 +18,9 @@
 #include <thread>
 
 #include "ascendc_ir.h"
-#include "graph/ascendc_ir/ascendc_ir_core/asc_graph_ge_bridge.h"
+#include "ascendc_ir/ascendc_ir_core/asc_graph_ge_bridge.h"
 #include "common/checker.h"
-#include "graph/ascendc_ir/ascendc_ir_check.h"
+#include "ascendc_ir/ascendc_ir_check.h"
 #include "graph/expression/const_values.h"
 #include "graph/node.h"
 #include "graph/utils/graph_utils.h"
