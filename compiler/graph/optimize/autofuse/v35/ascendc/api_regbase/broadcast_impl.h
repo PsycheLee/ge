@@ -76,7 +76,7 @@ __simd_vf__ inline void GenNlastGatherIndexExtend(__ubuf__ T* indexUb, uint32_t 
     Reg::RegTensor<T> tmpReg;
     Reg::RegTensor<T> dstReg;
 
-    Reg::DuplicateExtend(indexReg, (T)size1, pregFull);
+    Reg::Duplicate(indexReg, (T)size1, pregFull);
     Reg::Arange(tmpReg, (T)offset);
     Reg::Div(dstReg, tmpReg, indexReg, pregFull);
     Reg::Mul(dstReg, indexReg, dstReg, pregFull);
@@ -1014,7 +1014,7 @@ __aicore__ inline bool BrcLastWrapperForFourDimExtend(
 
     if (sizeI[3] == oneBlockElementNum && sizeof(T) != sizeof(uint8_t) && stride[2] != 0 &&
         sizeI[2] % DEFAULT_BLK_NUM == 0) {
-        BrcLastE2BLargerThanVLExtend<T>(dstUb, srcUb, sizeI[0], sizeI[1], sizeI[2], sizeI[3], stride[0], stride[1]);
+        BrcLastE2BExtend<T>(dstUb, srcUb, sizeI[0], sizeI[1], sizeI[2], sizeI[3], stride[0], stride[1]);
     } else if (sizeI[3] < VF_LEN_HALF && sizeof(T) != sizeof(uint8_t)) {
         GatherWrapperExtend<T>(dstUb, srcUb, dstShape, srcStride);
     } else if (sizeI[3] <= VF_LEN) {
