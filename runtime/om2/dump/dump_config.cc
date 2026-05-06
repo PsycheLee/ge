@@ -1,0 +1,505 @@
+/**
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This program is free software, you can redistribute it and/or modify
+ * it under the terms and conditions of the CANN Open Software License
+ * Agreement Version 2.0 (the "License").
+ * Please refer to the License for details. You may not use this file
+ * except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY
+ * KIND, EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO
+ * NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of
+ * the License.
+ */
+
+#include "framework/runtime/dump/dump_config.h"
+
+namespace ge {
+namespace dump {
+
+DumpConfig& DumpConfig::Instance() {
+  static DumpConfig instance;
+  return instance;
+}
+
+bool DumpConfig::IsDataDumpEnabled() const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  return data_dump_enabled_;
+}
+
+bool DumpConfig::IsExceptionDumpEnabled() const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  return exception_dump_enabled_;
+}
+
+bool DumpConfig::IsOverflowDumpEnabled() const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  return overflow_dump_enabled_;
+}
+
+void DumpConfig::SetDataDumpEnabled(bool enabled) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  data_dump_enabled_ = enabled;
+}
+
+void DumpConfig::SetExceptionDumpEnabled(bool enabled) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  exception_dump_enabled_ = enabled;
+}
+
+void DumpConfig::SetOverflowDumpEnabled(bool enabled) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  overflow_dump_enabled_ = enabled;
+}
+
+const std::string& DumpConfig::GetDumpPath() const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  return dump_path_;
+}
+
+const std::string& DumpConfig::GetDumpStep() const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  return dump_step_;
+}
+
+const std::string& DumpConfig::GetDumpMode() const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  return dump_mode_;
+}
+
+const std::string& DumpConfig::GetDumpData() const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  return dump_data_;
+}
+
+const std::unordered_set<std::string>& DumpConfig::GetOpList() const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  return op_list_;
+}
+
+void DumpConfig::SetDumpPath(const std::string& path) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  dump_path_ = path;
+}
+
+void DumpConfig::SetDumpStep(const std::string& step) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  dump_step_ = step;
+}
+
+void DumpConfig::SetDumpMode(const std::string& mode) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  dump_mode_ = mode;
+}
+
+void DumpConfig::SetDumpData(const std::string& data) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  dump_data_ = data;
+}
+
+void DumpConfig::SetOpList(const std::unordered_set<std::string>& op_list) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  op_list_ = op_list;
+}
+
+void DumpConfig::Reset() {
+  std::lock_guard<std::mutex> lock(mutex_);
+  data_dump_enabled_ = false;
+  exception_dump_enabled_ = false;
+  overflow_dump_enabled_ = false;
+  dump_path_.clear();
+  dump_step_.clear();
+  dump_mode_.clear();
+  dump_data_.clear();
+  op_list_.clear();
+  dump_level_.clear();
+  dump_status_.clear();
+  dump_op_switch_.clear();
+  dump_debug_.clear();
+  dump_stats_.clear();
+  dump_scene_.clear();
+  model_dump_config_list_.clear();
+}
+
+const std::string& DumpConfig::GetDumpLevel() const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  return dump_level_;
+}
+
+const std::string& DumpConfig::GetDumpStatus() const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  return dump_status_;
+}
+
+const std::string& DumpConfig::GetDumpOpSwitch() const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  return dump_op_switch_;
+}
+
+const std::string& DumpConfig::GetDumpDebug() const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  return dump_debug_;
+}
+
+const std::vector<std::string>& DumpConfig::GetDumpStats() const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  return dump_stats_;
+}
+
+const std::string& DumpConfig::GetDumpScene() const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  return dump_scene_;
+}
+
+const std::vector<ModelDumpConfig>& DumpConfig::GetModelDumpConfigList() const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  return model_dump_config_list_;
+}
+
+bool DumpConfig::NeedDump() const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  if ((!model_dump_config_list_.empty()) ||
+      (dump_op_switch_ == GE_DUMP_STATUS_ON) ||
+      (dump_debug_ == GE_DUMP_STATUS_ON) ||
+      (!dump_scene_.empty())) {
+    return true;
+  }
+  return false;
+}
+
+Status DumpConfig::ParseAndValidate(const char* dumpData, int32_t size) {
+  if (dumpData == nullptr || size <= 0) {
+    return SUCCESS;
+  }
+
+  std::string jsonStr(dumpData, size);
+  nlohmann::json js;
+  try {
+    js = nlohmann::json::parse(jsonStr);
+  } catch (...) {
+    return FAILED;
+  }
+
+  if (!IsValidDumpConfig(js)) {
+    return FAILED;
+  }
+
+  return ParseDumpConfigFromJson(js);
+}
+
+bool DumpConfig::IsValidDumpConfig(const nlohmann::json& js) const {
+  if (!js.contains(GE_DUMP)) {
+    return true;
+  }
+
+  const nlohmann::json& jsDumpConfig = js[GE_DUMP];
+
+  if (jsDumpConfig.contains(GE_DUMP_SCENE)) {
+    std::string dumpScene;
+    return CheckDumpSceneSwitch(jsDumpConfig, dumpScene);
+  }
+
+  if (IsDumpDebugEnabled(jsDumpConfig)) {
+    return DumpDebugCheck(jsDumpConfig);
+  }
+
+  return ValidateNormalDumpConfig(jsDumpConfig);
+}
+
+bool DumpConfig::IsDumpDebugEnabled(const nlohmann::json& jsDumpConfig) {
+  std::string dumpDebug = GE_DUMP_DEBUG_DEFAULT;
+  if (jsDumpConfig.contains(GE_DUMP_DEBUG)) {
+    dumpDebug = jsDumpConfig[GE_DUMP_DEBUG].get<std::string>();
+  }
+  return (dumpDebug == GE_DUMP_STATUS_ON);
+}
+
+bool DumpConfig::ValidateNormalDumpConfig(const nlohmann::json& jsDumpConfig) {
+  if (!ValidateDumpPath(jsDumpConfig)) {
+    return false;
+  }
+
+  if (!ValidateDumpMode(jsDumpConfig)) {
+    return false;
+  }
+
+  if (!ValidateDumpLevel(jsDumpConfig)) {
+    return false;
+  }
+
+  return ValidateOtherDumpConfigs(jsDumpConfig);
+}
+
+bool DumpConfig::ValidateDumpPath(const nlohmann::json& jsDumpConfig) {
+  if (!jsDumpConfig.contains(GE_DUMP_PATH)) {
+    return false;
+  }
+
+  const std::string dumpPath = jsDumpConfig[GE_DUMP_PATH].get<std::string>();
+  if (dumpPath.empty()) {
+    return false;
+  }
+
+  return CheckDumpPath(jsDumpConfig);
+}
+
+bool DumpConfig::ValidateDumpMode(const nlohmann::json& jsDumpConfig) {
+  std::string dumpMode = GE_DUMP_MODE_DEFAULT;
+  if (jsDumpConfig.contains(GE_DUMP_MODE)) {
+    dumpMode = jsDumpConfig[GE_DUMP_MODE].get<std::string>();
+  }
+
+  const std::vector<std::string> validModes = {
+      GE_DUMP_MODE_INPUT, GE_DUMP_MODE_OUTPUT, GE_DUMP_MODE_ALL
+  };
+
+  return std::find(validModes.begin(), validModes.end(), dumpMode) != validModes.end();
+}
+
+bool DumpConfig::ValidateDumpLevel(const nlohmann::json& jsDumpConfig) {
+  std::string dumpLevel = GE_DUMP_LEVEL_DEFAULT;
+  if (jsDumpConfig.contains(GE_DUMP_LEVEL)) {
+    dumpLevel = jsDumpConfig[GE_DUMP_LEVEL].get<std::string>();
+  }
+
+  const std::vector<std::string> validLevels = {
+      GE_DUMP_LEVEL_OP, GE_DUMP_LEVEL_KERNEL, GE_DUMP_LEVEL_ALL
+  };
+
+  return std::find(validLevels.begin(), validLevels.end(), dumpLevel) != validLevels.end();
+}
+
+bool DumpConfig::ValidateOtherDumpConfigs(const nlohmann::json& jsDumpConfig) {
+  return CheckDumpStep(jsDumpConfig) &&
+         CheckDumplist(jsDumpConfig, GetDumpLevel(jsDumpConfig)) &&
+         DumpStatsCheck(jsDumpConfig);
+}
+
+std::string DumpConfig::GetDumpLevel(const nlohmann::json& jsDumpConfig) {
+  if (jsDumpConfig.contains(GE_DUMP_LEVEL)) {
+    return jsDumpConfig[GE_DUMP_LEVEL].get<std::string>();
+  }
+  return GE_DUMP_LEVEL_DEFAULT;
+}
+
+bool DumpConfig::CheckDumpSceneSwitch(const nlohmann::json& jsDumpConfig, std::string& dumpScene) {
+  if (!jsDumpConfig.contains(GE_DUMP_SCENE)) {
+    return false;
+  }
+
+  dumpScene = jsDumpConfig[GE_DUMP_SCENE].get<std::string>();
+  const std::vector<std::string> validScenes = {
+      GE_DUMP_LITE_EXCEPTION, GE_DUMP_EXCEPTION_AIC_ERR_BRIEF,
+      GE_DUMP_EXCEPTION_AIC_ERR_NORM, GE_DUMP_EXCEPTION_AIC_ERR_DETAIL,
+      GE_DUMP_SCENE_WATCHER
+  };
+
+  return std::find(validScenes.begin(), validScenes.end(), dumpScene) != validScenes.end();
+}
+
+bool DumpConfig::CheckDumpPath(const nlohmann::json& jsDumpConfig) {
+  (void)jsDumpConfig;
+  return true;
+}
+
+bool DumpConfig::CheckDumpStep(const nlohmann::json& jsDumpConfig) {
+  (void)jsDumpConfig;
+  return true;
+}
+
+bool DumpConfig::CheckDumplist(const nlohmann::json& jsDumpConfig, const std::string& dumpLevel) {
+  (void)jsDumpConfig;
+  (void)dumpLevel;
+  return true;
+}
+
+bool DumpConfig::CheckDumpOpSwitch(const std::string& dumpOpSwitch) {
+  const std::vector<std::string> validSwitches = {GE_DUMP_STATUS_ON, GE_DUMP_STATUS_OFF};
+  return std::find(validSwitches.begin(), validSwitches.end(), dumpOpSwitch) != validSwitches.end();
+}
+
+bool DumpConfig::CheckIpAddress(const DumpConfig& config) {
+  (void)config;
+  return true;
+}
+
+bool DumpConfig::ValidateIpAddress(const std::string& ipAddress) {
+  (void)ipAddress;
+  return true;
+}
+
+bool DumpConfig::IsDumpPathValid(const std::string& dumpPath) {
+  return dumpPath.size() <= MAX_DUMP_PATH_LENGTH;
+}
+
+bool DumpConfig::DumpDebugCheck(const nlohmann::json& jsDumpConfig) {
+  (void)jsDumpConfig;
+  return true;
+}
+
+bool DumpConfig::DumpStatsCheck(const nlohmann::json& jsDumpConfig) {
+  (void)jsDumpConfig;
+  return true;
+}
+
+Status DumpConfig::ParseDumpConfigFromJson(const nlohmann::json& dumpJson) {
+  std::lock_guard<std::mutex> lock(mutex_);
+
+  if (!dumpJson.contains(GE_DUMP)) {
+    return SUCCESS;
+  }
+
+  const nlohmann::json& jsDumpConfig = dumpJson[GE_DUMP];
+  ParseBasicConfigurations(jsDumpConfig);
+  ParseComplexConfigs(jsDumpConfig);
+
+  // 根据配置设置开关
+  if (!dump_path_.empty() || !model_dump_config_list_.empty()) {
+    data_dump_enabled_ = true;
+  }
+  if (!dump_scene_.empty()) {
+    exception_dump_enabled_ = true;
+  }
+  if (dump_debug_ == GE_DUMP_STATUS_ON) {
+    overflow_dump_enabled_ = true;
+  }
+
+  return SUCCESS;
+}
+
+void DumpConfig::ParseBasicConfigurations(const nlohmann::json& jsDumpConfig) {
+  dump_path_ = GetConfigWithDefault(jsDumpConfig, GE_DUMP_PATH, "");
+  dump_mode_ = GetConfigWithDefault(jsDumpConfig, GE_DUMP_MODE, GE_DUMP_MODE_DEFAULT);
+  dump_status_ = GetConfigWithDefault(jsDumpConfig, GE_DUMP_STATUS, GE_DUMP_STATUS_DEFAULT);
+  dump_op_switch_ = GetConfigWithDefault(jsDumpConfig, GE_DUMP_OP_SWITCH, GE_DUMP_OP_SWITCH_DEFAULT);
+  dump_debug_ = GetConfigWithDefault(jsDumpConfig, GE_DUMP_DEBUG, GE_DUMP_DEBUG_DEFAULT);
+  dump_step_ = GetConfigWithDefault(jsDumpConfig, GE_DUMP_STEP, GE_DUMP_STEP_DEFAULT);
+  dump_data_ = GetConfigWithDefault(jsDumpConfig, GE_DUMP_DATA, GE_DUMP_DATA_DEFAULT);
+  dump_level_ = GetConfigWithDefault(jsDumpConfig, GE_DUMP_LEVEL, GE_DUMP_LEVEL_DEFAULT);
+  dump_scene_ = GetConfigWithDefault(jsDumpConfig, GE_DUMP_SCENE, GE_DUMP_SCENE_DEFAULT);
+}
+
+void DumpConfig::ParseComplexConfigs(const nlohmann::json& jsDumpConfig) {
+  if (jsDumpConfig.contains(GE_DUMP_STATS) && jsDumpConfig[GE_DUMP_STATS].is_array()) {
+    ParseStringArray(jsDumpConfig[GE_DUMP_STATS], dump_stats_);
+  }
+
+  if (jsDumpConfig.contains(GE_DUMP_LIST) && jsDumpConfig[GE_DUMP_LIST].is_array()) {
+    ParseModelDumpConfigList(jsDumpConfig[GE_DUMP_LIST], model_dump_config_list_);
+  }
+}
+
+std::string DumpConfig::GetConfigWithDefault(const nlohmann::json& json,
+                                             const std::string& key,
+                                             const std::string& defaultValue) {
+  if (json.contains(key)) {
+    return json[key].get<std::string>();
+  }
+  return defaultValue;
+}
+
+void DumpConfig::ParseStringArray(const nlohmann::json& jsonArray, std::vector<std::string>& output) {
+  output.clear();
+  for (const auto& item : jsonArray) {
+    output.push_back(item.get<std::string>());
+  }
+}
+
+void DumpConfig::ParseModelDumpConfigList(const nlohmann::json& jsonArray, std::vector<ModelDumpConfig>& output) {
+  output.clear();
+  for (const auto& modelJson : jsonArray) {
+    ModelDumpConfig modelConfig;
+    if (ParseModelDumpConfig(modelJson, modelConfig)) {
+      output.push_back(modelConfig);
+    }
+  }
+}
+
+bool DumpConfig::ParseModelDumpConfig(const nlohmann::json& modelJson, ModelDumpConfig& modelConfig) {
+  if (!CheckDumpModelConfig(modelJson)) {
+    return false;
+  }
+
+  if (modelJson.contains(GE_DUMP_MODEL_NAME)) {
+    modelConfig.model_name = modelJson[GE_DUMP_MODEL_NAME].get<std::string>();
+  }
+
+  if (modelJson.contains(GE_DUMP_LAYER) && modelJson[GE_DUMP_LAYER].is_array()) {
+    modelConfig.layers.clear();
+    for (const auto& layer : modelJson[GE_DUMP_LAYER]) {
+      modelConfig.layers.push_back(layer.get<std::string>());
+    }
+  }
+
+  if (modelJson.contains(GE_DUMP_WATCHER_NODES) && modelJson[GE_DUMP_WATCHER_NODES].is_array()) {
+    modelConfig.watcher_nodes.clear();
+    for (const auto& node : modelJson[GE_DUMP_WATCHER_NODES]) {
+      modelConfig.watcher_nodes.push_back(node.get<std::string>());
+    }
+  }
+
+  if (modelJson.contains(GE_DUMP_OPTYPE_BLACKLIST) && modelJson[GE_DUMP_OPTYPE_BLACKLIST].is_array()) {
+    modelConfig.optype_blacklist.clear();
+    for (const auto& blacklistJson : modelJson[GE_DUMP_OPTYPE_BLACKLIST]) {
+      DumpBlacklist blacklist;
+      ParseBlacklist(blacklistJson, blacklist);
+      modelConfig.optype_blacklist.push_back(blacklist);
+    }
+  }
+
+  if (modelJson.contains(GE_DUMP_OPNAME_BLACKLIST) && modelJson[GE_DUMP_OPNAME_BLACKLIST].is_array()) {
+    modelConfig.opname_blacklist.clear();
+    for (const auto& blacklistJson : modelJson[GE_DUMP_OPNAME_BLACKLIST]) {
+      DumpBlacklist blacklist;
+      ParseBlacklist(blacklistJson, blacklist);
+      modelConfig.opname_blacklist.push_back(blacklist);
+    }
+  }
+
+  if (modelJson.contains(GE_DUMP_OPNAME_RANGE) && modelJson[GE_DUMP_OPNAME_RANGE].is_array()) {
+    modelConfig.dump_op_ranges.clear();
+    for (const auto& rangeJson : modelJson[GE_DUMP_OPNAME_RANGE]) {
+      if (rangeJson.contains(GE_DUMP_OPNAME_RANGE_BEGIN) && rangeJson.contains(GE_DUMP_OPNAME_RANGE_END)) {
+        std::string begin = rangeJson[GE_DUMP_OPNAME_RANGE_BEGIN].get<std::string>();
+        std::string end = rangeJson[GE_DUMP_OPNAME_RANGE_END].get<std::string>();
+        modelConfig.dump_op_ranges.emplace_back(begin, end);
+      }
+    }
+  }
+
+  return true;
+}
+
+bool DumpConfig::CheckDumpModelConfig(const nlohmann::json& modelJson) {
+  (void)modelJson;
+  return true;
+}
+
+void DumpConfig::ParseBlacklist(const nlohmann::json& blacklistJson, DumpBlacklist& blacklist) {
+  if (blacklistJson.contains(GE_DUMP_BLACKLIST_NAME)) {
+    blacklist.name = blacklistJson[GE_DUMP_BLACKLIST_NAME].get<std::string>();
+  }
+
+  if (blacklistJson.contains(GE_DUMP_BLACKLIST_POS) && blacklistJson[GE_DUMP_BLACKLIST_POS].is_array()) {
+    blacklist.pos.clear();
+    for (const auto& pos : blacklistJson[GE_DUMP_BLACKLIST_POS]) {
+      blacklist.pos.push_back(pos.get<std::string>());
+    }
+  }
+}
+
+std::vector<std::string> DumpConfig::Split(const std::string &str, const char_t * const delimiter) {
+  std::vector<std::string> result;
+  size_t start = 0;
+  size_t end = str.find(delimiter);
+  while (end != std::string::npos) {
+    result.push_back(str.substr(start, end - start));
+    start = end + 1;
+    end = str.find(delimiter, start);
+  }
+  result.push_back(str.substr(start));
+  return result;
+}
+
+}  // namespace dump
+}  // namespace ge
