@@ -31,6 +31,17 @@ set(GE_PYTHON_PASS_NATIVE_WHEEL
         ${CMAKE_CURRENT_BINARY_DIR}/ge_py_pass_bridge-0.0.1-${GE_PYTHON_PASS_PYTHON_TAG}-${GE_PYTHON_PASS_PYTHON_TAG}-${GE_PYTHON_PASS_WHEEL_PLATFORM}.whl)
 set(GE_PYTHON_PASS_NATIVE_WHEEL ${GE_PYTHON_PASS_NATIVE_WHEEL} CACHE INTERNAL "GE python pass native artifact wheel")
 set(GE_PYTHON_PASS_SUPPORTED_TAGS cp39 cp310 cp311 cp312 cp313 cp314)
+set(GE_PYTHON_PASS_NATIVE_MATRIX_DIST_DIR ${CMAKE_CURRENT_BINARY_DIR}/native_wheel_matrix_dist)
+string(REPLACE ";" "\\;" GE_PYTHON_PASS_MATRIX_CMAKE_PREFIX_PATH "${CMAKE_PREFIX_PATH}")
+set(GE_PYTHON_PASS_MATRIX_CMAKE_ARGS
+        "--cmake-arg=-DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}"
+        "--cmake-arg=-DASCEND_INSTALL_PATH=${ASCEND_INSTALL_PATH}"
+        "--cmake-arg=-DCANN_3RD_LIB_PATH=${CANN_3RD_LIB_PATH}"
+        "--cmake-arg=-DCMAKE_PREFIX_PATH=${GE_PYTHON_PASS_MATRIX_CMAKE_PREFIX_PATH}"
+)
+if (CMAKE_MAKE_PROGRAM)
+    list(APPEND GE_PYTHON_PASS_MATRIX_CMAKE_ARGS "--cmake-arg=-DCMAKE_MAKE_PROGRAM=${CMAKE_MAKE_PROGRAM}")
+endif()
 file(WRITE ${GE_PYTHON_PASS_ARTIFACT_MANIFEST}
         "{\n"
         "  \"python_tag\": \"${GE_PYTHON_PASS_PYTHON_TAG}\",\n"
@@ -44,6 +55,15 @@ file(WRITE ${GE_PYTHON_PASS_ARTIFACT_MANIFEST}
 )
 
 add_custom_target(ge_python ALL DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/ge_py-0.0.1-py3-none-any.whl ${GE_PYTHON_PASS_NATIVE_WHEEL})
+add_custom_target(ge_python_pass_native_wheel_matrix
+         COMMAND ${HI_PYTHON} ${CMAKE_CURRENT_SOURCE_DIR}/build_python_pass_native_matrix.py
+            --source-dir ${CMAKE_SOURCE_DIR}
+            --build-root ${CMAKE_CURRENT_BINARY_DIR}/native_wheel_matrix_build
+            --dist-dir ${GE_PYTHON_PASS_NATIVE_MATRIX_DIST_DIR}
+            --generator "${CMAKE_GENERATOR}"
+            ${GE_PYTHON_PASS_MATRIX_CMAKE_ARGS}
+         COMMENT "Build GE python pass native wheels for all supported Python versions found in PATH"
+)
 add_custom_command(
          OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/ge_py-0.0.1-py3-none-any.whl ${GE_PYTHON_PASS_NATIVE_WHEEL}
          COMMAND echo "Start to build ge-py wheel package"
