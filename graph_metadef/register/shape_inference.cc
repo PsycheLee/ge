@@ -624,8 +624,6 @@ ge::graphStatus CustomOpInferShapeOnCompile(ge::ShapeInferOp *shape_infer_op, co
   if (ret == ge::GRAPH_PARAM_INVALID) {
     return ret;
   }
-  GE_ASSERT_GRAPH_SUCCESS(ret, "[Construct][CustomOpInferShapeContextInputs] failed, op_desc[%s]",
-                          op_desc->GetName().c_str());
   GE_ASSERT_GRAPH_SUCCESS(ConstructCompileKernelContextOutputs(op_desc, outputs_holder),
                           "[Construct][CustomOpInferShapeContextOutputs] failed, op_desc[%s]",
                           op_desc->GetName().c_str());
