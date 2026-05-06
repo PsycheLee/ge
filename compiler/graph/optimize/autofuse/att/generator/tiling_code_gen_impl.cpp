@@ -3653,7 +3653,7 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
                          "stream, workspaceSize, tilingData, &cur_perf);");
     tiling_func_.AddLine("    }");
     tiling_func_.AddLine("    AutofuseTilingDataPerf tiling_perf;");
-    tiling_func_.AddLine("    tiling_perf.tiling_data = *tilingData;");
+    tiling_func_.AddLine("    tiling_perf.tiling_data = tilingTmp;");
     tiling_func_.AddLine("    tiling_perf.best_perf = cur_perf;");
     tiling_func_.AddLine("    tiling_data_list.push_back(tiling_perf);");
     tiling_func_.AddLine("    if (best_perf > cur_perf) {");

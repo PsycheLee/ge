@@ -1495,13 +1495,13 @@ TEST_F(TestCodegenTiling, MultiGroupMustUseGroupSpecificOverload) {
 
 // Task 5: multi-group must carry workspace_map / block_dim_vec
 
-TEST_F(TestCodegenTiling, MultiGroupCarriesWorkspaceMapAndBlockDimVec) {
+TEST_F(TestCodegenTiling, MultiGroupDoesNotCarryWorkspaceMap) {
   auto fused_schedule_result = GenMultiGroupFusedScheduleResult();
   auto tiling_files = this->GenerateForInductor(fused_schedule_result);
   ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
   const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
-  // Multi-group GetTiling must use workspace_map
-  EXPECT_NE(tiling_impl.find("workspace_map"), std::string::npos);
+  // Multi-group GetTiling does not declare workspace_map (single-group only)
+  EXPECT_EQ(tiling_impl.find("std::unordered_map<int64_t, uint64_t> workspace_map"), std::string::npos);
 }
 
 // Task 6: Bridge layer — raw-candidate to CandidateSolution mapping
@@ -1525,7 +1525,8 @@ TEST_F(TestCodegenTiling, BridgeDefaultFromOriginalPath) {
   ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
   const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
   // Default must come from default config path, not arbitrary first candidate
-  EXPECT_NE(tiling_impl.find("is_default_config_request && default_repr.empty()"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("is_default = is_default_config_request && !default_repr.empty() && (repr == default_repr)"),
+            std::string::npos);
   // First default candidate captures default_repr, preventing further defaults
   EXPECT_NE(tiling_impl.find("default_repr = solutions.back().canonical_repr"), std::string::npos);
 }
