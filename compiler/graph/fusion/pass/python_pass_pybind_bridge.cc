@@ -141,9 +141,7 @@ class PythonFusionPassPybindBridge {
            Py_IsInitialized() != 0 ? 1 : 0);
     if (Py_IsInitialized() != 0) {
       py::gil_scoped_acquire gil;
-      ResetBridgeStateUnlocked();
       // 先释放 bridge 持有的 Python 对象引用，再决定是否回收解释器。
-      bridge_module_ = py::object();
       // 打破 Python 对象循环引用，让 finalize 前尽可能多的对象可回收。
       try {
         (void)py::module_::import("gc").attr("collect")();
@@ -154,13 +152,6 @@ class PythonFusionPassPybindBridge {
     if (owns_interpreter_ && (Py_IsInitialized() != 0)) {
       try {
         // 只有 bridge 自己拉起了解释器，才在进程级 shutdown 时回收它；
-        // 如果解释器来自进程中的其他 Python 用户，这里只清理 bridge 自己的状态。
-        py::finalize_interpreter();
-      } catch (const std::exception &err) {
-        GELOGW("Finalize python pybind bridge interpreter failed: %s", err.what());
-      }
-    }
-    owns_interpreter_ = false;
   }
 
   void *CreateHolder(const PythonPassDescriptor &pass_desc) {
