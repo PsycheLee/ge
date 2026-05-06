@@ -3370,37 +3370,6 @@ std::string TilingLib::GenAppendCandidateSolutionForInductor(const std::string &
   ss << "    AppendCandidateSolution(solutions, raw_candidate, false);" << std::endl;
   ss << "  }" << std::endl;
   ss << "}" << std::endl;
-  ss << std::endl;
-  ss << "static void AppendUniquePerfCandidates(std::vector<CandidateSolution> &solutions," << std::endl;
-  ss << "                                    const std::vector<AutofuseTilingDataPerf> &raw_candidates," << std::endl;
-  ss << "                                    std::string &default_repr," << std::endl;
-  ss << "                                    bool is_default_config_request) {" << std::endl;
-  ss << "  std::unordered_set<std::string> seen;" << std::endl;
-  ss << "  for (const auto &solution : solutions) {" << std::endl;
-  ss << "    if (!solution.canonical_repr.empty()) {" << std::endl;
-  ss << "      seen.insert(solution.canonical_repr);" << std::endl;
-  ss << "    }" << std::endl;
-  ss << "  }" << std::endl;
-  ss << "  for (const auto &raw_candidate : raw_candidates) {" << std::endl;
-  ss << "    const std::string repr = GetTilingDataRepr(&raw_candidate.tiling_data);" << std::endl;
-  ss << "    if (repr.empty() || seen.count(repr) > 0) {" << std::endl;
-  ss << "      continue;" << std::endl;
-  ss << "    }" << std::endl;
-  ss << "    seen.insert(repr);" << std::endl;
-  ss << "    double modeled_perf = raw_candidate.best_perf;" << std::endl;
-  ss << "    if (!std::isfinite(modeled_perf)) {" << std::endl;
-  ss << "      modeled_perf = EvaluateModeledPerf(raw_candidate.tiling_data);" << std::endl;
-  ss << "    }" << std::endl;
-  ss << "    if (!std::isfinite(modeled_perf)) {" << std::endl;
-  ss << "      modeled_perf = DBL_MAX;" << std::endl;
-  ss << "    }" << std::endl;
-  ss << "    const bool is_default = is_default_config_request && !default_repr.empty() && (repr == default_repr);" << std::endl;
-  ss << "    AppendCandidateSolution(solutions, raw_candidate.tiling_data, modeled_perf, is_default);" << std::endl;
-  ss << "    if (is_default && default_repr.empty()) {" << std::endl;
-  ss << "      default_repr = solutions.back().canonical_repr;" << std::endl;
-  ss << "    }" << std::endl;
-  ss << "  }" << std::endl;
-  ss << "}" << std::endl;
   return ss.str();
 }
 
@@ -3436,8 +3405,11 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
   ss << "  const ResLimit *limit = (request.res_limit == nullptr || request.res_limit->aiv_num == 0) "
      << "? &g_no_limit_res : request.res_limit;" << std::endl;
   ss << "  if (request.symbol_values.size() != " << symbol_value_count << "ULL) { return -1; }" << std::endl;
-  ss << "  const bool is_default_config_request = internal_no_config_path || "
-     << "(request.input_configs != nullptr && request.input_configs->size() == 1 && request.input_configs->front().empty());" << std::endl;
+  ss << "  // internal_no_config_path must NOT participate in default-config detection (spec)"
+     << std::endl;
+  ss << "  const bool is_default_config_request = "
+     << "(request.input_configs != nullptr && request.input_configs->size() == 1 && request.input_configs->front().empty());"
+     << std::endl;
   ss << std::endl;
 
   ss << "  " << tiling << " search_tiling = {};" << std::endl;
@@ -3511,8 +3483,18 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
   ss << "      default_perf.best_perf = DBL_MAX;" << std::endl;
   ss << "      raw_candidates.push_back(default_perf);" << std::endl;
   ss << "    }" << std::endl;
-  ss << "    AppendUniquePerfCandidates(response.candidate_solutions, raw_candidates, default_repr, is_default_config_request);"
-     << std::endl;
+  ss << "    for (const auto &raw_candidate : raw_candidates) {" << std::endl;
+  ss << "      CandidateSolution solution;" << std::endl;
+  ss << "      solution.tiling_data = raw_candidate.tiling_data;" << std::endl;
+  ss << "      solution.canonical_repr = GetTilingDataRepr(&raw_candidate.tiling_data);" << std::endl;
+  ss << "      if (solution.canonical_repr.empty()) { continue; }" << std::endl;
+  ss << "      double modeled_perf = raw_candidate.best_perf;" << std::endl;
+  ss << "      if (!std::isfinite(modeled_perf)) { modeled_perf = EvaluateModeledPerf(raw_candidate.tiling_data); }" << std::endl;
+  ss << "      if (!std::isfinite(modeled_perf)) { modeled_perf = DBL_MAX; }" << std::endl;
+  ss << "      solution.modeled_perf = modeled_perf;" << std::endl;
+  ss << "      solution.is_default = is_default_config_request && !default_repr.empty() && (solution.canonical_repr == default_repr);" << std::endl;
+  ss << "      response.candidate_solutions.push_back(solution);" << std::endl;
+  ss << "    }" << std::endl;
   ss << "  }" << std::endl;
   ss << std::endl;
 

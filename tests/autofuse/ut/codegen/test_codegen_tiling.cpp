@@ -1525,10 +1525,12 @@ TEST_F(TestCodegenTiling, BridgeDefaultFromOriginalPath) {
   ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
   const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
   // Default must come from default config path, not arbitrary first candidate
-  EXPECT_NE(tiling_impl.find("is_default = is_default_config_request && !default_repr.empty() && (repr == default_repr)"),
+  EXPECT_NE(tiling_impl.find("is_default = is_default_config_request && !default_repr.empty()"),
             std::string::npos);
-  // First default candidate captures default_repr, preventing further defaults
-  EXPECT_NE(tiling_impl.find("default_repr = solutions.back().canonical_repr"), std::string::npos);
+  // default_repr is set from GetTiling(default_tiling, -1) on default-config path only
+  EXPECT_NE(tiling_impl.find("default_repr = GetTilingDataRepr(&default_tiling)"), std::string::npos);
+  // No unreachable branch: is_default already requires !default_repr.empty()
+  EXPECT_EQ(tiling_impl.find("is_default && default_repr.empty()"), std::string::npos);
 }
 
 TEST_F(TestCodegenTiling, BridgeDoesNotWriteWorkspaceOrBlockDim) {
@@ -1603,11 +1605,12 @@ TEST_F(TestCodegenTiling, GetTilingDefaultConfigDetectionIsCorrect) {
   auto tiling_files = this->GenerateForInductor(fused_schedule_result);
   ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
   const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
-  // Default config = internal_no_config_path OR (size==1 && front().empty())
-  EXPECT_NE(tiling_impl.find("internal_no_config_path"), std::string::npos);
+  // Default config detection ONLY via (size==1 && front().empty()), NOT internal_no_config_path
   EXPECT_NE(tiling_impl.find("is_default_config_request"), std::string::npos);
   EXPECT_NE(tiling_impl.find("request.input_configs->size() == 1 && request.input_configs->front().empty()"),
             std::string::npos);
+  // internal_no_config_path must NOT participate in is_default_config_request (spec)
+  EXPECT_EQ(tiling_impl.find("is_default_config_request = internal_no_config_path ||"), std::string::npos);
 }
 
 TEST_F(TestCodegenTiling, GetTilingIteratesConfigsInOrder) {
