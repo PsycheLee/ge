@@ -1269,7 +1269,7 @@ V1 不做安装时 codegen，也不规划单独的 `prepare` 预编译命令。�
 - fallback codegen 的目标是生成可替换的 bridge artifact set，而不是局部 patch
 - fallback 产物需要同时覆盖 `libge_python_pass_bridge.so` 与 `_ge_pass_native.so`
 - fallback 产物承载完整的 Python 版本敏感 bridge 逻辑，并复用与 `ge_compiler.so` 约定好的稳定协议
-- fallback codegen 复用主 wheel 内的 `_fallback_codegen/sources` 源码包
+- fallback codegen 只复用主 wheel 内的 `_fallback_codegen/sources` 源码包；运行时不向上回查源码仓，找不到 bundle 时直接失败
 - fallback codegen 依赖当前 Python 的 include/libpython/pybind11，以及当前 CANN 安装态暴露的 GE 运行库；缺少编译器、Python 开发库或 CANN 依赖时应清晰失败
 - fallback 产物不写入持久缓存目录，不作为后续进程的命中来源；下次仍先查预制 artifact set，未命中则重新现场编译
 
@@ -1356,8 +1356,8 @@ V1 建议把 pybind 侧内容控制在“pass bridge 必需能力”范围，不
 fallback codegen 建议直接生成整套 bridge artifact set，而不是只生成某个局部 wrapper helper。输入固定为：
 
 - 当前 Python 版本
-- `libge_python_pass_bridge.so` / `_ge_pass_native.so` 的统一源码或模板
-- 当前仓导出的稳定头文件
+- 主 wheel 内 `_fallback_codegen/sources` 携带的 `libge_python_pass_bridge.so` / `_ge_pass_native.so` 统一源码或模板
+- 主 wheel 内 fallback source bundle 携带的内部头文件，以及当前 CANN 安装态暴露的稳定头文件
 - 当前 Python 环境对应的 include / libpython / extension suffix 等构建参数
 - 当前 run 包暴露的稳定链接依赖
 

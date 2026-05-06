@@ -89,9 +89,6 @@ def _source_root() -> Path:
     bundled_root = _module_dir() / "_fallback_codegen" / "sources"
     if (bundled_root / BRIDGE_SOURCES[0]).is_file():
         return bundled_root
-    for parent in _module_dir().parents:
-        if (parent / BRIDGE_SOURCES[0]).is_file():
-            return parent
     raise CodegenError("Cannot find python pass fallback source bundle")
 
 
