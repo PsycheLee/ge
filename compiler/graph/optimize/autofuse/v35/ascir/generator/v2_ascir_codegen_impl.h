@@ -212,6 +212,8 @@ class BroadcastAscIrCodegenImplV2 : public AscIrCodegenV2 {
       "basic_api/reg_compute/kernel_reg_compute_intf.h",
       "basic_api/kernel_operator_vec_duplicate_intf.h",
       "basic_api/kernel_operator_vec_transpose_intf.h",
+      "broadcast_impl.h",
+      "broadcast_gather_impl.h",
     };
   }
 };
