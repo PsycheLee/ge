@@ -12,7 +12,7 @@
 #include "common/checker.h"
 #include "graph/utils/node_utils.h"
 #include "graph/utils/graph_utils.h"
-#include "graph/ascendc_ir/ascendc_ir_core/asc_graph_ge_bridge.h"
+#include "ascendc_ir/ascendc_ir_core/asc_graph_ge_bridge.h"
 #include "utils/autofuse_utils.h"
 #include "fusion/autofuse_attrs.h"
 #include "post_process/post_process_util.h"
