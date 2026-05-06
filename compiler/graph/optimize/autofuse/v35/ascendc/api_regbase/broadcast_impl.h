@@ -11,6 +11,7 @@
 #define __ASCENDC_API_REGBASE_BROADCAST_IMPL_H
 
 #if defined(__DAV_C310__) || defined(__DAV_310R6__) || (__NPU_ARCH__ == 5102)
+#include "broadcast_gather_impl.h"
 
 // original broadcast_3510_impl
 namespace AscendC {
