@@ -1,14 +1,18 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
 #include "acl_model_impl.h"
+#include "acl_model_impl_om2.h"
+#include "model_common.h"
+#include "acl_resource_manager_om2.h"
+#include "common/error_codes_inner.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -26,17 +30,38 @@ aclError aclmdlDestroyDesc(aclmdlDesc *modelDesc)
 
 aclError aclmdlGetDesc(aclmdlDesc *modelDesc, uint32_t modelId)
 {
-    return aclmdlGetDescImpl(modelDesc, modelId);
+    // Route based on model ID
+    bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelById(modelId);
+
+    if (isOm2Model) {
+        return aclmdlGetDescImplOm2(modelDesc, modelId);
+    } else {
+        return aclmdlGetDescImpl(modelDesc, modelId);
+    }
 }
 
 aclError aclmdlGetDescFromFile(aclmdlDesc *modelDesc, const char *modelPath)
 {
-    return aclmdlGetDescFromFileImpl(modelDesc, modelPath);
+    // Route based on model type
+    bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByPath(modelPath);
+
+    if (isOm2Model) {
+        return aclmdlGetDescFromFileImplOm2(modelDesc, modelPath);
+    } else {
+        return aclmdlGetDescFromFileImpl(modelDesc, modelPath);
+    }
 }
 
 aclError aclmdlGetDescFromMem(aclmdlDesc *modelDesc, const void *model, size_t modelSize)
 {
-    return aclmdlGetDescFromMemImpl(modelDesc, model, modelSize);
+    // Route based on model type
+    bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByData(model, modelSize);
+
+    if (isOm2Model) {
+        return aclmdlGetDescFromMemImplOm2(modelDesc, model, modelSize);
+    } else {
+        return aclmdlGetDescFromMemImpl(modelDesc, model, modelSize);
+    }
 }
 
 size_t aclmdlGetNumInputs(aclmdlDesc *modelDesc)
@@ -108,32 +133,78 @@ aclDataBuffer *aclmdlGetDatasetBuffer(const aclmdlDataset *dataset, size_t index
 
 aclError aclmdlLoadFromFile(const char *modelPath, uint32_t *modelId)
 {
-    return aclmdlLoadFromFileImpl(modelPath, modelId);
+    // Route based on model type
+    bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByPath(modelPath);
+
+    if (isOm2Model) {
+        return aclmdlLoadFromFileImplOm2(modelPath, modelId);
+    } else {
+        return aclmdlLoadFromFileImpl(modelPath, modelId);
+    }
 }
 
 aclError aclmdlBundleLoadFromFile(const char *modelPath, uint32_t *bundleId)
 {
-    return aclmdlBundleLoadFromFileImpl(modelPath, bundleId);
+    // Route based on model type
+    bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByPath(modelPath);
+
+    if (isOm2Model) {
+        return aclmdlBundleLoadFromFileImplOm2(modelPath, bundleId);
+    } else {
+        return aclmdlBundleLoadFromFileImpl(modelPath, bundleId);
+    }
 }
 
 aclError aclmdlBundleLoadFromMem(const void *model,  size_t modelSize, uint32_t *bundleId)
 {
-    return aclmdlBundleLoadFromMemImpl(model, modelSize, bundleId);
+    // Route based on model type
+    bool isOm2Model = false;
+    ge::Status ret = gert::IsOm2Model(model, modelSize, isOm2Model);
+    if (ret != ge::SUCCESS) {
+        return ACL_GET_ERRCODE_GE(static_cast<int32_t>(ret));
+    }
+
+    if (isOm2Model) {
+        return aclmdlBundleLoadFromMemImplOm2(model, modelSize, bundleId);
+    } else {
+        return aclmdlBundleLoadFromMemImpl(model, modelSize, bundleId);
+    }
 }
 
 aclError aclmdlBundleUnload(uint32_t bundleId)
 {
-    return aclmdlBundleUnloadImpl(bundleId);
+    // Route based on bundle ID
+    bool isOm2Bundle = acl::AclResourceManagerOm2::GetInstance().IsOm2BundleById(bundleId);
+
+    if (isOm2Bundle) {
+        return aclmdlBundleUnloadImplOm2(bundleId);
+    } else {
+        return aclmdlBundleUnloadImpl(bundleId);
+    }
 }
 
 aclError aclmdlBundleGetModelNum(uint32_t bundleId, size_t *modelNum)
 {
-    return aclmdlBundleGetModelNumImpl(bundleId, modelNum);
+    // Route based on bundle ID
+    bool isOm2Bundle = acl::AclResourceManagerOm2::GetInstance().IsOm2BundleById(bundleId);
+
+    if (isOm2Bundle) {
+        return aclmdlBundleGetModelNumImplOm2(bundleId, modelNum);
+    } else {
+        return aclmdlBundleGetModelNumImpl(bundleId, modelNum);
+    }
 }
 
 aclError aclmdlBundleGetModelId(uint32_t bundleId, size_t index, uint32_t *modelId)
 {
-    return aclmdlBundleGetModelIdImpl(bundleId, index, modelId);
+    // Route based on bundle ID
+    bool isOm2Bundle = acl::AclResourceManagerOm2::GetInstance().IsOm2BundleById(bundleId);
+
+    if (isOm2Bundle) {
+        return aclmdlBundleGetModelIdImplOm2(bundleId, index, modelId);
+    } else {
+        return aclmdlBundleGetModelIdImpl(bundleId, index, modelId);
+    }
 }
 
 aclmdlBundleQueryInfo *aclmdlBundleCreateQueryInfo()
@@ -148,12 +219,26 @@ aclError aclmdlBundleDestroyQueryInfo(aclmdlBundleQueryInfo *queryInfo)
 
 aclError aclmdlBundleQueryInfoFromFile(const char* fileName, aclmdlBundleQueryInfo *queryInfo)
 {
-  return aclmdlBundleQueryInfoFromFileImpl(fileName, queryInfo);
+    // Route based on model type
+    bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByPath(fileName);
+
+    if (isOm2Model) {
+        return aclmdlBundleQueryInfoFromFileImplOm2(fileName, queryInfo);
+    } else {
+        return aclmdlBundleQueryInfoFromFileImpl(fileName, queryInfo);
+    }
 }
 
 aclError aclmdlBundleQueryInfoFromMem(const void *model, size_t modelSize, aclmdlBundleQueryInfo *queryInfo)
 {
-  return aclmdlBundleQueryInfoFromMemImpl(model, modelSize, queryInfo);
+    // Route based on model type
+    bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByData(model, modelSize);
+
+    if (isOm2Model) {
+        return aclmdlBundleQueryInfoFromMemImplOm2(model, modelSize, queryInfo);
+    } else {
+        return aclmdlBundleQueryInfoFromMemImpl(model, modelSize, queryInfo);
+    }
 }
 
 aclError aclmdlBundleGetQueryModelNum(const aclmdlBundleQueryInfo *queryInfo, size_t *modelNum)
@@ -175,73 +260,157 @@ aclError aclmdlBundleGetSize(const aclmdlBundleQueryInfo *queryInfo, size_t inde
 aclError aclmdlBundleInitFromFile(const char* modelPath, void *varWeightPtr,
                                   size_t varWeightSize, uint32_t *bundleId)
 {
-  return aclmdlBundleInitFromFileImpl(modelPath, varWeightPtr, varWeightSize, bundleId);
+    // Route based on model type
+    bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByPath(modelPath);
+
+    if (isOm2Model) {
+        return aclmdlBundleInitFromFileImplOm2(modelPath, varWeightPtr, varWeightSize, bundleId);
+    } else {
+        return aclmdlBundleInitFromFileImpl(modelPath, varWeightPtr, varWeightSize, bundleId);
+    }
 }
 
 aclError aclmdlBundleInitFromMem(const void* model, size_t modelSize, void *varWeightPtr,
                                  size_t varWeightSize, uint32_t *bundleId)
 {
-  return aclmdlBundleInitFromMemImpl(model, modelSize, varWeightPtr, varWeightSize, bundleId);
+    // Route based on model type
+    bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByData(model, modelSize);
+
+    if (isOm2Model) {
+        return aclmdlBundleInitFromMemImplOm2(model, modelSize, varWeightPtr, varWeightSize, bundleId);
+    } else {
+        return aclmdlBundleInitFromMemImpl(model, modelSize, varWeightPtr, varWeightSize, bundleId);
+    }
 }
 
 aclError aclmdlBundleLoadModel(uint32_t bundleId, size_t index, uint32_t *modelId)
 {
-  return aclmdlBundleLoadModelImpl(bundleId, index, modelId);
+    // Route based on bundle ID
+    bool isOm2Bundle = acl::AclResourceManagerOm2::GetInstance().IsOm2BundleById(bundleId);
+
+    if (isOm2Bundle) {
+        return aclmdlBundleLoadModelImplOm2(bundleId, index, modelId);
+    } else {
+        return aclmdlBundleLoadModelImpl(bundleId, index, modelId);
+    }
 }
 
 aclError aclmdlBundleLoadModelWithMem(uint32_t bundleId, size_t index, void *workPtr,
                                       size_t workSize, void *weightPtr,
                                       size_t weightSize, uint32_t *modelId)
 {
-  return aclmdlBundleLoadModelWithMemImpl(bundleId, index, workPtr, workSize, weightPtr, weightSize, modelId);
+    // Route based on bundle ID
+    bool isOm2Bundle = acl::AclResourceManagerOm2::GetInstance().IsOm2BundleById(bundleId);
+
+    if (isOm2Bundle) {
+        return aclmdlBundleLoadModelWithMemImplOm2(bundleId, index, workPtr, workSize, weightPtr, weightSize, modelId);
+    } else {
+        return aclmdlBundleLoadModelWithMemImpl(bundleId, index, workPtr, workSize, weightPtr, weightSize, modelId);
+    }
 }
 
 aclError aclmdlBundleLoadModelWithConfig(uint32_t bundleId, size_t index,
                                          aclmdlConfigHandle *handle, uint32_t *modelId)
 {
-  return aclmdlBundleLoadModelWithConfigImpl(bundleId, index, handle, modelId);
+    // Route based on bundle ID
+    bool isOm2Bundle = acl::AclResourceManagerOm2::GetInstance().IsOm2BundleById(bundleId);
+
+    if (isOm2Bundle) {
+        return aclmdlBundleLoadModelWithConfigImplOm2(bundleId, index, handle, modelId);
+    } else {
+        return aclmdlBundleLoadModelWithConfigImpl(bundleId, index, handle, modelId);
+    }
 }
 
 aclError aclmdlBundleUnloadModel(uint32_t bundleId, uint32_t modelId)
 {
-  return aclmdlBundleUnloadModelImpl(bundleId, modelId);
+    // Route based on bundle ID
+    bool isOm2Bundle = acl::AclResourceManagerOm2::GetInstance().IsOm2BundleById(bundleId);
+
+    if (isOm2Bundle) {
+        return aclmdlBundleUnloadModelImplOm2(bundleId, modelId);
+    } else {
+        return aclmdlBundleUnloadModelImpl(bundleId, modelId);
+    }
 }
 
 aclError aclmdlLoadFromMem(const void *model,  size_t modelSize, uint32_t *modelId)
 {
-    return aclmdlLoadFromMemImpl(model, modelSize, modelId);
+    // Route based on model type
+    bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByData(model, modelSize);
+
+    if (isOm2Model) {
+        return aclmdlLoadFromMemImplOm2(model, modelSize, modelId);
+    } else {
+        return aclmdlLoadFromMemImpl(model, modelSize, modelId);
+    }
 }
 
 aclError aclmdlLoadFromFileWithMem(const char *modelPath,
                                                        uint32_t *modelId, void *workPtr, size_t workSize,
                                                        void *weightPtr, size_t weightSize)
 {
-    return aclmdlLoadFromFileWithMemImpl(modelPath, modelId, workPtr, workSize, weightPtr, weightSize);
+    // Route based on model type
+    bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByPath(modelPath);
+
+    if (isOm2Model) {
+        return aclmdlLoadFromFileWithMemImplOm2(modelPath, modelId, workPtr, workSize, weightPtr, weightSize);
+    } else {
+        return aclmdlLoadFromFileWithMemImpl(modelPath, modelId, workPtr, workSize, weightPtr, weightSize);
+    }
 }
 
 aclError aclmdlLoadFromMemWithMem(const void *model, size_t modelSize,
                                                       uint32_t *modelId, void *workPtr, size_t workSize,
                                                       void *weightPtr, size_t weightSize)
 {
-    return aclmdlLoadFromMemWithMemImpl(model, modelSize, modelId, workPtr, workSize, weightPtr, weightSize);
+    // Route based on model type
+    bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByData(model, modelSize);
+
+    if (isOm2Model) {
+        return aclmdlLoadFromMemWithMemImplOm2(model, modelSize, modelId, workPtr, workSize, weightPtr, weightSize);
+    } else {
+        return aclmdlLoadFromMemWithMemImpl(model, modelSize, modelId, workPtr, workSize, weightPtr, weightSize);
+    }
 }
 
 aclError aclmdlLoadFromFileWithQ(const char *modelPath, uint32_t *modelId, const uint32_t *inputQ,
                                                      size_t inputQNum, const uint32_t *outputQ, size_t outputQNum)
 {
-    return aclmdlLoadFromFileWithQImpl(modelPath, modelId, inputQ, inputQNum, outputQ, outputQNum);
+    // Route based on model type
+    bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByPath(modelPath);
+
+    if (isOm2Model) {
+        return aclmdlLoadFromFileWithQImplOm2(modelPath, modelId, inputQ, inputQNum, outputQ, outputQNum);
+    } else {
+        return aclmdlLoadFromFileWithQImpl(modelPath, modelId, inputQ, inputQNum, outputQ, outputQNum);
+    }
 }
 
 aclError aclmdlLoadFromMemWithQ(const void *model, size_t modelSize, uint32_t *modelId,
                                                     const uint32_t *inputQ, size_t inputQNum,
                                                     const uint32_t *outputQ, size_t outputQNum)
 {
-    return aclmdlLoadFromMemWithQImpl(model, modelSize, modelId, inputQ, inputQNum, outputQ, outputQNum);
+    // Route based on model type
+    bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByData(model, modelSize);
+
+    if (isOm2Model) {
+        return aclmdlLoadFromMemWithQImplOm2(model, modelSize, modelId, inputQ, inputQNum, outputQ, outputQNum);
+    } else {
+        return aclmdlLoadFromMemWithQImpl(model, modelSize, modelId, inputQ, inputQNum, outputQ, outputQNum);
+    }
 }
 
 aclError aclmdlExecute(uint32_t modelId, const aclmdlDataset *input, aclmdlDataset *output)
 {
-    return aclmdlExecuteImpl(modelId, input, output);
+    // Route based on model ID
+    bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelById(modelId);
+
+    if (isOm2Model) {
+        return aclmdlExecuteImplOm2(modelId, input, output);
+    } else {
+        return aclmdlExecuteImpl(modelId, input, output);
+    }
 }
 
 aclError aclmdlExecuteV2(uint32_t modelId, const aclmdlDataset *input, aclmdlDataset *output,
@@ -253,41 +422,90 @@ aclError aclmdlExecuteV2(uint32_t modelId, const aclmdlDataset *input, aclmdlDat
 aclError aclmdlExecuteAsync(uint32_t modelId, const aclmdlDataset *input,
                                                 aclmdlDataset *output, aclrtStream stream)
 {
-    return aclmdlExecuteAsyncImpl(modelId, input, output, stream);
+    // Route based on model ID
+    bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelById(modelId);
+
+    if (isOm2Model) {
+        return aclmdlExecuteAsyncImplOm2(modelId, input, output, stream);
+    } else {
+        return aclmdlExecuteAsyncImpl(modelId, input, output, stream);
+    }
 }
 
 aclError aclmdlUnload(uint32_t modelId)
 {
-    return aclmdlUnloadImpl(modelId);
+    // Route based on model ID
+    bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelById(modelId);
+
+    if (isOm2Model) {
+        return aclmdlUnloadImplOm2(modelId);
+    } else {
+        return aclmdlUnloadImpl(modelId);
+    }
 }
 
 aclError aclmdlQuerySize(const char *fileName, size_t *workSize, size_t *weightSize)
 {
-    return aclmdlQuerySizeImpl(fileName, workSize, weightSize);
+    // Route based on model type
+    bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByPath(fileName);
+
+    if (isOm2Model) {
+        return aclmdlQuerySizeImplOm2(fileName, workSize, weightSize);
+    } else {
+        return aclmdlQuerySizeImpl(fileName, workSize, weightSize);
+    }
 }
 
 aclError aclmdlQuerySizeFromMem(const void *model, size_t modelSize, size_t *workSize,
                                                     size_t *weightSize)
 {
-    return aclmdlQuerySizeFromMemImpl(model, modelSize, workSize, weightSize);
+    // Route based on model type
+    bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByData(model, modelSize);
+
+    if (isOm2Model) {
+        return aclmdlQuerySizeFromMemImplOm2(model, modelSize, workSize, weightSize);
+    } else {
+        return aclmdlQuerySizeFromMemImpl(model, modelSize, workSize, weightSize);
+    }
 }
 
 aclError aclmdlSetDynamicBatchSize(uint32_t modelId, aclmdlDataset *dataset, size_t index,
                                                        uint64_t batchSize)
 {
-    return aclmdlSetDynamicBatchSizeImpl(modelId, dataset, index, batchSize);
+    // Route based on model ID
+    bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelById(modelId);
+
+    if (isOm2Model) {
+        return aclmdlSetDynamicBatchSizeImplOm2(modelId, dataset, index, batchSize);
+    } else {
+        return aclmdlSetDynamicBatchSizeImpl(modelId, dataset, index, batchSize);
+    }
 }
 
 aclError aclmdlSetDynamicHWSize(uint32_t modelId, aclmdlDataset *dataset, size_t index,
                                                     uint64_t height, uint64_t width)
 {
-    return aclmdlSetDynamicHWSizeImpl(modelId, dataset, index, height, width);
+    // Route based on model ID
+    bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelById(modelId);
+
+    if (isOm2Model) {
+        return aclmdlSetDynamicHWSizeImplOm2(modelId, dataset, index, height, width);
+    } else {
+        return aclmdlSetDynamicHWSizeImpl(modelId, dataset, index, height, width);
+    }
 }
 
 aclError aclmdlSetInputDynamicDims(uint32_t modelId, aclmdlDataset *dataset, size_t index,
                                                        const aclmdlIODims *dims)
 {
-    return aclmdlSetInputDynamicDimsImpl(modelId, dataset, index, dims);
+    // Route based on model ID
+    bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelById(modelId);
+
+    if (isOm2Model) {
+        return aclmdlSetInputDynamicDimsImplOm2(modelId, dataset, index, dims);
+    } else {
+        return aclmdlSetInputDynamicDimsImpl(modelId, dataset, index, dims);
+    }
 }
 
 aclError aclmdlGetInputDims(const aclmdlDesc *modelDesc, size_t index, aclmdlIODims *dims)
@@ -495,7 +713,14 @@ aclError aclmdlSetInputAIPP(uint32_t modelId,
                                                 size_t index,
                                                 const aclmdlAIPP *aippParmsSet)
 {
-    return aclmdlSetInputAIPPImpl(modelId, dataset, index, aippParmsSet);
+    // Route based on model ID
+    bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelById(modelId);
+
+    if (isOm2Model) {
+        return aclmdlSetInputAIPPImplOm2(modelId, dataset, index, aippParmsSet);
+    } else {
+        return aclmdlSetInputAIPPImpl(modelId, dataset, index, aippParmsSet);
+    }
 }
 
 aclError aclmdlSetAIPPByInputIndex(uint32_t modelId,
@@ -503,7 +728,14 @@ aclError aclmdlSetAIPPByInputIndex(uint32_t modelId,
                                                        size_t index,
                                                        const aclmdlAIPP *aippParmsSet)
 {
-    return aclmdlSetAIPPByInputIndexImpl(modelId, dataset, index, aippParmsSet);
+    // Route based on model ID
+    bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelById(modelId);
+
+    if (isOm2Model) {
+        return aclmdlSetAIPPByInputIndexImplOm2(modelId, dataset, index, aippParmsSet);
+    } else {
+        return aclmdlSetAIPPByInputIndexImpl(modelId, dataset, index, aippParmsSet);
+    }
 }
 
 aclError aclmdlGetAippType(uint32_t modelId,
@@ -511,12 +743,26 @@ aclError aclmdlGetAippType(uint32_t modelId,
                                                aclmdlInputAippType *type,
                                                size_t *dynamicAttachedDataIndex)
 {
-    return aclmdlGetAippTypeImpl(modelId, index, type, dynamicAttachedDataIndex);
+    // Route based on model ID
+    bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelById(modelId);
+
+    if (isOm2Model) {
+        return aclmdlGetAippTypeImplOm2(modelId, index, type, dynamicAttachedDataIndex);
+    } else {
+        return aclmdlGetAippTypeImpl(modelId, index, type, dynamicAttachedDataIndex);
+    }
 }
 
 aclError aclmdlGetFirstAippInfo(uint32_t modelId, size_t index, aclAippInfo *aippInfo)
 {
-    return aclmdlGetFirstAippInfoImpl(modelId, index, aippInfo);
+    // Route based on model ID
+    bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelById(modelId);
+
+    if (isOm2Model) {
+        return aclmdlGetFirstAippInfoImplOm2(modelId, index, aippInfo);
+    } else {
+        return aclmdlGetFirstAippInfoImpl(modelId, index, aippInfo);
+    }
 }
 
 aclError aclmdlCreateAndGetOpDesc(uint32_t deviceId, uint32_t streamId,
@@ -528,7 +774,14 @@ aclError aclmdlCreateAndGetOpDesc(uint32_t deviceId, uint32_t streamId,
 
 aclError aclmdlLoadWithConfig(const aclmdlConfigHandle *handle, uint32_t *modelId)
 {
-    return aclmdlLoadWithConfigImpl(handle, modelId);
+    // Route based on model type detected by resource manager
+    bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByConfig(handle);
+
+    if (isOm2Model) {
+        return aclmdlLoadWithConfigImplOm2(handle, modelId);
+    } else {
+        return aclmdlLoadWithConfigImpl(handle, modelId);
+    }
 }
 
 aclError aclmdlSetExternalWeightAddress(aclmdlConfigHandle *handle, const char *weightFileName,
@@ -566,7 +819,18 @@ const char *aclmdlGetTensorRealName(const aclmdlDesc *modelDesc, const char *nam
 
 aclError aclRecoverAllHcclTasks(int32_t deviceId)
 {
-    return aclRecoverAllHcclTasksImpl(deviceId);
+    // Special handling: call both OM and OM2 implementations
+    aclError ret1 = aclRecoverAllHcclTasksImpl(deviceId);    // OM path
+    aclError ret2 = aclRecoverAllHcclTasksImplOm2(deviceId);  // OM2 path
+
+    // Return failure if either path fails
+    if (ret1 != ACL_SUCCESS) {
+        return ret1;
+    }
+    if (ret2 != ACL_SUCCESS) {
+        return ret2;
+    }
+    return ACL_SUCCESS;
 }
 
 aclTensorDesc *aclCreateTensorDesc(aclDataType dataType,
