@@ -18,9 +18,6 @@
 #define protected public
 #define private public
 
-#undef private
-#undef protected
-
 #include "acl/acl.h"
 #include "acl_ge_stub.h"
 #include "acl/acl_base.h"
@@ -28,6 +25,9 @@
 #include "vector.h"
 #include "mmpa_api.h"
 #include "ge_executor_stub.h"
+
+#undef private
+#undef protected
 
 using namespace std;
 using namespace testing;
@@ -51,9 +51,6 @@ protected:
         Mock::VerifyAndClearExpectations(&GeExecutorStubMock::GetInstance());
     }
 };
-
-
-
 
 TEST_F(AclMdlDescTest, GetDesc_Success) {
     // 准备
@@ -99,15 +96,6 @@ TEST_F(AclMdlDescTest, GetDesc_InvalidModelId) {
     // 清理
     aclmdlDestroyDesc(desc);
 }
-
-
-
-
-
-
-
-
-
 
 // 2. 模型加载与卸载测试
 class AclMdlLoadUnloadTest : public testing::Test {
@@ -453,26 +441,6 @@ TEST_F(AclMdlLoadUnloadTest, QuerySizeFromMem_ZeroSize) {
     EXPECT_NE(ret, ACL_SUCCESS);
 }
 
-// aclmdlSetExternalWeightAddress 测试用例
-
-
-
-// aclmdlCreateConfigHandle 测试用例
-
-
-
-// aclmdlDestroyConfigHandle 测试用例
-
-
-
-// aclmdlSetConfigOpt 测试用例
-
-
-
-// aclmdlSetExecConfigOpt 测试用例
-
-
-
 // 3. 模型执行测试
 class AclMdlExecutePublicTest : public testing::Test {
 protected:
@@ -488,179 +456,35 @@ protected:
     }
 };
 
-    // ... 1935 lines omitted
-}
-    // ... 1934 lines omitted
-}
-    // ... 1933 lines omitted
-}
-    // ... 1932 lines omitted
-}
-    // ... 1931 lines omitted
-}
-    // ... 1930 lines omitted
-}
-    // ... 1929 lines omitted
-}
-    // ... 1928 lines omitted
-}
-    // ... 1927 lines omitted
-}
-    // ... 1926 lines omitted
-}
-    // ... 1925 lines omitted
-}
-    // ... 1924 lines omitted
-}
-    // ... 1923 lines omitted
-}
-    // ... 1922 lines omitted
-}
-    // ... 1921 lines omitted
-}
-    // ... 1920 lines omitted
-}
-    // ... 1919 lines omitted
-}
-    // ... 1918 lines omitted
-}
-    // ... 1917 lines omitted
-}
-    // ... 1916 lines omitted
-}
-    // ... 1915 lines omitted
-}
-    // ... 1914 lines omitted
+// 3. 模型动态查询测试
 class AclMdlDynamicQueryTest : public testing::Test {
-    // ... 1876 lines omitted
+protected:
+    void SetUp() override {
+        ON_CALL(MmpaStubMock::GetInstance(), mmMalloc(_))
+            .WillByDefault(Invoke(mmMalloc_Normal_Invoke));
     }
-    // ... 1875 lines omitted
+
+    void TearDown() override {
+        Mock::VerifyAndClearExpectations(&MmpaStubMock::GetInstance());
+        Mock::VerifyAndClearExpectations(&MockFunctionTest::aclStubInstance());
+        Mock::VerifyAndClearExpectations(&GeExecutorStubMock::GetInstance());
     }
-    // ... 1874 lines omitted
-}
-    // ... 1873 lines omitted
-}
-    // ... 1872 lines omitted
-}
-    // ... 1871 lines omitted
-}
-    // ... 1870 lines omitted
-}
-    // ... 1869 lines omitted
-}
-    // ... 1868 lines omitted
-}
-    // ... 1867 lines omitted
-}
-    // ... 1866 lines omitted
-}
-    // ... 1865 lines omitted
-}
-    // ... 1864 lines omitted
-}
-    // ... 1863 lines omitted
-}
-    // ... 1862 lines omitted
-}
-    // ... 1861 lines omitted
-}
-    // ... 1860 lines omitted
-}
-    // ... 1859 lines omitted
-}
-    // ... 1858 lines omitted
-}
-    // ... 1857 lines omitted
-}
-    // ... 1856 lines omitted
-}
-    // ... 1855 lines omitted
-}
-    // ... 1854 lines omitted
-}
-    // ... 1853 lines omitted
-}
-    // ... 1852 lines omitted
-}
-    // ... 1851 lines omitted
-}
-    // ... 1850 lines omitted
-}
-    // ... 1849 lines omitted
-}
-    // ... 1848 lines omitted
-}
-    // ... 1847 lines omitted
-}
-    // ... 1846 lines omitted
-}
-    // ... 1845 lines omitted
-}
-    // ... 1844 lines omitted
-}
-    // ... 1843 lines omitted
-}
-    // ... 1842 lines omitted
-}
-    // ... 1841 lines omitted
-}
-    // ... 1840 lines omitted
-}
-    // ... 1839 lines omitted
-}
-    // ... 1838 lines omitted
-}
-    // ... 1837 lines omitted
-}
-    // ... 1836 lines omitted
-}
-    // ... 1835 lines omitted
-}
-    // ... 1834 lines omitted
-}
-    // ... 1833 lines omitted
-}
-    // ... 1832 lines omitted
-}
-    // ... 1831 lines omitted
-}
-    // ... 1830 lines omitted
-}
-    // ... 1829 lines omitted
-}
-    // ... 1828 lines omitted
-}
-    // ... 1827 lines omitted
-}
-    // ... 1826 lines omitted
-}
-    // ... 1825 lines omitted
-}
-    // ... 1824 lines omitted
-}
-    // ... 1823 lines omitted
-}
-    // ... 1822 lines omitted
-}
-    // ... 1821 lines omitted
-}
-    // ... 1820 lines omitted
-}
-    // ... 1819 lines omitted
-}
-    // ... 1818 lines omitted
-}
-    // ... 1817 lines omitted
-}
-    // ... 1816 lines omitted
-}
-    // ... 1815 lines omitted
+};
+
+// 4. Bundle 和 AIPP 配置测试
 class AclMdlBundleAippConfigTest : public testing::Test {
-    // ... 1814 lines omitted
+protected:
+    void SetUp() override {
+        ON_CALL(MmpaStubMock::GetInstance(), mmMalloc(_))
+            .WillByDefault(Invoke(mmMalloc_Normal_Invoke));
     }
-    // ... 1813 lines omitted
+
+    void TearDown() override {
+        Mock::VerifyAndClearExpectations(&MmpaStubMock::GetInstance());
+        Mock::VerifyAndClearExpectations(&MockFunctionTest::aclStubInstance());
+        Mock::VerifyAndClearExpectations(&GeExecutorStubMock::GetInstance());
     }
-// ... 1812 more lines (total: 3857)// Bundle 管理测试 (18 个函数 × 2 个测试 = 36 个测试)
+};
 
 // 1. aclmdlBundleLoadFromFile
 TEST_F(AclMdlBundleAippConfigTest, BundleLoadFromFile_Success) {
@@ -753,12 +577,6 @@ TEST_F(AclMdlBundleAippConfigTest, BundleGetModelId_InvalidIndex) {
     EXPECT_NE(ret, ACL_SUCCESS);
 }
 
-// 6. aclmdlBundleCreateQueryInfo
-
-
-// 7. aclmdlBundleDestroyQueryInfo
-
-
 // 8. aclmdlBundleQueryInfoFromFile
 TEST_F(AclMdlBundleAippConfigTest, BundleQueryInfoFromFile_Success) {
     const char *fileName = "test.om";
@@ -799,15 +617,6 @@ TEST_F(AclMdlBundleAippConfigTest, BundleQueryInfoFromMem_NullModel) {
     EXPECT_NE(ret, ACL_SUCCESS);
     aclmdlBundleDestroyQueryInfo(queryInfo);
 }
-
-// 10. aclmdlBundleGetQueryModelNum
-
-
-// 11. aclmdlBundleGetVarWeightSize
-
-
-// 12. aclmdlBundleGetSize
-
 
 // 13. aclmdlBundleInitFromFile
 TEST_F(AclMdlBundleAippConfigTest, BundleInitFromFile_Success) {
@@ -938,48 +747,6 @@ TEST_F(AclMdlBundleAippConfigTest, BundleUnloadModel_InvalidId) {
 
 // AIPP 管理测试 (18 个函数 × 2 个测试 = 36 个测试)
 
-// 19. aclmdlCreateAIPP
-
-
-// 20. aclmdlDestroyAIPP
-
-
-// 21. aclmdlGetAippDataSize
-
-
-// 22. aclmdlSetAIPPInputFormat
-
-
-// 23. aclmdlSetAIPPCscParams
-
-
-// 24. aclmdlSetAIPPRbuvSwapSwitch
-
-
-// 25. aclmdlSetAIPPAxSwapSwitch
-
-
-// 26. aclmdlSetAIPPSrcImageSize
-
-
-// 27. aclmdlSetAIPPScfParams
-
-
-// 28. aclmdlSetAIPPCropParams
-
-
-// 29. aclmdlSetAIPPPaddingParams
-
-
-// 30. aclmdlSetAIPPDtcPixelMean
-
-
-// 31. aclmdlSetAIPPDtcPixelMin
-
-
-// 32. aclmdlSetAIPPPixelVarReci
-
-
 // 33. aclmdlSetInputAIPP
 TEST_F(AclMdlBundleAippConfigTest, SetInputAIPP_Success) {
     uint32_t modelId = 100;
@@ -1067,75 +834,3 @@ TEST_F(AclMdlBundleAippConfigTest, GetFirstAippInfo_NullOutput) {
 
 // 张量描述管理测试 (20 个函数 × 1-2 个测试 = 28 个测试)
 
-// 37. aclCreateTensorDesc
-
-
-// 38. aclDestroyTensorDesc
-
-
-// 39. aclGetTensorDescType
-
-
-// 40. aclGetTensorDescNumDims
-
-
-// 41. aclGetTensorDescDim
-
-
-// 42. aclGetTensorDescFormat
-
-
-// 43. aclSetTensorDescFormat
-
-
-// 44. aclGetTensorDescSize
-
-
-// 45. aclGetTensorDescElementCount
-
-
-// 46. aclSetTensorDescShape
-
-
-// 47. aclGetTensorDescName
-
-
-// 48. aclSetTensorDescName
-
-
-// 49. aclGetTensorDescOriginFormat
-
-
-// 50. aclGetTensorDescOriginShape
-
-
-// 51. aclGetTensorDescOriginDim
-
-
-// 52. aclGetTensorDescStorageFormat
-
-
-// 53. aclGetTensorDescStorageDim
-
-
-// 54. aclGetTensorDescStorageShape
-
-
-// 55. aclGetTensorDescDataType
-
-
-// 56. aclSetTensorDescDataType
-
-
-protected:
-    void SetUp() override {
-        ON_CALL(MmpaStubMock::GetInstance(), mmMalloc(_))
-            .WillByDefault(Invoke(mmMalloc_Normal_Invoke));
-    }
-
-    void TearDown() override {
-        Mock::VerifyAndClearExpectations(&MmpaStubMock::GetInstance());
-        Mock::VerifyAndClearExpectations(&MockFunctionTest::aclStubInstance());
-        Mock::VerifyAndClearExpectations(&GeExecutorStubMock::GetInstance());
-    }
-};
