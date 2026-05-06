@@ -18,14 +18,18 @@ from ._artifact_utils import current_platform_tag
 from ._artifact_utils import current_python_tag
 from ._artifact_utils import find_prebuilt_artifact
 from ._artifact_utils import load_native_module
+from ._artifact_codegen import ensure_artifact
 
 
 _artifact = find_prebuilt_artifact()
 if _artifact is None:
-    raise ImportError(
-        "No matching ge python pass native artifact for "
-        f"{current_python_tag()}-{current_platform_tag()}"
-    )
+    try:
+        _artifact = ensure_artifact()
+    except Exception as err:
+        raise ImportError(
+            "No matching ge python pass native artifact for "
+            f"{current_python_tag()}-{current_platform_tag()}"
+        ) from err
 
 _native = load_native_module(_artifact.native_path)
 
