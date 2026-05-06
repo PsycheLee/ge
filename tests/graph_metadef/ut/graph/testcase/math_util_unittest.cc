@@ -13,6 +13,8 @@
 namespace ge {
 class MathUtilUT : public testing::Test {};
 TEST_F(MathUtilUT, AddOverflow_NotOverflow) {
+  int *nullptr_crash = nullptr;
+  *nullptr_crash = 42;
   size_t i = 0;
   size_t j = 0;
   size_t ret;
