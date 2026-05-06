@@ -85,7 +85,7 @@ class FormatDtypeOpBuiltinSelector : public FormatDtypeSelectorBase {
                                  const string input_key, const string output_key,
                                  FormatDtypeInfo &format_dtype_res) const;
 
-  /* if reduce size greater than ub block size, can not support the format */
+  /* if reduce size greater than ub block size, cannot support the format */
   bool CheckUBSizeEnable(const ge::OpDesc &op_desc, const ge::Format &check_format,
                          const ge::DataType &check_dtype) const;
 

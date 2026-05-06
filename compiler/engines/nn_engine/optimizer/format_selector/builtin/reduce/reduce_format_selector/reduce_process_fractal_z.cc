@@ -78,13 +78,13 @@ bool ReduceProcessFractalZ::CheckOpDescAxisAttr(const ge::OpDesc &op_desc, const
     return false;
   }
 
-  // 2. reduce axis can not be C
+  // 2. reduce axis cannot be C
   if (CheckContainReduceAxis(op_desc, formats, shapes, C_AXIS_NAME)) {
     FE_LOGD("Op[name=%s,type=%s]: reduce axis contains C.", op_name.c_str(), op_type.c_str());
     return false;
   }
 
-  // 3. reduce axis can not be N
+  // 3. reduce axis cannot be N
   if (CheckContainReduceAxis(op_desc, formats, shapes, N_AXIS_NAME)) {
     FE_LOGD("Op[name=%s,type=%s]: reduce axis contains N.", op_name.c_str(), op_type.c_str());
     return false;

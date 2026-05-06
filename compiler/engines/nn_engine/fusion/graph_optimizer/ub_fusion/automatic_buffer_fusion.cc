@@ -178,7 +178,7 @@ AutomaticBufferFusion::NodeSet AutomaticBufferFusion::ComputeAllUnFusibleNodes(g
       }
       /* For each producer and its consumer, if they can fused together,
        * count the total fusible nodes, it's depends on the consumers's fusible
-       * node number. If the consumer can not be fused with the consumer's
+       * node number. If the consumer cannot be fused with the consumer's
        * consumer, than the total fusible nodes by fuse producer and consumer
        * is 1. For example:
        * A  -> B -> C
@@ -210,7 +210,7 @@ AutomaticBufferFusion::NodeSet AutomaticBufferFusion::ComputeAllUnFusibleNodes(g
        * the time income will be less than 2 * coefficient = 1 and the
        * coefficient is
        * because B and C still will be computed in AI-Core,
-       * so the computation time can not be omitted and we assume the time
+       * so the computation time cannot be omitted and we assume the time
        * of moving data from memory to UB is as same as computational time.)
        * And if total size of fusible nodes is larger than 2 or duplication is
        * not necessary. We will consider the producer is fusible. */

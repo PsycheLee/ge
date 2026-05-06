@@ -364,7 +364,7 @@ ge::Status TfOptimizer::GetOutNoSafeEdgeList(const ge::NodePtr &node, bool &no_s
       ge::OpDescPtr peer_op_desc_ptr = peer_node->GetOpDesc();
       AICPU_CHECK_NOTNULL(peer_op_desc_ptr)
 
-      // if op type is PhonyConcat, it can not fuse
+      // if op type is PhonyConcat, it cannot fuse
       if ((peer_op_desc_ptr->GetType() == "PhonyConcat") || (node->GetOpDesc()->GetType() == "PhonyConcat")) {
         no_safe_flag = true;
         continue;
@@ -372,7 +372,7 @@ ge::Status TfOptimizer::GetOutNoSafeEdgeList(const ge::NodePtr &node, bool &no_s
 
       int in_index = peer_in_anchor->GetIdx();
       ge::GeShape in_shape = peer_op_desc_ptr->GetInputDescPtr(in_index)->GetShape();
-      // if the shape of current op output is different with peer op input , it can not fuse
+      // if the shape of current op output is different with peer op input , it cannot fuse
       if (!IsSameShape(out_shape, in_shape)) {
         no_safe_flag = true;
         continue;

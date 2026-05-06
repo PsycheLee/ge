@@ -2711,7 +2711,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT, MergeFourTransDataOpUnknownDimNum2) {
   EXPECT_EQ(count_node,6);
 }
 
-/* Two transdata nodes are different in shape, so they can not merge.
+/* Two transdata nodes are different in shape, so they cannot merge.
  * So, 4 nodes left and two of which are these two transdata nodes */
 TEST_F(STEST_FE_TRANSOP_INSERT, MergeTwoTransDataOp_Abnomal) {
   // src:cce op, dst:cce op
@@ -2771,7 +2771,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT, MergeTwoTransDataOp_Abnomal) {
   EXPECT_EQ(count_node,4);
 }
 
-/* One transdata node can not find its lover, so it can not be merged.
+/* One transdata node cannot find its lover, so it cannot be merged.
  * So, 3 nodes left and one of which is the transdata nodes. */
 TEST_F(STEST_FE_TRANSOP_INSERT, MergeThreeTransDataOp_Abnomal) {
   // src:cce op, dst:cce op

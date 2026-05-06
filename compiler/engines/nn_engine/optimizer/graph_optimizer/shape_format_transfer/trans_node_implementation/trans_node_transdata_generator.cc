@@ -215,7 +215,7 @@ void TransNodeTransdataGenerator::SetAttr(const TransInfoPtr &trans_info_ptr, co
     (void)ge::AttrUtils::SetInt(op_desc_ptr, ATTR_NAME_GROUPS, group);
     FE_LOGD("Set groups attribute[%ld] for transdata node[%s].", group, op_desc_ptr->GetName().c_str());
   }
-  // is src or dst op is dump able and format has been changed, this transdata can not be merged or fused
+  // is src or dst op is dump able and format has been changed, this transdata cannot be merged or fused
   bool is_src_dump_able = IsDumpableOp(trans_info_ptr->src_op_desc) &&
                           trans_info_ptr->insertion_mode == INSERT_TRANS_NODE_BY_ORIGINAL_FORMAT_END &&
                           (trans_info_ptr->src_out_original_format != trans_info_ptr->src_out_primary_format);
@@ -269,7 +269,7 @@ Status TransNodeTransdataGenerator::AddOpAndNode(ge::ComputeGraph &fused_graph, 
   if (AddAndSetTensor(shape, out_primary_format, out_sub_format, dtype, op_desc_ptr) != SUCCESS) {
     return FAILED;
   }
-  /*  If we can not find specific transdata, we just skip this operation
+  /*  If we cannot find specific transdata, we just skip this operation
    * and keep running. */
   /* There are no trans-op for FRACTAL_Z_3D and FORMAT_FRACTAL_Z_3D_TRANSPOSE,
    * so if we encouter them, we just skip the check accuracy support and
@@ -279,7 +279,7 @@ Status TransNodeTransdataGenerator::AddOpAndNode(ge::ComputeGraph &fused_graph, 
                             trans_info_ptr->dst_in_primary_format == ge::FORMAT_FRACTAL_NZ ||
                             (dtype != ge::DT_INT32 && dtype != ge::DT_DOUBLE);
 
-  /*  If we can not find specific transdata, we just skip this operation
+  /*  If we cannot find specific transdata, we just skip this operation
    * and keep running. */
   if (!always_insert_flag && !TransNodeCheckAccuracySupported(op_desc_ptr, true)) {
     FE_LOGW("[GraphOpt][Trans][TransData] Format conversion from %u to %u for op %s to %s is not supported by %s!",
