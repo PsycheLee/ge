@@ -10,9 +10,22 @@
 
 file(GLOB_RECURSE OM2_EXECUTOR_SRCS CONFIGURE_DEPENDS "${AIR_CODE_DIR}/runtime/om2/*.cc")
 
+# 生成 op_mapping.proto (与 v2 的 gert_proto 方式一致)
+set(OM2_DEPEND_PROTO
+        "${METADEF_PROTO_DIR}/op_mapping.proto"
+)
+protobuf_generate(om2_protos OM2_PROTO_SRCS OM2_PROTO_HDRS ${OM2_DEPEND_PROTO} "--proto_path=${METADEF_PROTO_DIR}" TARGET)
+
 add_library(om2_executor SHARED
         ${OM2_EXECUTOR_SRCS}
-        # 此处仅添加执行时依赖的源文件
+        ${OM2_PROTO_SRCS}
+)
+
+add_dependencies(om2_executor om2_protos)
+
+target_compile_definitions(om2_executor PRIVATE
+        google=ascend_private
+        PROTOBUF_INLINE_NOT_IN_HEADERS=0
 )
 
 target_compile_options(om2_executor PRIVATE ${AIR_COMMON_COMPILE_OPTION}
@@ -22,12 +35,17 @@ target_compile_options(om2_executor PRIVATE ${AIR_COMMON_COMPILE_OPTION}
 
 target_include_directories(om2_executor PRIVATE
         ${ASCEND_INSTALL_PATH}/include/
+        ${ASCEND_INSTALL_PATH}/include/external/
         ${ASCEND_INSTALL_PATH}/pkg_inc/runtime/
         ${AIR_CODE_DIR}/runtime/om2/
+        ${AIR_CODE_DIR}/runtime/v1/common/
         ${AIR_CODE_DIR}/base/
         ${AIR_CODE_DIR}/inc/
         ${AIR_CODE_DIR}/inc/framework
         ${AIR_CODE_DIR}/inc/external
+        ${CMAKE_BINARY_DIR}
+        ${CMAKE_BINARY_DIR}/proto/om2_protos
+        ${PROTOBUF_INCLUDE_DIR}
 )
 
 target_link_libraries(om2_executor PRIVATE
@@ -44,6 +62,7 @@ target_link_libraries(om2_executor PRIVATE
         runtime
         json
         minizip_static
+        ascend_protobuf_static
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
         -ldl
 )
