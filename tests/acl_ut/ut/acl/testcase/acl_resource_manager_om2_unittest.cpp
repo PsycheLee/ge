@@ -12,6 +12,7 @@
 #include <gmock/gmock.h>
 
 #include "acl/acl_base.h"
+#include "model/model_desc_internal.h"
 #define protected public
 #define private public
 #include "model/acl_resource_manager_om2.h"

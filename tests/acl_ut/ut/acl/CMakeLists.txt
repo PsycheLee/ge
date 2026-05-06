@@ -29,6 +29,7 @@ set(UT_FILES
     "testcase/acl_builtinOp_unittest.cpp"
     "testcase/acl_blas_unittest.cpp"
     "testcase/acl_resource_manager_unittest.cpp"
+    "testcase/acl_resource_manager_om2_unittest.cpp"
 )
 
 set(MODEL_SRC_FILES
