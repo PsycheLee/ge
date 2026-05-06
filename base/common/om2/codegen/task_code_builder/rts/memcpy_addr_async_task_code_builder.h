@@ -29,6 +29,7 @@ class MemcpyAddrAsyncTaskCodeBuilder : public TaskCodeBuilder {
 
   std::vector<AddrSemantic> ordered_arg_values_;
   std::vector<ArgDesc> arg_descs_;
+  std::vector<size_t> arg_sizes_;
   uint64_t dst_max_{0U};
   uint64_t count_{0U};
   uint32_t kind_{0U};

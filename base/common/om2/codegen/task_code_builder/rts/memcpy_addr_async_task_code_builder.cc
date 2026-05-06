@@ -63,13 +63,15 @@ Status MemcpyAddrAsyncTaskCodeBuilder::Contribute(TaskSemanticContributeContext 
                                                 logical_dst_mem_type, dst_addr_node, false, internal_index_));
 
   args_size_ = 0U;
+  arg_sizes_.clear();
   for (const auto &arg_desc : arg_descs_) {
     size_t arg_size = 0U;
     GE_ASSERT_SUCCESS(ArgsFormatDesc::GetArgSize(context.op_desc, arg_desc, arg_size));
     args_size_ += arg_size;
+    arg_sizes_.push_back(arg_size);
   }
-  uint64_t current_host_offset = *context.next_host_args_offset;
 
+  uint64_t current_host_offset = *context.next_host_args_offset;
   align_offset_ = (current_host_offset + kAlignment - 1) / kAlignment * kAlignment - current_host_offset;
 
   dst_max_ = memcpy_async.dst_max();
@@ -152,6 +154,28 @@ Status MemcpyAddrAsyncTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> 
       ast_.StaticCast("rtMemcpyKind_t", static_cast<int64_t>(kind_)),
       stream_list_[static_cast<int>(header_.stream_id)],
       0})));
+  items.push_back(ChkStatus(AclrtMemcpy(
+      args_table_.Attr("GetArgsInfo")(static_cast<int64_t>(entry_.table_index)).Arrow("host_addr") + align_offset_,
+      args_size_,
+      args_table_.Attr("GetArgsInfo")(static_cast<int64_t>(entry_.table_index)).Arrow("dev_addr") + align_offset_,
+      args_size_,
+      "ACL_MEMCPY_DEVICE_TO_HOST")));
+  // 与 TaskInfo::Distribute() 对称：回拷后遍历 arg_descs_ 写入 CUSTOM_VALUE
+  size_t host_offset = align_offset_;
+  for (size_t i = 0; i < arg_descs_.size(); ++i) {
+    if (arg_descs_[i].addr_type == AddrType::CUSTOM_VALUE) {
+      uint64_t value = *reinterpret_cast<const uint64_t *>(arg_descs_[i].reserved);
+      auto host_base = args_table_.Attr("GetArgsInfo")(static_cast<int64_t>(entry_.table_index)).Arrow("host_addr");
+      if (arg_descs_[i].ir_idx == static_cast<int32_t>(ArgsFormatWidth::BIT32)) {
+        auto target_ptr = ast_.ReinterpretCast("uint32_t *", host_base + host_offset);
+        items.push_back(ast_.Assign(ast_.Deref(target_ptr), ast_.StaticCast("uint32_t", value)));
+      } else {
+        auto target_ptr = ast_.ReinterpretCast("uint64_t *", host_base + host_offset);
+        items.push_back(ast_.Assign(ast_.Deref(target_ptr), ast_.UInt(value)));
+      }
+    }
+    host_offset += arg_sizes_[i];
+  }
   return SUCCESS;
 }
 
