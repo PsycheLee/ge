@@ -13,9 +13,13 @@
 #include <dirent.h>
 #include <dlfcn.h>
 #include <sys/utsname.h>
+#include <unistd.h>
 
+#include <array>
 #include <cctype>
+#include <cstdlib>
 #include <cstdio>
+#include <cwchar>
 #include <fstream>
 #include <iterator>
 #include <mutex>
@@ -37,8 +41,12 @@ constexpr const char *kPythonFusionPassBridgeLibName = "libge_python_pass_bridge
 constexpr const char *kArtifactManifestName = "manifest.json";
 constexpr const char *kGePackageRelativePath = "python/site-packages/ge";
 constexpr const char *kPythonPassArtifactsRelativePath = "passes/python_pass_artifacts";
+constexpr const char *kPythonPassFallbackCodegenScript = "passes/_artifact_codegen.py";
 constexpr const char *kPyIsInitializedSymbol = "Py_IsInitialized";
 constexpr const char *kPyGetVersionSymbol = "Py_GetVersion";
+constexpr const char *kPyGetProgramFullPathSymbol = "Py_GetProgramFullPath";
+constexpr const char *kPythonPathEnv = "PYTHONPATH";
+constexpr const char *kFallbackTempDirTemplate = "/tmp/ge_python_pass_fallback_XXXXXX";
 constexpr const char *kPythonRuntimeProbeScript =
     " -c \"import sys; print('cp%d%d' % sys.version_info[:2]); print(sys.version.split()[0])\" 2>/dev/null";
 
@@ -64,6 +72,7 @@ struct PythonRuntimeKey {
   std::string python_tag;
   std::string version;
   std::string source;
+  std::string python_command;
 
   std::string ToString() const {
     if (python_tag.empty() && version.empty()) {
@@ -71,7 +80,8 @@ struct PythonRuntimeKey {
     }
     return "source[" + (source.empty() ? "unknown" : source) + "], python_tag[" +
            (python_tag.empty() ? "unknown" : python_tag) + "], initialized[" +
-           (is_initialized ? "1" : "0") + "], version[" + version + "]";
+           (is_initialized ? "1" : "0") + "], version[" + version + "], python_command[" +
+           (python_command.empty() ? "unknown" : python_command) + "]";
   }
 };
 
@@ -154,9 +164,22 @@ bool ReadCommandOutput(const std::string &command, std::string &output) {
   return (ret == 0) && (!output.empty());
 }
 
+std::string ShellQuote(const std::string &arg) {
+  std::string quoted = "'";
+  for (const char ch : arg) {
+    if (ch == '\'') {
+      quoted += "'\\''";
+    } else {
+      quoted += ch;
+    }
+  }
+  quoted += "'";
+  return quoted;
+}
+
 bool ProbePythonRuntimeFromCommand(const char *python_command, PythonRuntimeKey &runtime_key) {
   std::string output;
-  if (!ReadCommandOutput(std::string(python_command) + kPythonRuntimeProbeScript, output)) {
+  if (!ReadCommandOutput(ShellQuote(python_command) + kPythonRuntimeProbeScript, output)) {
     return false;
   }
   const auto python_tag = FirstLine(output);
@@ -167,12 +190,63 @@ bool ProbePythonRuntimeFromCommand(const char *python_command, PythonRuntimeKey 
   runtime_key.python_tag = python_tag;
   runtime_key.version = SecondLine(output);
   runtime_key.source = std::string("PATH command[") + python_command + "]";
+  runtime_key.python_command = python_command;
   return true;
+}
+
+std::string WideStringToString(const wchar_t *value) {
+  if (value == nullptr) {
+    return "";
+  }
+  const auto length = std::wcstombs(nullptr, value, 0U);
+  if (length == static_cast<size_t>(-1)) {
+    return "";
+  }
+  std::vector<char> buffer(length + 1U, '\0');
+  if (std::wcstombs(buffer.data(), value, buffer.size()) == static_cast<size_t>(-1)) {
+    return "";
+  }
+  return buffer.data();
+}
+
+std::string GetLoadedPythonProgramFullPath() {
+  using PyGetProgramFullPathFn = const wchar_t *(*)();
+  auto *py_get_program_full_path =
+      reinterpret_cast<PyGetProgramFullPathFn>(dlsym(RTLD_DEFAULT, kPyGetProgramFullPathSymbol));
+  if (py_get_program_full_path == nullptr) {
+    return "";
+  }
+  const auto program_path = WideStringToString(py_get_program_full_path());
+  if (program_path.empty() || (access(program_path.c_str(), X_OK) != 0)) {
+    return "";
+  }
+  return program_path;
+}
+
+std::string FindPythonCommandForTag(const std::string &python_tag) {
+  const auto loaded_program_path = GetLoadedPythonProgramFullPath();
+  if (!loaded_program_path.empty()) {
+    PythonRuntimeKey probed_key;
+    if (ProbePythonRuntimeFromCommand(loaded_program_path.c_str(), probed_key) &&
+        (probed_key.python_tag == python_tag)) {
+      return loaded_program_path;
+    }
+  }
+
+  static const std::array<const char *, 2U> kPythonCommands = { "python3", "python" };
+  for (const auto *python_command : kPythonCommands) {
+    PythonRuntimeKey probed_key;
+    if (ProbePythonRuntimeFromCommand(python_command, probed_key) && (probed_key.python_tag == python_tag)) {
+      return python_command;
+    }
+  }
+  return "";
 }
 
 PythonRuntimeKey ResolveTargetPythonRuntimeKey() {
   auto runtime_key = ResolveLoadedPythonRuntimeKey();
   if (!runtime_key.python_tag.empty()) {
+    runtime_key.python_command = FindPythonCommandForTag(runtime_key.python_tag);
     return runtime_key;
   }
   PythonRuntimeKey probed_key;
@@ -357,6 +431,30 @@ void AppendUniquePath(const std::string &path, std::vector<std::string> &paths) 
   paths.emplace_back(real_path);
 }
 
+void AppendGePackageDirsFromPythonPath(std::vector<std::string> &ge_package_dirs) {
+  const char *python_path = std::getenv(kPythonPathEnv);
+  if ((python_path == nullptr) || (python_path[0] == '\0')) {
+    return;
+  }
+
+  std::string paths = python_path;
+  size_t start = 0U;
+  while (start <= paths.size()) {
+    const auto end = paths.find(':', start);
+    const auto entry = paths.substr(start, (end == std::string::npos) ? std::string::npos : end - start);
+    if (!entry.empty()) {
+      if (BaseName(entry) == "ge") {
+        AppendUniquePath(entry, ge_package_dirs);
+      }
+      AppendUniquePath(JoinPath(entry, "ge"), ge_package_dirs);
+    }
+    if (end == std::string::npos) {
+      break;
+    }
+    start = end + 1U;
+  }
+}
+
 std::string GetLoaderLibraryPath() {
   Dl_info dl_info{};
   if ((dladdr(reinterpret_cast<void *>(&RegisterPythonPassesFromPlugin), &dl_info) == 0) ||
@@ -369,19 +467,18 @@ std::string GetLoaderLibraryPath() {
 
 std::vector<std::string> BuildGePackageDirCandidates(const std::string &loader_library_path) {
   std::vector<std::string> ge_package_dirs;
-  if (loader_library_path.empty()) {
-    return ge_package_dirs;
+  if (!loader_library_path.empty()) {
+    const auto lib_dir = DirName(loader_library_path);
+    const auto install_root = DirName(lib_dir);
+    AppendUniquePath(JoinPath(install_root, kGePackageRelativePath), ge_package_dirs);
+    if (BaseName(lib_dir) == "_capi") {
+      AppendUniquePath(DirName(lib_dir), ge_package_dirs);
+    }
+    if (BaseName(lib_dir) == "ge") {
+      AppendUniquePath(lib_dir, ge_package_dirs);
+    }
   }
-
-  const auto lib_dir = DirName(loader_library_path);
-  const auto install_root = DirName(lib_dir);
-  AppendUniquePath(JoinPath(install_root, kGePackageRelativePath), ge_package_dirs);
-  if (BaseName(lib_dir) == "_capi") {
-    AppendUniquePath(DirName(lib_dir), ge_package_dirs);
-  }
-  if (BaseName(lib_dir) == "ge") {
-    AppendUniquePath(lib_dir, ge_package_dirs);
-  }
+  AppendGePackageDirsFromPythonPath(ge_package_dirs);
   return ge_package_dirs;
 }
 
@@ -420,6 +517,69 @@ void AppendMatchedArtifactCandidate(const PythonRuntimeKey &runtime_key, const P
          artifact.root.c_str(), artifact.bridge_path.c_str(), artifact.native_module_path.c_str());
 }
 
+std::string MakeFallbackTempDir() {
+  char temp_dir[64] = {0};
+  if (std::snprintf(temp_dir, sizeof(temp_dir), "%s", kFallbackTempDirTemplate) < 0) {
+    return "";
+  }
+  char *created_dir = mkdtemp(temp_dir);
+  if (created_dir == nullptr) {
+    GELOGW("Create python pass fallback temp dir failed.");
+    return "";
+  }
+  return created_dir;
+}
+
+std::string BuildFallbackPythonPath(const std::string &ge_package_dir) {
+  const std::string package_parent = DirName(ge_package_dir);
+  const char *old_python_path = std::getenv(kPythonPathEnv);
+  if ((old_python_path == nullptr) || (old_python_path[0] == '\0')) {
+    return package_parent;
+  }
+  return package_parent + ":" + old_python_path;
+}
+
+std::string BuildFallbackCodegenCommand(const PythonRuntimeKey &runtime_key, const std::string &ge_package_dir,
+                                        const std::string &output_root, const std::string &platform_tag) {
+  std::string command = kPythonPathEnv;
+  command += "=" + ShellQuote(BuildFallbackPythonPath(ge_package_dir));
+  command += " " + ShellQuote(runtime_key.python_command);
+  command += " " + ShellQuote(JoinPath(ge_package_dir, kPythonPassFallbackCodegenScript));
+  command += " --ge-package-dir " + ShellQuote(ge_package_dir);
+  command += " --output-root " + ShellQuote(output_root);
+  command += " --python-tag " + ShellQuote(runtime_key.python_tag);
+  command += " --platform-tag " + ShellQuote(platform_tag);
+  command += " --bridge-abi " + std::to_string(kPythonFusionPassBridgeAbiVersion);
+  command += " 2>&1";
+  return command;
+}
+
+void AppendFallbackCodegenCandidate(const PythonRuntimeKey &runtime_key, const std::string &ge_package_dir,
+                                    const std::string &platform_tag,
+                                    std::vector<BridgeLibraryCandidate> &candidates) {
+  const auto temp_dir = MakeFallbackTempDir();
+  if (temp_dir.empty()) {
+    return;
+  }
+
+  std::string output;
+  const auto command = BuildFallbackCodegenCommand(runtime_key, ge_package_dir, temp_dir, platform_tag);
+  if (!ReadCommandOutput(command, output)) {
+    GELOGW("Python pass fallback codegen failed for ge package dir[%s]: %s",
+           ge_package_dir.c_str(), output.c_str());
+    return;
+  }
+
+  const auto manifest_path = JoinPath(JoinPath(temp_dir, runtime_key.python_tag + "-" + platform_tag),
+                                      kArtifactManifestName);
+  PythonPassArtifactSet artifact;
+  if (!LoadArtifactManifest(manifest_path, artifact)) {
+    GELOGW("Python pass fallback codegen did not produce valid manifest[%s].", manifest_path.c_str());
+    return;
+  }
+  AppendMatchedArtifactCandidate(runtime_key, artifact, platform_tag, candidates);
+}
+
 std::vector<BridgeLibraryCandidate> BuildPrebuiltBridgeLibraryCandidates(const PythonRuntimeKey &runtime_key,
                                                                          const std::string &loader_library_path) {
   std::vector<BridgeLibraryCandidate> candidates;
@@ -439,10 +599,36 @@ std::vector<BridgeLibraryCandidate> BuildPrebuiltBridgeLibraryCandidates(const P
   return candidates;
 }
 
+std::vector<BridgeLibraryCandidate> BuildFallbackBridgeLibraryCandidates(const PythonRuntimeKey &runtime_key,
+                                                                         const std::string &loader_library_path) {
+  std::vector<BridgeLibraryCandidate> candidates;
+  if (runtime_key.python_tag.empty()) {
+    GELOGI("Skip python pass fallback codegen because runtime python tag is unresolved.");
+    return candidates;
+  }
+  if (runtime_key.python_command.empty()) {
+    GELOGW("Skip python pass fallback codegen because no PATH python matches runtime[%s].",
+           runtime_key.python_tag.c_str());
+    return candidates;
+  }
+
+  const auto platform_tag = CurrentPlatformTag();
+  for (const auto &ge_package_dir : BuildGePackageDirCandidates(loader_library_path)) {
+    AppendFallbackCodegenCandidate(runtime_key, ge_package_dir, platform_tag, candidates);
+    if (!candidates.empty()) {
+      break;
+    }
+  }
+  return candidates;
+}
+
 std::vector<BridgeLibraryCandidate> BuildBridgeLibraryCandidates(const PythonRuntimeKey &runtime_key) {
   const auto loader_library_path = GetLoaderLibraryPath();
   std::vector<BridgeLibraryCandidate> candidates =
       BuildPrebuiltBridgeLibraryCandidates(runtime_key, loader_library_path);
+  if (candidates.empty()) {
+    candidates = BuildFallbackBridgeLibraryCandidates(runtime_key, loader_library_path);
+  }
   if (!loader_library_path.empty()) {
     candidates.push_back(BridgeLibraryCandidate{
         JoinPath(DirName(loader_library_path), kPythonFusionPassBridgeLibName),

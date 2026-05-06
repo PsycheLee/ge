@@ -144,7 +144,7 @@ V1 采用“两层绑定”策略，而不是把所有 Python 接口一次性迁
 
 - 版本发布策略
 - 主 wheel 负责 Python 代码、发现逻辑和运行时选择逻辑
-- `cp39-cp312` 提供预编译 `pybind11` native 子 wheel
+- `cp39-cp314` 提供预编译 `pybind11` native 子 wheel
 - 未命中预编译版本时，运行时 fallback codegen 作为最后兜底
 
 也就是说，V1 并不是“全量 pybind 化”，而是“图接口沿用现有 ctypes/C wrapper，pass bridge 采用 pybind11”。
@@ -1161,6 +1161,8 @@ V1 的设计原则是“把生命周期和并发复杂度收敛在 bridge 内部
 - `cp310`
 - `cp311`
 - `cp312`
+- `cp313`
+- `cp314`
 
 这些子 wheel 承载的是 Python pass bridge / adapter 相关的 `pybind11` 扩展，而不是替换现有 `ge.graph` 的全部 Python 封装。
 
@@ -1170,7 +1172,15 @@ V1 的设计原则是“把生命周期和并发复杂度收敛在 bridge 内部
 - 每个 job 产出对应 tag 的 native 子 wheel
 - 主 wheel 仍保持单份构建
 
-换句话说，要求的是“整体发布流水线覆盖 `cp39-cp312`”，而不是“每台开发机或构建机必须同时具备全部版本”。
+换句话说，要求的是“整体发布流水线覆盖 `cp39-cp314`”，而不是“每台开发机或构建机必须同时具备全部版本”。
+
+当前实现状态：
+
+- CMake 已声明 `GE_PYTHON_PASS_SUPPORTED_TAGS=cp39/cp310/cp311/cp312/cp313/cp314`，单个 Python 构建 job 输出当前解释器 tag 对应的 artifact set 和 `ge_py_pass_bridge` native 子 wheel
+- 主 wheel 装配纯 Python 代码、当前构建 Python 的默认 artifact set，以及 fallback codegen 所需源码包
+- native 子 wheel 只承载 `ge/passes/python_pass_artifacts/<python_tag>-<platform>` 下的一套 bridge/native artifact set
+- 运行时选择优先级为“预制 artifact set > fallback 临时生成 artifact set > 同目录 legacy bridge”
+- fallback 不设计跨进程持久缓存路径；预制未命中时，当前进程按需在临时目录生成并使用本次 artifact set
 
 #### 10.2.1 artifact set manifest 与选择机制
 
@@ -1200,7 +1210,7 @@ ge/passes/python_pass_artifacts/<python_tag>-<platform>/_ge_pass_native.so
 
 | 字段 | 含义 | 匹配方式 |
 |------|------|----------|
-| `python_tag` | artifact 绑定的 CPython minor version tag，例如 `cp39`、`cp310`、`cp311`、`cp312` | 必须与当前进程内目标 Python runtime key 一致 |
+| `python_tag` | artifact 绑定的 CPython minor version tag，例如 `cp39`、`cp310`、`cp311`、`cp312`、`cp313`、`cp314` | 必须与当前进程内目标 Python runtime key 一致 |
 | `platform` | artifact 绑定的平台 tag，当前由系统名和机器架构组成，例如 `linux-x86_64` | 必须与当前运行平台一致 |
 | `bridge_abi` | `ge_compiler.so` 内 loader 与 `libge_python_pass_bridge.so` 之间的 C ABI 协议版本 | 必须与 `kPythonFusionPassBridgeAbiVersion` 一致 |
 | `artifacts.bridge` | 相对 manifest 所在目录的 bridge `.so` 路径 | 必须能解析到真实文件，作为 `dlopen` 目标 |
@@ -1209,11 +1219,13 @@ ge/passes/python_pass_artifacts/<python_tag>-<platform>/_ge_pass_native.so
 
 选择流程：
 
-1. loader 先解析当前进程目标 Python runtime key。若当前进程已加载 CPython C API 符号，则通过 `Py_GetVersion()` 得到 `cpXY`；若进程内尚无可见 CPython 符号，则按内部原生入口场景探测 `PATH` 中的 `python3`、`python`。
+1. loader 先解析当前进程目标 Python runtime key。若当前进程已加载 CPython C API 符号，则通过 `Py_GetVersion()` 得到 `cpXY`，并优先用 `Py_GetProgramFullPath()` 对应的解释器可执行文件作为 fallback codegen 命令；若进程内尚无可见 CPython 符号，则按内部原生入口场景探测 `PATH` 中的 `python3`、`python`。
 2. loader 根据自身 `.so` 路径推导 `ge` 包目录，并扫描 `ge/passes/python_pass_artifacts` 下的 manifest。
 3. manifest 先做 JSON 结构和 artifact 文件存在性校验，再按 `python_tag`、`platform`、`bridge_abi` 过滤。
-4. 命中的 artifact set 优先进入候选列表；若没有命中，再回退到当前同目录默认 `libge_python_pass_bridge.so` 以及系统动态库搜索路径中的同名 `.so`。
-5. bridge `dlopen` 成功后，loader 再读取当前进程实际 Python runtime key，与加载前的目标 key 做一致性校验，避免同一进程中误拉起另一套 CPython minor version。
+4. 命中的预制 artifact set 优先进入候选列表。
+5. 若预制 artifact set 未命中，loader 使用目标 Python 命令直接执行 `ge/passes/_artifact_codegen.py`，在 `/tmp/ge_python_pass_fallback_XXXXXX` 临时目录生成同一 manifest 格式的 artifact set，并重新按 `python_tag`、`platform`、`bridge_abi` 过滤。
+6. 若 fallback 也失败，再回退到当前同目录默认 `libge_python_pass_bridge.so` 以及系统动态库搜索路径中的同名 `.so`。
+7. bridge `dlopen` 成功后，loader 再读取当前进程实际 Python runtime key，与加载前的目标 key 做一致性校验，避免同一进程中误拉起另一套 CPython minor version。
 
 `kPythonFusionPassBridgeAbiVersion` 只描述 loader 与 bridge C API 的协议版本，例如函数表字段、函数语义或调用时序出现不兼容变化时才需要滚动。项目未正式发布 Python pass bridge 前，完整功能开发期间该值保持 `1`，不因内部字段补齐或阶段性开发提交频繁变更。
 
@@ -1245,7 +1257,7 @@ V1 不做安装时 codegen，也不规划单独的 `prepare` 预编译命令。�
 当当前 Python 版本没有命中预编译子 wheel 时：
 
 - 主 wheel 直接进入 runtime fallback 流程
-- 在本地缓存目录生成并编译对应版本的 bridge artifact set
+- 在进程临时目录生成并编译对应版本的 bridge artifact set
 - 成功则启用 Python pass
 - 失败则禁用 Python pass，但不影响原有 C++ pass 流程
 
@@ -1256,10 +1268,13 @@ V1 不做安装时 codegen，也不规划单独的 `prepare` 预编译命令。�
 - fallback codegen 的目标是生成可替换的 bridge artifact set，而不是局部 patch
 - fallback 产物需要同时覆盖 `libge_python_pass_bridge.so` 与 `_ge_pass_native.so`
 - fallback 产物承载完整的 Python 版本敏感 bridge 逻辑，并复用与 `ge_compiler.so` 约定好的稳定协议
+- fallback codegen 复用主 wheel 内的 `_fallback_codegen/sources` 源码包；开发态源码树运行时可直接从仓库源码定位
+- fallback codegen 依赖当前 Python 的 include/libpython/pybind11，以及当前 CANN 安装态暴露的 GE 运行库；缺少编译器、Python 开发库或 CANN 依赖时应清晰失败
+- fallback 产物不写入持久缓存目录，不作为后续进程的命中来源；下次仍先查预制 artifact set，未命中则重新现场编译
 
 ### 10.5 本地验证约束
 
-当前开发环境中 Python 为 `3.13`，而正式矩阵为 `cp39-cp312`。因此本地验证必须依赖 fallback 或开发态本地编译能力，不能假定预编译包直接可用。
+当前开发环境中 Python 为 `3.13`，正式矩阵已覆盖到 `cp39-cp314`。本地只能证明当前解释器 tag 的构建和 fallback 链路可用；完整 `cp39-cp314` 覆盖需要由发布流水线按 Python minor 版本分别执行。
 
 ### 10.6 pybind 模块边界
 
@@ -1301,7 +1316,7 @@ V1 建议把 pybind 侧内容控制在“pass bridge 必需能力”范围，不
 - 编译时的 Python include / libpython / extension suffix / rpath 等构建参数不同
 - 个别兼容宏、条件编译或生成元数据不同
 
-也就是说，后续不建议按 `cp39/cp310/cp311/cp312` 长期维护多份手写 bridge 源码分支。
+也就是说，后续不建议按 `cp39/cp310/cp311/cp312/cp313/cp314` 长期维护多份手写 bridge 源码分支。
 
 ### 10.7 pybind 子 wheel 组织建议
 
@@ -1312,7 +1327,7 @@ V1 建议把 pybind 侧内容控制在“pass bridge 必需能力”范围，不
 
 - native bridge wheel
 - 以单独包名承载，例如逻辑上可命名为 `ge_py_pass_bridge`
-- wheel tag 对应 `cp39-cp312`
+- wheel tag 对应 `cp39-cp314`
 
 主 wheel 中的 `ge.passes.runtime` 负责：
 
@@ -1346,18 +1361,11 @@ fallback codegen 建议直接生成整套 bridge artifact set，而不是只生�
 
 输出固定为：
 
-- 本地缓存目录中的 `libge_python_pass_bridge.so`
-- 本地缓存目录中的 `_ge_pass_native.so`
+- 进程临时目录中的 `libge_python_pass_bridge.so`
+- 进程临时目录中的 `_ge_pass_native.so`
 - 对应 manifest / 元数据文件
 
-缓存 key 建议至少包含：
-
-- Python major.minor
-- bridge 模板源码 hash
-- 编译参数 hash
-- GE 版本标识
-
-这样可避免模板更新后误命中旧缓存。
+V1 不引入持久缓存 key，也不从历史 fallback 目录复用产物。这样可以避免模板、编译参数或 GE 依赖变化后误命中旧产物；代价是未覆盖版本的每个新进程首次使用 Python pass 时都需要重新现场编译。
 
 推荐的链接与装载关系如下：
 
@@ -2040,7 +2048,7 @@ V1 最终建议按以下维度做总体验收：
 
 - `CreateFusionPassFn` 如果直接改成 `std::function`，可能引入 `dlclose` 与全局析构顺序耦合风险，优先采用“函数指针 + TLS 创建上下文 + 进程级注册表”的方案。
 - `Graph` borrowed wrapper 已经落地，但后续新增运行时 wrapper 仍必须遵守“默认不接管 runtime 句柄所有权”的约束，避免再次引入双释放风险。
-- 本地开发环境是 Python 3.13，而正式 wheel 规划是 `cp39-cp312`，本地验证必须依赖 fallback 或开发态编译。
+- 本地开发环境是 Python 3.13，正式 wheel 规划是 `cp39-cp314`，本地只能覆盖当前解释器 tag；完整矩阵需要发布流水线按版本分别验证。
 - V1 需要在文档和实现中明确区分两类 native 策略：`ge.graph` 继续沿用 ctypes/C wrapper，Python pass bridge 采用 `pybind11`。
 - 如果继续把更多 Python 版本敏感逻辑直接编进 `ge_compiler.so`，后续 bridge artifact set 与 fallback 的演进空间会被压缩；因此后续实现必须把版本差异收敛到可替换的 `libge_python_pass_bridge.so` / `_ge_pass_native.so` 中。
 - `atc.bin` 内可能由 TBE 先初始化 Python，也可能由 Python pass bridge 先初始化 Python；fallback 选择必须以当前进程内解释器或统一 selector 为准，并把 bridge 状态清理与解释器 finalize 拆开设计，保证所有 Python 使用方都清理完之后才由 owner finalize。
