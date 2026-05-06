@@ -331,7 +331,7 @@ int64_t ExpandDimension::GenerateReshapeType(const ge::Format &origin_format, co
   }
 
   if (origin_dim_size > valid_shape_type.length()) {
-    GELOGW("The length of reshape type[%s] is shorter than dim size[%zu]. Can not generate integer reshape type.",
+    GELOGW("The length of reshape type[%s] is shorter than dim size[%zu]. Cannot generate integer reshape type.",
            valid_shape_type.c_str(), origin_dim_size);
     return ret_reshape_type;
   }
@@ -383,7 +383,7 @@ bool ExpandDimension::GenerateReshapeType(const ge::Format &origin_format, const
   }
 
   if (origin_dim_size > valid_shape_type.length()) {
-    GELOGE(ge::GRAPH_FAILED, "The length of reshape type[%s] is longer than dim size[%zu]. Can not generate integer reshape type.",
+    GELOGE(ge::GRAPH_FAILED, "The length of reshape type[%s] is longer than dim size[%zu]. Cannot generate integer reshape type.",
            valid_shape_type.c_str(), origin_dim_size);
     return false;
   }
@@ -418,7 +418,7 @@ bool ExpandDimension::GenerateReshapeTypeByMask(const ge::Format &origin_format,
     if (reshape_type_mask == 0) {
       return true;
     } else {
-      failed_reason = "Can not generate reshape type for ND format.";
+      failed_reason = "Cannot generate reshape type for ND format.";
       GELOGI("%s", failed_reason.c_str());
       return false;
     }

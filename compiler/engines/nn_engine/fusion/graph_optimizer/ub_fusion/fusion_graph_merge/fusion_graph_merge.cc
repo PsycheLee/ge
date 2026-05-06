@@ -542,7 +542,7 @@ Status FusionGraphMerge::SetL2TaskInfoToFusionOp(ge::NodePtr fus_node) const {
         std::int64_t origin_output_index = 0;
         if (!ge::AttrUtils::GetInt(fuse_node_output_desc, ge::ATTR_NAME_DATA_DUMP_ORIGIN_OUTPUT_INDEX,
                                    origin_output_index)) {
-          FE_LOGW("Can not get origin_output_index, origin name %s, fus_name %s, fusIndex %ld.", origin_name.c_str(),
+          FE_LOGW("Cannot get origin_output_index, origin name %s, fus_name %s, fusIndex %ld.", origin_name.c_str(),
                   map_fus_name.c_str(), iter_vec->first);
         }
 
@@ -626,7 +626,7 @@ Status FusionGraphMerge::SetL2NameAndIndex(const L2FusionInfoPtr &originl2_info,
         output_index_temp = index_map->second;
       } else {
         FE_LOGD(
-            "Can not find fusion outindex in map, orgin node %s, index %u, "
+            "Cannot find fusion outindex in map, orgin node %s, index %u, "
             "fusion node %s.",
             orgin_name.c_str(), i, fusion_node->GetName().c_str());
       }
@@ -1464,7 +1464,7 @@ Status FusionGraphMerge::SetL2NameAndIndexForUnfusNode(L2FusionInfoPtr &originl2
         output_index_temp = index_map->second;
       } else {
         FE_LOGD(
-            "Can not find fusion outindex in map, orgin node %s, index %u, "
+            "Cannot find fusion outindex in map, orgin node %s, index %u, "
             "fusion node %s.",
             orgin_name.c_str(), i, fusion_node->GetName().c_str());
       }
@@ -1492,7 +1492,7 @@ Status FusionGraphMerge::GetFusionAnchorInfo(const std::string &origin_name,
       if (!ge::AttrUtils::GetInt(fuse_node_output_desc, ge::ATTR_NAME_DATA_DUMP_ORIGIN_OUTPUT_INDEX,
                                  origin_output_index)) {
         FE_LOGW(
-            "Can not get origin_output_index, origin name %s, fus_name %s, "
+            "Cannot get origin_output_index, origin name %s, fus_name %s, "
             "fusIndex %ld.",
             origin_name.c_str(), fusion_node->GetName().c_str(), iter_vec->first);
         continue;
@@ -1502,7 +1502,7 @@ Status FusionGraphMerge::GetFusionAnchorInfo(const std::string &origin_name,
               fusion_node->GetName().c_str(), iter_vec->first);
     }
   } else {
-    FE_LOGW("Can not find node %s in fusion_op_name_map_all.", origin_name.c_str());
+    FE_LOGW("Cannot find node %s in fusion_op_name_map_all.", origin_name.c_str());
     return FAILED;
   }
 

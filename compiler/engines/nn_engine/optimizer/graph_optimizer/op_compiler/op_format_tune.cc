@@ -739,7 +739,7 @@ bool OpCompilerFormatTune::GetTuneKnowledgeResult(const ge::NodePtr &node,
     std::vector<std::map<std::string, std::string>> result;
     CannKb::CANN_KB_STATUS cann_kb_status = CannKBUtils::Instance().RunCannKbSearch(op_unique_key, search_config, result);
     if (cann_kb_status != CannKb::CANN_KB_STATUS::CANN_KB_SUCC) {
-      // kb_hit log can not be deleted, other components are already in use.
+      // kb_hit log cannot be deleted, other components are already in use.
       FE_LOGD("[op_kb_hit][%s][%d][%s]", node->GetName().c_str(), kb_hit, node->GetType().c_str());
       return false;
     }
@@ -756,7 +756,7 @@ bool OpCompilerFormatTune::GetTuneKnowledgeResult(const ge::NodePtr &node,
   if (!kb_result_str.empty()) {
     kb_hit = true;
   }
-  // kb_hit log can not be deleted, other components are already in use.
+  // kb_hit log cannot be deleted, other components are already in use.
   FE_LOGD("[op_kb_hit][%s][%d][%s]", node->GetName().c_str(), kb_hit, node->GetType().c_str());
   return true;
 }

@@ -45,9 +45,9 @@ bg::ValueHolderPtr SequenceEraseCompute(bg::ValueHolderPtr session_id, bg::Value
 
 LowerResult LoweringSequenceErase(const ge::NodePtr &node, const LowerInput &lower_input) {
   if ((node == nullptr) || (node->GetOpDescBarePtr() == nullptr)) {
-    GELOGE(ge::PARAM_INVALID, "[Check][Op]Can not find op.");
-    REPORT_INNER_ERR_MSG("E39999", "Can not find op.");
-    return {HyperStatus::ErrorStatus(static_cast<const char *>("Can not find op")), {}, {}, {}};
+    GELOGE(ge::PARAM_INVALID, "[Check][Op]Cannot find op.");
+    REPORT_INNER_ERR_MSG("E39999", "Cannot find op.");
+    return {HyperStatus::ErrorStatus(static_cast<const char *>("Cannot find op")), {}, {}, {}};
   }
   auto ret = CheckLowerInput(lower_input);
   if (!ret.IsSuccess()) {

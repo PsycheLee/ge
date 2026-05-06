@@ -27,7 +27,7 @@ LowerResult LoweringDvppNode(const ge::NodePtr &node,
     GELOGE(ge::PARAM_INVALID, "Cannot find compile result for node %s type %s",
            node->GetName().c_str(), ge::NodeUtils::GetNodeType(node).c_str());
     return {HyperStatus::ErrorStatus(
-        static_cast<const char *>("Can not find compile result")), {}, {}, {}};
+        static_cast<const char *>("Cannot find compile result")), {}, {}, {}};
   }
   GELOGD("LoweringDvppNode node %s type %s", node->GetName().c_str(),
       ge::NodeUtils::GetNodeType(node).c_str());
