@@ -55,7 +55,7 @@ std::string GetRealPath(const std::string &path) {
   }
 
   // PATH_MAX is the system marco，indicate the maximum length for file path
-  // pclint check one param in stack can not exceed 1K bytes
+  // pclint check one param in stack cannot exceed 1K bytes
   char resoved_path[PATH_MAX] = {0x00};
 
   std::string res;

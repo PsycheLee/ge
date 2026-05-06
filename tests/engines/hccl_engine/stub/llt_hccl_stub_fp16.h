@@ -440,7 +440,7 @@ static inline float fp16_alt_to_fp32_value(uint16_t h) {
 	 *
 	 * Next, the exponent is adjusted for the difference in exponent bias between single-precision and half-precision
 	 * formats (0x7F - 0xF = 0x70). This operation never overflows or generates non-finite values, as the largest
-	 * half-precision exponent is 0x1F and after the adjustment is can not exceed 0x8F < 0xFE (largest single-precision
+	 * half-precision exponent is 0x1F and after the adjustment is cannot exceed 0x8F < 0xFE (largest single-precision
 	 * exponent for non-finite values).
 	 *
 	 * Note that this operation does not handle denormal inputs (where biased exponent == 0). However, they also do not

@@ -37,7 +37,7 @@ bool DvppOpsChecker::CheckInputSupported(const DvppOpInfo& dvpp_op_info,
     std::string input_name = "input" + std::to_string(input_index);
     const auto iter = dvpp_op_info.inputs.find(input_name);
     DVPP_CHECK_IF_THEN_DO(iter == dvpp_op_info.inputs.end(),
-        unsupported_reason = "can not find op[" + op_desc_ptr->GetType() +
+        unsupported_reason = "cannot find op[" + op_desc_ptr->GetType() +
             "]: input[" + input_name + "] in dvpp ops info store";
         DVPP_ENGINE_LOG_EVENT("%s", unsupported_reason.c_str());
         return false);
@@ -50,7 +50,7 @@ bool DvppOpsChecker::CheckInputSupported(const DvppOpInfo& dvpp_op_info,
     DVPP_CHECK_IF_THEN_DO(data_type_set.find(data_type) == data_type_set.end(),
         std::string data_type_str;
         (void)DataTypeToString(data_type, data_type_str);
-        unsupported_reason = "can not find op[" + op_desc_ptr->GetType() +
+        unsupported_reason = "cannot find op[" + op_desc_ptr->GetType() +
             "]: input[" + input_name + "] data type[" + data_type_str +
             "] in dvpp ops info store";
         DVPP_ENGINE_LOG_EVENT("%s", unsupported_reason.c_str());
@@ -68,7 +68,7 @@ bool DvppOpsChecker::CheckInputSupported(const DvppOpInfo& dvpp_op_info,
         data_format_set.find(data_format) == data_format_set.end(),
         std::string data_format_str;
         (void)DataFormatToString(data_format, data_format_str);
-        unsupported_reason = "can not find op[" + op_desc_ptr->GetType() +
+        unsupported_reason = "cannot find op[" + op_desc_ptr->GetType() +
             "]: input[" + input_name + "] data format[" + data_format_str +
             "] in dvpp ops info store";
         DVPP_ENGINE_LOG_EVENT("%s", unsupported_reason.c_str());
@@ -98,7 +98,7 @@ bool DvppOpsChecker::CheckOutputSupported(const DvppOpInfo& dvpp_op_info,
     std::string output_name = "output" + std::to_string(output_index);
     const auto iter = dvpp_op_info.outputs.find(output_name);
     DVPP_CHECK_IF_THEN_DO(iter == dvpp_op_info.outputs.end(),
-        unsupported_reason = "can not find op[" + op_desc_ptr->GetType() +
+        unsupported_reason = "cannot find op[" + op_desc_ptr->GetType() +
             "]: output[" + output_name + "] in dvpp ops info store";
         DVPP_ENGINE_LOG_EVENT("%s", unsupported_reason.c_str());
         return false);
@@ -111,7 +111,7 @@ bool DvppOpsChecker::CheckOutputSupported(const DvppOpInfo& dvpp_op_info,
     DVPP_CHECK_IF_THEN_DO(data_type_set.find(data_type) == data_type_set.end(),
         std::string data_type_str;
         (void)DataTypeToString(data_type, data_type_str);
-        unsupported_reason = "can not find op[" + op_desc_ptr->GetType() +
+        unsupported_reason = "cannot find op[" + op_desc_ptr->GetType() +
             "]: output[" + output_name + "] data type[" + data_type_str +
             "] in dvpp ops info store";
         DVPP_ENGINE_LOG_EVENT("%s", unsupported_reason.c_str());
@@ -129,7 +129,7 @@ bool DvppOpsChecker::CheckOutputSupported(const DvppOpInfo& dvpp_op_info,
         data_format_set.find(data_format) == data_format_set.end(),
         std::string data_format_str;
         (void)DataFormatToString(data_format, data_format_str);
-        unsupported_reason = "can not find op[" + op_desc_ptr->GetType() +
+        unsupported_reason = "cannot find op[" + op_desc_ptr->GetType() +
             "]: output[" + output_name + "] data format[" + data_format_str +
             "] in dvpp ops info store";
         DVPP_ENGINE_LOG_EVENT("%s", unsupported_reason.c_str());

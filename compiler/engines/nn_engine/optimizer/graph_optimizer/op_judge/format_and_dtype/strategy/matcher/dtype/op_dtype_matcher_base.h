@@ -26,7 +26,7 @@ class OpDtypeMatcherBase {
    * @param op_kernel_dtype_vec op kernel data type
    * @param expected_dtype expected data type
    * @param matched_index_vec matched index vector of the op kernel store
-   * @param forbidden_dtype forbidden dtype can not store in matched_index_vec
+   * @param forbidden_dtype forbidden dtype cannot store in matched_index_vec
    * @return if the matched_index_vec is not empty and FindSuitableDtype return
    * SUCCESS, return SUCCESS
    */
@@ -38,7 +38,7 @@ class OpDtypeMatcherBase {
    * @param op_kernel_dtype_vec op kernel data type
    * @param expected_dtype expected data type
    * @param matched_index_vec matched index vector of the op kernel store
-   * @param forbidden_dtype forbidden dtype can not store in matched_index_vec
+   * @param forbidden_dtype forbidden dtype cannot store in matched_index_vec
    * @return return SUCCESS
    */
   virtual Status FindSuitableDtype(const vector<ge::DataType> &op_kernel_dtype_vec, const ge::DataType &expected_dtype,

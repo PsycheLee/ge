@@ -2519,7 +2519,7 @@ TEST_F(UTEST_fusion_engine_op_compiler, get_support_format_map_03)
   EXPECT_EQ(tuneformat_req_vec, tuneformat_req_vec_check);
 }
 
-// can not get attr tuneformat
+// cannot get attr tuneformat
 TEST_F(UTEST_fusion_engine_op_compiler, update_tuneformat_by_node_attr_001) {
   /*
    *
