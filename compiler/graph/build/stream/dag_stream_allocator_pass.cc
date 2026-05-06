@@ -64,6 +64,7 @@ REGISTER_CUSTOM_PASS("MiniDAGStreamPass")
     .CustomAllocateStreamPassFn([](const ge::ConstGraphPtr& graph,
                                     ge::StreamPassContext& context) -> ge::Status {
         // 开关控制：检查 option
+        GELOGI("Start MiniDAGStreamPass...");
         std::string multi_stream_mode;
         if (ge::GetContext().GetOption("ge.autoMultistreamParallelMode", multi_stream_mode) != ge::GRAPH_SUCCESS ||
             multi_stream_mode != "dag_multi_stream") {
