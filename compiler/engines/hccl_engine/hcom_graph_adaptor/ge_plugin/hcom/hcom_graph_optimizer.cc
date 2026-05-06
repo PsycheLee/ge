@@ -99,7 +99,7 @@ ge::Status HcomGraphOptimizer::OptimizeGraphPrepare(ge::ComputeGraph &graph) {
   ge::TraceManager::GetInstance().SetTraceOwner("HCCL", "OptimizeGraphPrepare", graph.GetName());
   for (auto nodePtr : graph.GetAllNodes()) {
     ge::OpDescPtr opDescPtr;
-    if (!ValidateNode(nodePtr, opDescPtr)) {
+    if (!TryGetOpDesc(nodePtr, opDescPtr)) {
       continue;
     }
     // 集合通信的算子，设定format_Agnostic属性, 均设置成格式不敏感
@@ -1554,7 +1554,7 @@ HcclResult HcomGraphOptimizer::GetAivParam(const ge::Node &node, std::string &sC
   return HCCL_SUCCESS;
 }
 
-bool HcomGraphOptimizer::ValidateNode(const ge::NodePtr &nodePtr, ge::OpDescPtr &opDescPtr) {
+bool HcomGraphOptimizer::TryGetOpDesc(const ge::NodePtr &nodePtr, ge::OpDescPtr &opDescPtr) {
   if (!nodePtr) {
     HCCL_WARNING("OptimizeGraphPrepare: null node exists.");
     return false;
