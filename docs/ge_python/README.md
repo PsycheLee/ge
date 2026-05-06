@@ -38,7 +38,7 @@ GE-PY 模块包含以下核心组件：
   - Pass 注册与发现机制
   - Bridge 架构、native helper 与多版本产物装载设计
 
-- **[pyatc CLI 设计文档](design/pyatc_cli_ctypes_design.md)** - pyatc 命令行的详细设计说明
+- **[pyatc CLI 设计文档](design/pyatc_cli_design.md)** - pyatc 命令行的详细设计说明
 
 ## 模块关系
 

@@ -10,7 +10,7 @@ ATC 是 GE 离线模型编译工具，现有入口为 `api/atc/atc` shell wrappe
 
 ### 2.1 目标
 
-- 提供等价 CLI 入口：`python -m ge.pyatc` 与 `pyatc`（console script）。
+- 提供等价 CLI 入口：`python -m ge.pyatc` 与 `<cann_install>/bin/pyatc`。
 - ATC 参数、help、stdout / stderr、退出码与原生 ATC 行为一致；不在 Python 层做参数校验或独自维护 help 文案。
 - 复用 `ge::main_impl()` 与 `atc_static`，不新增第二套 ATC 主流程。
 - OM / OM2 / exeom 产物格式不变。
@@ -24,7 +24,7 @@ ATC 是 GE 离线模型编译工具，现有入口为 `api/atc/atc` shell wrappe
 
 ## 3. 用户体验
 
-使用 CANN 环境前执行 `source <cann_install>/set_env.sh`（一般会配置 `PYTHONPATH`、`LD_LIBRARY_PATH` 等，使 `ge` 包与 `libpyatc_wrapper.so` 可被当前解释器加载）。之后：
+使用 CANN 环境前执行 `source <cann_install>/set_env.sh`（一般会配置 `PATH`、`PYTHONPATH`、`LD_LIBRARY_PATH` 等，使 `pyatc`、`ge` 包与 `libpyatc_wrapper.so` 可被当前解释器加载）。之后：
 
 ```bash
 python -m ge.pyatc <与 atc 相同的参数>
@@ -33,26 +33,30 @@ pyatc <与 atc 相同的参数>
 
 - 命令行参数原样交给 ATC。
 - `pyatc --help` 与 `atc --help` 输出一致。
+- `python -m ge.pyatc` 使用用户显式调用的 `python` 解释器。
+- `pyatc` 是安装在 `<cann_install>/bin` 下的 shell wrapper，默认使用当前 `PATH` 解析到的 `python3`，可通过 `PYTHON=/path/to/python pyatc ...` 显式指定解释器。
 
 ## 4. 总体架构
 
 - **薄入口**：Python 侧只做参数转发与调用约定适配；ATC 业务逻辑仍在 `main_impl` 与各既有模块中。
+- **CANN bin wrapper**：`<cann_install>/bin/pyatc` 只负责补充 CANN `PYTHONPATH` / `LD_LIBRARY_PATH` 并执行 `${PYTHON:-python3} -m ge.pyatc`；不依赖 wheel `console_scripts`，避免绑定安装 wheel 时的 Python 解释器。
 - **独立 `libpyatc_wrapper.so`**：链接 `atc_static`，经薄 C 封装进入 `ge::main_impl`；与 `libgraph_wrapper.so` 分离，避免 ATC 全局状态影响其他 ge-py 用法。
 
 ## 5. 兼容性
 
 - 原 `atc` / `atc.bin` 与既有 ge-py API 行为不变。
-- 旧版本 OM 在新版本下执行不受影响；`pyatc` 为新增入口，依赖新版本 ge-py wheel 中的 `libpyatc_wrapper.so` 与模块代码。
+- 旧版本 OM 在新版本下执行不受影响；`pyatc` 为新增入口，依赖新版本 CANN `bin/pyatc` wrapper、ge-py wheel 中的 `libpyatc_wrapper.so` 与模块代码。
+- ge-py wheel 不声明 `console_scripts` 入口，避免在 `pip install -t <cann_install>/python/site-packages` 时生成不可被 `PATH` 发现或绑定错误解释器的脚本。
 
 ## 6. 验收标准
 
 1. `python -m ge.pyatc --help` 与 `atc --help` 输出等价。
-2. `pyatc --help`（随 wheel 安装的 console script）行为与模块入口一致。
+2. `pyatc --help`（`<cann_install>/bin/pyatc` shell wrapper）行为与模块入口一致。
 3. 典型模型编译参数可透传并产出与 `atc` 一致的 OM。
 4. 失败时进程退出码与 ATC 主流程一致。
 5. TBE / 自定义 Python pass 路径优先使用当前进程解释器。
 
 ## 7. 设计文档检查结果
 
-- 跨特性交叉影响：仅改变 ATC 启动入口，不修改 GE 在线执行、图拆分及其他与离线编译无关的路径。
-- 关键特性约束：遵循既有 ATC 离线编译边界与模型产物约定。
+- 跨特性交叉影响：已按 `docs/guidelines/cross_feature_check.md` 检查。静态 Shape、动态 Shape、动态 Shape 静态子图和在线场景均不适用；本设计仅适用于离线场景（atc 编译），只改变 ATC 启动入口，不修改编译流程、图拆分、模型序列化或 OM 产物结构。
+- 关键特性约束：已加载 `docs/architecture/architecture.md`。方案遵循既有 ATC 离线编译边界与模型产物约定，不突破现有架构约束。
