@@ -156,7 +156,6 @@ void PluginManager::ClearHandles_() noexcept {
 PluginManager::~PluginManager() { ClearHandles_(); }
 
 Status PluginManager::GetOppPath(std::string &opp_path) {
-  GELOGI("Enter get opp path schedule");
   const char_t *path_env = nullptr;
   MM_SYS_GET_ENV(MM_ENV_ASCEND_OPP_PATH, path_env);
   if ((path_env != nullptr) && (strlen(path_env) > 0U)) {
@@ -1199,7 +1198,6 @@ void PluginManager::GetFileListWithSuffix(const std::string &path, const std::st
     }
   }
   mmScandirFree(entries, file_num);
-  GELOGI("Found %d libs.", file_list.size());
 }
 
 void PluginManager::FindSoFilesInCustomPassDirs(const std::string &directory,
