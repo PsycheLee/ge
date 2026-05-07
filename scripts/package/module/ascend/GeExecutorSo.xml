@@ -53,13 +53,11 @@
     </file_info>
     <file_info value="devlib" copy_type="delivery" dst_path="lib64/stub/linux/x86_64" install_path="$(TARGET_ENV)/devlib/linux/x86_64" install_mod="440" optional="true">
         <file value="libacl_mdl.so" file_type="shared"/>
-        <file value="libacl_mdl_impl.so" file_type="shared"/>
         <file value="libacl_op_executor.so" file_type="shared"/>
         <file value="libacl_cblas.so" file_type="shared"/>
     </file_info>
     <file_info value="devlib" copy_type="delivery" dst_path="lib64/stub/linux/aarch64" install_path="$(TARGET_ENV)/devlib/linux/aarch64" install_mod="440" optional="true">
         <file value="libacl_mdl.so" file_type="shared"/>
-        <file value="libacl_mdl_impl.so" file_type="shared"/>
         <file value="libacl_op_executor.so" file_type="shared"/>
         <file value="libacl_cblas.so" file_type="shared"/>
     </file_info>

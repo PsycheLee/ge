@@ -127,6 +127,11 @@ target_include_directories(acl_mdl_impl_om2 PRIVATE
 
     ${ASCEND_INSTALL_PATH}/include
     ${ASCEND_INSTALL_PATH}/include/acl
+
+    ${TOP_DIR}/air/inc/external
+    ${TOP_DIR}/air/inc/external/acl
+    ${TOP_DIR}/runtime/include/external
+    ${TOP_DIR}/runtime/include/external/acl
 )
 
 target_compile_options(acl_mdl_impl_om2 PRIVATE
