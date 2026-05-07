@@ -40,11 +40,30 @@ FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuArgs() const {
   auto kernel_ex_args_len = ast_.Var("size_t", "kernel_ex_args_len");
   auto target_args_ptr = ast_.Var("void *", "target_args_ptr");
   auto args_len = ast_.Var("size_t", "args_len");
-  return ast_.DefineFunction("AssembleTfAicpuArgs", { kernel_ex_args, kernel_ex_args_len, target_args_ptr, args_len},
-                             "aclError", {
-                               ChkStatus(MemcpyS(target_args_ptr, args_len, kernel_ex_args, kernel_ex_args_len)),
-                               ast_.Return("ACL_SUCCESS")
-                             });
+  auto tmp_args = ast_.Var("std::vector<uint8_t>", "tmp_args");
+  uint64_t session_id = 1;
+  uint64_t kernel_id = 2;
+  uint64_t workspace_addr = 3;
+  uint64_t input_addr = 4;
+  uint64_t step_id_addr = 5;
+  uint64_t ext_info_len_id = 6;
+  uint64_t ext_info_len_addr = 7;
+  return ast_.DefineFunction("AssembleTfAicpuArgs",
+    { kernel_ex_args, kernel_ex_args_len, target_args_ptr, args_len},
+    "aclError", {
+      ast_.VarDecl(tmp_args),
+      tmp_args.Resize(args_len),
+      MemcpyS(tmp_args.Data(), args_len, kernel_ex_args, kernel_ex_args_len),
+      MemcpyS((tmp_args.Data() + sizeof(uint32_t) * 2), sizeof(uint64_t), &session_id, sizeof(uint64_t)),
+      MemcpyS((tmp_args.Data() + sizeof(uint32_t) * 2 + sizeof(uint64_t) * 1), sizeof(uint64_t), &kernel_id, sizeof(uint64_t)),
+      MemcpyS((tmp_args.Data() + sizeof(uint32_t) * 2 + sizeof(uint64_t) * 2), sizeof(uint64_t), &workspace_addr, sizeof(uint64_t)),
+      MemcpyS((tmp_args.Data() + sizeof(uint32_t) * 2 + sizeof(uint64_t) * 3), sizeof(uint64_t), &input_addr, sizeof(uint64_t)),
+      MemcpyS((tmp_args.Data() + sizeof(uint32_t) * 2 + sizeof(uint64_t) * 4), sizeof(uint64_t), &step_id_addr, sizeof(uint64_t)),
+      MemcpyS((tmp_args.Data() + sizeof(uint32_t) * 2 + sizeof(uint64_t) * 5), sizeof(uint64_t), &ext_info_len_id, sizeof(uint64_t)),
+      MemcpyS((tmp_args.Data() + sizeof(uint32_t) * 2 + sizeof(uint64_t) * 6), sizeof(uint64_t), &ext_info_len_addr, sizeof(uint64_t)),
+      MemcpyS(target_args_ptr, args_len, tmp_args.Data(), args_len),
+      ast_.Return("ACL_SUCCESS")
+    });
 }
 
 Status KernelExTaskCodeBuilder::Contribute(TaskSemanticContributeContext &context) {
