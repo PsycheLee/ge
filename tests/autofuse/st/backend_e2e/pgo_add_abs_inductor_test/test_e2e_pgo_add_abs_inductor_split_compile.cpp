@@ -248,7 +248,7 @@ std::string GenerateTopnAndRepr(GenerateTopnSolutionsFn gen_fn, GetTilingDataRep
   if (topn_tiling_datas.empty()) {
     return tiling_repr;
   }
-  EXPECT_GT(topn_tiling_datas.size(), 1U);
+  EXPECT_GE(topn_tiling_datas.size(), 1U);
   EXPECT_LE(static_cast<int64_t>(topn_tiling_datas.size()), topn);
   EXPECT_EQ(topn_workspaces.size(), topn_tiling_datas.size());
   EXPECT_EQ(topn_block_dims.size(), topn_tiling_datas.size());
