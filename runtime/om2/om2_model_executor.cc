@@ -14,6 +14,7 @@
 #include "acl/acl_rt.h"
 #include "registry/op_impl_space_registry_v2.h"
 #include "framework/runtime/rt_session.h"
+#include "framework/runtime/dump/model_dump_manager.h"
 #include "runtime/om2_model_executor.h"
 #include "common/checker.h"
 #include "mmpa/mmpa_api.h"
@@ -37,8 +38,9 @@ constexpr size_t FILE_MAGIC_HEADER_SIZE = 4U;
 constexpr uint8_t OM2_MAGIC[] = {0x50, 0x4B, 0x03, 0x04};
 
 using Om2ModelHandle = void *;
-using CreateFunc = ge::graphStatus (*)(Om2ModelHandle *, const char **, const void **, size_t *, int, void **,
-                                       void *, uint64_t *);
+using CreateFunc = ge::graphStatus (*)(Om2ModelHandle *, rtModel_t *, const char **, const void **, size_t *, int,
+                                       void **, void *, uint64_t *);
+using LoadFunc = ge::graphStatus (*)(Om2ModelHandle *);
 using DestroyFunc = ge::graphStatus (*)(Om2ModelHandle *);
 using RunFunc = ge::graphStatus (*)(Om2ModelHandle *, int, void **, int, void **);
 using RunAsyncFunc = ge::graphStatus (*)(Om2ModelHandle *, rtStream_t, int, void **, int, void **);
@@ -49,8 +51,11 @@ struct RunModelInfo {
   ge::JsonFile constants_json;
   void *so_handle = nullptr;
   std::string model_name;
+  std::string root_graph_name;
   Om2ModelHandle model_handle = nullptr;
+  rtModel_t rt_model_handle = nullptr;
   CreateFunc create_func = nullptr;
+  LoadFunc load_func = nullptr;
   DestroyFunc destroy_func = nullptr;
   RunFunc run_func = nullptr;
   RunAsyncFunc run_async_func = nullptr;
@@ -265,6 +270,9 @@ class Om2ModelExecutor::Impl {
         run_model_info_.model_meta_json = ge::JsonFile(buff_data.get(), buff_size);
         GE_ASSERT_TRUE(run_model_info_.model_meta_json.IsValid());
         GE_ASSERT_SUCCESS(GetModelJsonValue("name", run_model_info_.model_name, run_model_info_.model_meta_json));
+        if (!run_model_info_.model_meta_json.Get("root_graph_name", run_model_info_.root_graph_name)) {
+          run_model_info_.root_graph_name = run_model_info_.model_name;
+        }
         has_model_ = true;
         break;
       }
@@ -334,6 +342,8 @@ class Om2ModelExecutor::Impl {
     GE_ASSERT_TRUE(run_model_info_.so_handle != nullptr);
     run_model_info_.create_func = reinterpret_cast<CreateFunc>(mmDlsym(run_model_info_.so_handle, "Om2ModelCreate"));
     GE_ASSERT_NOTNULL(run_model_info_.create_func);
+    run_model_info_.load_func = reinterpret_cast<LoadFunc>(mmDlsym(run_model_info_.so_handle, "Om2ModelLoad"));
+    GE_ASSERT_NOTNULL(run_model_info_.load_func);
     run_model_info_.destroy_func =
         reinterpret_cast<DestroyFunc>(mmDlsym(run_model_info_.so_handle, "Om2ModelDestroy"));
     GE_ASSERT_NOTNULL(run_model_info_.destroy_func);
@@ -364,13 +374,46 @@ class Om2ModelExecutor::Impl {
     session_id_ = session_id;
     GE_ASSERT_SUCCESS(PrepareWorkPtr(load_arg, work_ptr));
     GE_ASSERT_SUCCESS(PrepareConstants(model_data, weight_buf, load_arg, constants));
-    GE_ASSERT_SUCCESS(run_model_info_.create_func(&run_model_info_.model_handle, bin_files.data(), bin_data.data(),
+    GE_ASSERT_SUCCESS(run_model_info_.create_func(&run_model_info_.model_handle, &run_model_info_.rt_model_handle,
+                                                  bin_files.data(), bin_data.data(),
                                                   bin_sizes.data(), static_cast<int>(bin_data.size()),
                                                   constants.empty() ? nullptr : constants.data(), work_ptr,
                                                   &session_id_));
     weight_buf.reset(nullptr);
     kernel_bin_info.clear();
     return ge::GRAPH_SUCCESS;
+  }
+
+  ge::Status InitModelDumpInfo(const Om2ModelLoadArg &load_arg) {
+    GE_ASSERT_TRUE(load_arg.model_id != 0U, "[OM2][Check] Invalid model id.");
+    GE_ASSERT_NOTNULL(run_model_info_.rt_model_handle);
+    dump_manager_ = std::unique_ptr<ge::dump::ModelDumpManager>(
+        new (std::nothrow) ge::dump::ModelDumpManager(load_arg.model_id));
+    GE_ASSERT_TRUE(dump_manager_ != nullptr);
+    ge::dump::ModelDumpInfo model_dump_info{};
+    model_dump_info.model_id = load_arg.model_id;
+    model_dump_info.model_name = run_model_info_.model_name.c_str();
+    model_dump_info.root_graph_name = run_model_info_.root_graph_name.c_str();
+    model_dump_info.device_id = static_cast<uint32_t>(load_arg.device_id);
+    model_dump_info.rt_model_handle = run_model_info_.rt_model_handle;
+    model_dump_info.step_id_addr = 0U;
+    model_dump_info.loop_cond_addr = 0U;
+    model_dump_info.iterations_per_loop_addr = 0U;
+    GE_ASSERT_SUCCESS(dump_manager_->SetModelDumpInfo(model_dump_info));
+    return ge::SUCCESS;
+  }
+
+  ge::Status LoadModel() {
+    GE_ASSERT_NOTNULL(run_model_info_.load_func);
+    GE_ASSERT_NOTNULL(run_model_info_.model_handle);
+    GE_ASSERT_SUCCESS(run_model_info_.load_func(&run_model_info_.model_handle));
+    return ge::SUCCESS;
+  }
+
+  ge::Status DispatchDumpInfo() {
+    GE_ASSERT_TRUE(dump_manager_ != nullptr);
+    GE_ASSERT_SUCCESS(dump_manager_->DispatchDumpInfo());
+    return ge::SUCCESS;
   }
 
   ge::Status Run(std::vector<gert::Tensor *> &inputs, std::vector<gert::Tensor *> &outputs) {
@@ -427,6 +470,10 @@ class Om2ModelExecutor::Impl {
   }
 
   void Cleanup() {
+    if (dump_manager_ != nullptr) {
+      dump_manager_->Clear();
+      dump_manager_.reset();
+    }
     if (run_model_info_.destroy_func != nullptr && run_model_info_.model_handle != nullptr) {
       const auto destroy_ret = run_model_info_.destroy_func(&run_model_info_.model_handle);
       if (destroy_ret != ge::GRAPH_SUCCESS) {
@@ -570,6 +617,7 @@ class Om2ModelExecutor::Impl {
 
   std::string ws_dir_;
   RunModelInfo run_model_info_;
+  std::unique_ptr<ge::dump::ModelDumpManager> dump_manager_;
   std::vector<void *> owned_buffers_;
   int32_t device_id_ = -1;
   uint64_t session_id_ = 0U;
@@ -593,6 +641,9 @@ ge::Status Om2ModelExecutor::Load(ge::ModelData &model_data, const Om2ModelLoadA
   GE_ASSERT_SUCCESS(impl_->LoadSharedObject());
   GE_ASSERT_SUCCESS(impl_->ResolveSymbols());
   GE_ASSERT_SUCCESS(impl_->CreateModel(model_data, weight_buf, kernel_bin_info, load_arg, session_id));
+  GE_ASSERT_SUCCESS(impl_->InitModelDumpInfo(load_arg));
+  GE_ASSERT_SUCCESS(impl_->LoadModel());
+  GE_ASSERT_SUCCESS(impl_->DispatchDumpInfo());
   return ge::SUCCESS;
 }
 
