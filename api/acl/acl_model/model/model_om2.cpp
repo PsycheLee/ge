@@ -1093,6 +1093,6 @@ const char *aclmdlGetTensorRealNameImplOm2(const aclmdlDesc *modelDesc, const ch
 aclError aclRecoverAllHcclTasksImplOm2(int32_t deviceId)
 {
     (void)deviceId;
-    return ACL_ERROR_API_NOT_SUPPORT;
+    return ACL_SUCCESS;
 }
 
