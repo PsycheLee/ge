@@ -1587,13 +1587,12 @@ enum class PipeType : uint8_t {
    }
    GE_ASSERT_SUCCESS(GenDoTiling(model_info), "Generate dotiling failed.");
    GE_ASSERT_SUCCESS(GenPostTiling(model_info), "Generate posttiling failed.");
-   if (is_uniq_group_ && config_.is_inductor_scene) {
+   if (config_.is_inductor_scene) {
      tiling_func_.AddLine("  bool ExecutePGOSolver(" + config_.tiling_data_type_name +
                           " &tiling_data, std::vector<AutofuseTilingDataPerf>& tiling_data_list, AutofuseTilingData* "
                           "autofuse_tiling_data, " + GenLaunchLikeInputOutputDef() + "void* stream, "
                           "std::unordered_map<int64_t, uint64_t> &workspace_map, "
                           "std::vector<uint32_t*> block_dim_vec={}) override {");
-     tiling_func_.AddLine("    (void)autofuse_tiling_data;");
      tiling_func_.AddLine("    (void)workspace_map;");
      tiling_func_.AddLine("    (void)block_dim_vec;");
      tiling_func_.AddLine("    (void)stream;");
@@ -1601,8 +1600,16 @@ enum class PipeType : uint8_t {
      tiling_func_.AddLine("    if (!GetTiling(tiling_data, cur_ub_ratio)) {");
      tiling_func_.AddLine("      return false;");
      tiling_func_.AddLine("    }");
-     tiling_func_.AddLine("    AutofuseTilingDataPerf tiling_perf;");
-     tiling_func_.AddLine("    tiling_perf.tiling_data = tiling_data;");
+     if (!is_uniq_group_) {
+       std::string sub_field = model_info.schedule_group_ident.GetItemPrefix() + "_tiling_data";
+       tiling_func_.AddLine("    autofuse_tiling_data->" + sub_field + " = tiling_data;");
+       tiling_func_.AddLine("    AutofuseTilingDataPerf tiling_perf;");
+       tiling_func_.AddLine("    tiling_perf.tiling_data = *autofuse_tiling_data;");
+     } else {
+       tiling_func_.AddLine("    (void)autofuse_tiling_data;");
+       tiling_func_.AddLine("    AutofuseTilingDataPerf tiling_perf;");
+       tiling_func_.AddLine("    tiling_perf.tiling_data = tiling_data;");
+     }
      tiling_func_.AddLine("    tiling_perf.best_perf = GetPerf(tiling_data);");
      tiling_func_.AddLine("    tiling_data_list.push_back(tiling_perf);");
      tiling_func_.AddLine("    return true;");
