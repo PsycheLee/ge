@@ -39,6 +39,18 @@ StructDecl *InterfaceFileCodeGenerator::BuildAicpuSessionInfoStruct() {
   });
 }
 
+StructDecl *InterfaceFileCodeGenerator::BuildTfAiCpuExInfoStruct() {
+  return ast_.Struct("TfAiCpuExInfo", {
+      ast_.Field("uint64_t", "sessionId"),
+      ast_.Field("uint64_t", "kernelId"),
+      ast_.Field("uint64_t", "workspaceAddr"),
+      ast_.Field("uint64_t", "inputAddr"),
+      ast_.Field("uint64_t", "stepIdAddr"),
+      ast_.Field("uint64_t", "extInfoLenId"),
+      ast_.Field("uint64_t", "extInfoLenAddr"),
+  });
+}
+
 StructDecl *InterfaceFileCodeGenerator::BuildArgsInfoStruct() {
   return ast_.Struct("ArgsInfo", {
       ast_.Field("void *", "host_addr"),
