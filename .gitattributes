@@ -1,1 +1,2 @@
 *.png filter=lfs diff=lfs merge=lfs -text
+docs/GE_contact.png filter=lfs diff=lfs merge=lfs -text

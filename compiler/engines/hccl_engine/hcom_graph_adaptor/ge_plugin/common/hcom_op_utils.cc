@@ -12,6 +12,7 @@
 #include "hccl/hcom.h"
 #include "graph/utils/node_utils.h"
 #include "graph/utils/tensor_utils.h"
+#include "graph/utils/tensor_utils_ex.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/ge_local_context.h"
 #include "framework/memory/memory_api.h"
