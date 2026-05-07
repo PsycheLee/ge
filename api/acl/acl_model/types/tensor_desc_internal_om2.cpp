@@ -250,80 +250,123 @@ aclError aclTransTensorDescFormatImplOm2(const aclTensorDesc *srcDesc, aclFormat
 
 aclError aclSetTensorStorageFormatImplOm2(aclTensorDesc *desc, aclFormat format)
 {
-    (void)desc;
-    (void)format;
-    return ACL_ERROR_API_NOT_SUPPORT;
+    if (desc != nullptr) {
+        desc->storageFormat = format;
+    }
+
+    return ACL_SUCCESS;
 }
 
 aclError aclSetTensorStorageShapeImplOm2(aclTensorDesc *desc, int numDims, const int64_t *dims)
 {
-    (void)desc;
-    (void)numDims;
-    (void)dims;
-    return ACL_ERROR_API_NOT_SUPPORT;
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(desc);
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(dims);
+
+    desc->storageDims.clear();
+    for (int32_t i = 0; i < static_cast<int32_t>(numDims); ++i) {
+        desc->storageDims.push_back(*(dims + i));
+    }
+
+    return ACL_SUCCESS;
 }
 
 aclError aclSetTensorFormatImplOm2(aclTensorDesc *desc, aclFormat format)
 {
-    (void)desc;
-    (void)format;
-    return ACL_ERROR_API_NOT_SUPPORT;
+    if (desc != nullptr) {
+        desc->storageFormat = format;
+    }
+
+    return ACL_SUCCESS;
 }
 
 aclError aclSetTensorShapeImplOm2(aclTensorDesc *desc, int numDims, const int64_t *dims)
 {
-    (void)desc;
-    (void)numDims;
-    (void)dims;
-    return ACL_ERROR_API_NOT_SUPPORT;
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(desc);
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(dims);
+
+    desc->storageDims.clear();
+    for (int32_t i = 0; i < static_cast<int32_t>(numDims); ++i) {
+        desc->storageDims.push_back(*(dims + i));
+    }
+
+    return ACL_SUCCESS;
 }
 
 aclError aclSetTensorOriginFormatImplOm2(aclTensorDesc *desc, aclFormat format)
 {
-    (void)desc;
-    (void)format;
-    return ACL_ERROR_API_NOT_SUPPORT;
+    if (desc != nullptr) {
+        desc->format = format;
+    }
+
+    return ACL_SUCCESS;
 }
 
 aclError aclSetTensorOriginShapeImplOm2(aclTensorDesc *desc, int numDims, const int64_t *dims)
 {
-    (void)desc;
-    (void)numDims;
-    (void)dims;
-    return ACL_ERROR_API_NOT_SUPPORT;
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(desc);
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(dims);
+
+    desc->dims.clear();
+    for (int32_t i = 0; i < numDims; ++i) {
+        desc->dims.push_back(*(dims + i));
+    }
+
+    return ACL_SUCCESS;
 }
 
 aclTensorDesc *aclGetTensorDescByIndexImplOm2(aclTensorDesc *desc, size_t index)
 {
-    (void)desc;
-    (void)index;
-    return nullptr;
+    ACL_REQUIRES_NOT_NULL_RET_NULL_INPUT_REPORT(desc);
+    return (desc + index);
 }
 
 void *aclGetTensorDescAddressImplOm2(const aclTensorDesc *desc)
 {
-    (void)desc;
-    return nullptr;
+    ACL_REQUIRES_NOT_NULL_RET_NULL_INPUT_REPORT(desc);
+    return desc->address;
 }
 
 aclError aclSetTensorDynamicInputImplOm2(aclTensorDesc *desc, const char *dynamicInputName)
 {
-    (void)desc;
-    (void)dynamicInputName;
-    return ACL_ERROR_API_NOT_SUPPORT;
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(desc);
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(dynamicInputName);
+
+    desc->dynamicInputName = std::string(dynamicInputName);
+    return ACL_SUCCESS;
 }
 
 aclError aclSetTensorConstImplOm2(aclTensorDesc *desc, void *dataBuffer, size_t length)
 {
-    (void)desc;
-    (void)dataBuffer;
-    (void)length;
-    return ACL_ERROR_API_NOT_SUPPORT;
+    ACL_LOG_INFO("start to execute aclSetTensorConst");
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(desc);
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(dataBuffer);
+    if (length == 0U) {
+        ACL_LOG_ERROR("[Check][Length]The length of const dataBuffer is invalid. size = %zu", length);
+        acl::AclErrorLogManager::ReportInputError(acl::INVALID_NULL_POINTER_MSG,
+            std::vector<const char *>({"param"}),
+            std::vector<const char *>({"desc"}));
+        return ACL_ERROR_INVALID_PARAM;
+    }
+    desc->isConst = true;
+
+    auto *constData = new (std::nothrow) char[length];
+    ACL_REQUIRES_NOT_NULL(constData);
+    if (memcpy_s(constData, length, dataBuffer, length) != EOK) {
+        ACL_LOG_INNER_ERROR("[Copy][Data]Copy const data failed. size = %zu", length);
+        ACL_DELETE_ARRAY_AND_SET_NULL(constData);
+        return ACL_ERROR_FAILURE;
+    }
+
+    desc->constDataBuf.reset(constData, [](const char_t* const ptr)
+        { delete[]ptr; ACL_LOG_DEBUG("delete const data in aclSetTensorConst"); });
+    desc->constDataLen = length;
+    return ACL_SUCCESS;
 }
 
 aclError aclSetTensorPlaceMentImplOm2(aclTensorDesc *desc, aclMemType memType)
 {
-    (void)desc;
-    (void)memType;
-    return ACL_ERROR_API_NOT_SUPPORT;
+    ACL_LOG_INFO("start to execute aclSetTensorPlaceMent, memType is %d", static_cast<int32_t>(memType));
+    ACL_REQUIRES_NOT_NULL(desc);
+    desc->memtype = memType;
+    return ACL_SUCCESS;
 }

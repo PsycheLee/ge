@@ -283,27 +283,6 @@ ACL_FUNC_VISIBILITY aclError aclRecoverAllHcclTasksImpl(int32_t deviceId);
 ACL_FUNC_VISIBILITY aclError aclTransTensorDescFormatImpl(const aclTensorDesc *srcDesc, aclFormat dstFormat,
                                                       aclTensorDesc **dstDesc);
 
-ACL_FUNC_VISIBILITY aclError aclSetTensorStorageFormatImpl(aclTensorDesc *desc, aclFormat format);
-
-ACL_FUNC_VISIBILITY aclError aclSetTensorStorageShapeImpl(aclTensorDesc *desc, int numDims, const int64_t *dims);
-
-ACL_FUNC_VISIBILITY aclError aclSetTensorFormatImpl(aclTensorDesc *desc, aclFormat format);
-
-ACL_FUNC_VISIBILITY aclError aclSetTensorShapeImpl(aclTensorDesc *desc, int numDims, const int64_t *dims);
-
-ACL_FUNC_VISIBILITY aclError aclSetTensorOriginFormatImpl(aclTensorDesc *desc, aclFormat format);
-
-ACL_FUNC_VISIBILITY aclError aclSetTensorOriginShapeImpl(aclTensorDesc *desc, int numDims, const int64_t *dims);
-
-ACL_FUNC_VISIBILITY aclTensorDesc *aclGetTensorDescByIndexImpl(aclTensorDesc *desc, size_t index);
-
-ACL_FUNC_VISIBILITY void *aclGetTensorDescAddressImpl(const aclTensorDesc *desc);
-
-ACL_FUNC_VISIBILITY aclError aclSetTensorDynamicInputImpl(aclTensorDesc *desc, const char *dynamicInputName);
-
-ACL_FUNC_VISIBILITY aclError aclSetTensorConstImpl(aclTensorDesc *desc, void *dataBuffer, size_t length);
-
-ACL_FUNC_VISIBILITY aclError aclSetTensorPlaceMentImpl(aclTensorDesc *desc, aclMemType memType);
 
 #ifdef __cplusplus
 }
