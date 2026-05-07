@@ -9,6 +9,7 @@
  */
 
 #include "mixl2_update_kernel.h"
+#include "acl/acl_rt.h"
 #include "common/math/math_util.h"
 #include "common/sgt_slice_type.h"
 #include "aicore_update_kernel.h"
@@ -283,7 +284,7 @@ ge::graphStatus FFTSUpdateMixL2Args(KernelContext *context) {
   if (need_mode_addr == 1U) {
     uint64_t mode_addr = 0U;
     uint32_t len = 0U;
-    GE_CHK_RT_RET(rtGetC2cCtrlAddr(&mode_addr, &len));
+    GE_CHK_RT_RET(aclrtGetHardwareSyncAddr(reinterpret_cast<void**>(&mode_addr)));
     InitMixL2Addrs(arg_index++, reinterpret_cast<void *>(mode_addr), args_host_data);
   }
 
