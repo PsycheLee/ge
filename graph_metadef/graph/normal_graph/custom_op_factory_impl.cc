@@ -61,6 +61,10 @@ BaseCustomOp *CustomOpFactoryImpl::CreateOrGetCustomOp(const AscendString &op_ty
     GELOGD("[CUSTOM OP] custom_op %s already created .", op_type.GetString());
     return it->second.get();
   }
+  if (custom_op_creators_ == nullptr) {
+    GELOGW("[CUSTOM OP] custom op creators not initialized for %s.", op_type.GetString());
+    return nullptr;
+  }
   if (const auto op_creator_it = custom_op_creators_->find(op_type); op_creator_it != custom_op_creators_->cend()) {
     if (op_creator_it->second == nullptr) {
       GELOGE(GRAPH_PARAM_INVALID, "[Check][Param] custom op creator for %s is null.", op_type.GetString());
