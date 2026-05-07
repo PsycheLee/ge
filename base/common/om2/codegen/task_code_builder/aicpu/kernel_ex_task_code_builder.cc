@@ -82,6 +82,7 @@ FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuExInfo() const {
   auto session_id = ast_.Var("uint64_t *", "session_id");
   auto kernel_id = ast_.Var("uint64_t *", "kernel_id");
   auto tf_ai_cpu_ex_info = ast_.Var("TfAiCpuExInfo *", "tf_ai_cpu_ex_info");
+
   return ast_.DefineFunction("AssembleTfAicpuExInfo",{session_id, kernel_id, tf_ai_cpu_ex_info},
     "aclError", {
       ast_.Assign(tf_ai_cpu_ex_info.Arrow("sessionId"), ast_.Deref(session_id)),
@@ -93,20 +94,24 @@ FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuExInfo() const {
 
 Status KernelExTaskCodeBuilder::Contribute(TaskSemanticContributeContext &context) {
   GE_ASSERT_SUCCESS(TaskCodeBuilder::Contribute(context));
-  kernel_ex_args_size_ = context.task_def.kernel_ex().args().size();
-  kernel_ex_args_ = context.task_def.kernel_ex().args();
+
+  task_def_kernel_ex_args_ = context.task_def.kernel_ex().args();
+  task_def_kernel_ex_args_size_ = context.task_def.kernel_ex().args().size();
+
   GE_ASSERT_NOTNULL(context.next_args_table_index);
   GE_ASSERT_NOTNULL(context.next_host_args_offset);
-  semantic_.launch.block_dim = 1U;
+
   semantic_.launch.stream_id = context.task_def.stream_id();
+  semantic_.launch.block_dim = 1U;
+
   const auto func_handle_it = context.func_handle_indices->find(context.op_desc->GetType());
-  GE_ASSERT_TRUE(func_handle_it != context.func_handle_indices->end(),
-                "[OM2] func handle not found, key: %s", context.op_desc->GetType().c_str());
+  GE_ASSERT_TRUE(func_handle_it != context.func_handle_indices->end(), "[OM2] func handle not found, key: %s", context.op_desc->GetType().c_str());
   semantic_.launch.func_handle_index = func_handle_it->second;
+
   semantic_.args_table_entry.emplace();
   semantic_.args_table_entry->table_index = *context.next_args_table_index;
-  semantic_.args_table_entry->args_size = sizeof(STR_FWK_OP_KERNEL);
   semantic_.args_table_entry->host_offset = *context.next_host_args_offset;
+  semantic_.args_table_entry->args_size = sizeof(STR_FWK_OP_KERNEL);
   args_table_entry_ = &(*semantic_.args_table_entry);
 
   if (semantic_.args_table_entry.has_value()) {
@@ -119,27 +124,34 @@ Status KernelExTaskCodeBuilder::Contribute(TaskSemanticContributeContext &contex
 Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items) {
   GELOGD("[OM2] start to generate ex task distribute code.");
   const auto op_index = header_.op_index;
+
   items.emplace_back(ast_.Comment("============================= " + header_.op_name + " ==============================="));
   auto args_var = ast_.Var("std::vector<uint8_t>", "op" + std::to_string(op_index) + "_args");
   items.emplace_back(ast_.VarDecl(args_var));
   items.emplace_back(args_var.Resize(sizeof(STR_FWK_OP_KERNEL)));
+
   const std::string &kernel_ex_args_str_var_name = "op" + std::to_string(header_.op_index) + "_kernel_ex_args_str";
   auto kernel_ex_args_str_var = ast_.Var("const char *", kernel_ex_args_str_var_name);
-  std::vector<uint8_t> buffer(kernel_ex_args_.begin(), kernel_ex_args_.end());
+  std::vector<uint8_t> buffer(task_def_kernel_ex_args_.begin(), task_def_kernel_ex_args_.end());
   items.emplace_back(ast_.VarDecl(kernel_ex_args_str_var, Arg::StringLiteral(SerializeBytesToOctalString(buffer))));
+
   auto tf_ai_cpu_var = ast_.Var("TfAiCpuExInfo", "op" + std::to_string(op_index) + "_tf_ai_cpu_ex_info");
   items.emplace_back(ast_.VarDecl(tf_ai_cpu_var));
+
   items.emplace_back(ast_.Call("AssembleTfAicpuExInfo", {
     session_id_,
     kernel_id_.Addr(),
     tf_ai_cpu_var.Addr()}));
+
   items.emplace_back(ast_.Call("AssembleTfAicpuArgs", {
     ast_.ReinterpretCast("uint8_t *", ast_.ConstCast("char *", kernel_ex_args_str_var)),
-    static_cast<int64_t>(kernel_ex_args_size_),
+    static_cast<int64_t>(task_def_kernel_ex_args_size_),
     args_var.Data(),
     sizeof(STR_FWK_OP_KERNEL),
     tf_ai_cpu_var.Addr()}));
+
   auto cfg_holder = AppendLaunchConfigSetup(op_index, items);
+
   items.emplace_back(ChkStatus(ast_.Call("AicpuKernelTaskDistribute", {
     args_var,
     args_table_.Attr("GetArgsInfo")(static_cast<int64_t>(semantic_.args_table_entry->table_index)),

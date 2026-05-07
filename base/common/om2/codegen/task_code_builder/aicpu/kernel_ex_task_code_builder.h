@@ -30,8 +30,8 @@ private:
   FunctionDef *BuildAssembleTfAicpuExInfo() const;
 
   KernelTaskSemantic semantic_;
-  size_t kernel_ex_args_size_;
-  std::string kernel_ex_args_;
+  std::string task_def_kernel_ex_args_;
+  size_t task_def_kernel_ex_args_size_;
 };
 }  // namespace ge
 
