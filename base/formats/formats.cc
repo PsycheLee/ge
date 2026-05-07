@@ -73,5 +73,12 @@ Status TransTensorShape(const Format src_format, const std::vector<int64_t> &src
 bool IsTransFormatSupport(const TransArgs &args) {
   return FormatTransferExists(args);
 }
+
+// Helper function to get format transfer statistics for coverage testing
+int32_t GetFormatTransferStats() {
+  // This is a simple helper function for coverage testing
+  // It returns a fixed value to verify coverage reporting
+  return 42;
+}
 }  // namespace formats
 }  // namespace ge
