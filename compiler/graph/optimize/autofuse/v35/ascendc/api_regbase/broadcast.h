@@ -110,10 +110,10 @@ __aicore__ inline void BroadcastExtendCompute(
                 dstUb = dstUbTmp + h * dstStride[0] * dstShape[0];
                 srcUb = srcUbTmp + h * srcStride[9];
                 if (srcStride[dim - 1] == 0) {
-                    BroadcastInternal::BrcLastWrapperForMoreDimDynamicShapeExtend<BrcType, constRank>(
+                    BroadcastInternal::BrcLastWrapperForMoreDimDynamicShapeExtend<BrcType>(
                         dstUb, srcUb, dim, dstShape, dstStride, srcStride);
                 } else {
-                    BroadcastInternal::BrcNlastWrapperForMoreDimDynamicShapeExtend<BrcType, constRank>(
+                    BroadcastInternal::BrcNlastWrapperForMoreDimDynamicShapeExtend<BrcType>(
                         dstUb, srcUb, dim, dstShape, dstStride, srcStride);
                 }
             }
