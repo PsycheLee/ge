@@ -431,6 +431,12 @@ target_include_directories(ge_compiler SYSTEM PRIVATE
     ${TOP_DIR}/runtime/include/external/acl/error_codes
 )
 
+if (NOT ENABLE_OPEN_SRC)
+    target_include_directories(ge_compiler PRIVATE
+        ${TOP_DIR}/graph-autofusion/autofuse/inc
+    )
+endif ()
+
 target_link_options(ge_compiler PRIVATE
     -Wl,-Bsymbolic
 )
