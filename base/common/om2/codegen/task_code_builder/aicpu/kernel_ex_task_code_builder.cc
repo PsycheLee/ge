@@ -50,8 +50,7 @@ FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuArgs() const {
 Status KernelExTaskCodeBuilder::Contribute(TaskSemanticContributeContext &context) {
   GE_ASSERT_SUCCESS(TaskCodeBuilder::Contribute(context));
   kernel_ex_args_size_ = context.task_def.kernel_ex().args().size();
-  GELOGE(FAILED, "[Check][Param]111111111*****************:%s", context.task_def.kernel_ex().args().c_str());
-  kernel_ex_args_ = context.task_def.kernel_ex().args().c_str();
+  kernel_ex_args_ = context.task_def.kernel_ex().args();
 
   GE_ASSERT_NOTNULL(context.next_args_table_index);
   GE_ASSERT_NOTNULL(context.next_host_args_offset);
