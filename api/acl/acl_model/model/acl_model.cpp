@@ -508,23 +508,23 @@ aclError aclmdlSetInputDynamicDims(uint32_t modelId, aclmdlDataset *dataset, siz
 
 aclError aclmdlGetInputDims(const aclmdlDesc *modelDesc, size_t index, aclmdlIODims *dims)
 {
-    return aclmdlGetInputDimsImpl(modelDesc, index, dims);
+    return aclmdlGetInputDimsImplOm2(modelDesc, index, dims);
 }
 
 aclError aclmdlGetInputDimsV2(const aclmdlDesc *modelDesc, size_t index, aclmdlIODims *dims)
 {
-    return aclmdlGetInputDimsV2Impl(modelDesc, index, dims);
+    return aclmdlGetInputDimsV2ImplOm2(modelDesc, index, dims);
 }
 
 aclError aclmdlGetInputDimsRange(const aclmdlDesc *modelDesc, size_t index,
                                                      aclmdlIODimsRange *dimsRange)
 {
-    return aclmdlGetInputDimsRangeImpl(modelDesc, index, dimsRange);
+    return aclmdlGetInputDimsRangeImplOm2(modelDesc, index, dimsRange);
 }
 
 aclError aclmdlGetOutputDims(const aclmdlDesc *modelDesc, size_t index, aclmdlIODims *dims)
 {
-    return aclmdlGetOutputDimsImpl(modelDesc, index, dims);
+    return aclmdlGetOutputDimsImplOm2(modelDesc, index, dims);
 }
 
 aclError aclmdlGetCurOutputDims(const aclmdlDesc *modelDesc, size_t index, aclmdlIODims *dims)
@@ -539,12 +539,12 @@ const char *aclmdlGetOpAttr(aclmdlDesc *modelDesc, const char *opName, const cha
 
 const char *aclmdlGetInputNameByIndex(const aclmdlDesc *modelDesc, size_t index)
 {
-    return aclmdlGetInputNameByIndexImpl(modelDesc, index);
+    return aclmdlGetInputNameByIndexImplOm2(modelDesc, index);
 }
 
 const char *aclmdlGetOutputNameByIndex(const aclmdlDesc *modelDesc, size_t index)
 {
-    return aclmdlGetOutputNameByIndexImpl(modelDesc, index);
+    return aclmdlGetOutputNameByIndexImplOm2(modelDesc, index);
 }
 
 aclFormat aclmdlGetInputFormat(const aclmdlDesc *modelDesc, size_t index)

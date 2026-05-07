@@ -130,22 +130,10 @@ ACL_FUNC_VISIBILITY aclError aclmdlSetDynamicHWSizeImpl(uint32_t modelId, aclmdl
 ACL_FUNC_VISIBILITY aclError aclmdlSetInputDynamicDimsImpl(uint32_t modelId, aclmdlDataset *dataset, size_t index,
                                                        const aclmdlIODims *dims);
 
-ACL_FUNC_VISIBILITY aclError aclmdlGetInputDimsImpl(const aclmdlDesc *modelDesc, size_t index, aclmdlIODims *dims);
-
-ACL_FUNC_VISIBILITY aclError aclmdlGetInputDimsV2Impl(const aclmdlDesc *modelDesc, size_t index, aclmdlIODims *dims);
-
-ACL_FUNC_VISIBILITY aclError aclmdlGetInputDimsRangeImpl(const aclmdlDesc *modelDesc, size_t index,
-                                                     aclmdlIODimsRange *dimsRange);
-
-ACL_FUNC_VISIBILITY aclError aclmdlGetOutputDimsImpl(const aclmdlDesc *modelDesc, size_t index, aclmdlIODims *dims);
-
 ACL_FUNC_VISIBILITY aclError aclmdlGetCurOutputDimsImpl(const aclmdlDesc *modelDesc, size_t index, aclmdlIODims *dims);
 
 ACL_FUNC_VISIBILITY const char *aclmdlGetOpAttrImpl(aclmdlDesc *modelDesc, const char *opName, const char *attr);
 
-ACL_FUNC_VISIBILITY const char *aclmdlGetInputNameByIndexImpl(const aclmdlDesc *modelDesc, size_t index);
-
-ACL_FUNC_VISIBILITY const char *aclmdlGetOutputNameByIndexImpl(const aclmdlDesc *modelDesc, size_t index);
 
 ACL_FUNC_VISIBILITY aclFormat aclmdlGetInputFormatImpl(const aclmdlDesc *modelDesc, size_t index);
 
