@@ -401,6 +401,7 @@ struct ExpectedOm2FileConstantMem {
 
 struct ExpectedOm2LoadArg {
     int32_t device_id = 0;
+    uint32_t model_id = 0U;
     void *work_ptr = nullptr;
     size_t work_size = 0U;
     void *weight_ptr = nullptr;
@@ -409,14 +410,16 @@ struct ExpectedOm2LoadArg {
 };
 
 ExpectedOm2LoadArg g_expected_om2_load_arg;
+uint32_t g_last_om2_load_model_id = 0U;
 
 void SetExpectedOm2LoadArg(void *work_ptr = nullptr, size_t work_size = 0U,
                            void *weight_ptr = nullptr, size_t weight_size = 0U,
                            int32_t device_id = 0,
                            std::vector<ExpectedOm2FileConstantMem> file_constant_mems = {})
 {
-    g_expected_om2_load_arg = {device_id, work_ptr, work_size, weight_ptr, weight_size,
+    g_expected_om2_load_arg = {device_id, 0U, work_ptr, work_size, weight_ptr, weight_size,
                                std::move(file_constant_mems)};
+    g_last_om2_load_model_id = 0U;
 }
 
 void ExpectAclrtGetDeviceOk(int32_t device_id = 0)
@@ -463,6 +466,7 @@ std::unique_ptr<gert::Om2ModelExecutor> LoadOm2ExecutorFromDataCheckLoadArg(ge::
                                                                              ge::graphStatus &error_code) {
     (void) model_data;
     if (load_arg.device_id != g_expected_om2_load_arg.device_id ||
+        load_arg.model_id == 0U ||
         load_arg.work_ptr != g_expected_om2_load_arg.work_ptr ||
         load_arg.work_size != g_expected_om2_load_arg.work_size ||
         load_arg.weight_ptr != g_expected_om2_load_arg.weight_ptr ||
@@ -481,6 +485,7 @@ std::unique_ptr<gert::Om2ModelExecutor> LoadOm2ExecutorFromDataCheckLoadArg(ge::
             return nullptr;
         }
     }
+    g_last_om2_load_model_id = load_arg.model_id;
     auto executor = std::unique_ptr<gert::Om2ModelExecutor>(new (std::nothrow) gert::Om2ModelExecutor);
     error_code = ge::GRAPH_SUCCESS;
     return executor;
@@ -944,6 +949,7 @@ TEST_F(UTEST_ACL_Model, aclmdlLoadWithMem_Ok_LoadOm2ModelLoadArgs)
         .WillOnce(Invoke(LoadOm2ExecutorFromDataCheckLoadArg));
     EXPECT_EQ(aclmdlLoadFromFileWithMem(modelPath, &modelId, work_ptr, work_size, weight_ptr, weight_size),
               ACL_SUCCESS);
+    EXPECT_EQ(modelId, g_last_om2_load_model_id);
     EXPECT_EQ(aclmdlUnload(modelId), ACL_SUCCESS);
 
     SetExpectedOm2LoadArg(work_ptr, work_size, weight_ptr, weight_size);
@@ -952,6 +958,7 @@ TEST_F(UTEST_ACL_Model, aclmdlLoadWithMem_Ok_LoadOm2ModelLoadArgs)
     EXPECT_EQ(aclmdlLoadFromMemWithMem(om2ModelData, sizeof(om2ModelData), &modelId, work_ptr, work_size,
                                        weight_ptr, weight_size),
               ACL_SUCCESS);
+    EXPECT_EQ(modelId, g_last_om2_load_model_id);
     EXPECT_EQ(aclmdlUnload(modelId), ACL_SUCCESS);
 }
 
@@ -1015,6 +1022,7 @@ TEST_F(UTEST_ACL_Model, aclmdlLoadWithConfig_Ok_LoadOm2ModelAllLoadTypes)
         uint32_t modelId = 0U;
         // OM2 config load is now supported
         EXPECT_EQ(aclmdlLoadWithConfig(handle, &modelId), ACL_SUCCESS);
+        EXPECT_EQ(modelId, g_last_om2_load_model_id);
         EXPECT_EQ(aclmdlUnload(modelId), ACL_SUCCESS);
         EXPECT_EQ(aclmdlDestroyConfigHandle(handle), ACL_SUCCESS);
     };

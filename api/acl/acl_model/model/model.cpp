@@ -377,6 +377,8 @@ static aclError RuntimeV2ModelLoadFromFileWithMem(const char_t *const modelPath,
     return ACL_SUCCESS;
 }
 
+static aclError Om2ModelLoadFromMemWithMem(const void *const model, const size_t modelSize, uint32_t *const modelId,
+                                           const gert::Om2ModelLoadArg &loadArgs, const char_t *const weightPath);
 static aclError ModelLoadFromMemWithMem(const void *const model, const size_t modelSize, const std::string &modelPath,
                                         uint32_t *const modelId, const ge::ModelLoadArg &loadArgs,
                                         const char_t *const weightPath, const int32_t priority)
