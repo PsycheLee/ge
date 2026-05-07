@@ -107,7 +107,7 @@ void DagStreamAllocator::ByPathCover(DAGGraph& graph, StreamAllocConfig& config)
   options.physical_stream_limit = (config.max_stream_id >= 0)
                                    ? static_cast<int32_t>(config.max_stream_id + 1)
                                    : 8;  // 默认8个物理流
-  options.strategy = CvStreamMergeStrategy::kStrategy3;
+  options.strategy = config.merge_strategy;
   CvStreamMerger merger(options);
   std::vector<int32_t> logical_to_physical;
   auto status = merger.Merge(graph, index_routes, logical_to_physical);
