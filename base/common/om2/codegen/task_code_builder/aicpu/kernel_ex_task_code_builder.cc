@@ -40,18 +40,36 @@ FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuArgs() const {
   auto kernel_ex_args_len = ast_.Var("size_t", "kernel_ex_args_len");
   auto target_args_ptr = ast_.Var("void *", "target_args_ptr");
   auto args_len = ast_.Var("size_t", "args_len");
-  return ast_.DefineFunction("AssembleTfAicpuArgs", { kernel_ex_args, kernel_ex_args_len, target_args_ptr, args_len},
-                             "aclError", {
-                               MemcpyS(target_args_ptr, args_len, kernel_ex_args, kernel_ex_args_len),
-                               ast_.Return("ACL_SUCCESS")
-                             });
+  auto tmp_args = ast_.Var("std::vector<uint8_t>", "tmp_args");
+  uint64_t session_id = 1;
+  uint64_t kernel_id = 2;
+  uint64_t workspace_addr = 3;
+  uint64_t input_addr = 4;
+  uint64_t step_id_addr = 5;
+  uint64_t ext_info_len_id = 6;
+  uint64_t ext_info_len_addr = 7;
+  return ast_.DefineFunction("AssembleTfAicpuArgs",
+    { kernel_ex_args, kernel_ex_args_len, target_args_ptr, args_len},
+    "aclError", {
+      ast_.VarDecl(tmp_args),
+      tmp_args.Resize(args_len),
+      MemcpyS(tmp_args.Data(), args_len, kernel_ex_args, kernel_ex_args_len),
+      MemcpyS((tmp_args.Data() + sizeof(uint32_t) * 2), sizeof(uint64_t), &session_id, sizeof(uint64_t)),
+      MemcpyS((tmp_args.Data() + sizeof(uint32_t) * 2 + sizeof(uint64_t) * 1), sizeof(uint64_t), &kernel_id, sizeof(uint64_t)),
+      MemcpyS((tmp_args.Data() + sizeof(uint32_t) * 2 + sizeof(uint64_t) * 2), sizeof(uint64_t), &workspace_addr, sizeof(uint64_t)),
+      MemcpyS((tmp_args.Data() + sizeof(uint32_t) * 2 + sizeof(uint64_t) * 3), sizeof(uint64_t), &input_addr, sizeof(uint64_t)),
+      MemcpyS((tmp_args.Data() + sizeof(uint32_t) * 2 + sizeof(uint64_t) * 4), sizeof(uint64_t), &step_id_addr, sizeof(uint64_t)),
+      MemcpyS((tmp_args.Data() + sizeof(uint32_t) * 2 + sizeof(uint64_t) * 5), sizeof(uint64_t), &ext_info_len_id, sizeof(uint64_t)),
+      MemcpyS((tmp_args.Data() + sizeof(uint32_t) * 2 + sizeof(uint64_t) * 6), sizeof(uint64_t), &ext_info_len_addr, sizeof(uint64_t)),
+      MemcpyS(target_args_ptr, args_len, tmp_args.Data(), args_len),
+      ast_.Return("ACL_SUCCESS")
+    });
 }
 
 Status KernelExTaskCodeBuilder::Contribute(TaskSemanticContributeContext &context) {
   GE_ASSERT_SUCCESS(TaskCodeBuilder::Contribute(context));
   kernel_ex_args_size_ = context.task_def.kernel_ex().args().size();
-  GELOGE(FAILED, "[Check][Param]111111111*****************:%s", context.task_def.kernel_ex().args().c_str());
-  kernel_ex_args_ = context.task_def.kernel_ex().args().c_str();
+  kernel_ex_args_ = context.task_def.kernel_ex().args();
 
   GE_ASSERT_NOTNULL(context.next_args_table_index);
   GE_ASSERT_NOTNULL(context.next_host_args_offset);
@@ -81,7 +99,7 @@ Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items)
   auto args_var = ast_.Var("std::vector<uint8_t>", "op" + std::to_string(op_index) + "_args");
   items.emplace_back(ast_.VarDecl(args_var));
   items.emplace_back(args_var.Resize(sizeof(STR_FWK_OP_KERNEL)));
-  const std::string &kernel_ex_args_str_var_name = "op" + std::to_string(header_.op_index) + "kernel_ex_args_str";
+  const std::string &kernel_ex_args_str_var_name = "op" + std::to_string(header_.op_index) + "_kernel_ex_args_str";
   auto kernel_ex_args_str_var = ast_.Var("const char *", kernel_ex_args_str_var_name);
   items.emplace_back(ast_.VarDecl(kernel_ex_args_str_var, Arg::StringLiteral(kernel_ex_args_)));
   items.emplace_back(ast_.Call("AssembleTfAicpuArgs", {
