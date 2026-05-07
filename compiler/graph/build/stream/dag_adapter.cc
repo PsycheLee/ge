@@ -58,11 +58,9 @@ ge::graphStatus DAGAdapter::FromGEGraph(const ge::ConstGraphPtr &ge_graph,
   return ge::GRAPH_SUCCESS;
 }
 
-void DAGAdapter::ConvertNodes(const ge::ConstGraphPtr &ge_graph, DAGGraph &dag) {
+graphStatus DAGAdapter::ConvertNodes(const ge::ConstGraphPtr &ge_graph, DAGGraph &dag) {
   auto gnodes = ge_graph->GetDirectNode();
   int64_t topo_id = 0;
-  int64_t success_count = 0;
-  int64_t error_count = 0;
 
   for (const auto& gnode : gnodes) {
     ge::AscendString name, type;
@@ -73,16 +71,14 @@ void DAGAdapter::ConvertNodes(const ge::ConstGraphPtr &ge_graph, DAGGraph &dag) 
     if (dag_node == nullptr) {
       GELOGE(ge::GRAPH_FAILED, "ConvertNodes failed: duplicate node name %s, type %s",
               name.GetString(), type.GetString());
-      ++error_count;
-      continue;  // 同名节点是错误，继续处理其他节点但记录失败
+      return graphStatus::DUPLICATE_NODE;  // 严格报错
     }
 
     dag_node->SetTopoId(topo_id++);
-    ++success_count;
   }
 
-  GELOGD("ConvertNodes done: total=%zu, success=%ld, errors=%ld",
-         gnodes.size(), success_count, error_count);
+  GELOGI("ConvertNodes done: total=%zu", gnodes.size());
+  return graphStatus::SUCCESS;
 }
 
 void DAGAdapter::ConvertEdges(const ge::ConstGraphPtr &ge_graph, DAGGraph &dag) {
