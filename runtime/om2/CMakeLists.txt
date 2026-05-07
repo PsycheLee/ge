@@ -22,6 +22,12 @@ target_compile_definitions(om2_executor PRIVATE
         PROTOBUF_INLINE_NOT_IN_HEADERS=0
 )
 
+target_compile_definitions(om2_executor PRIVATE
+        PROTOBUF_INLINE_NOT_IN_HEADERS=0
+        google=ascend_private
+        nlohmann=ascend_nlohmann
+)
+
 target_compile_options(om2_executor PRIVATE ${AIR_COMMON_COMPILE_OPTION}
         $<$<STREQUAL:${CMAKE_CXX_COMPILER_ID},Clang>:-fblocks>
         -fno-strict-aliasing
