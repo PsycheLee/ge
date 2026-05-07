@@ -99,7 +99,7 @@ HcclResult GetOffDeviceTypeWithoutDev(DevType &devType) {
   
   auto iter = SOC_VER_CONVERT.find(socVersion);
   if (iter == SOC_VER_CONVERT.end()) {
-    HCCL_ERROR("[Get][DeviceType]errNo[0x%016llx] rtGetSocVersi on get illegal chipver, chip_ver[%s].",
+    HCCL_ERROR("[Get][DeviceType]errNo[0x%016llx] rtGetSocVersion get illegal chipver, chip_ver[%s].",
                HCCL_ERROR_CODE(HCCL_E_RUNTIME), socVersion.c_str());
     return HCCL_E_RUNTIME;
   }
