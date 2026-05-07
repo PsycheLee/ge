@@ -130,6 +130,13 @@ class TaskWorkerImpl : public TaskWorker {
 
   void SleepThreads() override {
     is_sleep_.store(true, std::memory_order_release);
+    const auto execute_stream = execute_stream_.load(std::memory_order_acquire);
+    if (execute_stream != nullptr) {
+      const auto acl_error = aclrtUnuseStreamResInCurrentThread(execute_stream);
+      if (acl_error != ACL_SUCCESS) {
+        GELOGW("Failed to unbind stream resource limit on thread exit, stream %p, ret %d", execute_stream, acl_error);
+      }
+    }
   }
 
   void SetExecuteStream(aclrtStream stream) override {
@@ -303,12 +310,6 @@ class TaskWorkerImpl : public TaskWorker {
           thread.OnTaskLeaked(task);
           break;
         }
-      }
-    }
-    if (bound_stream != nullptr) {
-      const auto acl_error = aclrtUnuseStreamResInCurrentThread(bound_stream);
-      if (acl_error != ACL_SUCCESS) {
-        GELOGW("Failed to unbind stream resource limit on thread exit, stream %p, ret %d", bound_stream, acl_error);
       }
     }
   }
