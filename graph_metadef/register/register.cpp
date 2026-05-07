@@ -1026,8 +1026,8 @@ Status OpRegistrationData::GetParseSubgraphPostFn(ParseSubgraphFuncV2 &func) con
 }
 
 OpRegistry *OpRegistry::Instance() {
-  static OpRegistry g_instance;
-  return &g_instance;
+  static auto *const g_instance = new (std::nothrow) OpRegistry();
+  return g_instance;
 }
 
 namespace {
