@@ -80,6 +80,9 @@ ge::graphStatus BuildInputTensors(const ge::NodePtr &node, const LowerInput &low
 }
 
 bg::DevMemValueHolderPtr AllocCustomOpShapeBuffer(const ge::NodePtr &node, const LowerInput &lower_input) {
+  // shape buffer 在 device 侧按固定宽度的 segment 切分：每个输出占 9 个 uint64 槽位
+  // （1 个 dim_num + 最多 8 个 dim）。即使 kernel 实际写回的是 uint32 维度值，
+  // 下一个输出也仍然从下一个 uint64 宽度的 segment 起点开始。
   const size_t shape_buffer_size = node->GetAllOutDataAnchorsSize() * kShapeBufferNum * sizeof(uint64_t);
   auto shape_buffer_size_holder = bg::ValueHolder::CreateConst(&shape_buffer_size, sizeof(shape_buffer_size));
   return bg::AllocMemWithoutGuarder(kOnDeviceHbm, shape_buffer_size_holder, *lower_input.global_data,

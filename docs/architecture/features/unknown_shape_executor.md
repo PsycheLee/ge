@@ -258,7 +258,17 @@ flowchart TD
 
 v2 的核心执行引擎是纯 C 实现的顺序/拓扑执行循环，无法处理"分配内存"这种需要与运行时 API 交互的操作。将初始化操作（内存分配、流分配、常量加载）和清理操作（资源释放）提取到独立的 Init/DeInit 子图中，可以保持 Main Graph 的纯粹性——Main Graph 只包含纯计算节点。
 
-### 4.3 数据流总览
+### 4.3 第三类算子 shape buffer 协议
+
+对于需要设备侧回写实际输出 shape 的第三类算子，RT2.0 会为每个输出分配一条固定长度的 shape buffer record。当前协议固定为 `9 * sizeof(uint64_t) = 72` 字节一条 record：
+
+- 第 0 个槽位存 `dim_num`
+- 第 1~8 个槽位存各维度值
+- 即使实际按 `uint32` 写维度值，record 步长也仍然按 72 字节前进，而不是按紧凑 `uint32[9]` 连续排布
+
+Host 侧 `SetOutputShape` / `UpdateCustomOpOutputShape` 必须按这个固定 record 步长解析，多输出场景下不能按元素类型重新计算 record 偏移。
+
+### 4.4 数据流总览
 
 ```mermaid
 flowchart LR
