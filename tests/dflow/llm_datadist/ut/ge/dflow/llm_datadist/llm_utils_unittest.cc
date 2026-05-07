@@ -196,7 +196,7 @@ TEST_F(LLMUtilsTest, ParseDeployInfoInvalidClusterInfo) {
   llm::DeployInfo deploy_info;
   ge::Status ret = ge::SUCCESS;
   
-  EXPECT_NO_THROW(ret = deploy_info.ParserDeployInfo(llm_options))
+  EXPECT_NO_THROW(ret = deploy_info.ParserDeployInfo(llm_options));
   EXPECT_EQ(ret, ge::LLM_PARAM_INVALID);
 }
 
