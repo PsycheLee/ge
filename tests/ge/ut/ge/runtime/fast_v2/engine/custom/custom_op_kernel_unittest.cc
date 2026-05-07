@@ -407,15 +407,59 @@ TEST_F(CustomNodeKernelUT, update_custom_op_output_shape_multi_output_test) {
 }
 
 /**
+ * 验证 uint32 shape buffer 也遵循每个输出固定 72 字节 record 的协议。
+ * 第二个输出的 shape 元数据放在下一个 uint64 record 起点，而不是紧随第一个 uint32 record。
+ */
+TEST_F(CustomNodeKernelUT, update_custom_op_output_shape_uint32_multi_output_fixed_record_test) {
+  KernelRunContextFaker faker;
+  uint64_t shape_buffer_data[18] = {};
+  auto *shape_buffer_data_u32 = reinterpret_cast<uint32_t *>(shape_buffer_data);
+  shape_buffer_data_u32[0] = 1U;
+  shape_buffer_data_u32[1] = 2U;
+  shape_buffer_data_u32[18] = 2U;
+  shape_buffer_data_u32[19] = 1U;
+  shape_buffer_data_u32[20] = 3U;
+  GertTensorData shape_buffer(shape_buffer_data, sizeof(shape_buffer_data), kOnDeviceHbm, -1);
+  Tensor output_tensor0(StorageShape({2}, {2}), StorageFormat(FORMAT_ND, FORMAT_ND, ExpandDimsType()), DT_FLOAT);
+  Tensor output_tensor1(StorageShape({3}, {3}), StorageFormat(FORMAT_ND, FORMAT_ND, ExpandDimsType()), DT_FLOAT);
+  output_tensor0.MutableTensorData().SetSize(sizeof(float) * 2U);
+  output_tensor1.MutableTensorData().SetSize(sizeof(float) * 3U);
+  std::vector<void *> inputs = {&shape_buffer, &output_tensor0, &output_tensor1};
+  faker.KernelIONum(inputs.size(), 2U).NodeIoNum(0U, 2U).Inputs(inputs);
+  auto holder = faker.Build();
+  auto context = holder.GetContext<KernelContext>();
+  ASSERT_NE(context, nullptr);
+  StorageShape output_shape_holder0;
+  StorageShape output_shape_holder1;
+  context->GetOutput(0)->Set(&output_shape_holder0, nullptr);
+  context->GetOutput(1)->Set(&output_shape_holder1, nullptr);
+  GertRuntimeStub runtime_stub;
+
+  ASSERT_EQ(UpdateCustomOpOutputShapeFunc(context), GRAPH_SUCCESS);
+  auto actual_shape0 = context->GetOutputPointer<StorageShape>(0);
+  auto actual_shape1 = context->GetOutputPointer<StorageShape>(1);
+  ASSERT_NE(actual_shape0, nullptr);
+  ASSERT_NE(actual_shape1, nullptr);
+  EXPECT_EQ(actual_shape0->GetStorageShape().GetDimNum(), 1U);
+  EXPECT_EQ(actual_shape0->GetStorageShape().GetDim(0), 2);
+  EXPECT_EQ(actual_shape1->GetStorageShape().GetDimNum(), 2U);
+  EXPECT_EQ(actual_shape1->GetStorageShape().GetDim(0), 1);
+  EXPECT_EQ(actual_shape1->GetStorageShape().GetDim(1), 3);
+  EXPECT_EQ(output_tensor0.GetStorageShape(), actual_shape0->GetStorageShape());
+  EXPECT_EQ(output_tensor1.GetStorageShape(), actual_shape1->GetStorageShape());
+}
+
+/**
  * 验证实际 shape 对应字节数超过 CustomOp 输出 Tensor 最大预分配容量时会返回失败。
  * 防止 device 写回的 actual shape 超过 max shape 上界。
  */
 TEST_F(CustomNodeKernelUT, update_custom_op_output_shape_exceed_capacity_failed_test) {
   KernelRunContextFaker faker;
-  uint32_t shape_buffer_data[9] = {};
-  shape_buffer_data[0] = 1U;
-  shape_buffer_data[1] = 7U;
-  GertTensorData shape_buffer(shape_buffer_data, sizeof(uint64_t) * 9U, kOnDeviceHbm, -1);
+  uint64_t shape_buffer_data[9] = {};
+  auto *shape_buffer_data_u32 = reinterpret_cast<uint32_t *>(shape_buffer_data);
+  shape_buffer_data_u32[0] = 1U;
+  shape_buffer_data_u32[1] = 7U;
+  GertTensorData shape_buffer(shape_buffer_data, sizeof(shape_buffer_data), kOnDeviceHbm, -1);
   Tensor output_tensor(StorageShape({6}, {6}), StorageFormat(FORMAT_ND, FORMAT_ND, ExpandDimsType()), DT_FLOAT);
   output_tensor.MutableTensorData().SetSize(sizeof(float) * 6U);
   std::vector<void *> inputs = {&shape_buffer, &output_tensor};
