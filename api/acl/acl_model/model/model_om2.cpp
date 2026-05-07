@@ -876,13 +876,14 @@ size_t aclmdlGetOutputSizeByIndexImplOm2(aclmdlDesc *modelDesc, size_t index)
 
 aclmdlExecConfigHandle *aclmdlCreateExecConfigHandleImplOm2()
 {
-    return nullptr;
+    return new(std::nothrow) aclmdlExecConfigHandle();
 }
 
 aclError aclmdlDestroyExecConfigHandleImplOm2(const aclmdlExecConfigHandle *handle)
 {
-    (void)handle;
-    return ACL_ERROR_API_NOT_SUPPORT;
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(handle);
+    ACL_DELETE_AND_SET_NULL(handle);
+    return ACL_SUCCESS;
 }
 
 aclmdlDataset *aclmdlCreateDatasetImplOm2()
@@ -1064,13 +1065,14 @@ aclError aclmdlBundleGetModelIdImplOm2(uint32_t bundleId, size_t index, uint32_t
 
 aclmdlBundleQueryInfo *aclmdlBundleCreateQueryInfoImplOm2()
 {
-    return nullptr;
+    return new(std::nothrow) aclmdlBundleQueryInfo();
 }
 
 aclError aclmdlBundleDestroyQueryInfoImplOm2(aclmdlBundleQueryInfo *queryInfo)
 {
-    (void)queryInfo;
-    return ACL_ERROR_API_NOT_SUPPORT;
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(queryInfo);
+    ACL_DELETE_AND_SET_NULL(queryInfo);
+    return ACL_SUCCESS;
 }
 
 aclError aclmdlBundleQueryInfoFromFileImplOm2(const char *fileName, aclmdlBundleQueryInfo *queryInfo)
@@ -1090,26 +1092,33 @@ aclError aclmdlBundleQueryInfoFromMemImplOm2(const void *model, size_t modelSize
 
 aclError aclmdlBundleGetQueryModelNumImplOm2(const aclmdlBundleQueryInfo *queryInfo, size_t *modelNum)
 {
-    (void)queryInfo;
-    (void)modelNum;
-    return ACL_ERROR_API_NOT_SUPPORT;
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(queryInfo);
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelNum);
+    *modelNum = queryInfo->subModelInfos.size();
+    return ACL_SUCCESS;
 }
 
 aclError aclmdlBundleGetVarWeightSizeImplOm2(const aclmdlBundleQueryInfo *queryInfo, size_t *variableWeightSize)
 {
-    (void)queryInfo;
-    (void)variableWeightSize;
-    return ACL_ERROR_API_NOT_SUPPORT;
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(queryInfo);
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(variableWeightSize);
+    *variableWeightSize = queryInfo->varSize;
+    return ACL_SUCCESS;
 }
 
 aclError aclmdlBundleGetSizeImplOm2(const aclmdlBundleQueryInfo *queryInfo, size_t index, size_t *workSize,
                                    size_t *constWeightSize)
 {
-    (void)queryInfo;
-    (void)index;
-    (void)workSize;
-    (void)constWeightSize;
-    return ACL_ERROR_API_NOT_SUPPORT;
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(queryInfo);
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(workSize);
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(constWeightSize);
+    if (index >= queryInfo->subModelInfos.size()) {
+        ACL_LOG_ERROR("index %zu should be less than %zu", index, queryInfo->subModelInfos.size());
+        return ACL_ERROR_INVALID_PARAM;
+    }
+    *workSize = queryInfo->subModelInfos[index].workSize;
+    *constWeightSize = queryInfo->subModelInfos[index].weightSize;
+    return ACL_SUCCESS;
 }
 
 aclError aclmdlBundleInitFromFileImplOm2(const char *modelPath, void *varWeightPtr, size_t varWeightSize,
