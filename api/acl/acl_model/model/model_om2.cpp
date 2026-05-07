@@ -400,6 +400,7 @@ constexpr const char_t *TENSOR_NAME_PREFIX = "acl";
 constexpr const char_t *TENSOR_INPUT_STR = "input";
 constexpr const char_t *TENSOR_OUTPUT_STR = "output";
 constexpr const char_t *MODEL_ID_STR = "modelId";
+constexpr size_t TENSOR_NAME_ATTR_NUM = 5U;
 
 // get real tensor name from modelDesc, it will return nullptr if tensorName isn't in modelDesc
 static const char_t *GetRealTensorName(const aclmdlDesc *const modelDesc, const std::string &tensorName)
@@ -655,6 +656,78 @@ static aclDataType aclmdlGetDataType(const std::vector<aclmdlTensorDesc> &desc, 
     }
 
     return desc[idx].dataType;
+}
+
+static aclError aclmdlGetIndexByName(const std::vector<aclmdlTensorDesc> &desc,
+    const char_t *const name, size_t *const idx)
+{
+    ACL_REQUIRES_NOT_NULL(name);
+    ACL_REQUIRES_NOT_NULL(idx);
+
+    const std::string tensorName(name);
+    for (size_t i = 0U; i < desc.size(); ++i) {
+        if (desc[i].name == tensorName) {
+            *idx = i;
+            ACL_LOG_DEBUG("success to get tensor[%s] index[%zu]", name, *idx);
+            return ACL_SUCCESS;
+        }
+    }
+
+    ACL_LOG_INNER_ERROR("[Get][Index]get index by name failed, cannot find tensor name[%s]", name);
+    return ACL_ERROR_INVALID_PARAM;
+}
+
+// try to transfer conversion name to real tensor name, it will return nullptr if conversion name isn't
+// satisfy condition
+static const char_t *TransTensorNameToReal(const aclmdlDesc *const modelDesc, const std::string &tensorName)
+{
+    std::vector<std::string> valArr;
+    acl::StringUtils::Split(tensorName, '_', valArr);
+    if ((valArr.size() != TENSOR_NAME_ATTR_NUM) && (valArr.size() != (TENSOR_NAME_ATTR_NUM + 1U))) {
+        ACL_LOG_INNER_ERROR("[Check][Params]tensorName[%s] cannot be devided into %zu parts",
+            tensorName.c_str(), TENSOR_NAME_ATTR_NUM);
+        return nullptr;
+    }
+    if (valArr[0U] != TENSOR_NAME_PREFIX) {
+        ACL_LOG_INNER_ERROR("[Check][Param]cannot find Attr[%s] in tensorName[%s]",
+            TENSOR_NAME_PREFIX, tensorName.c_str());
+        return nullptr;
+    }
+    const int32_t base = 10;
+    if ((valArr[1U] == MODEL_ID_STR) && (acl::StringUtils::IsDigit(valArr[2U]))) {
+        const auto modelId = strtoul(valArr[2U].c_str(), nullptr, base);
+        if (modelId != modelDesc->modelId) {
+            ACL_LOG_INNER_ERROR("[Check][modelId]modelId[%lu] is invalid, tensorName[%s]", modelId, tensorName.c_str());
+            return nullptr;
+        }
+    } else {
+        ACL_LOG_INNER_ERROR("[Check][modelId]cannot find attr[%s] or modelId in tensorName[%s]",
+            MODEL_ID_STR, tensorName.c_str());
+        return nullptr;
+    }
+    if (acl::StringUtils::IsDigit(valArr[4U])) {
+        const auto idex = strtoul(valArr[4U].c_str(), nullptr, base);
+        if (valArr[3U] == TENSOR_INPUT_STR) {
+            if (idex >= modelDesc->inputDesc.size()) {
+                ACL_LOG_INNER_ERROR("[Check][index]inputDesc index[%lu] should be in [0, %zu), tensorName[%s]",
+                    idex, modelDesc->inputDesc.size(), tensorName.c_str());
+                return nullptr;
+            }
+            return modelDesc->inputDesc[idex].name.c_str();
+        }
+        if (valArr[3U] == TENSOR_OUTPUT_STR) {
+            if (idex >= modelDesc->outputDesc.size()) {
+                ACL_LOG_INNER_ERROR("[Check][index]outputDesc index[%lu] should be in [0, %zu), tensorName[%s]", idex,
+                    modelDesc->outputDesc.size(), tensorName.c_str());
+                return nullptr;
+            }
+            return modelDesc->outputDesc[idex].name.c_str();
+        }
+    }
+
+    ACL_LOG_INNER_ERROR("[Find][Attr]cannot find [input_%s] or [output_%s] in tensorName[%s]", valArr[4U].c_str(),
+        valArr[4U].c_str(), tensorName.c_str());
+    return nullptr;
 }
 } // namespace acl
 
@@ -1443,18 +1516,24 @@ aclDataType aclmdlGetOutputDataTypeImplOm2(const aclmdlDesc *modelDesc, size_t i
 
 aclError aclmdlGetInputIndexByNameImplOm2(const aclmdlDesc *modelDesc, const char *name, size_t *index)
 {
-    (void)modelDesc;
-    (void)name;
-    (void)index;
-    return ACL_ERROR_API_NOT_SUPPORT;
+    ACL_LOG_INFO("start to execute aclmdlGetInputIndexByName");
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelDesc);
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(name);
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(index);
+
+    ACL_LOG_INFO("successfully execute aclmdlGetInputIndexByName");
+    return acl::aclmdlGetIndexByName(modelDesc->inputDesc, name, index);
 }
 
 aclError aclmdlGetOutputIndexByNameImplOm2(const aclmdlDesc *modelDesc, const char *name, size_t *index)
 {
-    (void)modelDesc;
-    (void)name;
-    (void)index;
-    return ACL_ERROR_API_NOT_SUPPORT;
+    ACL_LOG_INFO("start to execute aclmdlGetOutputIndexByName");
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelDesc);
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(name);
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(index);
+
+    ACL_LOG_INFO("successfully execute aclmdlGetOutputIndexByName");
+    return acl::aclmdlGetIndexByName(modelDesc->outputDesc, name, index);
 }
 
 aclError aclmdlGetDynamicBatchImplOm2(const aclmdlDesc *modelDesc, aclmdlBatch *batch)
