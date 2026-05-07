@@ -549,22 +549,22 @@ const char *aclmdlGetOutputNameByIndex(const aclmdlDesc *modelDesc, size_t index
 
 aclFormat aclmdlGetInputFormat(const aclmdlDesc *modelDesc, size_t index)
 {
-    return aclmdlGetInputFormatImpl(modelDesc, index);
+    return aclmdlGetInputFormatImplOm2(modelDesc, index);
 }
 
 aclFormat aclmdlGetOutputFormat(const aclmdlDesc *modelDesc, size_t index)
 {
-    return aclmdlGetOutputFormatImpl(modelDesc, index);
+    return aclmdlGetOutputFormatImplOm2(modelDesc, index);
 }
 
 aclDataType aclmdlGetInputDataType(const aclmdlDesc *modelDesc, size_t index)
 {
-    return aclmdlGetInputDataTypeImpl(modelDesc, index);
+    return aclmdlGetInputDataTypeImplOm2(modelDesc, index);
 }
 
 aclDataType aclmdlGetOutputDataType(const aclmdlDesc *modelDesc, size_t index)
 {
-    return aclmdlGetOutputDataTypeImpl(modelDesc, index);
+    return aclmdlGetOutputDataTypeImplOm2(modelDesc, index);
 }
 
 aclError aclmdlGetInputIndexByName(const aclmdlDesc *modelDesc, const char *name, size_t *index)
