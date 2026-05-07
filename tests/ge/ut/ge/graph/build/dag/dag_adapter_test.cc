@@ -221,4 +221,19 @@ TEST_F(DAGAdapterGEIntegrationTest, DAGGraph_DuplicateNode) {
   EXPECT_EQ(node2, nullptr);  // DAGGraph 拒绝同名节点
 }
 
+// D4: DAGGraph 边添加失败（nullptr 节点）
+TEST_F(DAGAdapterGEIntegrationTest, DAGGraph_AddEdge_NullNode) {
+  auto dag = std::make_shared<DAGGraph>("test_dag");
+
+  auto node1 = dag->AddNode("node1", "Conv");
+  auto node2 = dag->AddNode("node2", "Relu");
+
+  // 尝试添加 nullptr 节点的边
+  graphStatus ret = dag->AddEdge(nullptr, 0, node2, 0);
+  EXPECT_EQ(ret, graphStatus::INVALID_NODE);
+
+  ret = dag->AddEdge(node1, 0, nullptr, 0);
+  EXPECT_EQ(ret, graphStatus::INVALID_NODE);
+}
+
 }  // namespace minidag
