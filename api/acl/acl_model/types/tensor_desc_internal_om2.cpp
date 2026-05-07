@@ -232,8 +232,19 @@ aclError aclGetTensorDescDimV2ImplOm2(const aclTensorDesc *desc, size_t index, i
 
 void aclSetTensorDescNameImplOm2(aclTensorDesc *desc, const char *name)
 {
-    (void)desc;
-    (void)name;
+    if (desc == nullptr) {
+        ACL_LOG_ERROR("[Check][Desc]desc is null");
+        acl::AclErrorLogManager::ReportInputError(acl::INVALID_NULL_POINTER_MSG,
+            std::vector<const char *>({"param"}), std::vector<const char *>({"desc"}));
+        return;
+    }
+
+    if (name == nullptr) {
+        desc->name = "";
+        return;
+    }
+
+    desc->name = std::string(name);
 }
 
 const char *aclGetTensorDescNameImplOm2(aclTensorDesc *desc)
