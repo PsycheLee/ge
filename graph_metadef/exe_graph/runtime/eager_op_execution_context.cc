@@ -135,6 +135,9 @@ void *EagerOpExecutionContext::GetOutputShapeWriteBuffer(size_t index) const {
   auto shape_buffer = GetInputValue<GertTensorData *>(
       additional_start_index + static_cast<int64_t>(AdditionalInputIndex::kShapeBuffer));
   GE_ASSERT_NOTNULL(shape_buffer);
+  // 每个输出在 device 侧的 shape buffer 都占 1 个固定宽度的 segment，即 9 个 uint64 槽位。
+  // 因此 output[index] 的写回地址总是按 uint64 宽度的 segment 递进，
+  // 不会因为 kernel 最终写入的是 uint32 还是 uint64 而改变偏移步长。
   const size_t shape_buffer_size = kShapeBufferNum * sizeof(uint64_t);
   if ((index + 1U) > (shape_buffer->GetSize() / shape_buffer_size)) {
     return nullptr;

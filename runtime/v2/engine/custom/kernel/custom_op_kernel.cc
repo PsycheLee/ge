@@ -127,9 +127,13 @@ ge::graphStatus CheckAndUpdateOutputTensorShape(size_t index, const StorageShape
 template<typename T>
 ge::graphStatus UpdateOutputShapeByBuffer(KernelContext *context, const uint8_t *host_shape_buffer) {
   const auto output_num = context->GetOutputNum();
-  const auto output_shapes_data = reinterpret_cast<const T(*)[kShapeBufferNum]>(host_shape_buffer);
   for (size_t i = 0U; i < output_num; ++i) {
-    uint64_t dim_num = static_cast<uint64_t>(output_shapes_data[i][0]);
+    // host 侧 buffer 与 device 侧协议保持一致：每个输出对应 1 个固定宽度的
+    // 9 * sizeof(uint64_t) 的 segment。对于 uint32 场景，只改变 segment 内部元素的解释方式，
+    // 不改变 segment 到 segment 之间的步长。
+    const auto *output_shape_record =
+        reinterpret_cast<const T *>(host_shape_buffer + i * kShapeBufferNum * sizeof(uint64_t));
+    uint64_t dim_num = static_cast<uint64_t>(output_shape_record[0]);
     if (std::is_same<T, uint64_t>::value) {
       // uint64 shape buffer uses bit[31] of dim_num as the format flag; clear it before parsing dims.
       dim_num = ClearDtypeFlag(dim_num);
@@ -147,8 +151,8 @@ ge::graphStatus UpdateOutputShapeByBuffer(KernelContext *context, const uint8_t 
     origin_shape.SetDimNum(0);
     storage_shape.SetDimNum(0);
     for (size_t j = 1U; j <= dim_num; ++j) {
-      origin_shape.AppendDim(static_cast<int64_t>(output_shapes_data[i][j]));
-      storage_shape.AppendDim(static_cast<int64_t>(output_shapes_data[i][j]));
+      origin_shape.AppendDim(static_cast<int64_t>(output_shape_record[j]));
+      storage_shape.AppendDim(static_cast<int64_t>(output_shape_record[j]));
     }
 
     // Update shape of tensor in context from index 1 to end
