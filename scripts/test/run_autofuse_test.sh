@@ -971,12 +971,12 @@ build_ut() {
       build_test_ascendc_api_test || { echo "failed to build and run ascendc_api ."; exit 1; }
       ;;
     "framework")
-      build_ut_att || { echo "failed to build and run att ut."; exit 1; }
-      build_ut_optimize || { echo "failed to build and run optimize ut."; exit 1; }
-      build_ut_autofusion || { echo "failed to build and run autofusion ut."; exit 1; }
-      build_ut_common || { echo "test ut common failed."; exit 1; }
+      #build_ut_att || { echo "failed to build and run att ut."; exit 1; }
+      #build_ut_optimize || { echo "failed to build and run optimize ut."; exit 1; }
+      #build_ut_autofusion || { echo "failed to build and run autofusion ut."; exit 1; }
+      #build_ut_common || { echo "test ut common failed."; exit 1; }
       build_test || { echo "test build failed."; exit 1; }
-      py_module_ut || { echo "run py module ut failed."; exit 1; }
+      #py_module_ut || { echo "run py module ut failed."; exit 1; }
       ;;
     "all")
       build_ut_att || { echo "failed to build and run att ut."; exit 1; }
