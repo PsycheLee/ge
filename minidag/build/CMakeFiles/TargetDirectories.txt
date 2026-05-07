@@ -1,0 +1,7 @@
+/home/xiaguozheng/Desktop/gitcode/ge-dev/minidag/build/CMakeFiles/install/strip.dir
+/home/xiaguozheng/Desktop/gitcode/ge-dev/minidag/build/CMakeFiles/install/local.dir
+/home/xiaguozheng/Desktop/gitcode/ge-dev/minidag/build/CMakeFiles/install.dir
+/home/xiaguozheng/Desktop/gitcode/ge-dev/minidag/build/CMakeFiles/list_install_components.dir
+/home/xiaguozheng/Desktop/gitcode/ge-dev/minidag/build/CMakeFiles/rebuild_cache.dir
+/home/xiaguozheng/Desktop/gitcode/ge-dev/minidag/build/CMakeFiles/edit_cache.dir
+/home/xiaguozheng/Desktop/gitcode/ge-dev/minidag/build/CMakeFiles/minidag_core.dir
