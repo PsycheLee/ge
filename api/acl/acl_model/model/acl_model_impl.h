@@ -137,15 +137,6 @@ ACL_FUNC_VISIBILITY const char *aclmdlGetOpAttrImpl(aclmdlDesc *modelDesc, const
 
 
 
-ACL_FUNC_VISIBILITY aclError aclmdlGetDynamicBatchImpl(const aclmdlDesc *modelDesc, aclmdlBatch *batch);
-
-ACL_FUNC_VISIBILITY aclError aclmdlGetDynamicHWImpl(const aclmdlDesc *modelDesc, size_t index, aclmdlHW *hw);
-
-ACL_FUNC_VISIBILITY aclError aclmdlGetInputDynamicGearCountImpl(const aclmdlDesc *modelDesc, size_t index,
-                                                            size_t *gearCount);
-
-ACL_FUNC_VISIBILITY aclError aclmdlGetInputDynamicDimsImpl(const aclmdlDesc *modelDesc, size_t index, aclmdlIODims *dims,
-                                                       size_t gearCount);
 
 ACL_FUNC_VISIBILITY aclmdlAIPP *aclmdlCreateAIPPImpl(uint64_t batchSize);
 
@@ -252,8 +243,6 @@ ACL_FUNC_VISIBILITY aclError aclmdlSetConfigOptImpl(aclmdlConfigHandle *handle, 
 
 ACL_FUNC_VISIBILITY aclError aclmdlSetExecConfigOptImpl(aclmdlExecConfigHandle *handle, aclmdlExecConfigAttr attr,
                                                     const void *attrValue, size_t valueSize);
-
-ACL_FUNC_VISIBILITY const char *aclmdlGetTensorRealNameImpl(const aclmdlDesc *modelDesc, const char *name);
 
 ACL_FUNC_VISIBILITY aclError aclRecoverAllHcclTasksImpl(int32_t deviceId);
 
