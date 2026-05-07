@@ -44,6 +44,9 @@ if (ENABLE_OPEN_SRC)
                ${TOP_DIR}/runtime/include/external
         )
 else ()
+        target_include_directories(aihac_autofusion BEFORE PRIVATE
+               ${TOP_DIR}/graph-autofusion/autofuse/graph_metadef/graph
+        )
         target_include_directories(aihac_autofusion PRIVATE
                ${CMAKE_CURRENT_SOURCE_DIR}
                ${TOP_DIR}/air/inc
