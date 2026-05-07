@@ -580,6 +580,8 @@ TensorInfo *BufQueAllocator::FindBestInplaceSource(const ge::AscNodePtr &node, c
 // 默认用reuse_id表示group_id，inplace复用场景刷成输入tensor的group_id
 void BufQueAllocator::InitGroupId(const ge::AscGraph &graph, TensorInfoMap &tensor_attr_to_tensor_info) {
   std::map<int64_t, int64_t> out_id_to_reuse_id;
+  // 缓存节点 + 非缓存下游场景的共享 group_id，复用同一 TQue
+  constexpr int64_t kSharedCachedVecInGroupId = -2;
   for (const auto &node : graph.GetAllNodes()) {
     if (ScheduleUtils::IsBuffer(node) || ScheduleUtils::IsStore(node)) {
       continue;
@@ -598,6 +600,26 @@ void BufQueAllocator::InitGroupId(const ge::AscGraph &graph, TensorInfoMap &tens
         const TensorInfo *best_source = FindBestInplaceSource(node, tensor_info, tensor_attr_to_tensor_info);
         if (best_source != nullptr) {
           tensor_info.group_id = best_source->group_id;
+        }
+      }
+      // 缓存节点的下游存在非缓存节点时，分配共享 group_id 以共用 TQue，避免 TQue 超限
+      if (tensor_info.mem_position == ge::Position::kPositionVecIn && !is_node_support_inplace) {
+        bool is_node_cached = ascgen_utils::IsNodeCacheable(node);
+        if (is_node_cached) {
+          bool has_non_cacheable_downstream = false;
+          const auto &next_in_anchors = output->anchor.GetPeerInDataAnchorsPtr();
+          for (const auto &next_in_anchor : next_in_anchors) {
+            if (next_in_anchor->GetOwnerNode() != nullptr &&
+                !ascgen_utils::IsNodeCacheable(next_in_anchor->GetOwnerNode())) {
+              has_non_cacheable_downstream = true;
+              break;
+            }
+          }
+          if (has_non_cacheable_downstream) {
+            tensor_info.group_id = kSharedCachedVecInGroupId;
+            GELOGD("[MemReuse] Assign shared group id [%ld] for cached node [%s]'s output tensor[%d] to share TQue.",
+                   tensor_info.group_id, node->GetName().c_str(), output->anchor.GetIdx());
+          }
         }
       }
       GELOGD("[MemReuse] Set group id [%ld] for node [%s]'s output tensor[%d].", tensor_info.group_id,
