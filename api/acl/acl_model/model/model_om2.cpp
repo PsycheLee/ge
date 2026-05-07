@@ -1125,30 +1125,57 @@ const char *aclmdlGetOutputNameByIndexImplOm2(const aclmdlDesc *modelDesc, size_
 
 aclFormat aclmdlGetInputFormatImplOm2(const aclmdlDesc *modelDesc, size_t index)
 {
-    (void)modelDesc;
-    (void)index;
-    return ACL_FORMAT_UNDEFINED;
+    ACL_LOG_INFO("start to execute aclmdlGetInputFormat");
+    if (modelDesc == nullptr) {
+        ACL_LOG_ERROR("[Check][ModelDesc]modelDesc is null");
+        acl::AclErrorLogManager::ReportInputError(acl::INVALID_NULL_POINTER_MSG,
+            std::vector<const char *>({"param"}),
+            std::vector<const char *>({"modelDesc"}));
+        return ACL_FORMAT_UNDEFINED;
+    }
+
+    return acl::aclmdlGetFormat(modelDesc->inputDesc, index);
 }
 
 aclFormat aclmdlGetOutputFormatImplOm2(const aclmdlDesc *modelDesc, size_t index)
 {
-    (void)modelDesc;
-    (void)index;
-    return ACL_FORMAT_UNDEFINED;
+    ACL_LOG_INFO("start to execute aclmdlGetOutputFormat");
+    if (modelDesc == nullptr) {
+        ACL_LOG_ERROR("[Check][ModelDesc]modelDesc is null");
+        acl::AclErrorLogManager::ReportInputError(acl::INVALID_NULL_POINTER_MSG,
+            std::vector<const char *>({"params"}),
+            std::vector<const char *>({"modelDesc"}));
+        return ACL_FORMAT_UNDEFINED;
+    }
+
+    return acl::aclmdlGetFormat(modelDesc->outputDesc, index);
 }
 
 aclDataType aclmdlGetInputDataTypeImplOm2(const aclmdlDesc *modelDesc, size_t index)
 {
-    (void)modelDesc;
-    (void)index;
-    return ACL_DT_UNDEFINED;
+    ACL_LOG_INFO("start to execute aclmdlGetInputDataType");
+    if (modelDesc == nullptr) {
+        ACL_LOG_ERROR("[Check][ModelDesc]modelDesc is null");
+        acl::AclErrorLogManager::ReportInputError(acl::INVALID_NULL_POINTER_MSG,
+            std::vector<const char *>({"param"}), std::vector<const char *>({"modelDesc"}));
+        return ACL_DT_UNDEFINED;
+    }
+
+    return acl::aclmdlGetDataType(modelDesc->inputDesc, index);
 }
 
 aclDataType aclmdlGetOutputDataTypeImplOm2(const aclmdlDesc *modelDesc, size_t index)
 {
-    (void)modelDesc;
-    (void)index;
-    return ACL_DT_UNDEFINED;
+    ACL_LOG_INFO("start to execute aclmdlGetOutputDataType");
+    if (modelDesc == nullptr) {
+        ACL_LOG_ERROR("[Check][ModelDesc]modelDesc is null");
+        acl::AclErrorLogManager::ReportInputError(acl::INVALID_NULL_POINTER_MSG,
+            std::vector<const char *>({"param"}),
+            std::vector<const char *>({"modelDesc"}));
+        return ACL_DT_UNDEFINED;
+    }
+
+    return acl::aclmdlGetDataType(modelDesc->outputDesc, index);
 }
 
 aclError aclmdlGetInputIndexByNameImplOm2(const aclmdlDesc *modelDesc, const char *name, size_t *index)

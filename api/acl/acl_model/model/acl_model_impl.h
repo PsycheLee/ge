@@ -135,13 +135,6 @@ ACL_FUNC_VISIBILITY aclError aclmdlGetCurOutputDimsImpl(const aclmdlDesc *modelD
 ACL_FUNC_VISIBILITY const char *aclmdlGetOpAttrImpl(aclmdlDesc *modelDesc, const char *opName, const char *attr);
 
 
-ACL_FUNC_VISIBILITY aclFormat aclmdlGetInputFormatImpl(const aclmdlDesc *modelDesc, size_t index);
-
-ACL_FUNC_VISIBILITY aclFormat aclmdlGetOutputFormatImpl(const aclmdlDesc *modelDesc, size_t index);
-
-ACL_FUNC_VISIBILITY aclDataType aclmdlGetInputDataTypeImpl(const aclmdlDesc *modelDesc, size_t index);
-
-ACL_FUNC_VISIBILITY aclDataType aclmdlGetOutputDataTypeImpl(const aclmdlDesc *modelDesc, size_t index);
 
 ACL_FUNC_VISIBILITY aclError aclmdlGetInputIndexByNameImpl(const aclmdlDesc *modelDesc, const char *name, size_t *index);
 
