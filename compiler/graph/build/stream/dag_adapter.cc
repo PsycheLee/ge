@@ -81,10 +81,9 @@ graphStatus DAGAdapter::ConvertNodes(const ge::ConstGraphPtr &ge_graph, DAGGraph
   return graphStatus::SUCCESS;
 }
 
-void DAGAdapter::ConvertEdges(const ge::ConstGraphPtr &ge_graph, DAGGraph &dag) {
+graphStatus DAGAdapter::ConvertEdges(const ge::ConstGraphPtr &ge_graph, DAGGraph &dag) {
   int64_t data_edge_count = 0;
   int64_t control_edge_count = 0;
-  int64_t error_count = 0;
 
   for (const auto &gnode : ge_graph->GetDirectNode()) {
     ge::AscendString src_name;
@@ -92,8 +91,7 @@ void DAGAdapter::ConvertEdges(const ge::ConstGraphPtr &ge_graph, DAGGraph &dag) 
     auto src_node = dag.FindNode(src_name.GetString());
     if (src_node == nullptr) {
       GELOGE(ge::GRAPH_FAILED, "ConvertEdges failed: src_node not found in dag: %s", src_name.GetString());
-      ++error_count;
-      continue;
+      return graphStatus::NODE_NOT_FOUND;
     }
 
     // 转换数据边
@@ -108,8 +106,7 @@ void DAGAdapter::ConvertEdges(const ge::ConstGraphPtr &ge_graph, DAGGraph &dag) 
         auto dst_node = dag.FindNode(dst_name.GetString());
         if (dst_node == nullptr) {
           GELOGE(ge::GRAPH_FAILED, "ConvertEdges failed: dst_node not found in dag: %s", dst_name.GetString());
-          ++error_count;
-          continue;
+          return graphStatus::NODE_NOT_FOUND;
         }
 
         graphStatus ret = dag.AddEdge(src_node, static_cast<int32_t>(i), dst_node, dst_port);
@@ -117,8 +114,7 @@ void DAGAdapter::ConvertEdges(const ge::ConstGraphPtr &ge_graph, DAGGraph &dag) 
           GELOGE(ge::GRAPH_FAILED, "ConvertEdges failed: AddEdge failed for %s[port %d] -> %s[port %d]",
                   src_name.GetString(), static_cast<int32_t>(i),
                   dst_name.GetString(), dst_port);
-          ++error_count;
-          continue;
+          return ret;
         }
         ++data_edge_count;
       }
@@ -134,23 +130,22 @@ void DAGAdapter::ConvertEdges(const ge::ConstGraphPtr &ge_graph, DAGGraph &dag) 
       auto dst_node = dag.FindNode(dst_name.GetString());
       if (dst_node == nullptr) {
         GELOGE(ge::GRAPH_FAILED, "ConvertEdges failed: dst_node not found in dag for control edge: %s", dst_name.GetString());
-        ++error_count;
-        continue;
+        return graphStatus::NODE_NOT_FOUND;
       }
 
       graphStatus ret = dag.AddEdge(src_node, -1, dst_node, -1);
       if (ret != graphStatus::SUCCESS) {
         GELOGE(ge::GRAPH_FAILED, "ConvertEdges failed: AddEdge failed for control edge %s -> %s",
                 src_name.GetString(), dst_name.GetString());
-        ++error_count;
-        continue;
+        return ret;
       }
       ++control_edge_count;
     }
   }
 
-  GELOGD("ConvertEdges done: data_edges=%ld, control_edges=%ld, errors=%ld",
-          data_edge_count, control_edge_count, error_count);
+  GELOGI("ConvertEdges done: data_edges=%ld, control_edges=%ld",
+          data_edge_count, control_edge_count);
+  return graphStatus::SUCCESS;
 }
 
 ge::graphStatus DAGAdapter::RefreshStreamIdsToGE(
