@@ -7684,7 +7684,7 @@ Status DavinciModel::NnExecute(aclrtStream const stream, const bool async_mode,
       GELOGD("[NnExecute] Get stream_sync_timeout_exe: %dms.", stream_sync_timeout_exe);
       rt_ret = aclmdlRIExecute(rt_model_handle_, stream_sync_timeout_exe);
     } else {
-      rt_ret = aclmdlRIExecuteAsync(rt_model_handle_, rt_model_stream_);
+      rt_ret = rtModelExecute(rt_model_handle_, rt_model_stream_, 0U);
     }
     GetStageTimestampEnd(kMdlExecute);
     CANN_PROFILING_STEP_TRACE(model_id_, iterator_count_, 1U, rt_model_stream_);
