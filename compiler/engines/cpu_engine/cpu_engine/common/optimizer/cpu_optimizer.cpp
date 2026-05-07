@@ -433,7 +433,7 @@ bool CpuOptimizer::PackageBinFile(ge::OpDescPtr op_desc_ptr,
         std::make_pair(graph_id, bin_file_name);
     auto iter = g_so_in_graph_set.find(pair);
     if (iter != g_so_in_graph_set.end()) {
-      AICPUE_LOGI("So [%s] has exist in current sub graph [%u].",
+      AICPUE_LOGI("So [%s] already exists in current sub graph [%u].",
                   bin_file_name.c_str(), graph_id);
       // kernel_so need refresh to real name for libcpu_kernels_${version}.so
       (void)ge::AttrUtils::SetStr(op_desc_ptr, "kernelSo", bin_file_name);

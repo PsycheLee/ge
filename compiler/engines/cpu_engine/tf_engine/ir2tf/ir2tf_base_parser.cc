@@ -193,7 +193,7 @@ ge::Status Ir2tfBaseParser::ParseAttr(const ge::Node &node, domi::tensorflow::No
         node.GetName().c_str(), node.GetType().c_str())
     return ge::SUCCESS;
   }
-  AICPUE_LOGW("Op[%s] is not exist in ir2tf json config.", node.GetType().c_str());
+  AICPUE_LOGW("Op[%s] does not exist in ir2tf json config.", node.GetType().c_str());
   node_def->set_op(node.GetType());
   AICPU_CHECK_RES_WITH_LOG(ParseBaseAttr(node, node_def),
       "Call Ir2tfBaseParser::ParseBaseAttr function failed, op[%s], op type[%s].",
@@ -860,7 +860,7 @@ ge::Status Ir2tfBaseParser::ParseOutputArgs(const ge::NodePtr &node, const std::
 
   auto iter = ir2tf_map_.find(op_type);
   if (iter == ir2tf_map_.end()) {
-    AICPU_REPORT_INNER_ERR_MSG("Op type[%s] is not exist in ir2tf config file. op[%s].",
+    AICPU_REPORT_INNER_ERR_MSG("Op type[%s] does not exist in ir2tf config file. op[%s].",
         op_type.c_str(), node->GetName().c_str());
     return ErrorCode::OP_NOT_EXIST_IN_IR2TF_CONFIG_FILE;
   }
