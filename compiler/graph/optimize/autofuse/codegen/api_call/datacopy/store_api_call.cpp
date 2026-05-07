@@ -14,6 +14,7 @@
 #include "common_utils.h"
 #include "common/ge_common/debug/log.h"
 #include "graph/ascendc_ir/utils/asc_tensor_utils.h"
+#include "graph/symbolizer/symbolic_utils.h"
 #include "common/checker.h"
 #include "../utils/api_call_factory.h"
 #include "../utils/api_call_utils.h"
@@ -56,7 +57,14 @@ Status StoreApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisI
   bool status = CalculateDmaParams(tpipe, gm, gm, param);
   GE_ASSERT_TRUE(status, "CalculateDmaParams failed");
   std::string gm_offset = tpipe.tiler.Offset(current_axis, gm.axis, gm.axis_strides);
-  if (param.repeats.size() <= kDmaMaxLen) {
+  bool has_ub_zero_stride = false;
+  for (const auto &ub_stride : param.ub_strides) {
+    if (ge::SymbolicUtils::StaticCheckEq(ub_stride, ge::sym::kSymbolZero) == ge::TriBool::kTrue) {
+      has_ub_zero_stride = true;
+      break;
+    }
+  }
+  if (!has_ub_zero_stride && param.repeats.size() <= kDmaMaxLen) {
     DmaParams dma_param;
     SetDmaParams(tpipe, param, dma_param, false);
     ss << "DataCopyPadExtend(" << gm << "[" << gm_offset << " + " << tpipe.tiler.Size(offset_) << "], " << ub << ", "
