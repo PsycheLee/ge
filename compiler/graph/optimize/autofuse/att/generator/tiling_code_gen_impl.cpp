@@ -1495,6 +1495,18 @@ enum class PipeType : uint8_t {
                         " &tiling_data) { (void)tiling_data; return 0;}");
    return ge::SUCCESS;
  }
+
+ge::Status TilingCodeGenImpl::GenVirtualDataTransferFuncs() {
+  const std::string &data_type = config_.tiling_data_type_name;
+  tiling_func_.AddLine("  virtual void GetTilingData(TilingDataCopy &from_tiling, " + data_type +
+                       " &to_tiling) { (void)from_tiling; (void)to_tiling; }");
+  tiling_func_.AddLine("  virtual void SetTilingData(" + data_type +
+                       " &from_tiling, TilingDataCopy &to_tiling) { (void)from_tiling; (void)to_tiling; }");
+  tiling_func_.AddLine("  virtual void SetWorkspaceSize(" + data_type +
+                       " &tiling_data, std::unordered_map<int64_t, uint64_t> &workspace_map)" +
+                       " { (void)tiling_data; (void)workspace_map; }");
+  return ge::SUCCESS;
+}
  
  ge::Status TilingCodeGenImpl::GenVariableAnnotation(const ArgsManager &args_manager) {
    const std::string tiling_id = std::to_string(args_manager.GetTilingCaseId());
