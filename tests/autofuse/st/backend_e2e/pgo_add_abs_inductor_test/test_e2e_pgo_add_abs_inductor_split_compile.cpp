@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -176,7 +177,6 @@ struct DlHandle {
 };
 
 }  // namespace
-
 class TestBackendPgoAddAbsInductorSplitCompile : public testing::Test {
 };
 
@@ -239,6 +239,32 @@ std::string GenerateTopnAndRepr(GenerateTopnSolutionsFn gen_fn, GetTilingDataRep
   EXPECT_FALSE(tiling_repr.empty());
   EXPECT_EQ(tiling_repr, default_repr);
   EXPECT_NE(tiling_repr.find("AutofuseTilingData{"), std::string::npos);
+
+  std::vector<AutofuseTilingData> topn_tiling_datas;
+  std::vector<int64_t> topn_workspaces;
+  std::vector<int64_t> topn_block_dims;
+  constexpr int64_t topn = 4;
+  EXPECT_EQ(gen_fn(32, 16, 16, input_configs, topn, topn_tiling_datas, topn_workspaces, topn_block_dims, &res_limit), 0);
+  if (topn_tiling_datas.empty()) {
+    return tiling_repr;
+  }
+  EXPECT_GT(topn_tiling_datas.size(), 1U);
+  EXPECT_LE(static_cast<int64_t>(topn_tiling_datas.size()), topn);
+  EXPECT_EQ(topn_workspaces.size(), topn_tiling_datas.size());
+  EXPECT_EQ(topn_block_dims.size(), topn_tiling_datas.size());
+  EXPECT_EQ(repr_fn(&topn_tiling_datas[0]), default_repr);
+
+  std::vector<std::string> reprs;
+  reprs.reserve(topn_tiling_datas.size());
+  for (const auto &tiling_data : topn_tiling_datas) {
+    const std::string repr = repr_fn(&tiling_data);
+    EXPECT_FALSE(repr.empty());
+    reprs.push_back(repr);
+  }
+  auto sorted_reprs = reprs;
+  std::sort(sorted_reprs.begin(), sorted_reprs.end());
+  const auto unique_end = std::unique(sorted_reprs.begin(), sorted_reprs.end());
+  EXPECT_EQ(unique_end, sorted_reprs.end());
   return tiling_repr;
 }
 
