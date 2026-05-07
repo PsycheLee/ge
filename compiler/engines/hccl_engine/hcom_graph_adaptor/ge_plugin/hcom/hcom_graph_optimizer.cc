@@ -1567,3 +1567,4 @@ bool HcomGraphOptimizer::TryGetOpDesc(const ge::NodePtr &nodePtr, ge::OpDescPtr 
   return true;
 }
 
+}  // namespace hccl
