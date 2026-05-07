@@ -183,9 +183,10 @@ LowerResult LoweringAiCpuCCNode(const ge::NodePtr &node, const LowerInput &lower
   auto rts_args = bg::BuildCCArgsBinHandle(node);
 
   // alloc args
-  auto io_num = node->GetInDataNodesAndAnchors().size() + node->GetAllOutDataAnchorsSize();
+  auto io_num = node->GetOpDescBarePtr()->GetAllInputsSize() + node->GetAllOutDataAnchorsSize();
   auto aicpu_args = bg::BuildCCAicpuArg(node, kernel_def, io_num, session_id, false);
-
+  GELOGI("Op %s type %s in all input size is %zu, all input data anchors size is %zu, io_num is %zu.",
+         node->GetName().c_str(), ge::NodeUtils::GetNodeType(node).c_str(), node->GetOpDescBarePtr()->GetAllInputsSize(), node->GetInDataNodesAndAnchors().size(), io_num);
   // get output shape & addr, update ext_info & io_addr
   bg::ValueHolderPtr update_holder = nullptr;
   bg::ValueHolderPtr workspace_addr_holder = nullptr;
@@ -222,8 +223,10 @@ LowerResult LoweringHostAiCpuNode(const ge::NodePtr &node, const LowerInput &low
   auto session_id = bg::GetSessionId(*lower_input.global_data);
 
   // alloc args
-  auto io_num = node->GetInDataNodesAndAnchors().size() + node->GetAllOutDataAnchorsSize();
+  auto io_num = node->GetOpDescBarePtr()->GetAllInputsSize() + node->GetAllOutDataAnchorsSize();
   auto aicpu_args = bg::BuildHostCCAicpuArg(node, kernel_def, io_num, session_id);
+  GELOGI("Op %s type %s in all input size is %zu, all input data anchors size is %zu, io_num is %zu.",
+         node->GetName().c_str(), ge::NodeUtils::GetNodeType(node).c_str(), node->GetOpDescBarePtr()->GetAllInputsSize(), node->GetInDataNodesAndAnchors().size(), io_num);
 
   // get output shape and addr
   auto output_shapes = bg::GetMemAllocShape(node, lower_input.input_shapes, *(lower_input.global_data));
