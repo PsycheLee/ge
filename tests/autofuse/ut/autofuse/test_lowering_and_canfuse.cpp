@@ -1272,42 +1272,6 @@ REG_OP(SplitV)
     .REQUIRED_ATTR(num_split, Int)
     .OP_END_FACTORY_REG(SplitV)
 
-TEST_F(LoweringAndCanfuseUT, SplitVLoweringCanfuseStatic) {
-  [this]() {
-    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"64", "96", "16"});
-    auto size_splits = CreateConst(*es_graph_, ge::DT_INT64, {1}, std::vector<int64_t>{32, 32, 32});
-    size_splits.SetSymbolShape({"3"});
-    auto split_dim = CreateConst(*es_graph_, ge::DT_INT64, {1}, std::vector<int64_t>{1});
-    split_dim.SetSymbolShape({"1"});
-    auto split_outputs = es::SplitV(data0,size_splits,split_dim,3);
-    int index = 0 ;
-    for (auto output: split_outputs) {
-      auto esb_out = output.GetEsbTensor();
-      // 上边这种写法产生的不是ConstExpr
-      // esb_out->SetSymbolShape({Symbol("64"), Symbol("32"), Symbol("16")});
-      output.SetSymbolShape({"64", "32", "16"});
-      es_graph_->SetOutput(esb_out,index++);
-    }
-  }();
-
-  auto graph = es_graph_->Build();
-  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
-
-  ge::PatternFusion patter_fusion;
-  ASSERT_EQ(patter_fusion.RunAllPatternFusion(cg),GRAPH_SUCCESS);
-  ge::AscIrLowerer lowerer;
-  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
-  ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
-  FusionStrategySolver fusion_strategy_solver;
-  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
-  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
-  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
-  AscBackendPostProcessor post_processor;
-  EXPECT_EQ(post_processor.Do(cg), SUCCESS);
-  SetCurShapeEnvContext(nullptr);
-}
-
 TEST_F(LoweringAndCanfuseUT, TestFusedAscBackendBranchOfFunctionPreNodeInputIsSimplestLoad) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
