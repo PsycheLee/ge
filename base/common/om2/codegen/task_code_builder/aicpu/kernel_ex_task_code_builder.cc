@@ -102,10 +102,21 @@ FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuExKernelIdInfo() const
 }
 
 FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuExWorkSpaceAddrInfo() const {
+  auto kernel_ex_task_info = ast_.Var("uint8_t *", "kernel_ex_task_info");
+  auto kernel_ex_task_info_len = ast_.Var("size_t", "kernel_ex_task_info_len");
   auto tf_ai_cpu_ex_info = ast_.Var("TfAiCpuExInfo *", "tf_ai_cpu_ex_info");
 
-  return ast_.DefineFunction("AssembleTfAicpuExWorkSpaceAddrInfo",{tf_ai_cpu_ex_info},
+  auto tmp_task_info = ast_.Var("std::unique_ptr<uint8_t[]>", "tmp_task_info");
+  auto workspace_dev_ptr = ast_.Var("void *", "workspace_dev_ptr");
+
+  return ast_.DefineFunction("AssembleTfAicpuExWorkSpaceAddrInfo",{kernel_ex_task_info,
+    kernel_ex_task_info_len,tf_ai_cpu_ex_info},
     "aclError", {
+      ast_.VarDecl(tmp_task_info, ast_.MakeUniqueArray(BuiltinType::kUInt8, kernel_ex_task_info_len)),
+      MemcpyS(tmp_task_info.GetPtr(), kernel_ex_task_info_len, kernel_ex_task_info, kernel_ex_task_info_len),
+      ast_.VarDecl(workspace_dev_ptr, nullptr),
+      ChkStatus(AclrtMallocAlign32(workspace_dev_ptr.Addr(), kernel_ex_task_info_len, "ACL_MEM_MALLOC_HUGE_FIRST")),
+      ChkStatus(AclrtMemcpy(workspace_dev_ptr, kernel_ex_task_info_len, tmp_task_info.GetPtr(), kernel_ex_task_info_len, "ACL_MEMCPY_HOST_TO_DEVICE")),
       ast_.Return("ACL_SUCCESS")
     });
 }
@@ -133,6 +144,9 @@ Status KernelExTaskCodeBuilder::Contribute(TaskSemanticContributeContext &contex
 
   task_def_kernel_ex_args_ = context.task_def.kernel_ex().args();
   task_def_kernel_ex_args_size_ = context.task_def.kernel_ex().args().size();
+
+  task_def_kernel_ex_task_info_ = context.task_def.kernel_ex().task_info();
+  task_def_kernel_ex_task_info_size_ = context.task_def.kernel_ex().task_info().size();
 
   GE_ASSERT_NOTNULL(context.next_args_table_index);
   GE_ASSERT_NOTNULL(context.next_host_args_offset);
@@ -162,17 +176,24 @@ Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items)
   const auto op_index = header_.op_index;
 
   items.emplace_back(ast_.Comment("============================= " + header_.op_name + " ==============================="));
+
   auto args_var = ast_.Var("std::vector<uint8_t>", "op" + std::to_string(op_index) + "_args");
   items.emplace_back(ast_.VarDecl(args_var));
   items.emplace_back(args_var.Resize(sizeof(STR_FWK_OP_KERNEL)));
 
-  const std::string &kernel_ex_args_str_var_name = "op" + std::to_string(header_.op_index) + "_kernel_ex_args_str";
-  auto kernel_ex_args_str_var = ast_.Var("const char *", kernel_ex_args_str_var_name);
-  std::vector<uint8_t> buffer(task_def_kernel_ex_args_.begin(), task_def_kernel_ex_args_.end());
-  items.emplace_back(ast_.VarDecl(kernel_ex_args_str_var, Arg::StringLiteral(SerializeBytesToOctalString(buffer))));
-
   auto tf_ai_cpu_var = ast_.Var("TfAiCpuExInfo", "op" + std::to_string(op_index) + "_tf_ai_cpu_ex_info");
   items.emplace_back(ast_.VarDecl(tf_ai_cpu_var));
+
+  const std::string &kernel_ex_args_str_var_name = "op" + std::to_string(header_.op_index) + "_kernel_ex_args_str";
+  auto kernel_ex_args_str_var = ast_.Var("const char *", kernel_ex_args_str_var_name);
+  std::vector<uint8_t>  kernel_ex_args_buffer(task_def_kernel_ex_args_.begin(), task_def_kernel_ex_args_.end());
+  items.emplace_back(ast_.VarDecl(kernel_ex_args_str_var, Arg::StringLiteral(SerializeBytesToOctalString(kernel_ex_args_buffer))));
+
+  const std::string &kernel_ex_task_info_str_var_name = "op" + std::to_string(header_.op_index) + "_kernel_ex_task_info_str";
+  auto kernel_ex_task_info_str_var = ast_.Var("const char *", kernel_ex_task_info_str_var_name);
+  std::vector<uint8_t>  kernel_ex_task_info_buffer(task_def_kernel_ex_task_info_.begin(), task_def_kernel_ex_task_info_.end());
+  items.emplace_back(ast_.VarDecl(kernel_ex_task_info_str_var, Arg::StringLiteral(SerializeBytesToOctalString(kernel_ex_task_info_buffer))));
+
 
   items.emplace_back(ast_.Call("AssembleTfAicpuExSessionIdInfo", {
     session_id_,
@@ -183,7 +204,9 @@ Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items)
   tf_ai_cpu_var.Addr()}));
 
   items.emplace_back(ast_.Call("AssembleTfAicpuExWorkSpaceAddrInfo", {
-tf_ai_cpu_var.Addr()}));
+   ast_.ReinterpretCast("uint8_t *", ast_.ConstCast("char *", kernel_ex_task_info_str_var)),
+    static_cast<int64_t>(task_def_kernel_ex_task_info_size_),
+   tf_ai_cpu_var.Addr()}));
 
   items.emplace_back(ast_.Call("AssembleTfAicpuExInputOutputAddrInfo", {
 tf_ai_cpu_var.Addr()}));
