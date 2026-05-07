@@ -1618,11 +1618,7 @@ ge::Status TilingCodeGenImpl::GenVirtualDataTransferFuncs() {
      tiling_func_.AddLine("      return false;");
      tiling_func_.AddLine("    }");
      tiling_func_.AddLine("    AutofuseTilingDataPerf tiling_perf;");
-     tiling_func_.AddLine("    if (autofuse_tiling_data != nullptr) {");
-     tiling_func_.AddLine("      tiling_perf.tiling_data = *autofuse_tiling_data;");
-     tiling_func_.AddLine("    } else {");
-     tiling_func_.AddLine("      tiling_perf.tiling_data = tiling_data;");
-     tiling_func_.AddLine("    }");
+     tiling_func_.AddLine("    tiling_perf.tiling_data = tiling_data;");
      tiling_func_.AddLine("    tiling_perf.best_perf = GetPerf(tiling_data);");
      tiling_func_.AddLine("    tiling_data_list.push_back(tiling_perf);");
      tiling_func_.AddLine("    return true;");
