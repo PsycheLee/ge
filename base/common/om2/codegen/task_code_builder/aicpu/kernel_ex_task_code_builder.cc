@@ -15,6 +15,35 @@
 
 namespace ge {
 
+std::string KernelExTaskCodeBuilder::SerializeBytesToOctalString(const std::vector<uint8_t> &buffer) const {
+  std::ostringstream code_stream;
+  for (size_t i = 0; i < buffer.size(); ++i) {
+    code_stream << "\\";
+    code_stream << std::oct << std::setw(3) << std::setfill('0') << static_cast<int>(buffer[i]);
+  }
+  return code_stream.str();
+}
+
+void KernelExTaskCodeBuilder::printHexStream(const char* data, size_t len, int perLine = 16) {
+  if (data == nullptr || len == 0) {
+    std::cout << "二进制流为空！" << std::endl;
+    return;
+  }
+  std::cout << std::hex << std::uppercase << std::setfill('0');
+  for (size_t i = 0; i < len; ++i) {
+    std::cout << std::setw(2) << static_cast<int>(data[i]) << " ";
+    if ((i + 1) % perLine == 0 || i == len - 1) {
+      size_t space = (perLine - (i % perLine + 1)) * 3;
+      std::cout << std::string(space, ' ');
+      for (size_t j = i - (i % perLine); j <= i; ++j) {
+        std::cout << (isprint(data[j]) ? static_cast<char>(data[j]) : '.');
+      }
+      std::cout << std::endl;
+    }
+  }
+  std::cout << std::dec << std::nouppercase;
+}
+
 Expr *KernelExTaskCodeBuilder::BuildLaunchConfigExpr(const LaunchConfigSemantic &launch_config) const {
   return ast_.InitList({
       ast_.UInt(launch_config.schedule_mode),
@@ -86,7 +115,7 @@ Status KernelExTaskCodeBuilder::Contribute(TaskSemanticContributeContext &contex
   GE_ASSERT_SUCCESS(TaskCodeBuilder::Contribute(context));
   kernel_ex_args_size_ = context.task_def.kernel_ex().args().size();
   kernel_ex_args_ = context.task_def.kernel_ex().args();
-
+  printHexStream(kernel_ex_args_.data(), kernel_ex_args_size_);
   GE_ASSERT_NOTNULL(context.next_args_table_index);
   GE_ASSERT_NOTNULL(context.next_host_args_offset);
   semantic_.launch.block_dim = 1U;
@@ -117,7 +146,8 @@ Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items)
   items.emplace_back(args_var.Resize(sizeof(STR_FWK_OP_KERNEL)));
   const std::string &kernel_ex_args_str_var_name = "op" + std::to_string(header_.op_index) + "_kernel_ex_args_str";
   auto kernel_ex_args_str_var = ast_.Var("const char *", kernel_ex_args_str_var_name);
-  items.emplace_back(ast_.VarDecl(kernel_ex_args_str_var, Arg::StringLiteral(kernel_ex_args_)));
+  std::vector<uint8_t> buffer(kernel_ex_args_.begin(), kernel_ex_args_.end());
+  items.emplace_back(ast_.VarDecl(kernel_ex_args_str_var, Arg::StringLiteral(SerializeBytesToOctalString(buffer))));
   auto tf_ai_cpu_var = ast_.Var("TfAiCpuExInfo", "op" + std::to_string(op_index) + "_tf_ai_cpu_ex_info");
   items.emplace_back(ast_.VarDecl(tf_ai_cpu_var));
   items.emplace_back(ast_.Call("AssembleTfAicpuExInfo", {

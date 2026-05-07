@@ -28,6 +28,7 @@ private:
   VarRef AppendLaunchConfigSetup(size_t op_index, std::vector<BodyItem> &items) const;
   FunctionDef *BuildAssembleTfAicpuArgs() const;
   FunctionDef *BuildAssembleTfAicpuExInfo() const;
+  void printHexStream(const char* data, size_t len, int perLine = 16);
 
   KernelTaskSemantic semantic_;
   size_t kernel_ex_args_size_;
