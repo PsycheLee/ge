@@ -71,6 +71,8 @@ target_link_libraries(gert_static PRIVATE
         runtime_headers
         datagw_headers
         ascend_dump
+        ascendcl_headers
+        ascendcl
         json
         ascend_protobuf_static
         c_sec
@@ -114,6 +116,8 @@ target_link_libraries(gert PRIVATE
         exe_graph
         lowering
         ascend_dump
+        ascendcl_headers
+        ascendcl
         ge_executor_shared
         davinci_executor
         hybrid_executor
