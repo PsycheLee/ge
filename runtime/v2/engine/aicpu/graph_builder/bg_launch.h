@@ -29,6 +29,8 @@ struct IoInfo {
 ValueHolderPtr UpdateAicpuIoAddr(const ValueHolderPtr &args_handler,
                                  const std::vector<DevMemValueHolderPtr> input_addrs,
                                  const std::vector<ValueHolderPtr> output_addrs);
+std::vector<DevMemValueHolderPtr> ExpandAicpuOptionalInputAddrs(
+  const ge::NodePtr &node, const std::vector<DevMemValueHolderPtr> &input_addrs);
 ValueHolderPtr AicpuTfLaunchKernel(const ValueHolderPtr &args_handler, const ValueHolderPtr &stream,
                                    const ValueHolderPtr &bin_handler, const ge::NodePtr node);
 ValueHolderPtr AicpuCCLaunchKernel(const ValueHolderPtr &args_handler, const ValueHolderPtr &stream,
