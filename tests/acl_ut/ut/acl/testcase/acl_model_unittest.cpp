@@ -16,6 +16,7 @@
 #include "acl_mdl.h"
 #define private public
 #include "model/acl_resource_manager.h"
+#include "types/data_buffer_internal.h"
 #undef private
 #include "model/aipp_param_check.h"
 #include "framework/executor/ge_executor.h"
@@ -5096,4 +5097,21 @@ TEST_F(UTEST_ACL_Model, TestInitCallbackRegister) {
 
     acl::AclResourceManager::GetInstance().HandleReleaseSourceByDevice(0, ACL_RT_DEVICE_STATE_RESET_PRE, nullptr);
     acl::AclResourceManager::GetInstance().HandleReleaseSourceByStream(0, ACL_RT_STREAM_STATE_DESTROY_PRE, nullptr);
+}
+
+// The aclDataBuffer is simultaneously used by multiple modules, and each module
+// defines the same data structure. If you modify the members of aclDataBuffer,
+// please ensure that the changes have been synchronized in other components as well.
+TEST_F(UTEST_ACL_Model, aclDataBuffer) {
+    EXPECT_EQ(sizeof(aclDataBuffer), sizeof(void *) + sizeof(uint64_t));
+
+    size_t offset;
+    offset = OFFSET_OF_MEMBER(aclDataBuffer, data);
+    EXPECT_EQ(offset, 0);
+    offset = OFFSET_OF_MEMBER(aclDataBuffer, length);
+    EXPECT_EQ(offset, sizeof(void *));
+
+    aclDataBuffer dataBuffer{nullptr, 0};
+    EXPECT_EQ(sizeof(dataBuffer.data), sizeof(void *));
+    EXPECT_EQ(sizeof(dataBuffer.length), sizeof(uint64_t));
 }
