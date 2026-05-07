@@ -86,12 +86,12 @@ size_t aclmdlGetOutputSizeByIndex(aclmdlDesc *modelDesc, size_t index)
 
 aclmdlExecConfigHandle *aclmdlCreateExecConfigHandle()
 {
-    return aclmdlCreateExecConfigHandleImpl();
+    return aclmdlCreateExecConfigHandleImplOm2();
 }
 
 aclError aclmdlDestroyExecConfigHandle(const aclmdlExecConfigHandle *handle)
 {
-    return aclmdlDestroyExecConfigHandleImpl(handle);
+    return aclmdlDestroyExecConfigHandleImplOm2(handle);
 }
 
 aclmdlDataset *aclmdlCreateDataset()
@@ -207,12 +207,12 @@ aclError aclmdlBundleGetModelId(uint32_t bundleId, size_t index, uint32_t *model
 
 aclmdlBundleQueryInfo *aclmdlBundleCreateQueryInfo()
 {
-    return aclmdlBundleCreateQueryInfoImpl();
+    return aclmdlBundleCreateQueryInfoImplOm2();
 }
 
 aclError aclmdlBundleDestroyQueryInfo(aclmdlBundleQueryInfo *queryInfo)
 {
-  return aclmdlBundleDestroyQueryInfoImpl(queryInfo);
+  return aclmdlBundleDestroyQueryInfoImplOm2(queryInfo);
 }
 
 aclError aclmdlBundleQueryInfoFromFile(const char* fileName, aclmdlBundleQueryInfo *queryInfo)
@@ -241,18 +241,18 @@ aclError aclmdlBundleQueryInfoFromMem(const void *model, size_t modelSize, aclmd
 
 aclError aclmdlBundleGetQueryModelNum(const aclmdlBundleQueryInfo *queryInfo, size_t *modelNum)
 {
-  return aclmdlBundleGetQueryModelNumImpl(queryInfo, modelNum);
+  return aclmdlBundleGetQueryModelNumImplOm2(queryInfo, modelNum);
 }
 
 aclError aclmdlBundleGetVarWeightSize(const aclmdlBundleQueryInfo *queryInfo, size_t *variableWeightSize)
 {
-  return aclmdlBundleGetVarWeightSizeImpl(queryInfo, variableWeightSize);
+  return aclmdlBundleGetVarWeightSizeImplOm2(queryInfo, variableWeightSize);
 }
 
 aclError aclmdlBundleGetSize(const aclmdlBundleQueryInfo *queryInfo, size_t index,
                              size_t *workSize, size_t *constWeightSize)
 {
-  return aclmdlBundleGetSizeImpl(queryInfo, index, workSize, constWeightSize);
+  return aclmdlBundleGetSizeImplOm2(queryInfo, index, workSize, constWeightSize);
 }
 
 aclError aclmdlBundleInitFromFile(const char* modelPath, void *varWeightPtr,
@@ -785,29 +785,29 @@ aclError aclmdlLoadWithConfig(const aclmdlConfigHandle *handle, uint32_t *modelI
 aclError aclmdlSetExternalWeightAddress(aclmdlConfigHandle *handle, const char *weightFileName,
     void *devPtr, size_t size)
 {
-    return aclmdlSetExternalWeightAddressImpl(handle, weightFileName, devPtr, size);
+    return aclmdlSetExternalWeightAddressImplOm2(handle, weightFileName, devPtr, size);
 }
 
 aclmdlConfigHandle *aclmdlCreateConfigHandle()
 {
-    return aclmdlCreateConfigHandleImpl();
+    return aclmdlCreateConfigHandleImplOm2();
 }
 
 aclError aclmdlDestroyConfigHandle(aclmdlConfigHandle *handle)
 {
-    return aclmdlDestroyConfigHandleImpl(handle);
+    return aclmdlDestroyConfigHandleImplOm2(handle);
 }
 
 aclError aclmdlSetConfigOpt(aclmdlConfigHandle *handle, aclmdlConfigAttr attr,
     const void *attrValue, size_t valueSize)
 {
-    return aclmdlSetConfigOptImpl(handle, attr, attrValue, valueSize);
+    return aclmdlSetConfigOptImplOm2(handle, attr, attrValue, valueSize);
 }
 
 aclError aclmdlSetExecConfigOpt(aclmdlExecConfigHandle *handle, aclmdlExecConfigAttr attr,
                                                     const void *attrValue, size_t valueSize)
 {
-    return aclmdlSetExecConfigOptImpl(handle, attr, attrValue, valueSize);
+    return aclmdlSetExecConfigOptImplOm2(handle, attr, attrValue, valueSize);
 }
 
 const char *aclmdlGetTensorRealName(const aclmdlDesc *modelDesc, const char *name)

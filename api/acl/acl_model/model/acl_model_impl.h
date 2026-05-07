@@ -28,10 +28,6 @@ ACL_FUNC_VISIBILITY aclError aclmdlGetDescFromFileImpl(aclmdlDesc *modelDesc, co
 
 ACL_FUNC_VISIBILITY aclError aclmdlGetDescFromMemImpl(aclmdlDesc *modelDesc, const void *model, size_t modelSize);
 
-ACL_FUNC_VISIBILITY aclmdlExecConfigHandle *aclmdlCreateExecConfigHandleImpl();
-
-ACL_FUNC_VISIBILITY aclError aclmdlDestroyExecConfigHandleImpl(const aclmdlExecConfigHandle *handle);
-
 ACL_FUNC_VISIBILITY aclError aclmdlSetDatasetTensorDescImpl(aclmdlDataset *dataset,
                                                         aclTensorDesc *tensorDesc,
                                                         size_t index);
@@ -48,24 +44,10 @@ ACL_FUNC_VISIBILITY aclError aclmdlBundleGetModelNumImpl(uint32_t bundleId, size
 
 ACL_FUNC_VISIBILITY aclError aclmdlBundleGetModelIdImpl(uint32_t bundleId, size_t index, uint32_t *modelId);
 
-ACL_FUNC_VISIBILITY aclmdlBundleQueryInfo *aclmdlBundleCreateQueryInfoImpl();
-
-ACL_FUNC_VISIBILITY aclError aclmdlBundleDestroyQueryInfoImpl(aclmdlBundleQueryInfo *queryInfo);
-
 ACL_FUNC_VISIBILITY aclError aclmdlBundleQueryInfoFromFileImpl(const char* fileName, aclmdlBundleQueryInfo *queryInfo);
 
 ACL_FUNC_VISIBILITY aclError aclmdlBundleQueryInfoFromMemImpl(const void *model, size_t modelSize,
                                                               aclmdlBundleQueryInfo *queryInfo);
-
-ACL_FUNC_VISIBILITY aclError aclmdlBundleGetQueryModelNumImpl(const aclmdlBundleQueryInfo *queryInfo, size_t *modelNum);
-
-
-ACL_FUNC_VISIBILITY aclError aclmdlBundleGetVarWeightSizeImpl(const aclmdlBundleQueryInfo *queryInfo,
-                                                              size_t *variableWeightSize);
-
-
-ACL_FUNC_VISIBILITY aclError aclmdlBundleGetSizeImpl(const aclmdlBundleQueryInfo *queryInfo, size_t index,
-                                                    size_t *workSize, size_t *constWeightSize);
 
 ACL_FUNC_VISIBILITY aclError aclmdlBundleInitFromFileImpl(const char* modelPath, void *varWeightPtr,
                                                           size_t varWeightSize, uint32_t *bundleId);
@@ -231,18 +213,6 @@ ACL_FUNC_VISIBILITY aclError aclmdlSetDumpImpl(const char *dumpCfgPath);
 ACL_FUNC_VISIBILITY aclError aclmdlFinalizeDumpImpl();
 
 ACL_FUNC_VISIBILITY aclError aclmdlLoadWithConfigImpl(const aclmdlConfigHandle *handle, uint32_t *modelId);
-
-ACL_FUNC_VISIBILITY aclError aclmdlSetExternalWeightAddressImpl(aclmdlConfigHandle *handle, const char *weightFileName, void *devPtr, size_t size);
-
-ACL_FUNC_VISIBILITY aclmdlConfigHandle *aclmdlCreateConfigHandleImpl();
-
-ACL_FUNC_VISIBILITY aclError aclmdlDestroyConfigHandleImpl(aclmdlConfigHandle *handle);
-
-ACL_FUNC_VISIBILITY aclError aclmdlSetConfigOptImpl(aclmdlConfigHandle *handle, aclmdlConfigAttr attr,
-    const void *attrValue, size_t valueSize);
-
-ACL_FUNC_VISIBILITY aclError aclmdlSetExecConfigOptImpl(aclmdlExecConfigHandle *handle, aclmdlExecConfigAttr attr,
-                                                    const void *attrValue, size_t valueSize);
 
 ACL_FUNC_VISIBILITY aclError aclRecoverAllHcclTasksImpl(int32_t deviceId);
 

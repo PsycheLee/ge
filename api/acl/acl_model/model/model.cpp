@@ -1502,17 +1502,7 @@ aclError aclmdlGetDescFromMemImpl(aclmdlDesc *modelDesc, const void *model, size
 
 
 
-aclmdlExecConfigHandle *aclmdlCreateExecConfigHandleImpl()
-{
-    return new(std::nothrow) aclmdlExecConfigHandle();
-}
 
-aclError aclmdlDestroyExecConfigHandleImpl(const aclmdlExecConfigHandle *handle)
-{
-    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(handle);
-    ACL_DELETE_AND_SET_NULL(handle);
-    return ACL_SUCCESS;
-}
 
 
 
@@ -1816,17 +1806,6 @@ aclError aclmdlBundleGetModelIdImpl(uint32_t bundleId, size_t index, uint32_t *m
   return ACL_SUCCESS;
 }
 
-aclmdlBundleQueryInfo *aclmdlBundleCreateQueryInfoImpl() {
-  return new(std::nothrow) aclmdlBundleQueryInfo();
-}
-
-aclError aclmdlBundleDestroyQueryInfoImpl(aclmdlBundleQueryInfo *queryInfo)
-{
-  ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(queryInfo);
-  ACL_DELETE_AND_SET_NULL(queryInfo);
-  return ACL_SUCCESS;
-}
-
 aclError aclmdlBundleQueryInfoFromFileImpl(const char* fileName, aclmdlBundleQueryInfo *queryInfo)
 {
   ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(fileName);
@@ -1856,37 +1835,6 @@ aclError aclmdlBundleQueryInfoFromMemImpl(const void *model, size_t modelSize, a
   ACL_LOG_INFO("start to execute aclmdlBundleQueryInfoFromMem");
   ACL_REQUIRES_OK(QueryBundleSubModelInfo(model, modelSize, queryInfo));
   ACL_LOG_INFO("end to execute aclmdlBundleQueryInfoFromMem");
-  return ACL_SUCCESS;
-}
-
-aclError aclmdlBundleGetQueryModelNumImpl(const aclmdlBundleQueryInfo *queryInfo, size_t *modelNum)
-{
-  ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(queryInfo);
-  ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelNum);
-  *modelNum = queryInfo->subModelInfos.size();
-  return ACL_SUCCESS;
-}
-
-aclError aclmdlBundleGetVarWeightSizeImpl(const aclmdlBundleQueryInfo *queryInfo, size_t *variableWeightSize)
-{
-  ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(queryInfo);
-  ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(variableWeightSize);
-  *variableWeightSize = queryInfo->varSize;
-  return ACL_SUCCESS;
-}
-
-aclError aclmdlBundleGetSizeImpl(const aclmdlBundleQueryInfo *queryInfo, size_t index, size_t *workSize,
-                             size_t *constWeightSize)
-{
-  ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(queryInfo);
-  ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(workSize);
-  ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(constWeightSize);
-  if (index >= queryInfo->subModelInfos.size()) {
-    ACL_LOG_ERROR("index %zu should be less than %zu", index, queryInfo->subModelInfos.size());
-    return ACL_ERROR_INVALID_PARAM;
-  }
-  *workSize = queryInfo->subModelInfos[index].workSize;
-  *constWeightSize = queryInfo->subModelInfos[index].weightSize;
   return ACL_SUCCESS;
 }
 
