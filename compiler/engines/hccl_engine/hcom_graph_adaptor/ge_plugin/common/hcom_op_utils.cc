@@ -643,103 +643,21 @@ HcclResult HcomOpUtils::GetAccuracyCountFromOpDesc(const ge::OpDescPtr &op, cons
                                                       HcclDataType dataType, u64 &count, u32 rankSize) {
   u32 dataTypeSize = 0;
   CHK_RET(SalGetDataTypeSize(dataType, dataTypeSize));
-  CHK_PRT_RET(dataTypeSize == 0, 
+  CHK_PRT_RET(dataTypeSize == 0,
       HCCL_ERROR("[%s][Get][CountFromOpDesc]dataType size is zero.", __func__), HCCL_E_PARA);
 
-  // Receive 算子不支持获取count
   if (sCollectiveType == HCCL_KERNEL_OP_TYPE_RECEIVE) {
     HCCL_RUN_WARNING("[%s][Get][Count] op[%s] get count failed. receive op not support get count.",
               __func__, sCollectiveType.c_str());
     return HCCL_SUCCESS;
   }
 
-  // ALLREDUCE 与 BROADCAST 算子特殊处理：都需要做 512 字节对齐
-  if (sCollectiveType == HCCL_KERNEL_OP_TYPE_ALLREDUCE || sCollectiveType == HCCL_KERNEL_OP_TYPE_BROADCAST) {
-    CHK_RET(CalcCountForAlignedOp(op, sCollectiveType, dataTypeSize, count));
-    return HCCL_SUCCESS;  
-  }
+  bool isContinuousInput = false;
+  (void)ge::AttrUtils::GetBool(op, ge::ATTR_NAME_CONTINUOUS_INPUT, isContinuousInput);
 
-  // 其他算子通用处理
-  CHK_RET(CalcCommonCount(op, sCollectiveType, dataTypeSize, rankSize, count));
-  return HCCL_SUCCESS;
-}
-
-// 需要进行512字节对齐的算子count计算，比如ALLREDUCE和BROADCAST算子
-HcclResult HcomOpUtils::CalcCountForAlignedOp(const ge::OpDescPtr &op, const std::string &sCollectiveType,
-                                              u32 dataTypeSize, u64 &count) {
-  u64 totalSize = 0;
-
-  for (u64 i = 0; i < op->GetInputsSize(); i++) {
-    int64_t tensorSize = 0;
-    CHK_PRT_RET((ge::GRAPH_SUCCESS != ge::TensorUtils::GetSize(*op->GetInputDescPtr(i), tensorSize)),
-        HCCL_ERROR("[Get][Count]errNo[0x%016llx] get workspace bytes failed. get size from TensorDesc"
-                  "failed, op : %s, input index : %llu",
-                  HCOM_ERROR_CODE(HCCL_E_PARA), sCollectiveType.c_str(), i),
-        HCCL_E_PARA);
-    
-    CHK_PRT_RET((static_cast<u64>(tensorSize) > INVALID_U64 - ALIGNED_SIZE),
-        HCCL_ERROR("op[%s] input size[%llu] is overflow.", sCollectiveType.c_str(), static_cast<u64>(tensorSize)),
-        HCCL_E_PARA);
-
-    totalSize += ((static_cast<u64>(tensorSize) + ALIGNED_SIZE - 1) / ALIGNED_SIZE * ALIGNED_SIZE);
-  }
-
-  count = totalSize / dataTypeSize;
-  HCCL_INFO("[%s]op[%s] get count[%llu] for allreduce success.", __func__, sCollectiveType.c_str(), count);
-  return HCCL_SUCCESS;
-}
- 	 
-// 除了allreduce算子以外的通用算子count计算
-HcclResult HcomOpUtils::CalcCommonCount(const ge::OpDescPtr &op, const std::string &sCollectiveType,
-                                        u32 dataTypeSize, u32 rankSize, u64 &count) {
-  // 内存连续类型的算子后续需要做对齐
-  bool is_continuous_input = false;
-  (void)ge::AttrUtils::GetBool(op, ge::ATTR_NAME_CONTINUOUS_INPUT, is_continuous_input);
-
-  u64 totalSize = 0;
-
-  for (u64 i = 0; i < op->GetInputsSize(); i++) {
-    u64 shapeSize = static_cast<u64>(op->GetInputDescPtr(i)->GetShape().GetShapeSize());
-    
-    // 溢出检查
-    CHK_PRT_RET(shapeSize > INVALID_U64 / dataTypeSize,
-        HCCL_ERROR("op[%s] input size[%llu] * dataTypeSize[%u] is overflow.",
-                  sCollectiveType.c_str(), shapeSize, dataTypeSize),
-        HCCL_E_PARA);
-
-    u64 inputSize = shapeSize * dataTypeSize;
-    HCCL_INFO("[%s]op[%s] get inputSize[%llu] with dataTypeSize[%u] for index[%llu] success.",
-              __func__, sCollectiveType.c_str(), inputSize, dataTypeSize, i);
-
-    // 根据算子类型计算 blockSize
-    u64 blockSize = 0;
-    if (sCollectiveType == HCCL_KERNEL_OP_TYPE_REDUCESCATTER) {
-      const u32 paddingLen = 1024;
-      blockSize = is_continuous_input ?
-        ((inputSize + ALIGNED_SIZE - 1) / ALIGNED_SIZE * ALIGNED_SIZE + paddingLen) / rankSize :
-        (inputSize + paddingLen) / rankSize;
-    } else if (sCollectiveType == HCCL_KERNEL_OP_TYPE_ALLGATHER) {
-      // ALLGATHER算子判断是否连续内存，连续内存需要对齐，非连续内存不需要对齐
-      blockSize = is_continuous_input ? (inputSize + ALIGNED_SIZE - 1) / ALIGNED_SIZE * ALIGNED_SIZE : inputSize;
-    } else if (sCollectiveType == HCCL_KERNEL_OP_TYPE_ALLTOALL) {
-      // ALLTOALL 类型算子默认不对齐
-      blockSize = inputSize;
-    } else {
-      // 其他算子默认对齐
-      blockSize = (inputSize + ALIGNED_SIZE - 1) / ALIGNED_SIZE * ALIGNED_SIZE;
-    }
-    
-    // 溢出检查
-    CHK_PRT_RET(totalSize > INVALID_U64 - blockSize,
-        HCCL_ERROR("op[%s] totalSize[%llu] + blockSize[%llu] is overflow.",
-                  sCollectiveType.c_str(), totalSize, blockSize),
-        HCCL_E_PARA);
-
-    totalSize += blockSize;
-  }
-
-  count = totalSize / dataTypeSize;
-  HCCL_INFO("[%s]op[%s] get count[%llu] success.", __func__, sCollectiveType.c_str(), count);
+  std::unique_ptr<CountCalcStrategy> strategy(CountStrategyFactory::CreateStrategy(sCollectiveType, isContinuousInput));
+  CHK_PTR_NULL(strategy);
+  CHK_RET(strategy->CalcCount(op, dataTypeSize, rankSize, count));
   return HCCL_SUCCESS;
 }
 
@@ -774,6 +692,160 @@ HcclResult HcomOpUtils::GetCountFromOpDescSuperkernel(const ge::OpDescPtr &op, c
   count = totalSize / dataTypeSize;
   HCCL_INFO("SPK op[%s] get count[%llu] success.", sCollectiveType.c_str(), count);
   return HCCL_SUCCESS;
+}
+
+HcclResult AllReduceBroadcastStrategy::CalcCount(const ge::OpDescPtr &op, u32 dataTypeSize, u32 rankSize, u64 &count) {
+  u64 totalSize = 0;
+  for (u64 i = 0; i < op->GetInputsSize(); i++) {
+    int64_t tensorSize = 0;
+    CHK_PRT_RET((ge::GRAPH_SUCCESS != ge::TensorUtils::GetSize(*op->GetInputDescPtr(i), tensorSize)),
+        HCCL_ERROR("[AllReduceBroadcastStrategy][CalcCount] get size from TensorDesc failed, "
+                    "op : %s, input index : %llu", op->GetType().c_str(), i),
+        HCCL_E_PARA);
+
+    CHK_PRT_RET((static_cast<u64>(tensorSize) > INVALID_U64 - ALIGNED_SIZE),
+        HCCL_ERROR("op[%s] input size[%llu] is overflow.", op->GetType().c_str(), static_cast<u64>(tensorSize)),
+        HCCL_E_PARA);
+
+    totalSize += ((static_cast<u64>(tensorSize) + ALIGNED_SIZE - 1) / ALIGNED_SIZE * ALIGNED_SIZE);
+  }
+
+  count = totalSize / dataTypeSize;
+  HCCL_INFO("[AllReduceBroadcastStrategy] op[%s] get count[%llu] success.", op->GetType().c_str(), count);
+  return HCCL_SUCCESS;
+}
+
+HcclResult ReduceScatterStrategy::CalcCount(const ge::OpDescPtr &op, u32 dataTypeSize, u32 rankSize, u64 &count) {
+  bool isContinuousInput = false;
+  (void)ge::AttrUtils::GetBool(op, ge::ATTR_NAME_CONTINUOUS_INPUT, isContinuousInput);
+
+  u64 totalSize = 0;
+  const u32 paddingLen = 1024;
+
+  for (u64 i = 0; i < op->GetInputsSize(); i++) {
+    u64 shapeSize = static_cast<u64>(op->GetInputDescPtr(i)->GetShape().GetShapeSize());
+
+    CHK_PRT_RET(shapeSize > INVALID_U64 / dataTypeSize,
+        HCCL_ERROR("op[%s] input size[%llu] * dataTypeSize[%u] is overflow.",
+                   op->GetType().c_str(), shapeSize, dataTypeSize),
+        HCCL_E_PARA);
+
+    u64 inputSize = shapeSize * dataTypeSize;
+    u64 blockSize = isContinuousInput ?
+        ((inputSize + ALIGNED_SIZE - 1) / ALIGNED_SIZE * ALIGNED_SIZE + paddingLen) / rankSize :
+        (inputSize + paddingLen) / rankSize;
+
+    CHK_PRT_RET(totalSize > INVALID_U64 - blockSize,
+        HCCL_ERROR("op[%s] totalSize[%llu] + blockSize[%llu] is overflow.",
+                   op->GetType().c_str(), totalSize, blockSize),
+        HCCL_E_PARA);
+
+    totalSize += blockSize;
+  }
+
+  count = totalSize / dataTypeSize;
+  HCCL_INFO("[ReduceScatterStrategy] op[%s] get count[%llu] success.", op->GetType().c_str(), count);
+  return HCCL_SUCCESS;
+}
+
+HcclResult AllGatherStrategy::CalcCount(const ge::OpDescPtr &op, u32 dataTypeSize, u32 rankSize, u64 &count) {
+  bool isContinuousInput = false;
+  (void)ge::AttrUtils::GetBool(op, ge::ATTR_NAME_CONTINUOUS_INPUT, isContinuousInput);
+
+  u64 totalSize = 0;
+
+  for (u64 i = 0; i < op->GetInputsSize(); i++) {
+    u64 shapeSize = static_cast<u64>(op->GetInputDescPtr(i)->GetShape().GetShapeSize());
+
+    CHK_PRT_RET(shapeSize > INVALID_U64 / dataTypeSize,
+        HCCL_ERROR("op[%s] input size[%llu] * dataTypeSize[%u] is overflow.",
+                   op->GetType().c_str(), shapeSize, dataTypeSize),
+        HCCL_E_PARA);
+
+    u64 inputSize = shapeSize * dataTypeSize;
+    u64 blockSize = isContinuousInput ?
+        ((inputSize + ALIGNED_SIZE - 1) / ALIGNED_SIZE * ALIGNED_SIZE) : inputSize;
+
+    CHK_PRT_RET(totalSize > INVALID_U64 - blockSize,
+        HCCL_ERROR("op[%s] totalSize[%llu] + blockSize[%llu] is overflow.",
+                   op->GetType().c_str(), totalSize, blockSize),
+        HCCL_E_PARA);
+
+    totalSize += blockSize;
+  }
+
+  count = totalSize / dataTypeSize;
+  HCCL_INFO("[AllGatherStrategy] op[%s] get count[%llu] success.", op->GetType().c_str(), count);
+  return HCCL_SUCCESS;
+}
+
+HcclResult AllToAllStrategy::CalcCount(const ge::OpDescPtr &op, u32 dataTypeSize, u32 rankSize, u64 &count) {
+  u64 totalSize = 0;
+
+  for (u64 i = 0; i < op->GetInputsSize(); i++) {
+    u64 shapeSize = static_cast<u64>(op->GetInputDescPtr(i)->GetShape().GetShapeSize());
+
+    CHK_PRT_RET(shapeSize > INVALID_U64 / dataTypeSize,
+        HCCL_ERROR("op[%s] input size[%llu] * dataTypeSize[%u] is overflow.",
+                   op->GetType().c_str(), shapeSize, dataTypeSize),
+        HCCL_E_PARA);
+
+    u64 inputSize = shapeSize * dataTypeSize;
+
+    CHK_PRT_RET(totalSize > INVALID_U64 - inputSize,
+        HCCL_ERROR("op[%s] totalSize[%llu] + inputSize[%llu] is overflow.",
+                   op->GetType().c_str(), totalSize, inputSize),
+        HCCL_E_PARA);
+
+    totalSize += inputSize;
+  }
+
+  count = totalSize / dataTypeSize;
+  HCCL_INFO("[AllToAllStrategy] op[%s] get count[%llu] success.", op->GetType().c_str(), count);
+  return HCCL_SUCCESS;
+}
+
+HcclResult DefaultAlignedStrategy::CalcCount(const ge::OpDescPtr &op, u32 dataTypeSize, u32 rankSize, u64 &count) {
+  u64 totalSize = 0;
+
+  for (u64 i = 0; i < op->GetInputsSize(); i++) {
+    u64 shapeSize = static_cast<u64>(op->GetInputDescPtr(i)->GetShape().GetShapeSize());
+
+    CHK_PRT_RET(shapeSize > INVALID_U64 / dataTypeSize,
+        HCCL_ERROR("op[%s] input size[%llu] * dataTypeSize[%u] is overflow.",
+                   op->GetType().c_str(), shapeSize, dataTypeSize),
+        HCCL_E_PARA);
+
+    u64 inputSize = shapeSize * dataTypeSize;
+    u64 blockSize = (inputSize + ALIGNED_SIZE - 1) / ALIGNED_SIZE * ALIGNED_SIZE;
+
+    CHK_PRT_RET(totalSize > INVALID_U64 - blockSize,
+        HCCL_ERROR("op[%s] totalSize[%llu] + blockSize[%llu] is overflow.",
+                   op->GetType().c_str(), totalSize, blockSize),
+        HCCL_E_PARA);
+
+    totalSize += blockSize;
+  }
+
+  count = totalSize / dataTypeSize;
+  HCCL_INFO("[DefaultAlignedStrategy] op[%s] get count[%llu] success.", op->GetType().c_str(), count);
+  return HCCL_SUCCESS;
+}
+
+CountCalcStrategy *CountStrategyFactory::CreateStrategy(const std::string &sCollectiveType, bool isContinuousInput) {
+  if (sCollectiveType == HCCL_KERNEL_OP_TYPE_ALLREDUCE || sCollectiveType == HCCL_KERNEL_OP_TYPE_BROADCAST) {
+    return new (std::nothrow) AllReduceBroadcastStrategy();
+  }
+  if (sCollectiveType == HCCL_KERNEL_OP_TYPE_REDUCESCATTER) {
+    return new (std::nothrow) ReduceScatterStrategy();
+  }
+  if (sCollectiveType == HCCL_KERNEL_OP_TYPE_ALLGATHER) {
+    return new (std::nothrow) AllGatherStrategy();
+  }
+  if (sCollectiveType == HCCL_KERNEL_OP_TYPE_ALLTOALL) {
+    return new (std::nothrow) AllToAllStrategy();
+  }
+  return new (std::nothrow) DefaultAlignedStrategy();
 }
 
 HcclResult HcomOpUtils::GetTensorCleanTaskNum(const ge::Node &node, const std::string &sCollectiveType, u32 &taskNum) {

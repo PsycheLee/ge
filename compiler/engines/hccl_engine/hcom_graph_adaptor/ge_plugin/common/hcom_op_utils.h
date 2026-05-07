@@ -12,6 +12,7 @@
 #define HCOM__OP_UTILS_H
 
 #include <map>
+#include <memory>
 #include <string>
 #include "hccl/hccl_types.h"
 #include "graph/op_desc.h"
@@ -74,6 +75,42 @@ constexpr u32 V_INPUT_VEC_SIZE = 3;
 // 所有需要对齐的算子都需要对齐到512字节边界
 constexpr u32 ALIGNED_SIZE = 512;
 
+class CountCalcStrategy {
+ public:
+  virtual ~CountCalcStrategy() = default;
+  virtual HcclResult CalcCount(const ge::OpDescPtr &op, u32 dataTypeSize, u32 rankSize, u64 &count) = 0;
+};
+
+class AllReduceBroadcastStrategy : public CountCalcStrategy {
+ public:
+  HcclResult CalcCount(const ge::OpDescPtr &op, u32 dataTypeSize, u32 rankSize, u64 &count) override;
+};
+
+class ReduceScatterStrategy : public CountCalcStrategy {
+ public:
+  HcclResult CalcCount(const ge::OpDescPtr &op, u32 dataTypeSize, u32 rankSize, u64 &count) override;
+};
+
+class AllGatherStrategy : public CountCalcStrategy {
+ public:
+  HcclResult CalcCount(const ge::OpDescPtr &op, u32 dataTypeSize, u32 rankSize, u64 &count) override;
+};
+
+class AllToAllStrategy : public CountCalcStrategy {
+ public:
+  HcclResult CalcCount(const ge::OpDescPtr &op, u32 dataTypeSize, u32 rankSize, u64 &count) override;
+};
+
+class DefaultAlignedStrategy : public CountCalcStrategy {
+ public:
+  HcclResult CalcCount(const ge::OpDescPtr &op, u32 dataTypeSize, u32 rankSize, u64 &count) override;
+};
+
+class CountStrategyFactory {
+ public:
+  static CountCalcStrategy *CreateStrategy(const std::string &sCollectiveType, bool isContinuousInput);
+};
+
 class HcomOpUtils {
  public:
   HcomOpUtils() = default;
@@ -122,10 +159,6 @@ class HcomOpUtils {
   static HcclResult GetAivCoreLimit(const ge::OpDescPtr &op, const std::string &sCollectiveType, u32 &aivCoreLimit);
   static HcclResult GetAccuracyCountFromOpDesc(const ge::OpDescPtr &op, const std::string &sCollectiveType,
                                                     HcclDataType dataType, u64 &count, u32 rankSize);
-  static HcclResult CalcCountForAlignedOp(const ge::OpDescPtr &op, const std::string &sCollectiveType,
-                                          u32 dataTypeSize, u64 &count);
-  static HcclResult CalcCommonCount(const ge::OpDescPtr &op, const std::string &sCollectiveType,
-                                        u32 dataTypeSize, u32 rankSize, u64 &count);                                       
   static HcclResult GetCountFromOpDescSuperkernel(const ge::OpDescPtr &op, const std::string &sCollectiveType,
                                                   HcclDataType dataType, u64 &count, u32 rankSize);
 #ifndef HCOM_EXECUTOR
