@@ -556,13 +556,20 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
     #execute st testcase with memory leak detection by default
     if [[ "X$ENABLE_GE_ST" = "Xon" ]];then
       cp ${BUILD_PATH}/compiler/plugin/nnengine/*engine*.so ${BUILD_PATH}/compiler/plugin/opskernel/
-      echo "Run tests with leaks check"
-      RUN_TEST_CASE="${BUILD_PATH}/tests/ge/st/testcase/graph_engine_test --gtest_output=xml:${report_dir}/st/graph_engine_test.xml" && ${RUN_TEST_CASE}
+      echo "Run ge_common st tests in parallel"
+      export LD_PRELOAD=${USE_ASAN}
+      export ASAN_OPTIONS=detect_container_overflow=0
+      ctest --verbose -j ${THREAD_NUM} -L st -L st_ge_common --test-dir ${BUILD_PATH} --no-tests=error \
+            --output-on-failure --output-log ${BUILD_PATH}/ctest_st_ge_common.log
       if [[ "$?" -ne 0 ]]; then
         echo "!!! ST FAILED, PLEASE CHECK YOUR CHANGES !!!"
-        echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
+        echo -e "\033[31mctest -L st -L st_ge_common\033[0m"
+        unset LD_PRELOAD
+        unset ASAN_OPTIONS
         exit 1;
       fi
+      unset LD_PRELOAD
+      unset ASAN_OPTIONS
       rm -rf ${BUILD_PATH}/compiler/plugin/opskernel
       COV_DIRS+=("${BUILD_PATH}/graph_metadef")
       COV_DIRS+=("${BUILD_PATH}/compiler")
