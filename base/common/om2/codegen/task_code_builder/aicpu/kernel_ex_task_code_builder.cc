@@ -42,7 +42,7 @@ FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuArgs() const {
   auto args_len = ast_.Var("size_t", "args_len");
   return ast_.DefineFunction("AssembleTfAicpuArgs", { kernel_ex_args, kernel_ex_args_len, target_args_ptr, args_len},
                              "aclError", {
-                               MemcpyS(target_args_ptr, args_len, kernel_ex_args, kernel_ex_args_len),
+                               ChkStatus(MemcpyS(target_args_ptr, args_len, kernel_ex_args, kernel_ex_args_len)),
                                ast_.Return("ACL_SUCCESS")
                              });
 }
@@ -80,7 +80,7 @@ Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items)
   auto args_var = ast_.Var("std::vector<uint8_t>", "op" + std::to_string(op_index) + "_args");
   items.emplace_back(ast_.VarDecl(args_var));
   items.emplace_back(args_var.Resize(sizeof(STR_FWK_OP_KERNEL)));
-  const std::string &kernel_ex_args_str_var_name = "op" + std::to_string(header_.op_index) + "kernel_ex_args_str";
+  const std::string &kernel_ex_args_str_var_name = "op" + std::to_string(header_.op_index) + "_kernel_ex_args_str";
   auto kernel_ex_args_str_var = ast_.Var("const char *", kernel_ex_args_str_var_name);
   items.emplace_back(ast_.VarDecl(kernel_ex_args_str_var, Arg::StringLiteral(kernel_ex_args_)));
   items.emplace_back(ast_.Call("AssembleTfAicpuArgs", {
