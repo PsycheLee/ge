@@ -27,6 +27,39 @@ using namespace std;
 using namespace testing;
 using namespace acl;
 
+// Helper functions for IsOm2Model mock
+namespace {
+ge::Status IsOm2ModelFromFile(const char *file_path, bool &is_support) {
+    (void)file_path;
+    is_support = true;
+    return ge::SUCCESS;
+}
+
+ge::Status IsOm2ModelFromData(const void *data, size_t size, bool &is_support) {
+    constexpr size_t kFileMagicSize = 4U;
+    if (data == nullptr || size < kFileMagicSize) {
+        is_support = false;
+        return ge::FAILED;
+    }
+    constexpr uint8_t kMagic[] = {0x50, 0x4B, 0x03, 0x04};
+    is_support = std::memcmp(data, kMagic, kFileMagicSize) == 0;
+    return ge::SUCCESS;
+}
+
+ge::Status IsNotOm2ModelFromFile(const char *file_path, bool &is_support) {
+    (void)file_path;
+    is_support = false;
+    return ge::SUCCESS;
+}
+
+ge::Status IsNotOm2ModelFromData(const void *data, size_t size, bool &is_support) {
+    (void)data;
+    (void)size;
+    is_support = false;
+    return ge::SUCCESS;
+}
+}
+
 class UTEST_ACL_Resource_Manager_Om2 : public testing::Test {
 protected:
     virtual void SetUp() {
@@ -434,4 +467,126 @@ TEST_F(UTEST_ACL_Resource_Manager_Om2, MultipleExecutorsWithRtSessions) {
         auto retrieved = acl::AclResourceManagerOm2::GetInstance().GetRtSession(modelIds[i]);
         EXPECT_EQ(retrieved, rtSessions[i]);
     }
+}
+
+// ============================================================================
+// 模型类型判断正向测试用例（IsOm2ModelByPath, IsOm2ModelByData, IsOm2ModelByConfig）
+// ============================================================================
+
+TEST_F(UTEST_ACL_Resource_Manager_Om2, IsOm2ModelByPath_ValidOm2Model) {
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), IsOm2Model(_, _))
+        .WillOnce(Invoke(IsOm2ModelFromFile));
+
+    bool result = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByPath("/path/to/om2_model.om");
+
+    EXPECT_TRUE(result);
+}
+
+TEST_F(UTEST_ACL_Resource_Manager_Om2, IsOm2ModelByPath_ValidNonOm2Model) {
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), IsOm2Model(_, _))
+        .WillOnce(Invoke(IsNotOm2ModelFromFile));
+
+    bool result = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByPath("/path/to/non_om2_model.om");
+
+    EXPECT_FALSE(result);
+}
+
+TEST_F(UTEST_ACL_Resource_Manager_Om2, IsOm2ModelByPath_EmptyString) {
+    bool result = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByPath("");
+
+    EXPECT_FALSE(result);
+}
+
+TEST_F(UTEST_ACL_Resource_Manager_Om2, IsOm2ModelByData_ValidOm2Model) {
+    uint8_t om2ModelData[] = {0x50, 0x4B, 0x03, 0x04, 0x00, 0x00, 0x00, 0x00};
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), IsOm2Model(_, _, _))
+        .WillOnce(Invoke(IsOm2ModelFromData));
+
+    bool result = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByData(om2ModelData, sizeof(om2ModelData));
+
+    EXPECT_TRUE(result);
+}
+
+TEST_F(UTEST_ACL_Resource_Manager_Om2, IsOm2ModelByData_ValidNonOm2Model) {
+    char nonOm2ModelData[] = "non_om2_model_data";
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), IsOm2Model(_, _, _))
+        .WillOnce(Invoke(IsNotOm2ModelFromData));
+
+    bool result = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByData(nonOm2ModelData, sizeof(nonOm2ModelData));
+
+    EXPECT_FALSE(result);
+}
+
+TEST_F(UTEST_ACL_Resource_Manager_Om2, IsOm2ModelByConfig_WithValidOm2Path) {
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), IsOm2Model(_, _))
+        .WillOnce(Invoke(IsOm2ModelFromFile));
+
+    aclmdlConfigHandle handle;
+    handle.loadPath = "/path/to/om2_model.om";
+    handle.mdlAddr = nullptr;
+    handle.mdlSize = 0;
+
+    bool result = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByConfig(&handle);
+
+    EXPECT_TRUE(result);
+}
+
+TEST_F(UTEST_ACL_Resource_Manager_Om2, IsOm2ModelByConfig_WithValidNonOm2Path) {
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), IsOm2Model(_, _))
+        .WillOnce(Invoke(IsNotOm2ModelFromFile));
+
+    aclmdlConfigHandle handle;
+    handle.loadPath = "/path/to/non_om2_model.om";
+    handle.mdlAddr = nullptr;
+    handle.mdlSize = 0;
+
+    bool result = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByConfig(&handle);
+
+    EXPECT_FALSE(result);
+}
+
+TEST_F(UTEST_ACL_Resource_Manager_Om2, IsOm2ModelByConfig_WithValidOm2Data) {
+    uint8_t om2ModelData[] = {0x50, 0x4B, 0x03, 0x04, 0x00, 0x00, 0x00, 0x00};
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), IsOm2Model(_, _, _))
+        .WillOnce(Invoke(IsOm2ModelFromData));
+
+    aclmdlConfigHandle handle;
+    handle.loadPath = "";
+    handle.mdlAddr = om2ModelData;
+    handle.mdlSize = sizeof(om2ModelData);
+
+    bool result = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByConfig(&handle);
+
+    EXPECT_TRUE(result);
+}
+
+TEST_F(UTEST_ACL_Resource_Manager_Om2, IsOm2ModelByConfig_WithValidNonOm2Data) {
+    char nonOm2ModelData[] = "non_om2_model_data";
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), IsOm2Model(_, _, _))
+        .WillOnce(Invoke(IsNotOm2ModelFromData));
+
+    aclmdlConfigHandle handle;
+    handle.loadPath = "";
+    handle.mdlAddr = nonOm2ModelData;
+    handle.mdlSize = sizeof(nonOm2ModelData);
+
+    bool result = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByConfig(&handle);
+
+    EXPECT_FALSE(result);
+}
+
+TEST_F(UTEST_ACL_Resource_Manager_Om2, IsOm2ModelByConfig_PathTakesPrecedence) {
+    // 路径优先于数据，所以只应该调用路径版本的 IsOm2Model
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), IsOm2Model(_, _))
+        .WillOnce(Invoke(IsOm2ModelFromFile));
+
+    uint8_t om2ModelData[] = {0x50, 0x4B, 0x03, 0x04, 0x00, 0x00, 0x00, 0x00};
+    aclmdlConfigHandle handle;
+    handle.loadPath = "/path/to/om2_model.om";
+    handle.mdlAddr = om2ModelData;
+    handle.mdlSize = sizeof(om2ModelData);
+
+    bool result = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByConfig(&handle);
+
+    EXPECT_TRUE(result);
 }
