@@ -23,6 +23,7 @@
 #include "acl/acl_rt.h"
 #include "model_common.h"
 #include "securec.h"
+#include "utils/math_utils.h"
 
 namespace {
 constexpr int32_t DEFAULT_SYNC_TIMEOUT = -1;
@@ -356,15 +357,54 @@ aclError Om2ModelExecuteCommon(uint32_t modelId, const aclmdlDataset *input, acl
 }
 } // namespace
 
+namespace acl {
+static size_t aclmdlGetTensorSize(aclmdlTensorDesc &tensorDesc, size_t idx)
+{
+    std::vector<int64_t> &dims = tensorDesc.dims;
+    bool needCalcByMaxShapeRange = false;
+    for (size_t i = 0U; i < dims.size(); ++i) {
+        if (dims[i] < 0) {
+            needCalcByMaxShapeRange = true;
+            break;
+        }
+    }
+
+    if (tensorDesc.shapeRanges.empty()) {
+        needCalcByMaxShapeRange = false;
+    }
+
+    if (needCalcByMaxShapeRange) {
+        std::vector<std::pair<int64_t, int64_t>> &shapeRanges = tensorDesc.shapeRanges;
+        const size_t elementTypeSize = aclDataTypeSize(tensorDesc.dataType);
+        size_t outputSizeByMaxShapeRange = elementTypeSize;
+        for (size_t i = 0U; i < shapeRanges.size(); ++i) {
+            if (shapeRanges[i].second <= 0) {
+                ACL_LOG_INFO("max shape of shapeRanges[%zu] is [%ld], index[%zu]",
+                             i, shapeRanges[i].second, idx);
+                return 0U;
+            }
+            if (acl::CheckSizeTMultiOverflow(outputSizeByMaxShapeRange, static_cast<size_t>(shapeRanges[i].second),
+                                             outputSizeByMaxShapeRange) == ACL_ERROR_FAILURE) {
+                return 0U;
+            }
+        }
+        return outputSizeByMaxShapeRange;
+    }
+
+    return tensorDesc.size;
+}
+} // namespace acl
+
 aclmdlDesc *aclmdlCreateDescImplOm2()
 {
-    return nullptr;
+    return new(std::nothrow) aclmdlDesc();
 }
 
 aclError aclmdlDestroyDescImplOm2(aclmdlDesc *modelDesc)
 {
-    (void)modelDesc;
-    return ACL_ERROR_API_NOT_SUPPORT;
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelDesc);
+    ACL_DELETE_AND_SET_NULL(modelDesc);
+    return ACL_SUCCESS;
 }
 
 aclError aclmdlGetDescImplOm2(aclmdlDesc *modelDesc, uint32_t modelId)
@@ -460,28 +500,41 @@ aclError aclmdlGetDescFromMemImplOm2(aclmdlDesc *modelDesc, const void *model, s
 
 size_t aclmdlGetNumInputsImplOm2(aclmdlDesc *modelDesc)
 {
-    (void)modelDesc;
-    return 0;
+    if (modelDesc == nullptr) {
+        return 0U;
+    }
+
+    return modelDesc->inputDesc.size();
 }
 
 size_t aclmdlGetNumOutputsImplOm2(aclmdlDesc *modelDesc)
 {
-    (void)modelDesc;
-    return 0;
+    if (modelDesc == nullptr) {
+        return 0U;
+    }
+
+    return modelDesc->outputDesc.size();
 }
 
 size_t aclmdlGetInputSizeByIndexImplOm2(aclmdlDesc *modelDesc, size_t index)
 {
-    (void)modelDesc;
-    (void)index;
-    return 0;
+    if ((modelDesc == nullptr) || (index >= modelDesc->inputDesc.size())) {
+        ACL_LOG_INNER_ERROR("input param is invalid, modelDesc[%p], index[%zu]", modelDesc, index);
+        return 0U;
+    }
+
+    aclmdlTensorDesc &tensorDesc = modelDesc->inputDesc[index];
+    return acl::aclmdlGetTensorSize(tensorDesc, index);
 }
 
 size_t aclmdlGetOutputSizeByIndexImplOm2(aclmdlDesc *modelDesc, size_t index)
 {
-    (void)modelDesc;
-    (void)index;
-    return 0;
+    if ((modelDesc == nullptr) || (index >= modelDesc->outputDesc.size())) {
+        ACL_LOG_INNER_ERROR("input param is invalid, index[%zu]", index);
+        return 0U;
+    }
+    aclmdlTensorDesc &tensorDesc = modelDesc->outputDesc[index];
+    return acl::aclmdlGetTensorSize(tensorDesc, index);
 }
 
 aclmdlExecConfigHandle *aclmdlCreateExecConfigHandleImplOm2()
@@ -497,48 +550,95 @@ aclError aclmdlDestroyExecConfigHandleImplOm2(const aclmdlExecConfigHandle *hand
 
 aclmdlDataset *aclmdlCreateDatasetImplOm2()
 {
-    return nullptr;
+    return new(std::nothrow) aclmdlDataset();
 }
 
 aclError aclmdlDestroyDatasetImplOm2(const aclmdlDataset *dataset)
 {
-    (void)dataset;
-    return ACL_ERROR_API_NOT_SUPPORT;
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(dataset);
+    for (size_t i = 0U; i < dataset->blobs.size(); ++i) {
+        ACL_DELETE_ARRAY_AND_SET_NULL((const_cast<aclmdlDataset *>(dataset))->blobs[i].tensorDesc);
+    }
+    ACL_DELETE_AND_SET_NULL(dataset);
+    return ACL_SUCCESS;
 }
 
 aclError aclmdlAddDatasetBufferImplOm2(aclmdlDataset *dataset, aclDataBuffer *dataBuffer)
 {
-    (void)dataset;
-    (void)dataBuffer;
-    return ACL_ERROR_API_NOT_SUPPORT;
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(dataset);
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(dataBuffer);
+    const acl::AclModelTensor tensor = acl::AclModelTensor(dataBuffer, nullptr);
+    dataset->blobs.push_back(tensor);
+    return ACL_SUCCESS;
 }
 
 size_t aclmdlGetDatasetNumBuffersImplOm2(const aclmdlDataset *dataset)
 {
-    (void)dataset;
-    return 0;
+    if (dataset == nullptr) {
+        ACL_LOG_ERROR("[Check][Dataset]input param[dataset] is null");
+        acl::AclErrorLogManager::ReportInputError(acl::INVALID_NULL_POINTER_MSG,
+            std::vector<const char *>({"param"}),
+            std::vector<const char *>({"dataset"}));
+        return 0U;
+    }
+
+    return dataset->blobs.size();
 }
 
 aclDataBuffer *aclmdlGetDatasetBufferImplOm2(const aclmdlDataset *dataset, size_t index)
 {
-    (void)dataset;
-    (void)index;
-    return nullptr;
+    if ((dataset == nullptr) || (index >= dataset->blobs.size())) {
+        ACL_LOG_ERROR("[Check][Params]input param is invalid, dataset[%p], index[%zu]", dataset, index);
+        const std::string errMsg = acl::AclErrorLogManager::FormatStr("dataset[%p], index[%zu]", dataset, index);
+        acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
+            std::vector<const char *>({"param", "value", "reason"}),
+            std::vector<const char *>({"input param", errMsg.c_str(), "check failed"}));
+        return nullptr;
+    }
+
+    return dataset->blobs[index].dataBuf;
 }
 
 aclTensorDesc *aclmdlGetDatasetTensorDescImplOm2(const aclmdlDataset *dataset, size_t index)
 {
-    (void)dataset;
-    (void)index;
-    return nullptr;
+    ACL_REQUIRES_NOT_NULL_RET_NULL_INPUT_REPORT(dataset);
+    if (index >= dataset->blobs.size()) {
+        ACL_LOG_ERROR("[Check][Index]input param index[%zu] must be smaller than output databuf size[%zu]",
+                      index, dataset->blobs.size());
+        acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
+            std::vector<const char *>({"param", "value", "reason"}),
+            std::vector<const char *>({"index", std::to_string(index).c_str(), "must be smaller than output databuf size"}));
+        return nullptr;
+    }
+    return dataset->blobs[index].tensorDesc;
 }
 
 aclError aclmdlSetDatasetTensorDescImplOm2(aclmdlDataset *dataset, aclTensorDesc *tensorDesc, size_t index)
 {
-    (void)dataset;
-    (void)tensorDesc;
-    (void)index;
-    return ACL_ERROR_API_NOT_SUPPORT;
+    ACL_REQUIRES_NOT_NULL(dataset);
+    if (index >= dataset->blobs.size()) {
+        ACL_LOG_ERROR("[Check][Index]input param index[%zu] must be smaller than input databuf size[%zu]",
+                      index, dataset->blobs.size());
+        acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
+            std::vector<const char *>({"param", "value", "reason"}),
+            std::vector<const char *>({"index", std::to_string(index).c_str(), "must be smaller than input databuf size"}));
+        return ACL_ERROR_INVALID_PARAM;
+    }
+
+    if (tensorDesc == nullptr) {
+        ACL_DELETE_AND_SET_NULL(dataset->blobs[index].tensorDesc);
+        ACL_LOG_INFO("Set tensorDesc for tensor[%zu] successfully, tensorDesc is nullptr", index);
+        return ACL_SUCCESS;
+    }
+
+    if (dataset->blobs[index].tensorDesc == nullptr) {
+        dataset->blobs[index].tensorDesc = new(std::nothrow) aclTensorDesc[1]{*tensorDesc};
+        ACL_CHECK_MALLOC_RESULT(dataset->blobs[index].tensorDesc);
+    } else {
+        *(dataset->blobs[index].tensorDesc) = *tensorDesc;
+    }
+    ACL_LOG_INFO("Set tensorDesc %s for tensor[%zu] successfully", tensorDesc->DebugString().c_str(), index);
+    return ACL_SUCCESS;
 }
 
 aclError aclmdlBundleLoadFromFileImplOm2(const char *modelPath, uint32_t *bundleId)

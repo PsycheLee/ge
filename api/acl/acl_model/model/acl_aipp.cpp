@@ -1197,7 +1197,7 @@ aclError aclmdlSetInputAIPPImpl(uint32_t modelId,
             std::vector<const char *>({"parameters", "parameters verification failed"}));
         return mdlRet;
     }
-    const aclDataBuffer *const buff = aclmdlGetDatasetBufferImpl(dataset, index);
+    const aclDataBuffer *const buff = aclmdlGetDatasetBuffer(dataset, index);
     if (buff == nullptr) {
         ACL_LOG_INNER_ERROR("[Check][Buff]failed to get data buffer by index[%zu]", index);
         return ACL_ERROR_INVALID_PARAM;

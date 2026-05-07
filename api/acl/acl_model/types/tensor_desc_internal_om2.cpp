@@ -8,23 +8,43 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include "tensor_desc_internal.h"
 #include "model/acl_model_impl_om2.h"
+#include "utils/math_utils.h"
+#include "common/prof_api_reg.h"
+#include "common/error_codes_inner.h"
 
 aclTensorDesc *aclCreateTensorDescImplOm2(aclDataType dataType,
-                                         int numDims,
-                                         const int64_t *dims,
-                                         aclFormat format)
+                                   int numDims,
+                                   const int64_t *dims,
+                                   aclFormat format)
 {
-    (void)dataType;
-    (void)numDims;
-    (void)dims;
-    (void)format;
-    return nullptr;
+    ACL_PROFILING_REG(acl::AclProfType::AclCreateTensorDesc);
+    if (numDims < 0) {
+        ACL_LOG_ERROR("[Check][NumDims]numDims[%d] is smaller than 0", numDims);
+        acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
+            std::vector<const char *>({"param", "value", "reason"}),
+            std::vector<const char *>({"numDims", std::to_string(numDims).c_str(),
+            "can't smaller than 0"}));
+        return nullptr;
+    }
+    if ((numDims > 0) && (dims == nullptr)) {
+        ACL_LOG_ERROR("[Check][Dims]dims is null while numDims[%d] > 0", numDims);
+        acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
+            std::vector<const char *>({"param", "value", "reason"}),
+            std::vector<const char *>({"numDims", std::to_string(numDims).c_str(),
+            "dims is null while numDims > 0"}));
+        return nullptr;
+    }
+
+    // 1 respresents that creates one tensor
+    return new(std::nothrow) aclTensorDesc[1]{{dataType, static_cast<size_t>(numDims), dims, format}};
 }
 
 void aclDestroyTensorDescImplOm2(const aclTensorDesc *desc)
 {
-    (void)desc;
+    ACL_PROFILING_REG(acl::AclProfType::AclDestroyTensorDesc);
+    ACL_DELETE_ARRAY_AND_SET_NULL(desc);
 }
 
 aclError aclSetTensorShapeRangeImplOm2(aclTensorDesc *desc, size_t dimsCount, int64_t dimsRange[][ACL_TENSOR_SHAPE_RANGE_NUM])
@@ -46,59 +66,163 @@ aclError aclSetTensorValueRangeImplOm2(aclTensorDesc *desc, size_t valueCount,
 
 aclDataType aclGetTensorDescTypeImplOm2(const aclTensorDesc *desc)
 {
-    (void)desc;
-    return ACL_DT_UNDEFINED;
+    if (desc == nullptr) {
+        ACL_LOG_ERROR("[Check][Desc]desc is null");
+        acl::AclErrorLogManager::ReportInputError(acl::INVALID_NULL_POINTER_MSG,
+            std::vector<const char *>({"param"}), std::vector<const char *>({"desc"}));
+        return ACL_DT_UNDEFINED;
+    }
+
+    return desc->dataType;
 }
 
 aclFormat aclGetTensorDescFormatImplOm2(const aclTensorDesc *desc)
 {
-    (void)desc;
-    return ACL_FORMAT_UNDEFINED;
-}
+    if (desc == nullptr) {
+        ACL_LOG_ERROR("[Check][Desc]desc is null");
+        acl::AclErrorLogManager::ReportInputError(acl::INVALID_NULL_POINTER_MSG,
+            std::vector<const char *>({"param"}), std::vector<const char *>({"desc"}));
+        return ACL_FORMAT_UNDEFINED;
+    }
 
-size_t aclGetTensorDescSizeImplOm2(const aclTensorDesc *desc)
-{
-    (void)desc;
-    return 0;
+    return desc->format;
 }
 
 size_t aclGetTensorDescElementCountImplOm2(const aclTensorDesc *desc)
 {
-    (void)desc;
-    return 0;
+    if (desc == nullptr) {
+        ACL_LOG_ERROR("[Check][Desc]desc is null");
+        acl::AclErrorLogManager::ReportInputError(acl::INVALID_NULL_POINTER_MSG,
+            std::vector<const char *>({"param"}), std::vector<const char *>({"desc"}));
+        return 0U;
+    }
+
+    if (desc->dims.empty()) {
+        return static_cast<size_t>(1);
+    }
+
+    size_t elementCount = 1U;
+    for (const int64_t dim : desc->dims) {
+        if (dim < 0) { // dim cannot be less than 0
+            ACL_LOG_INNER_ERROR("[Check][Dim]invalid dim value %ld", dim);
+            return 0U;
+        }
+        const aclError ret = acl::CheckSizeTMultiOverflow(elementCount, static_cast<size_t>(dim), elementCount);
+        if (ret != ACL_SUCCESS) {
+            return 0U;
+        }
+    }
+
+    return elementCount;
+}
+
+size_t aclGetTensorDescSizeImplOm2(const aclTensorDesc *desc)
+{
+    if (desc == nullptr) {
+        ACL_LOG_ERROR("[Check][Desc]desc is null");
+        acl::AclErrorLogManager::ReportInputError(acl::INVALID_NULL_POINTER_MSG,
+            std::vector<const char *>({"param"}), std::vector<const char *>({"desc"}));
+        return 0U;
+    }
+    size_t size = 0U;
+    const size_t descCount = aclGetTensorDescElementCountImplOm2(desc);
+    const size_t typeSize = aclDataTypeSize(desc->dataType);
+    (void)acl::CheckSizeTMultiOverflow(descCount, typeSize, size);
+    return size;
 }
 
 size_t aclGetTensorDescNumDimsImplOm2(const aclTensorDesc *desc)
 {
-    (void)desc;
-    return 0;
+    if (desc == nullptr) {
+        ACL_LOG_ERROR("[Check][Desc]desc is null");
+        acl::AclErrorLogManager::ReportInputError(acl::INVALID_NULL_POINTER_MSG,
+            std::vector<const char *>({"param"}), std::vector<const char *>({"desc"}));
+        return 0U;
+    }
+    if ((desc->dims.size() > 0U) && (desc->dims[0U] == acl::UNKNOW_RANK)) {
+        return static_cast<size_t>(ACL_UNKNOWN_RANK);
+    }
+    return desc->dims.size();
 }
 
-aclError aclGetTensorDescDimRangeImplOm2(const aclTensorDesc *desc,
-                                        size_t index,
-                                        size_t dimRangeNum,
-                                        int64_t *dimRange)
+aclError aclGetTensorDescDimRangeImplOm2(const aclTensorDesc* desc,
+                                  size_t index,
+                                  size_t dimRangeNum,
+                                  int64_t *dimRange)
 {
-    (void)desc;
-    (void)index;
-    (void)dimRangeNum;
-    (void)dimRange;
-    return ACL_ERROR_API_NOT_SUPPORT;
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(desc);
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(dimRange);
+    if (index >= desc->shapeRange.size()) {
+        ACL_LOG_ERROR("[Check][Index]index out of range. index = %zu, numDims = %zu",
+            index, desc->shapeRange.size());
+        const std::string errMsg = acl::AclErrorLogManager::FormatStr("index out of range. numDims = %zu",
+            desc->shapeRange.size());
+        acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
+            std::vector<const char *>({"param", "value", "reason"}),
+            std::vector<const char *>({"index", std::to_string(index).c_str(), errMsg.c_str()}));
+        return ACL_ERROR_INVALID_PARAM;
+    }
+    if (dimRangeNum < static_cast<size_t>(ACL_TENSOR_SHAPE_RANGE_NUM)) {
+        ACL_LOG_ERROR("[Check][DimRangeNum]dimRangeNum cannot be less than 2. dimRangeNum = %zu",
+            dimRangeNum);
+        acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
+            std::vector<const char *>({"param", "value", "reason"}),
+            std::vector<const char *>({"dimRangeNum", std::to_string(dimRangeNum).c_str(),
+            "cannot be less than 2"}));
+        return ACL_ERROR_INVALID_PARAM;
+    }
+    *dimRange = desc->shapeRange[index].first;
+    *(dimRange + 1) = desc->shapeRange[index].second;
+
+    return ACL_SUCCESS;
 }
 
 int64_t aclGetTensorDescDimImplOm2(const aclTensorDesc *desc, size_t index)
 {
-    (void)desc;
-    (void)index;
-    return 0;
+    if (desc == nullptr) {
+        ACL_LOG_ERROR("[Check][Desc]desc is null");
+        acl::AclErrorLogManager::ReportInputError(acl::INVALID_NULL_POINTER_MSG,
+            std::vector<const char *>({"param"}), std::vector<const char *>({"desc"}));
+        return -1;
+    }
+
+    if (index >= desc->dims.size()) {
+        ACL_LOG_ERROR("[Check][Index]index out of range. index = %zu, numDims = %zu",
+            index, desc->dims.size());
+        const std::string errMsg = acl::AclErrorLogManager::FormatStr("index out of range. "
+            "numDims = %zu", desc->dims.size());
+        acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
+            std::vector<const char *>({"param", "value", "reason"}),
+            std::vector<const char *>({"index", std::to_string(index).c_str(), errMsg.c_str()}));
+        return -1;
+    }
+
+    return desc->dims[index];
 }
 
 aclError aclGetTensorDescDimV2ImplOm2(const aclTensorDesc *desc, size_t index, int64_t *dimSize)
 {
-    (void)desc;
-    (void)index;
-    (void)dimSize;
-    return ACL_ERROR_API_NOT_SUPPORT;
+    if (desc == nullptr) {
+        ACL_LOG_ERROR("[Check][Desc]desc is null");
+        acl::AclErrorLogManager::ReportInputError(acl::INVALID_NULL_POINTER_MSG,
+            std::vector<const char *>({"param"}),
+            std::vector<const char *>({"desc"}));
+        return ACL_ERROR_INVALID_PARAM;
+    }
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(dimSize);
+    if (index >= desc->dims.size()) {
+        ACL_LOG_ERROR("[Check][Index]index out of range. index = %zu, numDims = %zu",
+            index, desc->dims.size());
+        const std::string errMsg = acl::AclErrorLogManager::FormatStr("index out of range. numDims = %zu",
+            desc->dims.size());
+        acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
+            std::vector<const char *>({"param", "value", "reason"}),
+            std::vector<const char *>({"index", std::to_string(index).c_str(), errMsg.c_str()}));
+        return ACL_ERROR_INVALID_PARAM;
+    }
+    *dimSize = desc->dims[index];
+
+    return ACL_SUCCESS;
 }
 
 void aclSetTensorDescNameImplOm2(aclTensorDesc *desc, const char *name)
@@ -109,8 +233,11 @@ void aclSetTensorDescNameImplOm2(aclTensorDesc *desc, const char *name)
 
 const char *aclGetTensorDescNameImplOm2(aclTensorDesc *desc)
 {
-    (void)desc;
-    return nullptr;
+    if (desc == nullptr) {
+        return "";
+    }
+
+    return desc->name.c_str();
 }
 
 aclError aclTransTensorDescFormatImplOm2(const aclTensorDesc *srcDesc, aclFormat dstFormat, aclTensorDesc **dstDesc)

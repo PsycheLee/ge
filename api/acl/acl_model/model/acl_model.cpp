@@ -20,12 +20,12 @@ extern "C" {
 
 aclmdlDesc *aclmdlCreateDesc()
 {
-    return aclmdlCreateDescImpl();
+    return aclmdlCreateDescImplOm2();
 }
 
 aclError aclmdlDestroyDesc(aclmdlDesc *modelDesc)
 {
-    return aclmdlDestroyDescImpl(modelDesc);
+    return aclmdlDestroyDescImplOm2(modelDesc);
 }
 
 aclError aclmdlGetDesc(aclmdlDesc *modelDesc, uint32_t modelId)
@@ -66,22 +66,22 @@ aclError aclmdlGetDescFromMem(aclmdlDesc *modelDesc, const void *model, size_t m
 
 size_t aclmdlGetNumInputs(aclmdlDesc *modelDesc)
 {
-    return aclmdlGetNumInputsImpl(modelDesc);
+    return aclmdlGetNumInputsImplOm2(modelDesc);
 }
 
 size_t aclmdlGetNumOutputs(aclmdlDesc *modelDesc)
 {
-    return aclmdlGetNumOutputsImpl(modelDesc);
+    return aclmdlGetNumOutputsImplOm2(modelDesc);
 }
 
 size_t aclmdlGetInputSizeByIndex(aclmdlDesc *modelDesc, size_t index)
 {
-    return aclmdlGetInputSizeByIndexImpl(modelDesc, index);
+    return aclmdlGetInputSizeByIndexImplOm2(modelDesc, index);
 }
 
 size_t aclmdlGetOutputSizeByIndex(aclmdlDesc *modelDesc, size_t index)
 {
-    return aclmdlGetOutputSizeByIndexImpl(modelDesc, index);
+    return aclmdlGetOutputSizeByIndexImplOm2(modelDesc, index);
 }
 
 aclmdlExecConfigHandle *aclmdlCreateExecConfigHandle()
@@ -96,39 +96,37 @@ aclError aclmdlDestroyExecConfigHandle(const aclmdlExecConfigHandle *handle)
 
 aclmdlDataset *aclmdlCreateDataset()
 {
-    return aclmdlCreateDatasetImpl();
+    return aclmdlCreateDatasetImplOm2();
 }
 
 aclError aclmdlDestroyDataset(const aclmdlDataset *dataset)
 {
-    return aclmdlDestroyDatasetImpl(dataset);
+    return aclmdlDestroyDatasetImplOm2(dataset);
 }
 
 aclError aclmdlAddDatasetBuffer(aclmdlDataset *dataset, aclDataBuffer *dataBuffer)
 {
-    return aclmdlAddDatasetBufferImpl(dataset, dataBuffer);
+    return aclmdlAddDatasetBufferImplOm2(dataset, dataBuffer);
 }
 
-aclError aclmdlSetDatasetTensorDesc(aclmdlDataset *dataset,
-                                                        aclTensorDesc *tensorDesc,
-                                                        size_t index)
+aclError aclmdlSetDatasetTensorDesc(aclmdlDataset *dataset, aclTensorDesc *tensorDesc, size_t index)
 {
-    return aclmdlSetDatasetTensorDescImpl(dataset, tensorDesc, index);
+    return aclmdlSetDatasetTensorDescImplOm2(dataset, tensorDesc, index);
 }
 
 aclTensorDesc *aclmdlGetDatasetTensorDesc(const aclmdlDataset *dataset, size_t index)
 {
-    return aclmdlGetDatasetTensorDescImpl(dataset, index);
+    return aclmdlGetDatasetTensorDescImplOm2(dataset, index);
 }
 
 size_t aclmdlGetDatasetNumBuffers(const aclmdlDataset *dataset)
 {
-    return aclmdlGetDatasetNumBuffersImpl(dataset);
+    return aclmdlGetDatasetNumBuffersImplOm2(dataset);
 }
 
 aclDataBuffer *aclmdlGetDatasetBuffer(const aclmdlDataset *dataset, size_t index)
 {
-    return aclmdlGetDatasetBufferImpl(dataset, index);
+    return aclmdlGetDatasetBufferImplOm2(dataset, index);
 }
 
 aclError aclmdlLoadFromFile(const char *modelPath, uint32_t *modelId)
@@ -833,84 +831,81 @@ aclError aclRecoverAllHcclTasks(int32_t deviceId)
     return ACL_SUCCESS;
 }
 
-aclTensorDesc *aclCreateTensorDesc(aclDataType dataType,
-                                                       int numDims,
-                                                       const int64_t *dims,
-                                                       aclFormat format)
+aclTensorDesc *aclCreateTensorDesc(aclDataType dataType, int numDims, const int64_t *dims, aclFormat format)
 {
-    return aclCreateTensorDescImpl(dataType, numDims, dims, format);
+    return aclCreateTensorDescImplOm2(dataType, numDims, dims, format);
 }
 
 void aclDestroyTensorDesc(const aclTensorDesc *desc)
 {
-    return aclDestroyTensorDescImpl(desc);
+    aclDestroyTensorDescImplOm2(desc);
 }
 
 aclError aclSetTensorShapeRange(aclTensorDesc* desc,
                                                     size_t dimsCount,
                                                     int64_t dimsRange[][ACL_TENSOR_SHAPE_RANGE_NUM])
 {
-    return aclSetTensorShapeRangeImpl(desc, dimsCount, dimsRange);
+    return aclSetTensorShapeRangeImplOm2(desc, dimsCount, dimsRange);
 }
 
 aclError aclSetTensorValueRange(aclTensorDesc* desc,
                                                     size_t valueCount,
                                                     int64_t valueRange[][ACL_TENSOR_VALUE_RANGE_NUM])
 {
-    return aclSetTensorValueRangeImpl(desc, valueCount, valueRange);
+    return aclSetTensorValueRangeImplOm2(desc, valueCount, valueRange);
 }
 
 aclDataType aclGetTensorDescType(const aclTensorDesc *desc)
 {
-    return aclGetTensorDescTypeImpl(desc);
+    return aclGetTensorDescTypeImplOm2(desc);
 }
 
 aclFormat aclGetTensorDescFormat(const aclTensorDesc *desc)
 {
-    return aclGetTensorDescFormatImpl(desc);
+    return aclGetTensorDescFormatImplOm2(desc);
 }
 
 size_t aclGetTensorDescSize(const aclTensorDesc *desc)
 {
-    return aclGetTensorDescSizeImpl(desc);
+    return aclGetTensorDescSizeImplOm2(desc);
 }
 
 size_t aclGetTensorDescElementCount(const aclTensorDesc *desc)
 {
-    return aclGetTensorDescElementCountImpl(desc);
+    return aclGetTensorDescElementCountImplOm2(desc);
 }
 
 size_t aclGetTensorDescNumDims(const aclTensorDesc *desc)
 {
-    return aclGetTensorDescNumDimsImpl(desc);
+    return aclGetTensorDescNumDimsImplOm2(desc);
 }
 
 int64_t aclGetTensorDescDim(const aclTensorDesc *desc, size_t index)
 {
-    return aclGetTensorDescDimImpl(desc, index);
+    return aclGetTensorDescDimImplOm2(desc, index);
 }
 
 aclError aclGetTensorDescDimV2(const aclTensorDesc *desc, size_t index, int64_t *dimSize)
 {
-    return aclGetTensorDescDimV2Impl(desc, index, dimSize);
+    return aclGetTensorDescDimV2ImplOm2(desc, index, dimSize);
 }
 
-aclError aclGetTensorDescDimRange(const aclTensorDesc *desc,
-                                                      size_t index,
-                                                      size_t dimRangeNum,
-                                                      int64_t *dimRange)
+aclError aclGetTensorDescDimRange(const aclTensorDesc* desc,
+                                  size_t index,
+                                  size_t dimRangeNum,
+                                  int64_t *dimRange)
 {
-    return aclGetTensorDescDimRangeImpl(desc, index, dimRangeNum, dimRange);
+    return aclGetTensorDescDimRangeImplOm2(desc, index, dimRangeNum, dimRange);
 }
 
 void aclSetTensorDescName(aclTensorDesc *desc, const char *name)
 {
-    return aclSetTensorDescNameImpl(desc, name);
+    aclSetTensorDescNameImplOm2(desc, name);
 }
 
 const char *aclGetTensorDescName(aclTensorDesc *desc)
 {
-    return aclGetTensorDescNameImpl(desc);
+    return aclGetTensorDescNameImplOm2(desc);
 }
 
 aclError aclTransTensorDescFormat(const aclTensorDesc *srcDesc, aclFormat dstFormat,
