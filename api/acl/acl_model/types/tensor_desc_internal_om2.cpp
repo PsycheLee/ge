@@ -47,21 +47,26 @@ void aclDestroyTensorDescImplOm2(const aclTensorDesc *desc)
     ACL_DELETE_ARRAY_AND_SET_NULL(desc);
 }
 
-aclError aclSetTensorShapeRangeImplOm2(aclTensorDesc *desc, size_t dimsCount, int64_t dimsRange[][ACL_TENSOR_SHAPE_RANGE_NUM])
+aclError aclSetTensorShapeRangeImplOm2(aclTensorDesc* desc, size_t dimsCount, int64_t dimsRange[][ACL_TENSOR_SHAPE_RANGE_NUM])
 {
-    (void)desc;
-    (void)dimsCount;
-    (void)dimsRange;
-    return ACL_ERROR_API_NOT_SUPPORT;
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(desc);
+    // dimsCount should be equal to length of array dimsRange
+    desc->shapeRange.clear();
+    for (size_t i = 0U; i < dimsCount; ++i) {
+        desc->shapeRange.emplace_back(std::make_pair(dimsRange[i][0], dimsRange[i][1]));
+    }
+    return ACL_SUCCESS;
 }
 
 aclError aclSetTensorValueRangeImplOm2(aclTensorDesc *desc, size_t valueCount,
     int64_t valueRange[][ACL_TENSOR_VALUE_RANGE_NUM])
 {
-    (void)desc;
-    (void)valueCount;
-    (void)valueRange;
-    return ACL_ERROR_API_NOT_SUPPORT;
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(desc);
+    desc->valRange.clear();
+    for (size_t i = 0U; i < valueCount; ++i) {
+        desc->valRange.emplace_back(std::make_pair(valueRange[i][0], valueRange[i][1]));
+    }
+    return ACL_SUCCESS;
 }
 
 aclDataType aclGetTensorDescTypeImplOm2(const aclTensorDesc *desc)
