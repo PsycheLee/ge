@@ -1156,76 +1156,6 @@ static aclError GetDims(const aclmdlDesc *const modelDesc, const TensorType tens
     return ACL_SUCCESS;
 }
 
-static aclError GetDimsRange(const aclmdlDesc *const modelDesc, const TensorType tensorType, const size_t idx,
-                             aclmdlIODimsRange *const dimsRange)
-{
-    ACL_REQUIRES_NOT_NULL(dimsRange);
-    const bool isDynamicGear = (!modelDesc->dynamicBatch.empty() || !modelDesc->dynamicDims.empty() ||
-                          !modelDesc->dynamicHW.empty());
-    if (isDynamicGear) {
-        dimsRange->rangeCount = 0U;
-        ACL_LOG_INFO("set rangeCount[%zu] in the dynamic gear model scenario success.", dimsRange->rangeCount);
-        return ACL_SUCCESS;
-    }
-
-    std::vector<aclmdlTensorDesc> desc;
-    if (tensorType == TensorType::INPUT_TENSOR_TYPE) {
-        desc = modelDesc->inputDesc;
-    } else {
-        desc = modelDesc->outputDesc;
-    }
-
-    const size_t descSize = desc.size();
-    if (idx >= descSize) {
-        ACL_LOG_INNER_ERROR("[Check][Params]GetDimsRange failed, index[%zu] can not greater than or equal to tensor "
-            "size[%zu]", idx, descSize);
-        return ACL_ERROR_INVALID_PARAM;
-    }
-
-    const auto &tensorDesc = desc[idx];
-    const auto &shapeRanges = tensorDesc.shapeRanges;
-    const size_t dynamicDimSize = shapeRanges.size();
-    constexpr size_t MIN = 0U;
-    constexpr size_t MAX = 1U;
-    if (dynamicDimSize > static_cast<size_t>(ACL_MAX_DIM_CNT)) {
-        ACL_LOG_INNER_ERROR("[Check][dynamicDimSize]GetDimsRange failed, dim size[%zu] can not larger than max[%d]",
-                            dynamicDimSize, ACL_MAX_DIM_CNT);
-        return ACL_ERROR_INTERNAL_ERROR;
-    }
-    if (dynamicDimSize == 0U) {
-        const auto &staticDims = tensorDesc.dims;
-        const size_t staticDimSize = staticDims.size();
-        if (staticDimSize > static_cast<size_t>(ACL_MAX_DIM_CNT)) {
-            ACL_LOG_INNER_ERROR("[Check][staticDimSize]GetDimsRange failed, dim size[%zu] can not larger than max[%d]",
-                                staticDimSize, ACL_MAX_DIM_CNT);
-            return ACL_ERROR_INTERNAL_ERROR;
-        }
-        dimsRange->rangeCount = staticDimSize;
-        ACL_LOG_INFO("set rangeCount[%zu] in the static model scenario success.", dimsRange->rangeCount);
-        for (size_t i = 0U; i < staticDimSize; ++i) {
-            dimsRange->range[i][MIN] = staticDims[i];
-            dimsRange->range[i][MAX] = staticDims[i];
-            ACL_LOG_INFO("set range[%zu][%zu] to [%ld] and range[%zu][%zu] to [%ld] success.", i, MIN,
-                         dimsRange->range[i][MIN], i, MAX, dimsRange->range[i][MAX]);
-        }
-    } else {
-        if (dynamicDimSize != tensorDesc.dims.size()) {
-            ACL_LOG_INNER_ERROR("[Check][dynamicDimSize]GetDimsRange failed, size of shapeRanges[%zu] does not equal "
-                                "to size of dims[%zu]", dynamicDimSize, tensorDesc.dims.size());
-            return ACL_ERROR_INTERNAL_ERROR;
-        }
-        dimsRange->rangeCount = dynamicDimSize;
-        ACL_LOG_INFO("set rangeCount[%zu] in the dynamic model scenario success.", dimsRange->rangeCount);
-        for (size_t i = 0U; i < dynamicDimSize; ++i) {
-            dimsRange->range[i][MIN] = shapeRanges[i].first;
-            dimsRange->range[i][MAX] = shapeRanges[i].second;
-            ACL_LOG_INFO("set range[%zu][%zu] to [%ld] and range[%zu][%zu] to [%ld] success.", i, MIN,
-                         dimsRange->range[i][MIN], i, MAX, dimsRange->range[i][MAX]);
-        }
-    }
-
-    return ACL_SUCCESS;
-}
 
 static aclError GetCurGearIndex(const aclmdlDesc *const modelDesc, const std::vector<uint64_t> &shapeInfo,
                                 const int32_t dynamicType, size_t &curGearIndex)
@@ -1311,43 +1241,6 @@ static void UpdateGraphOptions(const std::string &key, const std::string &value)
     ge::GetThreadLocalContext().SetGraphOption(options);
 }
 
-static const char *aclmdlGetNameByIndex(const std::vector<aclmdlTensorDesc> &desc, const size_t idx)
-{
-    if (idx >= desc.size()) {
-        ACL_LOG_ERROR("[Check][index]get name by index failed, index[%zu] is larger than or equal to desc size[%zu]",
-            idx, desc.size());
-        const std::string errMsg = acl::AclErrorLogManager::FormatStr("cannot larger than or equal to desc size[%zu]",
-            desc.size());
-        acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-            std::vector<const char *>({"param", "value", "reason"}),
-            std::vector<const char *>({"index", std::to_string(idx).c_str(), errMsg.c_str()}));
-        return "";
-    }
-
-    return desc[idx].name.c_str();
-}
-
-static aclFormat aclmdlGetFormat(const std::vector<aclmdlTensorDesc> &desc, const size_t idx)
-{
-    if (idx >= desc.size()) {
-        ACL_LOG_INNER_ERROR("[Check][index]get data format by index failed, index[%zu] is larger "
-            "than or equal to desc size[%zu]", idx, desc.size());
-        return ACL_FORMAT_UNDEFINED;
-    }
-
-    return desc[idx].format;
-}
-
-static aclDataType aclmdlGetDataType(const std::vector<aclmdlTensorDesc> &desc, const size_t idx)
-{
-    if (idx >= desc.size()) {
-        ACL_LOG_INNER_ERROR("[Check][Index]get data type by index failed, index[%zu] is larger than or "
-            "equal to desc size[%zu]", idx, desc.size());
-        return ACL_DT_UNDEFINED;
-    }
-
-    return desc[idx].dataType;
-}
 
 static aclError aclmdlGetIndexByName(const std::vector<aclmdlTensorDesc> &desc,
     const char_t *const name, size_t *const idx)
