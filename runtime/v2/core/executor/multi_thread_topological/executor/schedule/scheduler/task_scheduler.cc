@@ -28,6 +28,9 @@ TaskScheduler::TaskScheduler(TaskProducer &producer) : task_producer_(&producer)
 }
 
 TaskScheduler::~TaskScheduler() {
+  for (auto &worker_group : worker_groups_) {
+    worker_group.SetExecuteStream(nullptr);
+  }
   (void)StopWorkers();
 }
 
