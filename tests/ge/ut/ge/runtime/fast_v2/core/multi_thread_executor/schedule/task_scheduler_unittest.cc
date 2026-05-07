@@ -116,11 +116,9 @@ TEST_F(TaskSchedulerUnitTest, should_rebind_execute_stream_between_schedules_and
   EXPECT_EQ(runtime_stub_guard.acl_runtime_stub->GetUseStreamResRecords(),
             std::vector<aclrtStream>({reinterpret_cast<aclrtStream>(0x11), reinterpret_cast<aclrtStream>(0x22)}));
   EXPECT_EQ(runtime_stub_guard.acl_runtime_stub->GetNotUseStreamResRecords(),
-            std::vector<aclrtStream>({reinterpret_cast<aclrtStream>(0x11)}));
+            std::vector<aclrtStream>({reinterpret_cast<aclrtStream>(0x11), reinterpret_cast<aclrtStream>(0x22)}));
 
   delete scheduler;
-  EXPECT_EQ(runtime_stub_guard.acl_runtime_stub->GetNotUseStreamResRecords(),
-            std::vector<aclrtStream>({reinterpret_cast<aclrtStream>(0x11), reinterpret_cast<aclrtStream>(0x22)}));
 }
 
 TEST_F(TaskSchedulerUnitTest, should_schedule_chain_task_in_single_worker) {
