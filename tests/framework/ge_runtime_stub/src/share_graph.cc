@@ -1565,7 +1565,7 @@ ComputeGraphPtr ShareGraph::BuildSingleNodeGraph(const std::string &node_type,
                                                  std::vector<std::initializer_list<int64_t>> min_shape,
                                                  std::vector<std::initializer_list<int64_t>> max_shape) {
   DEF_GRAPH(g1) {
-    CHAIN(NODE("data1", "Data")->NODE("add1", node_type)->NODE("NetOutput", "NetOutput"));
+    CHAIN(NODE("data1", "Data")->NODE("add1", OP_CFG(node_type).InCnt(2).OutCnt(1))->NODE("NetOutput", "NetOutput"));
     CHAIN(NODE("data2", "Data")->EDGE(0, 1)->NODE("add1", node_type));
   };
   auto graph = ToComputeGraph(g1);
