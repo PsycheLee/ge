@@ -3410,6 +3410,9 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
   // Generate topn GetTiling overload: request/response driven candidate collection
   ss << "static int64_t GetTiling(const GetTilingRequest &request, GetTilingResponse &response) {" << std::endl;
   ss << "  response.candidate_solutions.clear();" << std::endl;
+  ss << "  OP_LOGI(OP_NAME, \"GetTiling enter: topn=%ld, symbol_values.size=%zu, input_configs=%s\", "
+     << "static_cast<long>(request.topn), request.symbol_values.size(), "
+     << "request.input_configs == nullptr ? \"null\" : \"present\");" << std::endl;
   ss << "  if (request.topn <= 0) { return -1; }" << std::endl;
   ss << "  std::vector<SearchConfig> configs;" << std::endl;
   ss << "  const bool internal_no_config_path = (request.input_configs == nullptr);" << std::endl;
@@ -3458,6 +3461,9 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
   ss << "  }" << std::endl;
   ss << "  for (const auto &cfg : configs) {" << std::endl;
   ss << "    PgoConfigRuntimeGuard pgo_config_guard;" << std::endl;
+  ss << "    OP_LOGI(OP_NAME, \"config: ub_thresh=%.3f(enabled=%d), corenum_thresh=%.3f(enabled=%d), "
+     << "multicore_ub_tradeoff=%d\", cfg.ub_threshold, cfg.ub_threshold_enabled, "
+     << "cfg.corenum_threshold, cfg.corenum_threshold_enabled, cfg.enable_multicore_ub_tradeoff);" << std::endl;
   ss << "    std::vector<AutofuseTilingDataPerf> raw_candidates;" << std::endl;
   ss << "    " << tiling << " cur_search_tiling = search_tiling;" << std::endl;
   ss << "    if (cfg.ub_threshold_enabled) {" << std::endl;
@@ -3496,6 +3502,8 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
     ss << "nullptr, 0, best_perf);" << std::endl;
   }
   ss << "    if (!helper_ret) { continue; }" << std::endl;
+  ss << "    OP_LOGI(OP_NAME, \"PGOSearchTilingKey returned %zu raw_candidates, best_perf=%.6f\", "
+     << "raw_candidates.size(), best_perf);" << std::endl;
   ss << "    if (is_default_config_request && !default_repr.empty()) {" << std::endl;
   ss << "      AutofuseTilingDataPerf default_perf;" << std::endl;
   ss << "      default_perf.tiling_data = default_tiling;" << std::endl;
@@ -3512,16 +3520,17 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
   ss << "      if (!std::isfinite(modeled_perf)) { modeled_perf = DBL_MAX; }" << std::endl;
   ss << "      solution.modeled_perf = modeled_perf;" << std::endl;
   ss << "      solution.is_default = is_default_config_request && !default_repr.empty() && (solution.canonical_repr == default_repr);" << std::endl;
+  ss << "      OP_LOGI(OP_NAME, \"candidate: repr=%.80s perf=%.6f is_default=%d\", "
+     << "solution.canonical_repr.c_str(), solution.modeled_perf, solution.is_default);" << std::endl;
   ss << "      response.candidate_solutions.push_back(solution);" << std::endl;
   ss << "    }" << std::endl;
   ss << "  }" << std::endl;
   ss << std::endl;
 
+  ss << "  OP_LOGI(OP_NAME, \"GetTiling collected %zu candidates\", response.candidate_solutions.size());" << std::endl;
   ss << "  return response.candidate_solutions.empty() ? -1 : 0;" << std::endl;
   ss << "}" << std::endl;
   ss << std::endl;
-
-  // Generate public GenerateTopnSolutions that delegates to GetTiling(request, response)
   ss << "extern \"C\" int64_t GenerateTopnSolutions(";
   ss << pgo_shape_dim.shape_dim_def.str();
   ss << "const std::vector<std::map<std::string, std::string>> &input_configs, int64_t topn, ";
@@ -3532,6 +3541,8 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
   ss << "  workspaces.clear();" << std::endl;
   ss << "  block_dims.clear();" << std::endl;
   ss << "  if (topn <= 0) { return -1; }" << std::endl;
+  ss << "  OP_LOGI(OP_NAME, \"GenerateTopnSolutions enter: topn=%ld, input_configs.size=%zu\", "
+     << "static_cast<long>(topn), input_configs.size());" << std::endl;
   ss << "  std::vector<std::map<std::string, std::string>> normalized_configs = input_configs;" << std::endl;
   ss << "  if (normalized_configs.empty()) { normalized_configs = std::vector<std::map<std::string, std::string>>{{}}; }"
      << std::endl;
@@ -3551,10 +3562,15 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
   ss << "  if (GetTiling(request, response) != 0) { return -1; }" << std::endl;
   ss << "  SelectTopnCandidateSolutions(response.candidate_solutions, topn);" << std::endl;
   ss << "  if (response.candidate_solutions.empty()) { return -1; }" << std::endl;
+  ss << "  OP_LOGI(OP_NAME, \"SelectTopn: %zu solutions after dedup+sort+truncate (topn=%ld)\", "
+     << "response.candidate_solutions.size(), static_cast<long>(topn));" << std::endl;
   ss << "  for (const auto &sol : response.candidate_solutions) {" << std::endl;
   ss << "    tiling_datas.push_back(sol.tiling_data);" << std::endl;
   ss << "    workspaces.push_back(static_cast<int64_t>(GetWorkspaceSize(sol.tiling_data)));" << std::endl;
   ss << "    block_dims.push_back(static_cast<int64_t>(sol.tiling_data.get_block_dim()));" << std::endl;
+  ss << "    OP_LOGI(OP_NAME, \"output[%zu]: perf=%.6f is_default=%d block_dim=%ld repr=%.80s\", "
+     << "tiling_datas.size() - 1, sol.modeled_perf, sol.is_default, "
+     << "static_cast<long>(sol.tiling_data.get_block_dim()), sol.canonical_repr.c_str());" << std::endl;
   ss << "  }" << std::endl;
   ss << "  return 0;" << std::endl;
   ss << "}" << std::endl;
@@ -3616,9 +3632,16 @@ std::string TilingLib::GenTopnSelectorHelpersForInductor(const std::string &tili
   ss << "}" << std::endl;
   ss << std::endl;
   ss << "inline void SelectTopnCandidateSolutions(std::vector<CandidateSolution> &solutions, int64_t topn) {" << std::endl;
+  ss << "  const size_t before_dedup = solutions.size();" << std::endl;
   ss << "  DeduplicateCandidateSolutions(solutions);" << std::endl;
+  ss << "  OP_LOGI(OP_NAME, \"DeduplicateCandidateSolutions: %zu -> %zu\", before_dedup, solutions.size());" << std::endl;
   ss << "  std::sort(solutions.begin(), solutions.end(), CompareCandidateSolution);" << std::endl;
+  ss << "  for (size_t i = 0; i < solutions.size(); ++i) {" << std::endl;
+  ss << "    OP_LOGD(OP_NAME, \"sorted[%zu]: perf=%.6f is_default=%d repr=%.80s\", "
+     << "i, solutions[i].modeled_perf, solutions[i].is_default, solutions[i].canonical_repr.c_str());" << std::endl;
+  ss << "  }" << std::endl;
   ss << "  if (topn > 0 && static_cast<int64_t>(solutions.size()) > topn) {" << std::endl;
+  ss << "    OP_LOGI(OP_NAME, \"truncate %zu -> %ld\", solutions.size(), static_cast<long>(topn));" << std::endl;
   ss << "    solutions.resize(static_cast<size_t>(topn));" << std::endl;
   ss << "  }" << std::endl;
   ss << "}" << std::endl;
