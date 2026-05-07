@@ -87,6 +87,7 @@ if(CMAKE_BUILD_COMPONENT STREQUAL "ge-compiler")
     find_package(zlib_bin MODULE REQUIRED)
     set(selected_targets
             ascend_protobuf_build
+            ascend_protobuf_static_build
             json_build
             openssl_build
             protoc_build
