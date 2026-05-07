@@ -83,6 +83,7 @@ ClassDecl *InterfaceFileCodeGenerator::BuildOm2ModelClass(const Om2CodegenModel 
       ast_.DeclareMethod("InitResources", {}, "aclError"),
       ast_.DeclareMethod("RegisterKernels", {}, "aclError"),
       ast_.DeclareMethod("Load", {}, "aclError"),
+      ast_.DeclareMethod("GetRtModelHandle", {}, "aclmdlRI"),
       ast_.DeclareMethod("Run", {ast_.Var("size_t", "input_count"), ast_.Var("void **", "input_data"),
                                  ast_.Var("size_t", "output_count"), ast_.Var("void **", "output_data")},
                          "aclError"),
@@ -149,6 +150,7 @@ std::vector<DeclNode *> InterfaceFileCodeGenerator::BuildExternalApiDecls() {
   return {
       ast_.DeclareFunction("Om2ModelCreate",
                            {ast_.Var("om2::Om2ModelHandle *", "model_handle"),
+                            ast_.Var("aclmdlRI *", "rt_model_handle"),
                             ast_.Var("const char **", "bin_files"),
                             ast_.Var("const void **", "bin_data"),
                             ast_.Var("size_t *", "bin_size"),
@@ -157,6 +159,7 @@ std::vector<DeclNode *> InterfaceFileCodeGenerator::BuildExternalApiDecls() {
                             ast_.Var("void *", "work_ptr"),
                             ast_.Var("uint64_t *", "session_id")},
                            "aclError"),
+      ast_.DeclareFunction("Om2ModelLoad", {ast_.Var("om2::Om2ModelHandle *", "model_handle")}, "aclError"),
       ast_.DeclareFunction("Om2ModelRunAsync",
                            {ast_.Var("om2::Om2ModelHandle *", "model_handle"), ast_.Var("aclrtStream", "stream"),
                             ast_.Var("int", "input_count"), ast_.Var("void **", "input_data"),

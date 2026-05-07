@@ -88,6 +88,9 @@ public:
                      const std::shared_ptr<gert::RtSession> &rtSession);
     void AddOm2Executor(uint32_t &modelId, std::unique_ptr<gert::Om2ModelExecutor> &&executor,
                         const std::shared_ptr<gert::RtSession> &rtSession);
+    uint32_t GenerateModelId();
+    void AddOm2ExecutorWithModelId(uint32_t modelId, std::unique_ptr<gert::Om2ModelExecutor> &&executor,
+                                   const std::shared_ptr<gert::RtSession> &rtSession);
     std::shared_ptr<gert::ModelV2Executor> GetExecutor(const uint32_t modelId);
     std::shared_ptr<gert::Om2ModelExecutor> GetOm2Executor(const uint32_t modelId);
     aclError DeleteExecutor(const uint32_t modelId);

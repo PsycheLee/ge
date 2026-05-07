@@ -755,6 +755,7 @@ class Om2Model {
     aclError InitResources();
     aclError RegisterKernels();
     aclError Load();
+    aclmdlRI GetRtModelHandle();
     aclError Run(size_t input_count, void **input_data, size_t output_count, void **output_data);
     aclError RunAsync(aclrtStream &exe_stream, size_t input_count, void **input_data, size_t output_count, void **output_data);
     aclError ReleaseResources();
@@ -777,7 +778,9 @@ class Om2Model {
 extern "C" {
 #endif
 
-aclError Om2ModelCreate(om2::Om2ModelHandle *model_handle, const char **bin_files, const void **bin_data, size_t *bin_size, int bin_num, void **constants, void *work_ptr, uint64_t *session_id);
+aclError Om2ModelCreate(om2::Om2ModelHandle *model_handle, aclmdlRI *rt_model_handle, const char **bin_files, const void **bin_data, size_t *bin_size, int bin_num, void **constants, void *work_ptr, uint64_t *session_id);
+
+aclError Om2ModelLoad(om2::Om2ModelHandle *model_handle);
 
 aclError Om2ModelRunAsync(om2::Om2ModelHandle *model_handle, aclrtStream stream, int input_count, void **input_data, int output_count, void **output_data);
 
@@ -1047,6 +1050,10 @@ aclError AicpuKernelTaskDistribute(const std::vector<uint8_t> &args, ArgsInfo *a
   return ACL_SUCCESS;
 }
 } // namespace
+aclmdlRI Om2Model::GetRtModelHandle() {
+  return model_handle_;
+}
+
 aclError Om2Model::Load() {
   dev_ext_info_mem_ptrs_.resize(0);
   // ============================= add1 ===============================
@@ -1096,8 +1103,8 @@ aclError Om2Model::Run(size_t input_count, void **input_data, size_t output_coun
   return ACL_SUCCESS;
 }
 } // namespace om2
-aclError Om2ModelCreate(om2::Om2ModelHandle *model_handle, const char **bin_files, const void **bin_data, size_t *bin_size, int bin_num, void **constants, void *work_ptr, uint64_t *session_id) {
-  if (*model_handle != nullptr) {
+aclError Om2ModelCreate(om2::Om2ModelHandle *model_handle, aclmdlRI *rt_model_handle, const char **bin_files, const void **bin_data, size_t *bin_size, int bin_num, void **constants, void *work_ptr, uint64_t *session_id) {
+  if ((model_handle == nullptr) || (rt_model_handle == nullptr) || (*model_handle != nullptr)) {
     return ACL_ERROR_FAILURE;
   }
   auto *obj = new om2::Om2Model(bin_files, bin_data, bin_size, bin_num, constants, work_ptr, session_id);
@@ -1114,13 +1121,16 @@ aclError Om2ModelCreate(om2::Om2ModelHandle *model_handle, const char **bin_file
     delete obj;
     return ret;
   }
-  ret = obj->Load();
-  if (ret != ACL_SUCCESS) {
-    delete obj;
-    return ret;
-  }
   *model_handle = reinterpret_cast<om2::Om2ModelHandle>(obj);
+  *rt_model_handle = obj->GetRtModelHandle();
   return ACL_SUCCESS;
+}
+
+aclError Om2ModelLoad(om2::Om2ModelHandle *model_handle) {
+  if ((model_handle == nullptr) || (*model_handle == nullptr)) {
+    return ACL_ERROR_FAILURE;
+  }
+  return static_cast<om2::Om2Model*>(*model_handle)->Load();
 }
 
 aclError Om2ModelRunAsync(om2::Om2ModelHandle *model_handle, aclrtStream stream, int input_count, void **input_data, int output_count, void **output_data) {
@@ -1239,6 +1249,10 @@ aclError AicpuKernelTaskDistribute(const std::vector<uint8_t> &args, ArgsInfo *a
   return ACL_SUCCESS;
 }
 } // namespace
+aclmdlRI Om2Model::GetRtModelHandle() {
+  return model_handle_;
+}
+
 aclError Om2Model::Load() {
   dev_ext_info_mem_ptrs_.resize(0);
   // ============================= add1 ===============================
@@ -1288,8 +1302,8 @@ aclError Om2Model::Run(size_t input_count, void **input_data, size_t output_coun
   return ACL_SUCCESS;
 }
 } // namespace om2
-aclError Om2ModelCreate(om2::Om2ModelHandle *model_handle, const char **bin_files, const void **bin_data, size_t *bin_size, int bin_num, void **constants, void *work_ptr, uint64_t *session_id) {
-  if (*model_handle != nullptr) {
+aclError Om2ModelCreate(om2::Om2ModelHandle *model_handle, aclmdlRI *rt_model_handle, const char **bin_files, const void **bin_data, size_t *bin_size, int bin_num, void **constants, void *work_ptr, uint64_t *session_id) {
+  if ((model_handle == nullptr) || (rt_model_handle == nullptr) || (*model_handle != nullptr)) {
     return ACL_ERROR_FAILURE;
   }
   auto *obj = new om2::Om2Model(bin_files, bin_data, bin_size, bin_num, constants, work_ptr, session_id);
@@ -1306,13 +1320,16 @@ aclError Om2ModelCreate(om2::Om2ModelHandle *model_handle, const char **bin_file
     delete obj;
     return ret;
   }
-  ret = obj->Load();
-  if (ret != ACL_SUCCESS) {
-    delete obj;
-    return ret;
-  }
   *model_handle = reinterpret_cast<om2::Om2ModelHandle>(obj);
+  *rt_model_handle = obj->GetRtModelHandle();
   return ACL_SUCCESS;
+}
+
+aclError Om2ModelLoad(om2::Om2ModelHandle *model_handle) {
+  if ((model_handle == nullptr) || (*model_handle == nullptr)) {
+    return ACL_ERROR_FAILURE;
+  }
+  return static_cast<om2::Om2Model*>(*model_handle)->Load();
 }
 
 aclError Om2ModelRunAsync(om2::Om2ModelHandle *model_handle, aclrtStream stream, int input_count, void **input_data, int output_count, void **output_data) {
@@ -1431,6 +1448,10 @@ aclError AicpuKernelTaskDistribute(const std::vector<uint8_t> &args, ArgsInfo *a
   return ACL_SUCCESS;
 }
 } // namespace
+aclmdlRI Om2Model::GetRtModelHandle() {
+  return model_handle_;
+}
+
 aclError Om2Model::Load() {
   dev_ext_info_mem_ptrs_.resize(2);
   // ============================= add1 ===============================
@@ -1499,8 +1520,8 @@ aclError Om2Model::Run(size_t input_count, void **input_data, size_t output_coun
   return ACL_SUCCESS;
 }
 } // namespace om2
-aclError Om2ModelCreate(om2::Om2ModelHandle *model_handle, const char **bin_files, const void **bin_data, size_t *bin_size, int bin_num, void **constants, void *work_ptr, uint64_t *session_id) {
-  if (*model_handle != nullptr) {
+aclError Om2ModelCreate(om2::Om2ModelHandle *model_handle, aclmdlRI *rt_model_handle, const char **bin_files, const void **bin_data, size_t *bin_size, int bin_num, void **constants, void *work_ptr, uint64_t *session_id) {
+  if ((model_handle == nullptr) || (rt_model_handle == nullptr) || (*model_handle != nullptr)) {
     return ACL_ERROR_FAILURE;
   }
   auto *obj = new om2::Om2Model(bin_files, bin_data, bin_size, bin_num, constants, work_ptr, session_id);
@@ -1517,13 +1538,16 @@ aclError Om2ModelCreate(om2::Om2ModelHandle *model_handle, const char **bin_file
     delete obj;
     return ret;
   }
-  ret = obj->Load();
-  if (ret != ACL_SUCCESS) {
-    delete obj;
-    return ret;
-  }
   *model_handle = reinterpret_cast<om2::Om2ModelHandle>(obj);
+  *rt_model_handle = obj->GetRtModelHandle();
   return ACL_SUCCESS;
+}
+
+aclError Om2ModelLoad(om2::Om2ModelHandle *model_handle) {
+  if ((model_handle == nullptr) || (*model_handle == nullptr)) {
+    return ACL_ERROR_FAILURE;
+  }
+  return static_cast<om2::Om2Model*>(*model_handle)->Load();
 }
 
 aclError Om2ModelRunAsync(om2::Om2ModelHandle *model_handle, aclrtStream stream, int input_count, void **input_data, int output_count, void **output_data) {
@@ -1643,6 +1667,10 @@ aclError AicpuKernelTaskDistribute(const std::vector<uint8_t> &args, ArgsInfo *a
   return ACL_SUCCESS;
 }
 } // namespace
+aclmdlRI Om2Model::GetRtModelHandle() {
+  return model_handle_;
+}
+
 aclError Om2Model::Load() {
   dev_ext_info_mem_ptrs_.resize(0);
   // ============================= add1 ===============================
@@ -1700,8 +1728,8 @@ aclError Om2Model::Run(size_t input_count, void **input_data, size_t output_coun
   return ACL_SUCCESS;
 }
 } // namespace om2
-aclError Om2ModelCreate(om2::Om2ModelHandle *model_handle, const char **bin_files, const void **bin_data, size_t *bin_size, int bin_num, void **constants, void *work_ptr, uint64_t *session_id) {
-  if (*model_handle != nullptr) {
+aclError Om2ModelCreate(om2::Om2ModelHandle *model_handle, aclmdlRI *rt_model_handle, const char **bin_files, const void **bin_data, size_t *bin_size, int bin_num, void **constants, void *work_ptr, uint64_t *session_id) {
+  if ((model_handle == nullptr) || (rt_model_handle == nullptr) || (*model_handle != nullptr)) {
     return ACL_ERROR_FAILURE;
   }
   auto *obj = new om2::Om2Model(bin_files, bin_data, bin_size, bin_num, constants, work_ptr, session_id);
@@ -1718,13 +1746,16 @@ aclError Om2ModelCreate(om2::Om2ModelHandle *model_handle, const char **bin_file
     delete obj;
     return ret;
   }
-  ret = obj->Load();
-  if (ret != ACL_SUCCESS) {
-    delete obj;
-    return ret;
-  }
   *model_handle = reinterpret_cast<om2::Om2ModelHandle>(obj);
+  *rt_model_handle = obj->GetRtModelHandle();
   return ACL_SUCCESS;
+}
+
+aclError Om2ModelLoad(om2::Om2ModelHandle *model_handle) {
+  if ((model_handle == nullptr) || (*model_handle == nullptr)) {
+    return ACL_ERROR_FAILURE;
+  }
+  return static_cast<om2::Om2Model*>(*model_handle)->Load();
 }
 
 aclError Om2ModelRunAsync(om2::Om2ModelHandle *model_handle, aclrtStream stream, int input_count, void **input_data, int output_count, void **output_data) {

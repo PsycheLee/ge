@@ -163,6 +163,7 @@ Status ProgramGenerator::GenerateLoadAndRunSource(Om2CodePrinter &code_printer) 
       ast_.Space(),
       ast_.Namespace("om2", {
           ast_.Namespace("", load_and_run_handler.BuildAnonymousNamespaceItems(codegen_model_, task_code_builder_list_)),
+          load_and_run_handler.BuildGetRtModelHandleMethod(),
           load_and_run_handler.BuildLoadMethod(codegen_model_, task_code_builder_list_),
           load_and_run_handler.BuildRunAsyncMethod(codegen_model_),
           load_and_run_handler.BuildRunMethod(codegen_model_),
