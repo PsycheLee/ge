@@ -20,6 +20,7 @@
 #include "result_checker_utils.h"
 #include "common/st_scenario_utils.h"
 #include "test_common_utils.h"
+#include "codegen_tiling_data.h"
 
 using namespace ge::ascir_op;
 namespace ascir {
@@ -115,17 +116,9 @@ void GenerateTilingDataFile(const std::string &op_name,
                             const std::map<std::string, std::string> &options,
                             const std::string &tiling_data_name,
                             const std::string &output_file) {
-  TilingCodeGenerator generator;
-  TilingCodeGenConfig generator_config;
-  std::map<std::string, std::string> tiling_res;
-  FusedParsedScheduleResult all_model_infos;
-  GetModelInfoMap(schedule_results, options, all_model_infos);
-  generator_config.type = TilingImplType::HIGH_PERF;
-  generator_config.tiling_data_type_name = options.at(kTilingDataTypeName);
-  generator_config.gen_tiling_data = true;
-  generator_config.gen_extra_infos = true;
-  EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), ge::SUCCESS);
-  WriteFile(output_file, tiling_res[tiling_data_name]);
+  codegen::TilingData tiling_data_gen(op_name);
+  std::string tiling_data_content = tiling_data_gen.Generate(schedule_results);
+  WriteFile(output_file, tiling_data_content);
 }
 
 void CopyStubArtifacts() {

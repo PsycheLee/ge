@@ -20,11 +20,6 @@ namespace {
 constexpr ge::char_t kDefaultConfigMaxIterHeader[] = "cfg_iterations = ";
 constexpr ge::char_t kDefaultConfigMaxIterValue[] = "100";
 }
-ge::Status HighPerfTilingCodeGenImpl::GenExternFuncDef() {
-  GE_ASSERT_SUCCESS(TilingCodeGenImpl::GenExternFuncDef(), "Generate extern func definition failed.");
-  return ge::SUCCESS;
-}
-
 ge::Status HighPerfTilingCodeGenImpl::GenTilingImplPublicFunc() {
   GE_ASSERT_SUCCESS(TilingCodeGenImpl::GenTilingImplPublicFunc(), "Generate tiling public func failed.");
   GE_ASSERT_SUCCESS(GenVirtualDataTransferFuncs(), "Generate virtual data transfer funcs failed.");

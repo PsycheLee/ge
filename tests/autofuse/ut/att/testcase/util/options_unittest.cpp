@@ -38,7 +38,6 @@ TEST_F(OptionsUnitTest, OptionTest01) {
   options.emplace(kTilingDataTypeName, "NpuKernel0TilingData");
   options.emplace(kOutputFilePath, kDefaultFilePath);
   options.emplace(kDurationLevelName, "1");
-  options.emplace(kGenTilingDataDef, "1");
   options.emplace("invalidOption01", "xxx");
   std::string op_name = "OpTest";
   std::map<std::string, std::string> inner_options;
@@ -57,7 +56,7 @@ TEST_F(OptionsUnitTest, OptionTest02) {
   options.emplace(kTilingDataTypeName, "NpuKernel0TilingData");
   options.emplace(kOutputFilePath, kDefaultFilePath);
   options.emplace(kDurationLevelName, "1");
-  options.emplace(kGenTilingDataDef, "2");
+  options.emplace(kHighPrecision, "2");
   options.emplace(kGenConfigType, "HighPerf");
   std::string op_name = "OpTest";
   std::map<std::string, std::string> inner_options;
@@ -76,8 +75,6 @@ TEST_F(OptionsUnitTest, OptionTest03) {
   options.emplace(kTilingDataTypeName, "");
   options.emplace(kOutputFilePath, kDefaultFilePath);
   options.emplace(kDurationLevelName, "1");
-  options.emplace(kGenTilingDataDef, "1");
-  options.emplace(kGenTilingDataDef, "1");
   std::string op_name = "OpTest";
   std::map<std::string, std::string> inner_options;
   bool res = RegisterOptionsAndInitInnerOptions(inner_options, options, graphs[0].GetName());
@@ -94,7 +91,6 @@ TEST_F(OptionsUnitTest, OptionTest04) {
   std::map<std::string, std::string> options;
   options.emplace(kTilingDataTypeName, "NpuKernel0TilingData");
   options.emplace(kDurationLevelName, "1");
-  options.emplace(kGenTilingDataDef, "1");
   options.emplace(kOutputFilePath, "./$#@");
   std::string op_name = "OpTest";
   std::map<std::string, std::string> inner_options;
@@ -111,7 +107,6 @@ TEST_F(OptionsUnitTest, OptionTest05) {
   std::map<std::string, std::string> options;
   options.emplace(kTilingDataTypeName, "*_ttt");
   options.emplace(kDurationLevelName, "1");
-  options.emplace(kGenTilingDataDef, "1");
   options.emplace(kOutputFilePath, "./$#@");
   std::string op_name = "OpTest";
   std::map<std::string, std::string> inner_options;
@@ -128,7 +123,6 @@ TEST_F(OptionsUnitTest, OptionTest06) {
   std::map<std::string, std::string> options;
   options.emplace(kTilingDataTypeName, "");
   options.emplace(kDurationLevelName, "1");
-  options.emplace(kGenTilingDataDef, "1");
   std::string op_name = "OpTest";
   std::map<std::string, std::string> inner_options;
   bool res = RegisterOptionsAndInitInnerOptions(inner_options, options, graphs[0].GetName());
@@ -143,7 +137,6 @@ TEST_F(OptionsUnitTest, OptionTest07) {
   graphs.emplace_back(graph);
   std::map<std::string, std::string> options;
   options.emplace(kDurationLevelName, "-1");
-  options.emplace(kGenTilingDataDef, "1");
   std::string op_name = "OpTest";
   std::map<std::string, std::string> inner_options;
   bool res = RegisterOptionsAndInitInnerOptions(inner_options, options, graphs[0].GetName());
@@ -158,7 +151,6 @@ TEST_F(OptionsUnitTest, OptionTest08) {
   graphs.emplace_back(graph);
   std::map<std::string, std::string> options;
   options.emplace(kDurationLevelName, "");
-  options.emplace(kGenTilingDataDef, "1");
   std::string op_name = "OpTest";
   std::map<std::string, std::string> inner_options;
   bool res = RegisterOptionsAndInitInnerOptions(inner_options, options, graphs[0].GetName());

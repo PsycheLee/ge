@@ -23,6 +23,7 @@
 #include "autofuse_config/auto_fuse_config.h"
 #include "common/st_scenario_utils.h"
 #include "test_common_utils.h"
+#include "codegen_tiling_data.h"
 using namespace ge::ascir_op;
 namespace ascir {
 constexpr int64_t ID_NONE = -1;
@@ -1325,14 +1326,18 @@ std::map<std::string, std::string> GenerateTilingCodeCommon(
   GetModelInfoMap(fused_scheduled_result, options, all_model_infos);
   generator_config.type = TilingImplType::HIGH_PERF;
   generator_config.tiling_data_type_name = options.at(ge::sym::kTilingDataTypeName);
-  generator_config.gen_tiling_data = true;
   generator_config.gen_extra_infos = gen_extra_infos;
   EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), ge::SUCCESS);
+
+  // 使用 codegen::TilingData 生成 tiling_data.h
+  codegen::TilingData tiling_data_gen(op_name);
+  std::string tiling_data_content = tiling_data_gen.Generate(fused_scheduled_result);
+  tiling_res[options.at(ge::sym::kTilingDataTypeName)] = tiling_data_content;
 
   return tiling_res;
 }
 
-// 完整的Concat tiling生成流水线：GenTiling → 写文件 → GenTilingCode → 写data → CopyStub
+// 完整的Concat tiling生成流水线：GenTiling -> 写文件 -> GenTilingCode -> 写data -> CopyStub
 void GenConcatTilingFullPipeline(const std::string &op_name,
                                   const ascir::FusedScheduledResult &fused_scheduled_result,
                                   std::map<std::string, std::string> &options,
@@ -1348,18 +1353,10 @@ void GenConcatTilingFullPipeline(const std::string &op_name,
   oss.close();
   EXPECT_EQ(res, true);
 
-  TilingCodeGenerator generator;
-  TilingCodeGenConfig generator_config;
-  std::map<std::string, std::string> tiling_res;
-  FusedParsedScheduleResult all_model_infos;
-  GetModelInfoMap(fused_scheduled_result, options, all_model_infos);
-  generator_config.type = TilingImplType::HIGH_PERF;
-  generator_config.tiling_data_type_name = options[kTilingDataTypeName];
-  generator_config.gen_tiling_data = true;
-  generator_config.gen_extra_infos = true;
-  EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), ge::SUCCESS);
+  codegen::TilingData tiling_data_gen(op_name);
+  std::string tiling_data_content = tiling_data_gen.Generate(fused_scheduled_result);
   oss.open("Concat_tiling_data.h", std::ios::out);
-  oss << tiling_res[graph_name + "TilingData"];
+  oss << tiling_data_content;
   oss.close();
   auto ret = autofuse::test::CopyOpLog(TOP_DIR);
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
@@ -2438,20 +2435,12 @@ void STestGenConcat::GenerateTilingDataAndHeader(
     const std::string& graph_name,
     const ascir::FusedScheduledResult& fused_scheduled_result,
     std::map<std::string, std::string>& options) {
-  TilingCodeGenerator generator;
-  TilingCodeGenConfig generator_config;
-  std::map<std::string, std::string> tiling_res;
-  FusedParsedScheduleResult all_model_infos;
-  GetModelInfoMap(fused_scheduled_result, options, all_model_infos);
-  generator_config.type = TilingImplType::HIGH_PERF;
-  generator_config.tiling_data_type_name = options.at(kTilingDataTypeName);
-  generator_config.gen_tiling_data = true;
-  generator_config.gen_extra_infos = true;
-  EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), ge::SUCCESS);
+  codegen::TilingData tiling_data_gen(op_name);
+  std::string tiling_data_content = tiling_data_gen.Generate(fused_scheduled_result);
 
   std::ofstream oss;
   oss.open("Concat_tiling_data.h", std::ios::out);
-  oss << tiling_res[graph_name + "TilingData"];
+  oss << tiling_data_content;
   oss.close();
 }
 

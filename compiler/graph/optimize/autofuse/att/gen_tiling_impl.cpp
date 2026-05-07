@@ -111,7 +111,6 @@ void InitializeConfig(TilingCodeGenConfig &generator_config, const std::map<std:
   generator_config.type = GetTilingAlgorithm(GetOptionValue(options, kGenConfigType));
   generator_config.path = GetOptionValue(options, kOutputFilePath);
   generator_config.tiling_data_type_name = GetOptionValue(options, kTilingDataTypeName);
-  generator_config.gen_tiling_data = (GetOptionValue(options, kGenTilingDataDef) == kIsTrue);
   generator_config.high_precision = (GetOptionValue(options, kHighPrecision) == kIsTrue);
   generator_config.gen_extra_infos = (GetOptionValue(options, kGenExtraInfo) == kIsTrue);
   generator_config.do_variable_replace = (GetOptionValue(options, kVariableReplace) == kIsTrue);
@@ -180,9 +179,7 @@ bool GenTilingImplAutoFuseV3(const std::string &op_name, const ascir::FusedSched
   TilingCodeGenConfig generator_config;
   generator_config.type = GetTilingAlgorithm(options[kGenConfigType]);
   generator_config.tiling_data_type_name = options[kTilingDataTypeName];
-  generator_config.gen_tiling_data = false;
   generator_config.gen_extra_infos = false;
-  generator_config.is_autofuse = true;
   generator_config.is_inductor_scene = is_inductor_scene;
   generator_config.is_cube = ascgen_utils::IsCubeFusedScheduled(fused_schedule_result);
   InitializeConfigByEnvOrIni(generator_config);

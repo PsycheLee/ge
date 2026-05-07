@@ -230,7 +230,6 @@ TEST_F(TestSchedule, case0) {
   options.emplace(kDumpDebugInfo, kDefaultFilePath);
   options.emplace(kGenConfigType, "HighPerf");
   std::string op_name = "OpTest5";
-  options.emplace(kGenTilingDataDef, "1");
   auto res = GenTilingImpl(op_name, graphs, options);
   EXPECT_EQ(res, true);
   AddHeaderGuardToFile("autofuse_tiling_func_common.h", "__AUTOFUSE_TILING_FUNC_COMMON_H__");

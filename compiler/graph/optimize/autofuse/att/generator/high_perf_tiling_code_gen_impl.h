@@ -25,7 +25,6 @@ class HighPerfTilingCodeGenImpl : public TilingCodeGenImpl {
   ~HighPerfTilingCodeGenImpl() override = default;
 
  protected:
-  ge::Status GenExternFuncDef() override;
   ge::Status GenTilingImplPublicFunc() override;
   ge::Status GenToolFuncs() override;
   ge::Status GenSolverBaseClass() override;

@@ -85,11 +85,11 @@ std::string ParseTilingFile(const std::string &tiling_data_filename) {
   std::string print_data;
   std::vector<std::string> pass_data;
   std::ifstream file(tiling_data_filename);
-  std::regex pattern1("BEGIN_TILING_DATA_DEF\\(\\s*(.*?)\\s*\\)");
-  std::regex pattern2("TILING_DATA_FIELD_DEF\\(\\s*(.*?)\\s*,\\s*(.*?)\\s*\\)");
+  std::regex pattern1("BEGIN_TILING_DATA_DEF_T?\\(\\s*(.*?)\\s*\\)");
+  std::regex pattern2("TILING_DATA_FIELD_DEF_T?\\(\\s*(.*?)\\s*,\\s*(.*?)\\s*\\)");
   std::regex pattern3("TILING_DATA_FIELD_DEF_ARR\\(\\s*(.*?)\\s*,\\s*(.*?)\\s*,\\s*(.*?)\\s*\\)");
-  std::regex pattern4("TILING_DATA_FIELD_DEF_STRUCT\\(\\s*(.*?)\\s*,\\s*(.*?)\\s*\\)");
-  std::regex pattern5("END_TILING_DATA_DEF");
+  std::regex pattern4("TILING_DATA_FIELD_DEF_T?_STRUCT\\(\\s*(.*?)\\s*,\\s*(.*?)\\s*\\)");
+  std::regex pattern5("END_TILING_DATA_DEF_T?");
 
   while (std::getline(file, line)) {
     std::smatch match;

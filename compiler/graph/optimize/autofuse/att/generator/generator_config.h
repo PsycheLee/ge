@@ -29,14 +29,12 @@ struct TilingCodeGenConfig {
     std::string op_name;
     std::string tiling_data_type_name{"TilingData"};
     bool gen_extra_infos{false};
-    bool gen_tiling_data{true};
     bool high_precision{true};
     bool enable_small_shape_strategy{false};
     bool enable_multicore_ub_tradeoff{false};
     bool enable_autofuse_pgo{false};
     int64_t pgo_step_max{16};
     bool enable_score_func{false};
-    bool is_autofuse{false};
     bool is_inductor_scene{false};
     bool is_cube{false};
     // ub多核权衡策略里ub和多核的阈值
@@ -54,7 +52,6 @@ struct TilingCodeGenConfig {
          << ", path(" << path << ")"
          << ", tiling_data_type_name(" << tiling_data_type_name << ")"
          << ", gen_extra_infos(" << gen_extra_infos << ")"
-         << ", gen_tiling_data(" << gen_tiling_data << ")"
          << ", high_precision(" << high_precision << ")"
          << ", ub_threshold(" << ub_threshold << ")"
          << ", corenum_threshold(" << corenum_threshold << ")"

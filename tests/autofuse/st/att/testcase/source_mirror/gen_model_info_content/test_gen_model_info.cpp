@@ -435,7 +435,6 @@ TEST_F(TestGenModelInfo, OptionTest01) {
     options.emplace(kTilingDataTypeName, "NpuKernel0TilingData");
     options.emplace(kOutputFilePath, kDefaultFilePath);
     options.emplace(kDurationLevelName, "1");
-    options.emplace(kGenTilingDataDef, "1");
     options.emplace("invalidOption01", "xxx");
     std::string op_name = "FA";
     bool res = GenTilingImpl(op_name, graphs, options);
@@ -453,7 +452,7 @@ TEST_F(TestGenModelInfo, OptionTest02) {
     options.emplace(kTilingDataTypeName, "NpuKernel0TilingData");
     options.emplace(kOutputFilePath, kDefaultFilePath);
     options.emplace(kDurationLevelName, "1");
-    options.emplace(kGenTilingDataDef, "2");
+    options.emplace(kHighPrecision, "2");
     options.emplace(kGenConfigType, "HighPerf");
     std::string op_name = "FA";
     bool res = GenTilingImpl(op_name, graphs, options);
@@ -471,8 +470,6 @@ TEST_F(TestGenModelInfo, OptionTest03) {
     options.emplace(kTilingDataTypeName, "");
     options.emplace(kOutputFilePath, kDefaultFilePath);
     options.emplace(kDurationLevelName, "1");
-    options.emplace(kGenTilingDataDef, "1");
-    options.emplace(kGenTilingDataDef, "1");
     std::string op_name = "FA";
     bool res = GenTilingImpl(op_name, graphs, options);
     EXPECT_EQ(res, false);
@@ -488,7 +485,6 @@ TEST_F(TestGenModelInfo, OptionTest04) {
     std::map<std::string, std::string> options;
     options.emplace(kTilingDataTypeName, "NpuKernel0TilingData");
     options.emplace(kDurationLevelName, "1");
-    options.emplace(kGenTilingDataDef, "1");
     options.emplace(kOutputFilePath, "./$#@");
     std::string op_name = "FA";
     bool res = GenTilingImpl(op_name, graphs, options);
@@ -507,7 +503,6 @@ TEST_F(TestGenModelInfo, OptionTest05)
   options.emplace(kTilingDataTypeName, "TilingData");
   options.emplace(kOutputFilePath, "./");
   options.emplace(kDurationLevelName, "1");
-  options.emplace(kGenTilingDataDef, "1");
   options.emplace(kGenConfigType, "AxesReorder");
   std::string op_name = "FA";
   EXPECT_EQ(GenTilingImpl(op_name, graphs, options), true);
@@ -534,7 +529,6 @@ TEST_F(TestGenModelInfo, OptionTest06) {
   std::map<std::string, std::string> options;
   options.emplace(kTilingDataTypeName, "*_ttt");
   options.emplace(kDurationLevelName, "1");
-  options.emplace(kGenTilingDataDef, "1");
   options.emplace(kOutputFilePath, "./$#@");
   std::string op_name = "OpTest";
   bool res = GenTilingImpl(op_name, graphs, options);
@@ -551,7 +545,6 @@ TEST_F(TestGenModelInfo, OptionTest07) {
   std::map<std::string, std::string> options;
   options.emplace(kTilingDataTypeName, "");
   options.emplace(kDurationLevelName, "1");
-  options.emplace(kGenTilingDataDef, "1");
   std::string op_name = "OpTest";
   bool res = GenTilingImpl(op_name, graphs, options);
   EXPECT_EQ(res, false);
@@ -566,7 +559,6 @@ TEST_F(TestGenModelInfo, OptionTest08) {
   graphs.emplace_back(graph);
   std::map<std::string, std::string> options;
   options.emplace(kDurationLevelName, "-1");
-  options.emplace(kGenTilingDataDef, "1");
   std::string op_name = "OpTest";
   std::map<std::string, std::string> inner_options;
   bool res = GenTilingImpl(op_name, graphs, options);
@@ -582,7 +574,6 @@ TEST_F(TestGenModelInfo, OptionTest09) {
   graphs.emplace_back(graph);
   std::map<std::string, std::string> options;
   options.emplace(kDurationLevelName, "");
-  options.emplace(kGenTilingDataDef, "1");
   std::string op_name = "OpTest";
   std::map<std::string, std::string> inner_options;
   bool res = GenTilingImpl(op_name, graphs, options);

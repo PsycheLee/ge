@@ -30,7 +30,6 @@ bool RegisterOptionsAndInitInnerOptions(std::map<std::string, std::string> &inne
   OptionRegister option_register = OptionRegister();
   // RegisterOption( option名称， option默认值（空字符串视为无默认值）， 校验函数 ）
   // bool类型
-  option_register.RegisterOption(kGenTilingDataDef, kIsTrue, ValidateBoolOption);
   option_register.RegisterOption(kHighPrecision, kIsFalse, ValidateBoolOption);
   option_register.RegisterOption(kGenExtraInfo, kIsFalse, ValidateBoolOption);
   // 路径信息

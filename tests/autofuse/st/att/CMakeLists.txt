@@ -84,6 +84,8 @@ target_include_directories(att_st PRIVATE
         ${TOP_DIR}/tests/autofuse/common/stub
         ${TOP_DIR}
         ${TOP_DIR}/compiler/graph/optimize/autofuse
+        ${TOP_DIR}/compiler/graph/optimize/autofuse/codegen
+        ${TOP_DIR}/compiler/graph/optimize/autofuse/common
         ${TOP_DIR}/common
         ${TOP_DIR}/base
         ${TOP_DIR}/tests/autofuse/st/att/utils

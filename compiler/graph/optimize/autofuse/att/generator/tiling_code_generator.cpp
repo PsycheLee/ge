@@ -38,22 +38,15 @@ ge::Status TilingCodeGenerator::GenTilingCode(const std::string &op_type, const 
   std::map<std::string, std::string> tiling_res;
   GE_ASSERT_SUCCESS(GenTilingCode(op_type, model_infos, config, tiling_res), "Gen tiling impl code failed.");
   ge::CodePrinter tiling_dumper;
-  if (config.gen_tiling_data) {
-    GE_ASSERT_TRUE(tiling_res.find(config.tiling_data_type_name) != tiling_res.end(),
-                  "Generate tiling data [%s] failed.", config.tiling_data_type_name.c_str());
-    tiling_dumper.AddLine(tiling_res.at(config.tiling_data_type_name));
-    if (!config.path.empty()) {
-      tiling_dumper.SaveToFile(EnsureTrailingSlash(config.path) + op_type + "_" + kDefaultTilingDataFileName);
-    }
-  }
   if (!config.path.empty()) {
     for (const auto &[key, value] : tiling_res) {
       tiling_dumper.Reset();
       if (key == kTilingHeadIdentify) {
         tiling_dumper.AddLine(value);
         tiling_dumper.SaveToFile(kDefaultTilingHeadFileName);
-      } else if ((key == config.tiling_data_type_name) || (key.find(kDefaultTilingDataTypeName) != std::string::npos)) {
-        // doning nothing,在上面做过处理了
+      } else if (key.find(kDefaultTilingDataTypeName) != std::string::npos) {
+        tiling_dumper.AddLine(value);
+        tiling_dumper.SaveToFile(op_type + "_tiling_data.h");
       } else {
         tiling_dumper.AddLine(value);
         tiling_dumper.SaveToFile(EnsureTrailingSlash(config.path) + op_type + "_" + key + "_" +
@@ -291,7 +284,6 @@ ge::Status TilingCodeGenerator::GenScheduleGroupTilingBodies(
         impl->SetScheduleResultGroupNums(schedule_result_group_nums);
         GE_ASSERT_SUCCESS(impl->GenTiling(tiling_res, params.cache_reuse_info, cache_capacity, enable_group_parallels),
                           "Gen tiling body impl failed, type[%d].", params.config.type);
-        tiling_res[config.tiling_data_type_name] += tiling_res[cur_config.tiling_data_type_name];
       }
     }
   }
