@@ -100,7 +100,12 @@ class CIAnalyzer:
             
             tasks = re.findall(r"<td><strong>([^<]+)</strong></td>", body)
             
+            statuses = re.findall(r"<td>([^<]+)</td>", body)
+            has_failed = any('FAILED' in s for s in statuses)
+            
             ci_category = self._get_ci_category(tasks)
+            if has_failed:
+                ci_category = 'FAILED'
             
             end_time_match = re.search(r"\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\] .*CI执行结束", body)
             end_time_str = end_time_match.group(1) if end_time_match else None
@@ -121,7 +126,8 @@ class CIAnalyzer:
                         'category': ci_category,
                         'start_time': start_time.isoformat(),
                         'end_time': end_time.isoformat(),
-                        'duration_seconds': duration_seconds
+                        'duration_seconds': duration_seconds,
+                        'has_failed': has_failed
                     })
                 except Exception as e:
                     logger.warning(f"解析时间失败: {e}")
