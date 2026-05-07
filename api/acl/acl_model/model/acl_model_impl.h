@@ -22,43 +22,19 @@
 extern "C" {
 #endif
 
-ACL_FUNC_VISIBILITY aclmdlDesc *aclmdlCreateDescImpl();
-
-ACL_FUNC_VISIBILITY aclError aclmdlDestroyDescImpl(aclmdlDesc *modelDesc);
-
 ACL_FUNC_VISIBILITY aclError aclmdlGetDescImpl(aclmdlDesc *modelDesc, uint32_t modelId);
 
 ACL_FUNC_VISIBILITY aclError aclmdlGetDescFromFileImpl(aclmdlDesc *modelDesc, const char *modelPath);
 
 ACL_FUNC_VISIBILITY aclError aclmdlGetDescFromMemImpl(aclmdlDesc *modelDesc, const void *model, size_t modelSize);
 
-ACL_FUNC_VISIBILITY size_t aclmdlGetNumInputsImpl(aclmdlDesc *modelDesc);
-
-ACL_FUNC_VISIBILITY size_t aclmdlGetNumOutputsImpl(aclmdlDesc *modelDesc);
-
-ACL_FUNC_VISIBILITY size_t aclmdlGetInputSizeByIndexImpl(aclmdlDesc *modelDesc, size_t index);
-
-ACL_FUNC_VISIBILITY size_t aclmdlGetOutputSizeByIndexImpl(aclmdlDesc *modelDesc, size_t index);
-
 ACL_FUNC_VISIBILITY aclmdlExecConfigHandle *aclmdlCreateExecConfigHandleImpl();
 
 ACL_FUNC_VISIBILITY aclError aclmdlDestroyExecConfigHandleImpl(const aclmdlExecConfigHandle *handle);
 
-ACL_FUNC_VISIBILITY aclmdlDataset *aclmdlCreateDatasetImpl();
-
-ACL_FUNC_VISIBILITY aclError aclmdlDestroyDatasetImpl(const aclmdlDataset *dataset);
-
-ACL_FUNC_VISIBILITY aclError aclmdlAddDatasetBufferImpl(aclmdlDataset *dataset, aclDataBuffer *dataBuffer);
-
 ACL_FUNC_VISIBILITY aclError aclmdlSetDatasetTensorDescImpl(aclmdlDataset *dataset,
                                                         aclTensorDesc *tensorDesc,
                                                         size_t index);
-
-ACL_FUNC_VISIBILITY aclTensorDesc *aclmdlGetDatasetTensorDescImpl(const aclmdlDataset *dataset, size_t index);
-
-ACL_FUNC_VISIBILITY size_t aclmdlGetDatasetNumBuffersImpl(const aclmdlDataset *dataset);
-
-ACL_FUNC_VISIBILITY aclDataBuffer *aclmdlGetDatasetBufferImpl(const aclmdlDataset *dataset, size_t index);
 
 ACL_FUNC_VISIBILITY aclError aclmdlLoadFromFileImpl(const char *modelPath, uint32_t *modelId);
 
@@ -303,43 +279,6 @@ ACL_FUNC_VISIBILITY const char *aclmdlGetTensorRealNameImpl(const aclmdlDesc *mo
 
 ACL_FUNC_VISIBILITY aclError aclRecoverAllHcclTasksImpl(int32_t deviceId);
 
-ACL_FUNC_VISIBILITY aclTensorDesc *aclCreateTensorDescImpl(aclDataType dataType,
-                                                       int numDims,
-                                                       const int64_t *dims,
-                                                       aclFormat format);
-
-ACL_FUNC_VISIBILITY void aclDestroyTensorDescImpl(const aclTensorDesc *desc);
-
-ACL_FUNC_VISIBILITY aclError aclSetTensorShapeRangeImpl(aclTensorDesc* desc,
-                                                    size_t dimsCount,
-                                                    int64_t dimsRange[][ACL_TENSOR_SHAPE_RANGE_NUM]);
-
-ACL_FUNC_VISIBILITY aclError aclSetTensorValueRangeImpl(aclTensorDesc* desc,
-                                                    size_t valueCount,
-                                                    int64_t valueRange[][ACL_TENSOR_VALUE_RANGE_NUM]);
-
-ACL_FUNC_VISIBILITY aclDataType aclGetTensorDescTypeImpl(const aclTensorDesc *desc);
-
-ACL_FUNC_VISIBILITY aclFormat aclGetTensorDescFormatImpl(const aclTensorDesc *desc);
-
-ACL_FUNC_VISIBILITY size_t aclGetTensorDescSizeImpl(const aclTensorDesc *desc);
-
-ACL_FUNC_VISIBILITY size_t aclGetTensorDescElementCountImpl(const aclTensorDesc *desc);
-
-ACL_FUNC_VISIBILITY size_t aclGetTensorDescNumDimsImpl(const aclTensorDesc *desc);
-
-ACL_FUNC_VISIBILITY int64_t aclGetTensorDescDimImpl(const aclTensorDesc *desc, size_t index);
-
-ACL_FUNC_VISIBILITY aclError aclGetTensorDescDimV2Impl(const aclTensorDesc *desc, size_t index, int64_t *dimSize);
-
-ACL_FUNC_VISIBILITY aclError aclGetTensorDescDimRangeImpl(const aclTensorDesc *desc,
-                                                      size_t index,
-                                                      size_t dimRangeNum,
-                                                      int64_t *dimRange);
-
-ACL_FUNC_VISIBILITY void aclSetTensorDescNameImpl(aclTensorDesc *desc, const char *name);
-
-ACL_FUNC_VISIBILITY const char *aclGetTensorDescNameImpl(aclTensorDesc *desc);
 
 ACL_FUNC_VISIBILITY aclError aclTransTensorDescFormatImpl(const aclTensorDesc *srcDesc, aclFormat dstFormat,
                                                       aclTensorDesc **dstDesc);

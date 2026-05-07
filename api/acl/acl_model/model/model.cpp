@@ -91,17 +91,7 @@ ge::ModelLoadArg ConstructGeModelLoadArg(void *devPtr, size_t memSize, void *wei
 
 
 
-aclmdlDesc *aclmdlCreateDescImpl()
-{
-    return new(std::nothrow) aclmdlDesc();
-}
 
-aclError aclmdlDestroyDescImpl(aclmdlDesc *modelDesc)
-{
-    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelDesc);
-    ACL_DELETE_AND_SET_NULL(modelDesc);
-    return ACL_SUCCESS;
-}
 
 namespace acl {
 static gert::Shape ConstructRtShapeFromShape(const ge::Shape &geShape) {
@@ -806,9 +796,9 @@ static aclError RuntimeV2ModelExecute(const uint32_t modelId, const aclmdlDatase
     }
     for (size_t i = 0UL; i < output->blobs.size(); ++i) {
         if (output->blobs[i].tensorDesc != nullptr) {
-            aclDestroyTensorDescImpl(output->blobs[i].tensorDesc);
+            aclDestroyTensorDesc(output->blobs[i].tensorDesc);
         }
-        output->blobs[i].tensorDesc = aclCreateTensorDescImpl(ACL_DT_UNDEFINED, 0, nullptr, ACL_FORMAT_UNDEFINED);
+        output->blobs[i].tensorDesc = aclCreateTensorDesc(ACL_DT_UNDEFINED, 0, nullptr, ACL_FORMAT_UNDEFINED);
     }
 
     for (size_t i = 0UL; i < outputTensor.size(); ++i) {
@@ -979,9 +969,9 @@ static aclError ModelExecute(const uint32_t modelId, const aclmdlDataset *const 
     if (dynamicFlag) {
         for (size_t i = 0U; i < output->blobs.size(); ++i) {
             if (output->blobs[i].tensorDesc != nullptr) {
-                aclDestroyTensorDescImpl(output->blobs[i].tensorDesc);
+                aclDestroyTensorDesc(output->blobs[i].tensorDesc);
             }
-            output->blobs[i].tensorDesc = aclCreateTensorDescImpl(ACL_DT_UNDEFINED, 0, nullptr, ACL_FORMAT_UNDEFINED);
+            output->blobs[i].tensorDesc = aclCreateTensorDesc(ACL_DT_UNDEFINED, 0, nullptr, ACL_FORMAT_UNDEFINED);
         }
     }
     ACL_REQUIRES_LE(outputGeDesc.size(), output->blobs.size());
@@ -1431,41 +1421,6 @@ static const char_t *TransTensorNameToReal(const aclmdlDesc *const modelDesc, co
     return nullptr;
 }
 
-static size_t aclmdlGetTensorSize(aclmdlTensorDesc &tensorDesc, size_t idx)
-{
-    std::vector<int64_t> &dims = tensorDesc.dims;
-    bool needCalcByMaxShapeRange = false;
-    for (size_t i = 0U; i < dims.size(); ++i) {
-        if (dims[i] < 0) {
-            needCalcByMaxShapeRange = true;
-            break;
-        }
-    }
-
-    if (tensorDesc.shapeRanges.empty()) {
-        needCalcByMaxShapeRange = false;
-    }
-
-    if (needCalcByMaxShapeRange) {
-        std::vector<std::pair<int64_t, int64_t>> &shapeRanges = tensorDesc.shapeRanges;
-        const size_t elementTypeSize = aclDataTypeSize(tensorDesc.dataType);
-        size_t outputSizeByMaxShapeRange = elementTypeSize;
-        for (size_t i = 0U; i < shapeRanges.size(); ++i) {
-            if (shapeRanges[i].second <= 0) {
-                ACL_LOG_INFO("max shape of shapeRanges[%zu] is [%ld], index[%zu]",
-                             i, shapeRanges[i].second, idx);
-                return 0U;
-            }
-            if (acl::CheckSizeTMultiOverflow(outputSizeByMaxShapeRange, static_cast<size_t>(shapeRanges[i].second),
-                                             outputSizeByMaxShapeRange) == ACL_ERROR_FAILURE) {
-                return 0U;
-            }
-        }
-        return outputSizeByMaxShapeRange;
-    }
-
-    return tensorDesc.size;
-}
 
 static void GetTensorInfo(std::vector<aclmdlTensorDesc> &inputDesc, const gert::ModelIoDesc *const inputs,
                           size_t &inputNum)
@@ -1721,44 +1676,9 @@ aclError aclmdlGetDescFromMemImpl(aclmdlDesc *modelDesc, const void *model, size
     return ACL_SUCCESS;
 }
 
-size_t aclmdlGetNumInputsImpl(aclmdlDesc *modelDesc)
-{
-    if (modelDesc == nullptr) {
-        return 0U;
-    }
 
-    return modelDesc->inputDesc.size();
-}
 
-size_t aclmdlGetNumOutputsImpl(aclmdlDesc *modelDesc)
-{
-    if (modelDesc == nullptr) {
-        return 0U;
-    }
 
-    return modelDesc->outputDesc.size();
-}
-
-size_t aclmdlGetInputSizeByIndexImpl(aclmdlDesc *modelDesc, size_t index)
-{
-    if ((modelDesc == nullptr) || (index >= modelDesc->inputDesc.size())) {
-        ACL_LOG_INNER_ERROR("input param is invalid, modelDesc[%p], index[%zu]", modelDesc, index);
-        return 0U;
-    }
-
-    aclmdlTensorDesc &tensorDesc = modelDesc->inputDesc[index];
-    return acl::aclmdlGetTensorSize(tensorDesc, index);
-}
-
-size_t aclmdlGetOutputSizeByIndexImpl(aclmdlDesc *modelDesc, size_t index)
-{
-    if ((modelDesc == nullptr) || (index >= modelDesc->outputDesc.size())) {
-        ACL_LOG_INNER_ERROR("input param is invalid, index[%zu]", index);
-        return 0U;
-    }
-    aclmdlTensorDesc &tensorDesc = modelDesc->outputDesc[index];
-    return acl::aclmdlGetTensorSize(tensorDesc, index);
-}
 
 aclmdlExecConfigHandle *aclmdlCreateExecConfigHandleImpl()
 {
@@ -1772,98 +1692,12 @@ aclError aclmdlDestroyExecConfigHandleImpl(const aclmdlExecConfigHandle *handle)
     return ACL_SUCCESS;
 }
 
-aclmdlDataset *aclmdlCreateDatasetImpl()
-{
-    return new(std::nothrow) aclmdlDataset();
-}
 
-aclError aclmdlDestroyDatasetImpl(const aclmdlDataset *dataset)
-{
-    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(dataset);
-    for (size_t i = 0U; i < dataset->blobs.size(); ++i) {
-        ACL_DELETE_ARRAY_AND_SET_NULL((const_cast<aclmdlDataset *>(dataset))->blobs[i].tensorDesc);
-    }
-    ACL_DELETE_AND_SET_NULL(dataset);
-    return ACL_SUCCESS;
-}
 
-aclError aclmdlAddDatasetBufferImpl(aclmdlDataset *dataset, aclDataBuffer *dataBuffer)
-{
-    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(dataset);
-    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(dataBuffer);
-    const acl::AclModelTensor tensor = acl::AclModelTensor(dataBuffer, nullptr);
-    dataset->blobs.push_back(tensor);
-    return ACL_SUCCESS;
-}
 
-size_t aclmdlGetDatasetNumBuffersImpl(const aclmdlDataset *dataset)
-{
-    if (dataset == nullptr) {
-        ACL_LOG_ERROR("[Check][Dataset]input param[dataset] is null");
-        acl::AclErrorLogManager::ReportInputError(acl::INVALID_NULL_POINTER_MSG,
-            std::vector<const char *>({"param"}),
-            std::vector<const char *>({"dataset"}));
-        return 0U;
-    }
 
-    return dataset->blobs.size();
-}
 
-aclDataBuffer *aclmdlGetDatasetBufferImpl(const aclmdlDataset *dataset, size_t index)
-{
-    if ((dataset == nullptr) || (index >= dataset->blobs.size())) {
-        ACL_LOG_ERROR("[Check][Params]input param is invalid, dataset[%p], index[%zu]", dataset, index);
-        const std::string errMsg = acl::AclErrorLogManager::FormatStr("dataset[%p], index[%zu]", dataset, index);
-        acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-            std::vector<const char *>({"param", "value", "reason"}),
-            std::vector<const char *>({"input param", errMsg.c_str(), "check failed"}));
-        return nullptr;
-    }
 
-    return dataset->blobs[index].dataBuf;
-}
-
-aclTensorDesc *aclmdlGetDatasetTensorDescImpl(const aclmdlDataset *dataset, size_t index)
-{
-    ACL_REQUIRES_NOT_NULL_RET_NULL_INPUT_REPORT(dataset);
-    if (index >= dataset->blobs.size()) {
-        ACL_LOG_ERROR("[Check][Index]input param index[%zu] must be smaller than output databuf size[%zu]",
-                      index, dataset->blobs.size());
-        acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-            std::vector<const char *>({"param", "value", "reason"}),
-            std::vector<const char *>({"index", std::to_string(index).c_str(), "must be smaller than output databuf size"}));
-        return nullptr;
-    }
-    return dataset->blobs[index].tensorDesc;
-}
-
-aclError aclmdlSetDatasetTensorDescImpl(aclmdlDataset *dataset, aclTensorDesc *tensorDesc, size_t index)
-{
-    ACL_REQUIRES_NOT_NULL(dataset);
-    if (index >= dataset->blobs.size()) {
-        ACL_LOG_ERROR("[Check][Index]input param index[%zu] must be smaller than input databuf size[%zu]",
-                      index, dataset->blobs.size());
-        acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-            std::vector<const char *>({"param", "value", "reason"}),
-            std::vector<const char *>({"index", std::to_string(index).c_str(), "must be smaller than input databuf size"}));
-        return ACL_ERROR_INVALID_PARAM;
-    }
-
-    if (tensorDesc == nullptr) {
-        ACL_DELETE_AND_SET_NULL(dataset->blobs[index].tensorDesc);
-        ACL_LOG_INFO("Set tensorDesc for tensor[%zu] successfully, tensorDesc is nullptr", index);
-        return ACL_SUCCESS;
-    }
-
-    if (dataset->blobs[index].tensorDesc == nullptr) {
-        dataset->blobs[index].tensorDesc = new(std::nothrow) aclTensorDesc[1]{*tensorDesc};
-        ACL_CHECK_MALLOC_RESULT(dataset->blobs[index].tensorDesc);
-    } else {
-        *(dataset->blobs[index].tensorDesc) = *tensorDesc;
-    }
-    ACL_LOG_INFO("Set tensorDesc %s for tensor[%zu] successfully", tensorDesc->DebugString().c_str(), index);
-    return ACL_SUCCESS;
-}
 
 static aclError UnloadRt2Model(const uint32_t modelId, const bool isSessionShared)
 {
@@ -2616,7 +2450,7 @@ aclError aclmdlSetDynamicBatchSizeImpl(uint32_t modelId, aclmdlDataset *dataset,
         return ACL_ERROR_INVALID_PARAM;
     }
 
-    const aclDataBuffer *const buf = aclmdlGetDatasetBufferImpl(dataset, index);
+    const aclDataBuffer *const buf = aclmdlGetDatasetBuffer(dataset, index);
     if (buf == nullptr) {
         ACL_LOG_INNER_ERROR("[Check][buf]failed to get data buffer by index[%zu], dataset buffer is null", index);
         return ACL_ERROR_INVALID_PARAM;
@@ -2658,7 +2492,7 @@ aclError aclmdlSetDynamicHWSizeImpl(uint32_t modelId, aclmdlDataset *dataset, si
         return ACL_ERROR_INVALID_PARAM;
     }
 
-    aclDataBuffer *const buffer = aclmdlGetDatasetBufferImpl(dataset, index);
+    aclDataBuffer *const buffer = aclmdlGetDatasetBuffer(dataset, index);
     if (buffer == nullptr) {
         ACL_LOG_INNER_ERROR("[Check][buffer]get data buffer by index[%zu] failed, dataset buffer can not be null",
             index);
@@ -2704,7 +2538,7 @@ aclError aclmdlSetInputDynamicDimsImpl(uint32_t modelId, aclmdlDataset *dataset,
 
     ACL_LOG_INFO("start to execute aclmdlSetInputDynamicDims, modelId[%u], index[%zu], dimCount[%zu]",
                  modelId, index, dims->dimCount);
-    aclDataBuffer *const buffer = aclmdlGetDatasetBufferImpl(dataset, index);
+    aclDataBuffer *const buffer = aclmdlGetDatasetBuffer(dataset, index);
     ACL_CHECK_WITH_INNER_MESSAGE_AND_RETURN(buffer != nullptr, ACL_ERROR_INVALID_PARAM,
         "[Check][buffer]get data buffer by index[%zu] failed, dataset buffer can not be null", index);
 
