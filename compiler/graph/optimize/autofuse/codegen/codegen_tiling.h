@@ -91,6 +91,13 @@ const std::string kCubeTilingHeadInclude = "#include \"autofuse_cube_tiling_data
                                          const std::string func, const std::string tiling) const;
     std::string GenGetTopnSolutionsFuncForInductor(const ::ascir::FusedScheduledResult &fused_schedule_result,
                                                    const std::string &tiling) const;
+    void GenTopnGetTilingFunc(std::stringstream &ss, const ::ascir::FusedScheduledResult &fused_schedule_result,
+                              const std::string &tiling, int symbol_value_count) const;
+    void GenTopnSearchTilingKeyCall(std::stringstream &ss, const ::ascir::FusedScheduledResult &fused_schedule_result,
+                                    const std::string &tiling) const;
+    void GenGenerateTopnSolutionsEntry(std::stringstream &ss,
+                                       const ::ascir::FusedScheduledResult &fused_schedule_result,
+                                       const std::string &tiling, const codegen::PgoShapeStringStream &pgo_shape_dim) const;
     std::string GenCandidateSolutionProtocolForInductor(const std::string &tiling) const;
     std::string GenTopnSelectorHelpersForInductor(const std::string &tiling) const;
     std::string GenSearchConfigProtocolForInductor() const;
@@ -100,6 +107,9 @@ const std::string kCubeTilingHeadInclude = "#include \"autofuse_cube_tiling_data
                                                     const std::string &tiling) const;
     std::string GenEvaluateModeledPerfForInductor(const std::string &tiling,
                                                    const ::ascir::FusedScheduledResult &fused_schedule_result) const;
+    void GenMultiGroupPerfAggregation(std::stringstream &ss, const ::ascir::FusedScheduledResult &fused_schedule_result) const;
+    void GenGroupPerfForScheduleResult(std::stringstream &ss, size_t asc_graph_id, size_t result_id,
+                                       const ::ascir::ScheduledResult &sched_result) const;
     std::string GenUpdateCurPerfAndBlockByGroupHelper() const;
     std::string GenAppendCandidateSolutionForInductor(const std::string &tiling) const;
     void GenReprScheduleGroupFields(std::stringstream &ss, const ::ascir::ScheduleGroup &sg,
