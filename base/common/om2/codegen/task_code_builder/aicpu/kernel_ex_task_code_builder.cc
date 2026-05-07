@@ -24,26 +24,6 @@ std::string KernelExTaskCodeBuilder::SerializeBytesToOctalString(const std::vect
   return code_stream.str();
 }
 
-void KernelExTaskCodeBuilder::printHexStream(const char* data, size_t len, int perLine = 16) {
-  if (data == nullptr || len == 0) {
-    std::cout << "二进制流为空！" << std::endl;
-    return;
-  }
-  std::cout << std::hex << std::uppercase << std::setfill('0');
-  for (size_t i = 0; i < len; ++i) {
-    std::cout << std::setw(2) << static_cast<int>(data[i]) << " ";
-    if ((i + 1) % perLine == 0 || i == len - 1) {
-      size_t space = (perLine - (i % perLine + 1)) * 3;
-      std::cout << std::string(space, ' ');
-      for (size_t j = i - (i % perLine); j <= i; ++j) {
-        std::cout << (isprint(data[j]) ? static_cast<char>(data[j]) : '.');
-      }
-      std::cout << std::endl;
-    }
-  }
-  std::cout << std::dec << std::nouppercase;
-}
-
 Expr *KernelExTaskCodeBuilder::BuildLaunchConfigExpr(const LaunchConfigSemantic &launch_config) const {
   return ast_.InitList({
       ast_.UInt(launch_config.schedule_mode),
@@ -115,7 +95,6 @@ Status KernelExTaskCodeBuilder::Contribute(TaskSemanticContributeContext &contex
   GE_ASSERT_SUCCESS(TaskCodeBuilder::Contribute(context));
   kernel_ex_args_size_ = context.task_def.kernel_ex().args().size();
   kernel_ex_args_ = context.task_def.kernel_ex().args();
-  printHexStream(kernel_ex_args_.data(), kernel_ex_args_size_);
   GE_ASSERT_NOTNULL(context.next_args_table_index);
   GE_ASSERT_NOTNULL(context.next_host_args_offset);
   semantic_.launch.block_dim = 1U;
