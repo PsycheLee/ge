@@ -3515,8 +3515,7 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
   ss << "      solution.tiling_data = raw_candidate.tiling_data;" << std::endl;
   ss << "      solution.canonical_repr = GetTilingDataRepr(&raw_candidate.tiling_data);" << std::endl;
   ss << "      if (solution.canonical_repr.empty()) { continue; }" << std::endl;
-  ss << "      double modeled_perf = raw_candidate.best_perf;" << std::endl;
-  ss << "      if (!std::isfinite(modeled_perf)) { modeled_perf = EvaluateModeledPerf(raw_candidate.tiling_data); }" << std::endl;
+  ss << "      double modeled_perf = EvaluateModeledPerf(raw_candidate.tiling_data);" << std::endl;
   ss << "      if (!std::isfinite(modeled_perf)) { modeled_perf = DBL_MAX; }" << std::endl;
   ss << "      solution.modeled_perf = modeled_perf;" << std::endl;
   ss << "      solution.is_default = is_default_config_request && !default_repr.empty() && (solution.canonical_repr == default_repr);" << std::endl;
