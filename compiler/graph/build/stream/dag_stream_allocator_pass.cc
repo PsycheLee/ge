@@ -98,6 +98,23 @@ REGISTER_CUSTOM_PASS("MiniDAGStreamPass")
 
         // 5. 执行ByPathCover
         minidag::StreamAllocConfig config{effective_max_stream_id, 0, base_stream_id};  // 注意字段顺序：max, required, base
+
+        // 新增：读取环境变量并设置策略
+        const char* strategy_str = std::getenv("MINIDAG_MERGE_STRATEGY");
+        if (strategy_str != nullptr) {
+            std::string strategy_val(strategy_str);
+            if (strategy_val == "strategy4") {
+                config.merge_strategy = minidag::CvStreamMergeStrategy::kStrategy4;
+                GELOGI("Environment variable MINIDAG_MERGE_STRATEGY=strategy4 detected, using Strategy4");
+            } else if (strategy_val == "strategy3") {
+                config.merge_strategy = minidag::CvStreamMergeStrategy::kStrategy3;
+                GELOGI("Environment variable MINIDAG_MERGE_STRATEGY=strategy3 detected, using Strategy3");
+            } else {
+                config.merge_strategy = minidag::CvStreamMergeStrategy::kStrategy3;
+                GELOGW("Invalid MINIDAG_MERGE_STRATEGY value: %s, fallback to default Strategy3", strategy_val.c_str());
+            }
+        }
+
         minidag::DagStreamAllocator::ByPathCover(*dag, config);
 
         // 6. 分配物理流并更新context
