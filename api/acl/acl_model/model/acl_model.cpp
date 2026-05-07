@@ -601,22 +601,22 @@ aclError aclmdlGetInputDynamicDims(const aclmdlDesc *modelDesc, size_t index, ac
 
 aclmdlAIPP *aclmdlCreateAIPP(uint64_t batchSize)
 {
-    return aclmdlCreateAIPPImpl(batchSize);
+    return aclmdlCreateAIPPImplOm2(batchSize);
 }
 
 aclError aclmdlDestroyAIPP(const aclmdlAIPP *aippParmsSet)
 {
-    return aclmdlDestroyAIPPImpl(aippParmsSet);
+    return aclmdlDestroyAIPPImplOm2(aippParmsSet);
 }
 
 aclError aclmdlGetAippDataSize(uint64_t batchSize, size_t *size)
 {
-    return aclmdlGetAippDataSizeImpl(batchSize, size);
+    return aclmdlGetAippDataSizeImplOm2(batchSize, size);
 }
 
 aclError aclmdlSetAIPPInputFormat(aclmdlAIPP *aippParmsSet, aclAippInputFormat inputFormat)
 {
-    return aclmdlSetAIPPInputFormatImpl(aippParmsSet, inputFormat);
+    return aclmdlSetAIPPInputFormatImplOm2(aippParmsSet, inputFormat);
 }
 
 aclError aclmdlSetAIPPCscParams(aclmdlAIPP *aippParmsSet, int8_t cscSwitch,
@@ -627,23 +627,23 @@ aclError aclmdlSetAIPPCscParams(aclmdlAIPP *aippParmsSet, int8_t cscSwitch,
                                                     uint8_t cscOutputBiasR2, uint8_t cscInputBiasR0,
                                                     uint8_t cscInputBiasR1, uint8_t cscInputBiasR2)
 {
-    return aclmdlSetAIPPCscParamsImpl(aippParmsSet, cscSwitch, cscMatrixR0C0, cscMatrixR0C1, cscMatrixR0C2, cscMatrixR1C0, cscMatrixR1C1, cscMatrixR1C2, cscMatrixR2C0, cscMatrixR2C1, cscMatrixR2C2, cscOutputBiasR0, cscOutputBiasR1, cscOutputBiasR2, cscInputBiasR0, cscInputBiasR1, cscInputBiasR2);
+    return aclmdlSetAIPPCscParamsImplOm2(aippParmsSet, cscSwitch, cscMatrixR0C0, cscMatrixR0C1, cscMatrixR0C2, cscMatrixR1C0, cscMatrixR1C1, cscMatrixR1C2, cscMatrixR2C0, cscMatrixR2C1, cscMatrixR2C2, cscOutputBiasR0, cscOutputBiasR1, cscOutputBiasR2, cscInputBiasR0, cscInputBiasR1, cscInputBiasR2);
 }
 
 aclError aclmdlSetAIPPRbuvSwapSwitch(aclmdlAIPP *aippParmsSet, int8_t rbuvSwapSwitch)
 {
-    return aclmdlSetAIPPRbuvSwapSwitchImpl(aippParmsSet, rbuvSwapSwitch);
+    return aclmdlSetAIPPRbuvSwapSwitchImplOm2(aippParmsSet, rbuvSwapSwitch);
 }
 
 aclError aclmdlSetAIPPAxSwapSwitch(aclmdlAIPP *aippParmsSet, int8_t axSwapSwitch)
 {
-    return aclmdlSetAIPPAxSwapSwitchImpl(aippParmsSet, axSwapSwitch);
+    return aclmdlSetAIPPAxSwapSwitchImplOm2(aippParmsSet, axSwapSwitch);
 }
 
 aclError aclmdlSetAIPPSrcImageSize(aclmdlAIPP *aippParmsSet, int32_t srcImageSizeW,
                                                        int32_t srcImageSizeH)
 {
-    return aclmdlSetAIPPSrcImageSizeImpl(aippParmsSet, srcImageSizeW, srcImageSizeH);
+    return aclmdlSetAIPPSrcImageSizeImplOm2(aippParmsSet, srcImageSizeW, srcImageSizeH);
 }
 
 aclError aclmdlSetAIPPScfParams(aclmdlAIPP *aippParmsSet,
@@ -654,7 +654,7 @@ aclError aclmdlSetAIPPScfParams(aclmdlAIPP *aippParmsSet,
                                                     int32_t scfOutputSizeH,
                                                     uint64_t batchIndex)
 {
-    return aclmdlSetAIPPScfParamsImpl(aippParmsSet, scfSwitch, scfInputSizeW, scfInputSizeH, scfOutputSizeW, scfOutputSizeH, batchIndex);
+    return aclmdlSetAIPPScfParamsImplOm2(aippParmsSet, scfSwitch, scfInputSizeW, scfInputSizeH, scfOutputSizeW, scfOutputSizeH, batchIndex);
 }
 
 aclError aclmdlSetAIPPCropParams(aclmdlAIPP *aippParmsSet,
@@ -665,7 +665,7 @@ aclError aclmdlSetAIPPCropParams(aclmdlAIPP *aippParmsSet,
                                                      int32_t cropSizeH,
                                                      uint64_t batchIndex)
 {
-    return aclmdlSetAIPPCropParamsImpl(aippParmsSet, cropSwitch, cropStartPosW, cropStartPosH, cropSizeW, cropSizeH, batchIndex);
+    return aclmdlSetAIPPCropParamsImplOm2(aippParmsSet, cropSwitch, cropStartPosW, cropStartPosH, cropSizeW, cropSizeH, batchIndex);
 }
 
 aclError aclmdlSetAIPPPaddingParams(aclmdlAIPP *aippParmsSet, int8_t paddingSwitch,
@@ -673,7 +673,7 @@ aclError aclmdlSetAIPPPaddingParams(aclmdlAIPP *aippParmsSet, int8_t paddingSwit
                                                         int32_t paddingSizeLeft, int32_t paddingSizeRight,
                                                         uint64_t batchIndex)
 {
-    return aclmdlSetAIPPPaddingParamsImpl(aippParmsSet, paddingSwitch, paddingSizeTop, paddingSizeBottom, paddingSizeLeft, paddingSizeRight, batchIndex);
+    return aclmdlSetAIPPPaddingParamsImplOm2(aippParmsSet, paddingSwitch, paddingSizeTop, paddingSizeBottom, paddingSizeLeft, paddingSizeRight, batchIndex);
 }
 
 aclError aclmdlSetAIPPDtcPixelMean(aclmdlAIPP *aippParmsSet,
@@ -683,7 +683,7 @@ aclError aclmdlSetAIPPDtcPixelMean(aclmdlAIPP *aippParmsSet,
                                                        int16_t dtcPixelMeanChn3,
                                                        uint64_t batchIndex)
 {
-    return aclmdlSetAIPPDtcPixelMeanImpl(aippParmsSet, dtcPixelMeanChn0, dtcPixelMeanChn1, dtcPixelMeanChn2, dtcPixelMeanChn3, batchIndex);
+    return aclmdlSetAIPPDtcPixelMeanImplOm2(aippParmsSet, dtcPixelMeanChn0, dtcPixelMeanChn1, dtcPixelMeanChn2, dtcPixelMeanChn3, batchIndex);
 }
 
 aclError aclmdlSetAIPPDtcPixelMin(aclmdlAIPP *aippParmsSet,
@@ -693,7 +693,7 @@ aclError aclmdlSetAIPPDtcPixelMin(aclmdlAIPP *aippParmsSet,
                                                       float dtcPixelMinChn3,
                                                       uint64_t batchIndex)
 {
-    return aclmdlSetAIPPDtcPixelMinImpl(aippParmsSet, dtcPixelMinChn0, dtcPixelMinChn1, dtcPixelMinChn2, dtcPixelMinChn3, batchIndex);
+    return aclmdlSetAIPPDtcPixelMinImplOm2(aippParmsSet, dtcPixelMinChn0, dtcPixelMinChn1, dtcPixelMinChn2, dtcPixelMinChn3, batchIndex);
 }
 
 aclError aclmdlSetAIPPPixelVarReci(aclmdlAIPP *aippParmsSet,
@@ -703,7 +703,7 @@ aclError aclmdlSetAIPPPixelVarReci(aclmdlAIPP *aippParmsSet,
                                                        float dtcPixelVarReciChn3,
                                                        uint64_t batchIndex)
 {
-    return aclmdlSetAIPPPixelVarReciImpl(aippParmsSet, dtcPixelVarReciChn0, dtcPixelVarReciChn1, dtcPixelVarReciChn2, dtcPixelVarReciChn3, batchIndex);
+    return aclmdlSetAIPPPixelVarReciImplOm2(aippParmsSet, dtcPixelVarReciChn0, dtcPixelVarReciChn1, dtcPixelVarReciChn2, dtcPixelVarReciChn3, batchIndex);
 }
 
 aclError aclmdlSetInputAIPP(uint32_t modelId,
