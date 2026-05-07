@@ -236,23 +236,23 @@ Status KernelTaskCodeBuilder::BuildLaunchSemantic(const TaskSemanticContributeCo
 
 Status KernelTaskCodeBuilder::CheckTaskSupport() const {
   if (op_need_print_) {
-    REPORT_INNER_ERR_MSG("E19999", "Unsupport scenario for dfx.");
-    GELOGE(FAILED, "Unsupport scenario for dfx.");
+    REPORT_INNER_ERR_MSG("E19999", "Unsupported scenario for dfx.");
+    GELOGE(FAILED, "Unsupported scenario for dfx.");
     return FAILED;
   }
   if (is_soft_sync_op_) {
-    REPORT_INNER_ERR_MSG("E19999", "Unsupport scenario for dfx.");
-    GELOGE(FAILED, "Unsupport scenario for static_to_dynamic_softsync_op.");
+    REPORT_INNER_ERR_MSG("E19999", "Unsupported scenario for dfx.");
+    GELOGE(FAILED, "Unsupported scenario for static_to_dynamic_softsync_op.");
     return FAILED;
   }
   if (is_separately_clean_task_) {
-    REPORT_INNER_ERR_MSG("E19999", "Unsupport scenario for dfx.");
-    GELOGE(FAILED, "Unsupport scenario for atomic clean task.");
+    REPORT_INNER_ERR_MSG("E19999", "Unsupported scenario for dfx.");
+    GELOGE(FAILED, "Unsupported scenario for atomic clean task.");
     return FAILED;
   }
   if (is_blocking_aicpu_op_) {
-    REPORT_INNER_ERR_MSG("E19999", "Unsupport scenario for dfx.");
-    GELOGE(FAILED, "Unsupport scenario for blocking_op.");
+    REPORT_INNER_ERR_MSG("E19999", "Unsupported scenario for dfx.");
+    GELOGE(FAILED, "Unsupported scenario for blocking_op.");
     return FAILED;
   }
   return SUCCESS;
@@ -707,9 +707,9 @@ Status KernelTaskCodeBuilder::UpdateShapeAndType(const GeShape &shape,
   const auto dim_num = shape.GetDimNum();
   if (dim_num > aicpu::FWKAdapter::kMaxShapeDims) {
     GELOGE(ACL_ERROR_GE_PARAM_INVALID,
-           "[OM2][Check][DimNum]Update shape and type failed, as dim_num %zu is over max shape dims %u.",
+           "[OM2][Check][DimNum]Update shape and type failed because dim_num %zu exceeds the maximum shape dims %u.",
            dim_num, aicpu::FWKAdapter::kMaxShapeDims);
-    REPORT_INNER_ERR_MSG("E19999", "Update shape and type failed, as dim_num %zu is over max shape dims %u.",
+    REPORT_INNER_ERR_MSG("E19999", "Update shape and type failed because dim_num %zu exceeds the maximum shape dims %u.",
                        dim_num, aicpu::FWKAdapter::kMaxShapeDims);
     return ACL_ERROR_GE_PARAM_INVALID;
   }
@@ -790,7 +790,7 @@ Status KernelTaskCodeBuilder::ParseExtTopicType(AicpuExtInfo &aicpu_ext_info, co
   const int32_t type = *(PtrToPtr<char, int32_t>(aicpu_ext_info.infoMsg));
   int32_t deploy_type_flag = Om2CodegenUtils::TopicTypeToRtsFlag(type);
   if (deploy_type_flag == -1) {
-    REPORT_INNER_ERR_MSG("E19999", "Node[%s] parse ext topic type failed as need %d %d %d %d but %d.",
+    REPORT_INNER_ERR_MSG("E19999", "Node[%s] parse ext topic type failed because it requires %d %d %d %d but got %d.",
                        node_name.c_str(),
                        aicpu::FWKAdapter::FWK_ADPT_TOPIC_DEVICE_ONLY,
                        aicpu::FWKAdapter::FWK_ADPT_TOPIC_DEVICE_FIRST,
@@ -798,7 +798,7 @@ Status KernelTaskCodeBuilder::ParseExtTopicType(AicpuExtInfo &aicpu_ext_info, co
                        aicpu::FWKAdapter::FWK_ADPT_TOPIC_HOST_FIRST,
                        type);
     GELOGE(ACL_ERROR_GE_PARAM_INVALID,
-      "[Check][Type]Node[%s] parse ext topic type failed as need %d %d %d %d but %d.",
+      "[Check][Type]Node[%s] parse ext topic type failed because it requires %d %d %d %d but got %d.",
       node_name.c_str(),
       aicpu::FWKAdapter::FWK_ADPT_TOPIC_DEVICE_ONLY,
       aicpu::FWKAdapter::FWK_ADPT_TOPIC_DEVICE_FIRST,
@@ -807,9 +807,9 @@ Status KernelTaskCodeBuilder::ParseExtTopicType(AicpuExtInfo &aicpu_ext_info, co
       type);
     return ACL_ERROR_GE_PARAM_INVALID;
   } else if (deploy_type_flag == static_cast<int32_t>(RT_KERNEL_HOST_ONLY)) {
-    REPORT_INNER_ERR_MSG("E19999", "Unsupport scenario. Node[%s], infoType=%d, infoLen=%u.", node_name.c_str(),
+    REPORT_INNER_ERR_MSG("E19999", "Unsupported scenario. Node[%s], infoType=%d, infoLen=%u.", node_name.c_str(),
                       aicpu_ext_info.infoType, aicpu_ext_info.infoLen);
-    GELOGE(FAILED, "[OM2] Unsupport scenario. Node[%s], infoType=%d, infoLen=%u.",
+    GELOGE(FAILED, "[OM2] Unsupported scenario. Node[%s], infoType=%d, infoLen=%u.",
                   node_name.c_str(), aicpu_ext_info.infoType, aicpu_ext_info.infoLen);
     return FAILED;
   }
@@ -944,10 +944,10 @@ Status KernelTaskCodeBuilder::ParseArgsFormat(const OpDescPtr &op_desc, ArgsForm
     } else if (arg_format.addr_type == AddrType::TILING_CONTEXT &&
                (arg_format.ir_idx == static_cast<int32_t>(TilingContextSubType::TILING_CONTEXT) ||
                 arg_format.ir_idx == static_cast<int32_t>(TilingContextSubType::TILING_DATA))) {
-      REPORT_INNER_ERR_MSG("E19999", "Unsupport scenario. addr_type[%d], ir_idx[%d].",
+      REPORT_INNER_ERR_MSG("E19999", "Unsupported scenario. addr_type[%d], ir_idx[%d].",
                      static_cast<int32_t>(AddrType::TILING_CONTEXT),
                      arg_format.ir_idx);
-      GELOGE(FAILED, "[OM2] Unsupport scenario. addr_type[%d], ir_idx[%d].",
+      GELOGE(FAILED, "[OM2] Unsupported scenario. addr_type[%d], ir_idx[%d].",
                      static_cast<int32_t>(AddrType::TILING_CONTEXT), arg_format.ir_idx);
       return FAILED;
     }

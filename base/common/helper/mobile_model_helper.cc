@@ -491,7 +491,7 @@ ge::Status ConvertTaskDef(const ge::GeModelPtr& ge_model,
         mobile_task->set_stream_id(task.stream_id());
         GELOGI("[Mobile] stream_id: %d", static_cast<int32_t>(task.stream_id()));
         mobile_task->set_event_id(task.event_id());
-        
+
         // KernelDef
         auto* mobile_kernel = mobile_task->mutable_kernel();
         bool is_flowtable = false;
@@ -692,8 +692,8 @@ Status MobileModelHelper::SaveToOmRootModel(
         auto& model_root = name_to_ge_model.begin()->second;
         return SaveToOmModel(model_root, output_file, model, ge_root_model);
     }
-    GELOGE(FAILED, "[Mobile] mobile is not support unknown shape model to om!!!");
-    REPORT_INNER_ERR_MSG("E19999", "[Mobile] mobile is not support unknown shape model to om!!!");
+    GELOGE(FAILED, "[Mobile] mobile does not support unknown-shape models to OM.");
+    REPORT_INNER_ERR_MSG("E19999", "[Mobile] mobile does not support unknown-shape models to OM.");
     return FAILED;
 }
 

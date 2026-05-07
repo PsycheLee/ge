@@ -1495,8 +1495,8 @@ Status CaffeModelParser::Parse(const char *model_path, ge::ComputeGraphPtr &grap
   GE_RETURN_IF_ERROR(PreCheck(proto_message));
 
   if (PreChecker::Instance().HasError()) {
-    REPORT_INNER_ERR_MSG("E19999", "Precheck failed. a report of json format will be create, Please read it.");
-    GELOGE(INTERNAL_ERROR, "[Has][Error]Precheck failed. a report of json format will be create, Please read it.");
+    REPORT_INNER_ERR_MSG("E19999", "Precheck failed. A report in JSON format will be created. Please read it.");
+    GELOGE(INTERNAL_ERROR, "[Has][Error]Precheck failed. A report in JSON format will be created. Please read it.");
     return FAILED;
   }
 
@@ -1662,18 +1662,20 @@ Status CaffeModelParser::ReorderInput(domi::caffe::NetParameter &net) const {
         auto inputs = layer->bottom();
         if (static_cast<size_t>(inputs.size()) != it.input_order.size()) {
           REPORT_INNER_ERR_MSG("E19999", "Size of input is mismatched, check invalid,"
-                             "new order size is %zu, input size is %d.", it.input_order.size(), inputs.size());
-          GELOGE(INTERNAL_ERROR, "[Check][Size]Size of input is mismatched, new order size is %zu, input size is %d.",
-                 it.input_order.size(), inputs.size());
+                             "new order size is %zu, input size is %zu.", it.input_order.size(),
+                             static_cast<size_t>(inputs.size()));
+          GELOGE(INTERNAL_ERROR, "[Check][Size]Size of input is mismatched, new order size is %zu, input size is %zu.",
+                 it.input_order.size(), static_cast<size_t>(inputs.size()));
           return INTERNAL_ERROR;
         }
         for (size_t j = 0; j < it.input_order.size(); ++j) {
           int new_index = it.input_order[j];
           if (new_index < 0 || new_index >= inputs.size()) {
             REPORT_INNER_ERR_MSG("E19999", "New order of %s has invalid index %d, which is out of range, "
-                               "inputs size:%d.", layer->name().c_str(), new_index, inputs.size());
+                               "inputs size:%zu.", layer->name().c_str(), new_index,
+                               static_cast<size_t>(inputs.size()));
             GELOGE(INTERNAL_ERROR, "[Check][Param]New order of %s has invalid index %d, which is out of range, "
-                   "inputs size:%d.", layer->name().c_str(), new_index, inputs.size());
+                   "inputs size:%zu.", layer->name().c_str(), new_index, static_cast<size_t>(inputs.size()));
             return INTERNAL_ERROR;
           }
           layer->set_bottom(j, inputs[new_index]);
