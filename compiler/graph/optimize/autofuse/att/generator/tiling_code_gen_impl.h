@@ -242,6 +242,7 @@ class TilingCodeGenImpl {
   ge::Status GenVirtualDataTransferFuncs();
   // 生成求解器子类
   virtual ge::Status GenTilingCaseImpl(const ModelInfo &model_info);
+  void GenInductorExecutePGOSolver(const ModelInfo &model_info);
   // 生成预处理函数
   virtual ge::Status GenPreTiling(const ModelInfo &model_info);
   // 生成高阶api的tiling

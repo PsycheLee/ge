@@ -1604,38 +1604,42 @@ ge::Status TilingCodeGenImpl::GenVirtualDataTransferFuncs() {
    GE_ASSERT_SUCCESS(GenDoTiling(model_info), "Generate dotiling failed.");
    GE_ASSERT_SUCCESS(GenPostTiling(model_info), "Generate posttiling failed.");
    if (config_.is_inductor_scene) {
-     tiling_func_.AddLine("  bool ExecutePGOSolver(" + config_.tiling_data_type_name +
-                          " &tiling_data, std::vector<AutofuseTilingDataPerf>& tiling_data_list, AutofuseTilingData* "
-                          "autofuse_tiling_data, " + GenLaunchLikeInputOutputDef() + "void* stream, "
-                          "std::unordered_map<int64_t, uint64_t> &workspace_map, "
-                          "std::vector<uint32_t*> block_dim_vec={}) override {");
-     tiling_func_.AddLine("    (void)workspace_map;");
-     tiling_func_.AddLine("    (void)block_dim_vec;");
-     tiling_func_.AddLine("    (void)stream;");
-     tiling_func_.AddLine("    double cur_ub_ratio = -1.0;");
-     tiling_func_.AddLine("    if (!GetTiling(tiling_data, cur_ub_ratio)) {");
-     tiling_func_.AddLine("      return false;");
-     tiling_func_.AddLine("    }");
-     if (!is_uniq_group_) {
-       std::string sub_field = model_info.schedule_group_ident.GetItemPrefix() + "_tiling_data";
-       tiling_func_.AddLine("    autofuse_tiling_data->" + sub_field + " = tiling_data;");
-       tiling_func_.AddLine("    AutofuseTilingDataPerf tiling_perf;");
-       tiling_func_.AddLine("    tiling_perf.tiling_data = *autofuse_tiling_data;");
-     } else {
-       tiling_func_.AddLine("    (void)autofuse_tiling_data;");
-       tiling_func_.AddLine("    AutofuseTilingDataPerf tiling_perf;");
-       tiling_func_.AddLine("    tiling_perf.tiling_data = tiling_data;");
-     }
-     tiling_func_.AddLine("    tiling_perf.best_perf = GetPerf(tiling_data);");
-     tiling_func_.AddLine("    tiling_data_list.push_back(tiling_perf);");
-     tiling_func_.AddLine("    return true;");
-     tiling_func_.AddLine("  }");
+     GenInductorExecutePGOSolver(model_info);
    }
    tiling_func_.AddLine("};");
    tiling_func_.AddLine("");
    return ge::SUCCESS;
  }
  
+ void TilingCodeGenImpl::GenInductorExecutePGOSolver(const ModelInfo &model_info) {
+   tiling_func_.AddLine("  bool ExecutePGOSolver(" + config_.tiling_data_type_name +
+                        " &tiling_data, std::vector<AutofuseTilingDataPerf>& tiling_data_list, AutofuseTilingData* "
+                        "autofuse_tiling_data, " + GenLaunchLikeInputOutputDef() + "void* stream, "
+                        "std::unordered_map<int64_t, uint64_t> &workspace_map, "
+                        "std::vector<uint32_t*> block_dim_vec={}) override {");
+   tiling_func_.AddLine("    (void)workspace_map;");
+   tiling_func_.AddLine("    (void)block_dim_vec;");
+   tiling_func_.AddLine("    (void)stream;");
+   tiling_func_.AddLine("    double cur_ub_ratio = -1.0;");
+   tiling_func_.AddLine("    if (!GetTiling(tiling_data, cur_ub_ratio)) {");
+   tiling_func_.AddLine("      return false;");
+   tiling_func_.AddLine("    }");
+   if (!is_uniq_group_) {
+     std::string sub_field = model_info.schedule_group_ident.GetItemPrefix() + "_tiling_data";
+     tiling_func_.AddLine("    autofuse_tiling_data->" + sub_field + " = tiling_data;");
+     tiling_func_.AddLine("    AutofuseTilingDataPerf tiling_perf;");
+     tiling_func_.AddLine("    tiling_perf.tiling_data = *autofuse_tiling_data;");
+   } else {
+     tiling_func_.AddLine("    (void)autofuse_tiling_data;");
+     tiling_func_.AddLine("    AutofuseTilingDataPerf tiling_perf;");
+     tiling_func_.AddLine("    tiling_perf.tiling_data = tiling_data;");
+   }
+   tiling_func_.AddLine("    tiling_perf.best_perf = GetPerf(tiling_data);");
+   tiling_func_.AddLine("    tiling_data_list.push_back(tiling_perf);");
+   tiling_func_.AddLine("    return true;");
+   tiling_func_.AddLine("  }");
+ }
+
  ge::Status TilingCodeGenImpl::GenPreTiling(const ModelInfo &model_info) {
    (void)model_info;
    return ge::SUCCESS;

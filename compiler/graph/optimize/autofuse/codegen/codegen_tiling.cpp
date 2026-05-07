@@ -3467,6 +3467,16 @@ void TilingLib::GenTopnGetTilingFunc(std::stringstream &ss, const ascir::FusedSc
   ss << "      default_repr = GetTilingDataRepr(&default_tiling);" << std::endl;
   ss << "    }" << std::endl;
   ss << "  }" << std::endl;
+  GenTopnSearchTilingSetup(ss, tiling, fused_schedule_result);
+  GenTopnCollectCandidates(ss, tiling);
+  ss << "  OP_LOGI(OP_NAME, \"GetTiling collected %zu candidates\", response.candidate_solutions.size());" << std::endl;
+  ss << "  return response.candidate_solutions.empty() ? -1 : 0;" << std::endl;
+  ss << "}" << std::endl;
+  ss << std::endl;
+}
+
+void TilingLib::GenTopnSearchTilingSetup(std::stringstream &ss, const std::string &tiling,
+                                         const ascir::FusedScheduledResult &fused_schedule_result) const {
   ss << "  for (const auto &cfg : configs) {" << std::endl;
   ss << "    PgoConfigRuntimeGuard pgo_config_guard;" << std::endl;
   ss << "    OP_LOGI(OP_NAME, \"config: ub_thresh=%.3f(enabled=%d), corenum_thresh=%.3f(enabled=%d), "
@@ -3489,7 +3499,7 @@ void TilingLib::GenTopnGetTilingFunc(std::stringstream &ss, const ascir::FusedSc
   if (is_single_group) {
     ss << "    std::unordered_map<int64_t, uint64_t> workspace_map;" << std::endl;
   }
-  GenTopnSearchTilingKeyCall(ss, fused_schedule_result, tiling);
+  GenTopnSearchTilingKeyCall(ss, fused_schedule_result);
   ss << "    if (!helper_ret) { continue; }" << std::endl;
   ss << "    OP_LOGI(OP_NAME, \"PGOSearchTilingKey returned %zu raw_candidates, best_perf=%.6f\", "
      << "raw_candidates.size(), best_perf);" << std::endl;
@@ -3499,6 +3509,10 @@ void TilingLib::GenTopnGetTilingFunc(std::stringstream &ss, const ascir::FusedSc
   ss << "      default_perf.best_perf = DBL_MAX;" << std::endl;
   ss << "      raw_candidates.push_back(default_perf);" << std::endl;
   ss << "    }" << std::endl;
+}
+
+void TilingLib::GenTopnCollectCandidates(std::stringstream &ss, const std::string &tiling) const {
+  (void)tiling;
   ss << "    for (const auto &raw_candidate : raw_candidates) {" << std::endl;
   ss << "      CandidateSolution solution;" << std::endl;
   ss << "      solution.tiling_data = raw_candidate.tiling_data;" << std::endl;
@@ -3514,16 +3528,10 @@ void TilingLib::GenTopnGetTilingFunc(std::stringstream &ss, const ascir::FusedSc
   ss << "    }" << std::endl;
   ss << "  }" << std::endl;
   ss << std::endl;
-
-  ss << "  OP_LOGI(OP_NAME, \"GetTiling collected %zu candidates\", response.candidate_solutions.size());" << std::endl;
-  ss << "  return response.candidate_solutions.empty() ? -1 : 0;" << std::endl;
-  ss << "}" << std::endl;
-  ss << std::endl;
 }
 
 void TilingLib::GenTopnSearchTilingKeyCall(std::stringstream &ss,
-                                           const ascir::FusedScheduledResult &fused_schedule_result,
-                                           const std::string &tiling) const {
+                                           const ascir::FusedScheduledResult &fused_schedule_result) const {
   ss << "    helper_ret = optiling::PGOSearchTilingKey(raw_candidates, cur_search_tiling, -1, &cur_search_tiling, ";
   for (auto input : fused_schedule_result.input_nodes) {
     (void)input;
