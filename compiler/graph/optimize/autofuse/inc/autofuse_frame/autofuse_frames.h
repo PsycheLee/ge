@@ -12,10 +12,28 @@
 #define __INC_AUTOFUSE_FRAME_AUTOFUSE_FRAME_H__
 
 #include <cstdint>
+#include "ge_common/ge_api_types.h"
+#include "graph/gnode.h"
 
-#include "autofuse_frame/autofuse_frames_af.h"
+namespace af {
+class Counter {
+ public:
+  Counter() = default;
+  virtual ~Counter() = default;
+  virtual int64_t NextId() = 0;
+};
+using CounterPtr = Counter *;
+}  // namespace af
 
 namespace ge {
+using af::Counter;
+using af::CounterPtr;
+
+struct GraphPasses {
+  std::function<Status(const ComputeGraphPtr &)> prune_graph_func;
+  std::function<Status(NodePtr &)> constant_folding_func;
+};
+
 extern "C" {
 ge::Status LoweringAndCanFuse(const ge::ComputeGraphPtr &graph);
 ge::Status LoweringAndCanFuseWithCounter(const ge::ComputeGraphPtr &graph, CounterPtr counter);
