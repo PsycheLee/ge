@@ -2576,28 +2576,6 @@ const char *aclmdlGetOpAttrImpl(aclmdlDesc *modelDesc, const char *opName, const
     return modelDesc->opAttrValueMap[opNameStr][attrStr].c_str();
 }
 
-aclError aclmdlGetInputIndexByNameImpl(const aclmdlDesc *modelDesc, const char *name, size_t *index)
-{
-    ACL_LOG_INFO("start to execute aclmdlGetInputIndexByName");
-    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelDesc);
-    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(name);
-    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(index);
-
-    ACL_LOG_INFO("successfully execute aclmdlGetInputIndexByName");
-    return acl::aclmdlGetIndexByName(modelDesc->inputDesc, name, index);
-}
-
-aclError aclmdlGetOutputIndexByNameImpl(const aclmdlDesc *modelDesc, const char *name, size_t *index)
-{
-    ACL_LOG_INFO("start to execute aclmdlGetOutputIndexByName");
-    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelDesc);
-    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(name);
-    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(index);
-
-    ACL_LOG_INFO("successfully execute aclmdlGetOutputIndexByName");
-    return acl::aclmdlGetIndexByName(modelDesc->outputDesc, name, index);
-}
-
 aclError aclmdlGetDynamicBatchImpl(const aclmdlDesc *modelDesc, aclmdlBatch *batch)
 {
     ACL_LOG_INFO("start to execute aclmdlGetDynamicBatch");

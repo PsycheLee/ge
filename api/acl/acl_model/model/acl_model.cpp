@@ -569,12 +569,12 @@ aclDataType aclmdlGetOutputDataType(const aclmdlDesc *modelDesc, size_t index)
 
 aclError aclmdlGetInputIndexByName(const aclmdlDesc *modelDesc, const char *name, size_t *index)
 {
-    return aclmdlGetInputIndexByNameImpl(modelDesc, name, index);
+    return aclmdlGetInputIndexByNameImplOm2(modelDesc, name, index);
 }
 
 aclError aclmdlGetOutputIndexByName(const aclmdlDesc *modelDesc, const char *name, size_t *index)
 {
-    return aclmdlGetOutputIndexByNameImpl(modelDesc, name, index);
+    return aclmdlGetOutputIndexByNameImplOm2(modelDesc, name, index);
 }
 
 aclError aclmdlGetDynamicBatch(const aclmdlDesc *modelDesc, aclmdlBatch *batch)

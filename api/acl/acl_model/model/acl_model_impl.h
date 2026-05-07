@@ -136,9 +136,6 @@ ACL_FUNC_VISIBILITY const char *aclmdlGetOpAttrImpl(aclmdlDesc *modelDesc, const
 
 
 
-ACL_FUNC_VISIBILITY aclError aclmdlGetInputIndexByNameImpl(const aclmdlDesc *modelDesc, const char *name, size_t *index);
-
-ACL_FUNC_VISIBILITY aclError aclmdlGetOutputIndexByNameImpl(const aclmdlDesc *modelDesc, const char *name, size_t *index);
 
 ACL_FUNC_VISIBILITY aclError aclmdlGetDynamicBatchImpl(const aclmdlDesc *modelDesc, aclmdlBatch *batch);
 
