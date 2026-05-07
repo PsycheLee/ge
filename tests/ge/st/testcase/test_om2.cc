@@ -940,8 +940,8 @@ TEST_F(Om2St, LoadGeneratedOm2_Ok_ExecutorMainFlow) {
   ASSERT_EQ(error_code, SUCCESS);
   ASSERT_NE(executor, nullptr);
 
-  std::vector<ge::TensorDesc> input_desc;
-  std::vector<ge::TensorDesc> output_desc;
+  std::vector<ge::Om2TensorDesc> input_desc;
+  std::vector<ge::Om2TensorDesc> output_desc;
   EXPECT_EQ(executor->GetModelDescInfo(input_desc, output_desc), SUCCESS);
   EXPECT_EQ(input_desc.size(), 2U);
   EXPECT_EQ(output_desc.size(), 1U);
@@ -1001,8 +1001,8 @@ TEST_F(Om2St, LoadGeneratedOm2WithExternalResources_Ok) {
   ASSERT_EQ(error_code, SUCCESS);
   ASSERT_NE(executor, nullptr);
 
-  std::vector<ge::TensorDesc> input_desc;
-  std::vector<ge::TensorDesc> output_desc;
+  std::vector<ge::Om2TensorDesc> input_desc;
+  std::vector<ge::Om2TensorDesc> output_desc;
   EXPECT_EQ(executor->GetModelDescInfo(input_desc, output_desc), SUCCESS);
   EXPECT_EQ(input_desc.size(), 2U);
   EXPECT_EQ(output_desc.size(), 1U);
