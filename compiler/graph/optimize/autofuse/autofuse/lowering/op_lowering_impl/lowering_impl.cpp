@@ -1688,7 +1688,7 @@ REGISTER_LOWERING(Unsqueeze) {
   for (const auto vec_axe : vec_axes) {
     x = loop::Unsqueeze(x, vec_axe);
   }
-  loop::StoreReshape(node->GetOutDataAnchor(0), x);
+  loop::Store(node->GetOutDataAnchor(0), x);
   return GRAPH_SUCCESS;
 }
 
@@ -1939,7 +1939,7 @@ REGISTER_LOWERING(ExpandDims) {
   }
 
   x = loop::Unsqueeze(x, dim);
-  loop::StoreReshape(node->GetOutDataAnchor(0), x);
+  loop::Store(node->GetOutDataAnchor(0), x);
   return GRAPH_SUCCESS;
 }
 
