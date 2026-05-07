@@ -209,4 +209,16 @@ TEST_F(DAGAdapterGEIntegrationTest, FromGEGraph_NullInput) {
   EXPECT_EQ(ret, ge::GRAPH_FAILED);
 }
 
+// D3: DAGGraph 同名节点报错（ConvertNodes 严格报错验证）
+TEST_F(DAGAdapterGEIntegrationTest, DAGGraph_DuplicateNode) {
+  auto dag = std::make_shared<DAGGraph>("test_dag");
+
+  auto node1 = dag->AddNode("node1", "Conv");
+  ASSERT_NE(node1, nullptr);
+
+  // 添加同名节点应返回 nullptr
+  auto node2 = dag->AddNode("node1", "Relu");
+  EXPECT_EQ(node2, nullptr);  // DAGGraph 拒绝同名节点
+}
+
 }  // namespace minidag
