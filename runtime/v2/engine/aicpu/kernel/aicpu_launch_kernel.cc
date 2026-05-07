@@ -8,7 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include "aicpu_launch_kernel.h"
-
+#include <iostream>
 #include <cstddef>
 #include <iomanip>
 #include <cinttypes>
@@ -188,13 +188,40 @@ ge::graphStatus UpdateAicpuIoAddr(KernelContext *context) {
   auto io_num = args_handler->GetIoNum();
   uint64_t *io_addrs = PtrToPtr<uint8_t, uint64_t>(args_handler->GetIoAddr());
   GE_ASSERT_NOTNULL(io_addrs);
-  for (size_t i = 1U; i < io_num + 1U; i++) {
-    auto tensor_data = context->GetInputValue<gert::GertTensorData *>(i);
-    GE_ASSERT_NOTNULL(tensor_data);
-    if (!TensorPlacementUtils::IsOnHost(tensor_data->GetPlacement())) {
-      *io_addrs = PtrToValue(tensor_data->GetAddr());
-      args_handler->SetIoSize((i - 1U), tensor_data->GetSize());
+  auto compute_node_info = reinterpret_cast<const ComputeNodeInfo *>(context->GetComputeNodeExtend());
+  GE_ASSERT_NOTNULL(compute_node_info);
+  const size_t ir_input_num = compute_node_info->GetIrInputsNum();
+  const size_t ir_output_num = compute_node_info->GetIrOutputsNum();
+  // 理论上io_num应该等于ir_input_num+ir_output_num, 添加打印io_num、ir_input_num、ir_output_num的日志，方便排查问题
+  GELOGI("UpdateAicpuIoAddr io_num=%zu, ir_input_num=%zu, ir_output_num=%zu", io_num, ir_input_num, ir_output_num);
+  std::cout<<"UpdateAicpuIoAddr io_num = "<<io_num<<", ir_input_num = "<<ir_input_num<<", ir_output_num = "<<ir_output_num<<std::endl;
+  GE_ASSERT_TRUE(io_num == (ir_input_num + ir_output_num));
+  size_t io_addr_index = 1U;
+  for (size_t input_index = 0U; input_index < ir_input_num; ++input_index) {
+    std::cout<<"UpdateAicpuIoAddr input index = "<<input_index<<std::endl;
+    auto ins_info = compute_node_info->GetInputInstanceInfo(input_index);
+    GE_ASSERT_NOTNULL(ins_info);
+    if (ins_info->GetInstanceNum() == 0U) {
+      // No instantiated input, which means this input is optional. Set the address to nullptr directly.
+      *io_addrs = PtrToValue(nullptr);
+      args_handler->SetIoSize(input_index, 0U);
+    } else {
+      auto tensor_data = context->GetInputValue<gert::GertTensorData *>(io_addr_index);
+      GE_ASSERT_NOTNULL(tensor_data);
+      if (!TensorPlacementUtils::IsOnHost(tensor_data->GetPlacement())) {
+        *io_addrs = PtrToValue(tensor_data->GetAddr());
+        args_handler->SetIoSize(input_index, tensor_data->GetSize());
+        io_addr_index++;
+      }
     }
+    io_addrs++;
+  }
+
+  for (size_t output_index = 0U; output_index < ir_output_num; ++output_index) {
+    auto out_tensor_data = context->GetInputValue<gert::GertTensorData *>(io_addr_index);
+    GE_ASSERT_NOTNULL(out_tensor_data);
+    *io_addrs = PtrToValue(out_tensor_data->GetAddr());
+    args_handler->SetIoSize(ir_input_num + output_index, out_tensor_data->GetSize());
     io_addrs++;
   }
   return SUCCESS;
@@ -338,10 +365,34 @@ ge::graphStatus AicpuHostCompute(KernelContext *context) {
   auto io_num = args_handler->GetIoNum();
   uint64_t *io_addrs = PtrToPtr<uint8_t, uint64_t>(args_handler->GetIoAddr());
   GE_ASSERT_NOTNULL(io_addrs);
-  for (size_t i = 1U; i < io_num + 1U; i++) { // skip AicpuArgsHandler
-    auto tensor_data = context->GetInputValue<gert::GertTensorData *>(i);
-    GE_ASSERT_NOTNULL(tensor_data);
-    *io_addrs = PtrToValue(tensor_data->GetAddr());
+  auto compute_node_info = reinterpret_cast<const ComputeNodeInfo *>(context->GetComputeNodeExtend());
+  GE_ASSERT_NOTNULL(compute_node_info);
+  const size_t ir_input_num = compute_node_info->GetIrInputsNum();
+  const size_t ir_output_num = compute_node_info->GetIrOutputsNum();
+  // 理论上io_num应该等于ir_input_num+ir_output_num, 添加打印io_num、ir_input_num、ir_output_num的日志，方便排查问题
+  GELOGI("AicpuHostCompute io_num=%zu, ir_input_num=%zu, ir_output_num=%zu", io_num, ir_input_num, ir_output_num);
+  GE_ASSERT_TRUE(io_num == (ir_input_num + ir_output_num));
+  size_t io_addr_index = 1U;
+  for (size_t input_index = 0U; input_index < ir_input_num; ++input_index) {
+    auto ins_info = compute_node_info->GetInputInstanceInfo(input_index);
+    GE_ASSERT_NOTNULL(ins_info);
+    if (ins_info->GetInstanceNum() == 0U) {
+      // No instantiated input, which means this input is optional. Set the address to nullptr directly.
+      *io_addrs = PtrToValue(nullptr);
+    } else {
+      // Instantiated input, get the address normally
+      auto tensor_data = context->GetInputValue<gert::GertTensorData *>(io_addr_index);
+      GE_ASSERT_NOTNULL(tensor_data);
+      *io_addrs = PtrToValue(tensor_data->GetAddr());
+      io_addr_index++;
+    }
+    io_addrs++;
+  }
+
+  for (size_t output_index = 0U; output_index < ir_output_num; ++output_index) {
+    auto out_tensor_data = context->GetInputValue<gert::GertTensorData *>(io_addr_index);
+    GE_ASSERT_NOTNULL(out_tensor_data);
+    *io_addrs = PtrToValue(out_tensor_data->GetAddr());
     io_addrs++;
   }
 
