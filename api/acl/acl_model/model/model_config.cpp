@@ -122,43 +122,4 @@ static bool CheckMdlLoadConfigWithQ(const aclmdlConfigHandle *const handle)
 
         return true;
 }
-
-bool CheckMdlConfigHandle(const aclmdlConfigHandle *const handle)
-{
-    if (handle->attrState.find(ACL_MDL_LOAD_TYPE_SIZET) == handle->attrState.end()) {
-        ACL_LOG_ERROR("[Find][Type]model load type is not set in aclmdlConfigHandle");
-        const std::string errMsg = "ACL_MDL_LOAD_TYPE_SIZET is not set in aclmdlConfigHandle";
-        acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-            std::vector<const char *>({"param", "value", "reason"}),
-            std::vector<const char *>({"handle", "inner load type", errMsg.c_str()}));
-        return false;
-    }
-
-    if ((handle->mdlLoadType == static_cast<size_t>(ACL_MDL_LOAD_FROM_FILE)) ||
-        (handle->mdlLoadType == static_cast<size_t>(ACL_MDL_LOAD_FROM_FILE_WITH_MEM))) {
-        if (!CheckMdlLoadConfigFromFile(handle)) {
-            return false;
-        }
-    }
-
-    if ((handle->mdlLoadType == static_cast<size_t>(ACL_MDL_LOAD_FROM_MEM)) ||
-        (handle->mdlLoadType == static_cast<size_t>(ACL_MDL_LOAD_FROM_MEM_WITH_MEM))) {
-        if ((!CheckMdlLoadConfigFromMem(handle))) {
-            return false;
-        }
-    }
-
-    if (handle->mdlLoadType == static_cast<size_t>(ACL_MDL_LOAD_FROM_FILE_WITH_Q)) {
-        if ((!CheckMdlLoadConfigFromFile(handle)) || (!CheckMdlLoadConfigWithQ(handle))) {
-            return false;
-        }
-    }
-
-    if (handle->mdlLoadType == static_cast<size_t>(ACL_MDL_LOAD_FROM_MEM_WITH_Q)) {
-        if ((!CheckMdlLoadConfigFromMem(handle)) || (!CheckMdlLoadConfigWithQ(handle))) {
-            return false;
-        }
-    }
-    return true;
-}
 }
