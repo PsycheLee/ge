@@ -29,7 +29,7 @@ class DAGAdapter {
   DAGAdapter() = delete;
 
  private:
-  static void ConvertNodes(const ge::ConstGraphPtr &ge_graph, DAGGraph &dag);
+  static graphStatus ConvertNodes(const ge::ConstGraphPtr &ge_graph, DAGGraph &dag);
   static void ConvertEdges(const ge::ConstGraphPtr &ge_graph, DAGGraph &dag);
 };
 }  // namespace minidag
