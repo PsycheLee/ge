@@ -238,6 +238,9 @@ static Status GEInitializeImpl(const std::map<std::string, std::string> &options
 
   // 4. init OpsProto lib plugin
   GE_ASSERT_GRAPH_SUCCESS(OpLibRegistry::GetInstance().PreProcessForCustomOp());
+  GELOGI("...................test_jk...........11111.........");
+  gert::OppPackageUtils::LoadAllOppPackage();
+  GELOGI("...................test_jk...........22222.........");
   std::string opsproto_path;
   ret = PluginManager::GetOpsProtoPath(opsproto_path);
   if (ret != SUCCESS) {
@@ -248,6 +251,7 @@ static Status GEInitializeImpl(const std::map<std::string, std::string> &options
   (void)option_tmp.emplace(std::pair<std::string, std::string>(string("ge.opsProtoLibPath"), opsproto_path));
   GE_TIMESTAMP_START(GEInitialize);
   const bool is_proto_init = manager->Initialize(option_tmp);
+  GELOGI("...................test_jk...........333333.........");
   GE_TIMESTAMP_EVENT_END(GEInitialize, "GEInitialize::ManagerInitialize");
   if (!is_proto_init) {
     GELOGE(GE_CLI_INIT_FAILED, "[Init][OpsProtoPath]Loading OpsProto lib plugin failed, OpsProtoPath:%s invalid.",
@@ -256,11 +260,12 @@ static Status GEInitializeImpl(const std::map<std::string, std::string> &options
                          opsproto_path.c_str());
     return FAILED;
   }
-  gert::OppPackageUtils::LoadAllOppPackage();
+  GELOGI("...................test_jk...........44444.........");
   GE_ASSERT_SUCCESS(fusion::LoadPassPlugins());
+  GELOGI("...................test_jk...........55555.........");
 
   ge::GetContext().Init();
-
+GELOGI("...................test_jk...........666666.........");
   // 5. init profiling
   GE_TIMESTAMP_START(InitProfiling);
   ret = InitProfiling(options);
@@ -269,12 +274,12 @@ static Status GEInitializeImpl(const std::map<std::string, std::string> &options
     return FAILED;
   }
   GE_TIMESTAMP_EVENT_END(InitProfiling, "GEInitialize::InitProfiling");
-
+GELOGI("...................test_jk...........77777.........");
   // 6. init tbe PluginManager
   GE_TIMESTAMP_START(InitPreparation);
   TBEPluginManager::Instance().InitPreparation(options);
   GE_TIMESTAMP_EVENT_END(InitPreparation, "GEInitialize::InitPreparation");
-
+GELOGI("...................test_jk...........888888.........");
   // 7. gelib Initialize
   GE_TIMESTAMP_START(GELibInitialize);
   ret = ge::GELib::Initialize(options);
@@ -283,7 +288,7 @@ static Status GEInitializeImpl(const std::map<std::string, std::string> &options
     GELOGE(GE_CLI_INIT_FAILED, "[Init][GELib]Failed, error code = %u", ret);
     return FAILED;
   }
-
+GELOGI("...................test_jk...........99999.........");
   // 8. init session manager
   GELOGI("GeSessionManager initial.");
   GE_TIMESTAMP_START(GeSessionManagerInitialize);
