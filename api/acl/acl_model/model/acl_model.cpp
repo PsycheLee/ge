@@ -916,57 +916,57 @@ aclError aclTransTensorDescFormat(const aclTensorDesc *srcDesc, aclFormat dstFor
 
 aclError aclSetTensorStorageFormat(aclTensorDesc *desc, aclFormat format)
 {
-    return aclSetTensorStorageFormatImpl(desc, format);
+    return aclSetTensorStorageFormatImplOm2(desc, format);
 }
 
 aclError aclSetTensorStorageShape(aclTensorDesc *desc, int numDims, const int64_t *dims)
 {
-    return aclSetTensorStorageShapeImpl(desc, numDims, dims);
+    return aclSetTensorStorageShapeImplOm2(desc, numDims, dims);
 }
 
 aclError aclSetTensorFormat(aclTensorDesc *desc, aclFormat format)
 {
-    return aclSetTensorFormatImpl(desc, format);
+    return aclSetTensorFormatImplOm2(desc, format);
 }
 
 aclError aclSetTensorShape(aclTensorDesc *desc, int numDims, const int64_t *dims)
 {
-    return aclSetTensorShapeImpl(desc, numDims, dims);
+    return aclSetTensorShapeImplOm2(desc, numDims, dims);
 }
 
 aclError aclSetTensorOriginFormat(aclTensorDesc *desc, aclFormat format)
 {
-    return aclSetTensorOriginFormatImpl(desc, format);
+    return aclSetTensorOriginFormatImplOm2(desc, format);
 }
 
 aclError aclSetTensorOriginShape(aclTensorDesc *desc, int numDims, const int64_t *dims)
 {
-    return aclSetTensorOriginShapeImpl(desc, numDims, dims);
+    return aclSetTensorOriginShapeImplOm2(desc, numDims, dims);
 }
 
 aclTensorDesc *aclGetTensorDescByIndex(aclTensorDesc *desc, size_t index)
 {
-    return aclGetTensorDescByIndexImpl(desc, index);
+    return aclGetTensorDescByIndexImplOm2(desc, index);
 }
 
 aclError aclSetTensorDynamicInput(aclTensorDesc *desc, const char *dynamicInputName)
 {
-    return aclSetTensorDynamicInputImpl(desc, dynamicInputName);
+    return aclSetTensorDynamicInputImplOm2(desc, dynamicInputName);
 }
 
 aclError aclSetTensorConst(aclTensorDesc *desc, void *dataBuffer, size_t length)
 {
-    return aclSetTensorConstImpl(desc, dataBuffer, length);
+    return aclSetTensorConstImplOm2(desc, dataBuffer, length);
 }
 
 aclError aclSetTensorPlaceMent(aclTensorDesc *desc, aclMemType memType)
 {
-    return aclSetTensorPlaceMentImpl(desc, memType);
+    return aclSetTensorPlaceMentImplOm2(desc, memType);
 }
 
 void *aclGetTensorDescAddress(const aclTensorDesc *desc)
 {
-    return aclGetTensorDescAddressImpl(desc);
+    return aclGetTensorDescAddressImplOm2(desc);
 }
 
 #ifdef __cplusplus
