@@ -27,7 +27,11 @@ private:
   Expr *BuildLaunchConfigExpr(const LaunchConfigSemantic &launch_config) const;
   VarRef AppendLaunchConfigSetup(size_t op_index, std::vector<BodyItem> &items) const;
   FunctionDef *BuildAssembleTfAicpuArgs() const;
-  FunctionDef *BuildAssembleTfAicpuExInfo() const;
+  FunctionDef *BuildAssembleTfAicpuExSessionIdInfo() const;
+  FunctionDef *BuildAssembleTfAicpuExKernelIdInfo() const;
+  FunctionDef *BuildAssembleTfAicpuExWorkSpaceAddrInfo() const;
+  FunctionDef *BuildAssembleTfAicpuExInputOutputAddrInfo() const;
+  FunctionDef *BuildAssembleTfAicpuExExtInfo() const;
 
   KernelTaskSemantic semantic_;
   std::string task_def_kernel_ex_args_;

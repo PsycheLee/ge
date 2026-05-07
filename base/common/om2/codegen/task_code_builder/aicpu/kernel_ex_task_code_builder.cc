@@ -78,16 +78,52 @@ FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuArgs() const {
     });
 }
 
-FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuExInfo() const {
+FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuExSessionIdInfo() const {
   auto session_id = ast_.Var("uint64_t *", "session_id");
+  auto tf_ai_cpu_ex_info = ast_.Var("TfAiCpuExInfo *", "tf_ai_cpu_ex_info");
+
+  return ast_.DefineFunction("AssembleTfAicpuExSessionIdInfo",{session_id, tf_ai_cpu_ex_info},
+    "aclError", {
+      ast_.Assign(tf_ai_cpu_ex_info.Arrow("sessionId"), ast_.Deref(session_id)),
+      ast_.Return("ACL_SUCCESS")
+    });
+}
+
+FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuExKernelIdInfo() const {
   auto kernel_id = ast_.Var("uint64_t *", "kernel_id");
   auto tf_ai_cpu_ex_info = ast_.Var("TfAiCpuExInfo *", "tf_ai_cpu_ex_info");
 
-  return ast_.DefineFunction("AssembleTfAicpuExInfo",{session_id, kernel_id, tf_ai_cpu_ex_info},
+  return ast_.DefineFunction("AssembleTfAicpuExKernelIdInfo",{kernel_id, tf_ai_cpu_ex_info},
     "aclError", {
-      ast_.Assign(tf_ai_cpu_ex_info.Arrow("sessionId"), ast_.Deref(session_id)),
       ast_.Assign(tf_ai_cpu_ex_info.Arrow("kernelId"), ast_.Deref(kernel_id)),
       ast_.PostInc(ast_.Deref(kernel_id)),
+      ast_.Return("ACL_SUCCESS")
+    });
+}
+
+FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuExWorkSpaceAddrInfo() const {
+  auto tf_ai_cpu_ex_info = ast_.Var("TfAiCpuExInfo *", "tf_ai_cpu_ex_info");
+
+  return ast_.DefineFunction("AssembleTfAicpuExWorkSpaceAddrInfo",{tf_ai_cpu_ex_info},
+    "aclError", {
+      ast_.Return("ACL_SUCCESS")
+    });
+}
+
+FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuExInputOutputAddrInfo() const {
+  auto tf_ai_cpu_ex_info = ast_.Var("TfAiCpuExInfo *", "tf_ai_cpu_ex_info");
+
+  return ast_.DefineFunction("AssembleTfAicpuExInputOutputAddrInfo",{tf_ai_cpu_ex_info},
+    "aclError", {
+      ast_.Return("ACL_SUCCESS")
+    });
+}
+
+FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuExExtInfo() const {
+  auto tf_ai_cpu_ex_info = ast_.Var("TfAiCpuExInfo *", "tf_ai_cpu_ex_info");
+
+  return ast_.DefineFunction("AssembleTfAicpuExExtInfo",{tf_ai_cpu_ex_info},
+    "aclError", {
       ast_.Return("ACL_SUCCESS")
     });
 }
@@ -138,10 +174,23 @@ Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items)
   auto tf_ai_cpu_var = ast_.Var("TfAiCpuExInfo", "op" + std::to_string(op_index) + "_tf_ai_cpu_ex_info");
   items.emplace_back(ast_.VarDecl(tf_ai_cpu_var));
 
-  items.emplace_back(ast_.Call("AssembleTfAicpuExInfo", {
+  items.emplace_back(ast_.Call("AssembleTfAicpuExSessionIdInfo", {
     session_id_,
     kernel_id_.Addr(),
     tf_ai_cpu_var.Addr()}));
+
+  items.emplace_back(ast_.Call("AssembleTfAicpuExKernelIdInfo", {
+  kernel_id_.Addr(),
+  tf_ai_cpu_var.Addr()}));
+
+  items.emplace_back(ast_.Call("AssembleTfAicpuExWorkSpaceAddrInfo", {
+tf_ai_cpu_var.Addr()}));
+
+  items.emplace_back(ast_.Call("AssembleTfAicpuExInputOutputAddrInfo", {
+tf_ai_cpu_var.Addr()}));
+
+  items.emplace_back(ast_.Call("AssembleTfAicpuExExtInfo", {
+tf_ai_cpu_var.Addr()}));
 
   items.emplace_back(ast_.Call("AssembleTfAicpuArgs", {
     ast_.ReinterpretCast("uint8_t *", ast_.ConstCast("char *", kernel_ex_args_str_var)),
@@ -164,7 +213,12 @@ Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items)
 
 Status KernelExTaskCodeBuilder::RenderDistHelper(std::vector<DeclNode *> &items) {
   items.push_back(BuildAssembleTfAicpuArgs());
-  items.push_back(BuildAssembleTfAicpuExInfo());
+
+  items.push_back(BuildAssembleTfAicpuExSessionIdInfo());
+  items.push_back(BuildAssembleTfAicpuExKernelIdInfo());
+  items.push_back(BuildAssembleTfAicpuExWorkSpaceAddrInfo());
+  items.push_back(BuildAssembleTfAicpuExInputOutputAddrInfo());
+  items.push_back(BuildAssembleTfAicpuExExtInfo());
   return SUCCESS;
 }
 
