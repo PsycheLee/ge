@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -174,7 +175,6 @@ struct DlHandle {
 };
 
 }  // namespace
-
 class TestBackendInductorTopnConcatSplitCompile : public testing::Test {
 };
 

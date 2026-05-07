@@ -226,7 +226,9 @@ std::map<std::string, std::string> TilingLib::GenerateForInductor(
   }
   ss << this->GenEvaluateModeledPerfForInductor("AutofuseTilingData", fused_schedule_result) << std::endl;
   ss << "extern \"C\" double GetModeledPerfForTesting(const AutofuseTilingData *tiling_data) {\n"
-     << "  return tiling_data == nullptr ? 0.0 : EvaluateModeledPerf(*tiling_data);\n"
+     << "  if (tiling_data == nullptr) { return 0.0; }\n"
+     << "  double modeled_perf = EvaluateModeledPerf(*tiling_data);\n"
+     << "  return std::isfinite(modeled_perf) ? modeled_perf : DBL_MAX;\n"
      << "}\n" << std::endl;
   ss << this->GenAppendCandidateSolutionForInductor("AutofuseTilingData") << std::endl;
   ss << this->GenGetTopnSolutionsFuncForInductor(fused_schedule_result, "AutofuseTilingData") << std::endl;
