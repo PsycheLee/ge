@@ -93,6 +93,27 @@ ValueHolderPtr UpdateAicpuIoAddr(const ValueHolderPtr &args_handler,
   return ValueHolder::CreateSingleDataOutput("UpdateAicpuIoAddr", inputs);
 }
 
+std::vector<DevMemValueHolderPtr> ExpandAicpuOptionalInputAddrs(
+    const ge::NodePtr &node, const std::vector<DevMemValueHolderPtr> &input_addrs) {
+  GE_ASSERT_NOTNULL(node);
+  GE_ASSERT_NOTNULL(node->GetOpDescBarePtr());
+  const auto input_num = node->GetOpDescBarePtr()->GetAllInputsSize();
+  GE_ASSERT_TRUE(input_addrs.size() <= input_num);
+  if (input_addrs.size() == input_num) {
+    return input_addrs;
+  }
+
+  std::vector<ValueHolderPtr> inputs(input_addrs.cbegin(), input_addrs.cend());
+  auto expanded_input_addrs =
+      DevMemValueHolder::CreateDataOutput("ExpandAicpuOptionalInputAddrs", inputs, input_num,
+                                          node->GetOpDescBarePtr()->GetStreamId());
+  for (auto &addr : expanded_input_addrs) {
+    GE_ASSERT_NOTNULL(addr);
+    addr->SetPlacement(kOnDeviceHbm);
+  }
+  return expanded_input_addrs;
+}
+
 ValueHolderPtr AicpuTfLaunchKernel(const ValueHolderPtr &args_handler,
                                    const ValueHolderPtr &stream,
                                    const ValueHolderPtr &bin_handler,
@@ -204,17 +225,29 @@ ValueHolderPtr AicpuHostCompute(const ge::NodePtr &node, const AicpuArgs &args, 
                                 LoweringGlobalData &global_data, std::vector<DevMemValueHolderPtr> &output_addrs) {
   output_addrs = AllocHostCpuOutputsMemory(node, io_info, global_data);
 
+  auto compute_io_info = io_info;
+  bg::ValueHolderPtr expanded_input_addrs_holder = nullptr;
+  compute_io_info.input_addrs = ExpandAicpuOptionalInputAddrs(node, io_info.input_addrs);
+  if (compute_io_info.input_addrs.size() > io_info.input_addrs.size()) {
+    expanded_input_addrs_holder = compute_io_info.input_addrs.front();
+  }
+
   std::string type;
   ge::GetOriginalType(node, type);
   auto aicpu_host_find_func = AicpuResourceManager::GetInstance().GetAicpuHostFindFunc();
   GE_ASSERT_NOTNULL(aicpu_host_find_func);
 
   AicpuHostProcFunc func = aicpu_host_find_func(type);
+  ValueHolderPtr compute_holder = nullptr;
   if (func != nullptr) {
-    return AicpuHostExecFuncProcess(func, io_info, output_addrs);
+    compute_holder = AicpuHostExecFuncProcess(func, compute_io_info, output_addrs);
   } else {
-    return AicpuHostComputeByCpuKernel(node, args, io_info, global_data, output_addrs);
+    compute_holder = AicpuHostComputeByCpuKernel(node, args, compute_io_info, global_data, output_addrs);
   }
+  if (expanded_input_addrs_holder != nullptr) {
+    ValueHolder::AddDependency(expanded_input_addrs_holder, compute_holder);
+  }
+  return compute_holder;
 }
 }  // namespace bg
 }  // namespace gert
