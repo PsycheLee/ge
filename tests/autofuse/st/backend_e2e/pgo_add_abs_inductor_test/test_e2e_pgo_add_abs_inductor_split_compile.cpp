@@ -206,6 +206,10 @@ void CompileHostAndResolve(const std::string &tiling_def, const std::string &hos
   ASSERT_NE(autofuse_tiling_fn, nullptr) << "AutofuseTiling not found";
 }
 
+void VerifyTopnUniqueness(GenerateTopnSolutionsFn gen_fn, GetTilingDataReprFn repr_fn,
+                          const std::string &default_repr, const ResLimit &res_limit,
+                          const std::vector<std::map<std::string, std::string>> &input_configs);
+
 std::string GenerateTopnAndRepr(GenerateTopnSolutionsFn gen_fn, GetTilingDataReprFn repr_fn,
                                 AutofuseTilingFn autofuse_tiling_fn) {
   std::vector<AutofuseTilingData> tiling_datas;
@@ -240,13 +244,20 @@ std::string GenerateTopnAndRepr(GenerateTopnSolutionsFn gen_fn, GetTilingDataRep
   EXPECT_EQ(tiling_repr, default_repr);
   EXPECT_NE(tiling_repr.find("AutofuseTilingData{"), std::string::npos);
 
+  VerifyTopnUniqueness(gen_fn, repr_fn, default_repr, res_limit, input_configs);
+  return tiling_repr;
+}
+
+void VerifyTopnUniqueness(GenerateTopnSolutionsFn gen_fn, GetTilingDataReprFn repr_fn,
+                          const std::string &default_repr, const ResLimit &res_limit,
+                          const std::vector<std::map<std::string, std::string>> &input_configs) {
   std::vector<AutofuseTilingData> topn_tiling_datas;
   std::vector<int64_t> topn_workspaces;
   std::vector<int64_t> topn_block_dims;
   constexpr int64_t topn = 4;
   EXPECT_EQ(gen_fn(32, 16, 16, input_configs, topn, topn_tiling_datas, topn_workspaces, topn_block_dims, &res_limit), 0);
   if (topn_tiling_datas.empty()) {
-    return tiling_repr;
+    return;
   }
   EXPECT_GE(topn_tiling_datas.size(), 1U);
   EXPECT_LE(static_cast<int64_t>(topn_tiling_datas.size()), topn);
@@ -265,7 +276,6 @@ std::string GenerateTopnAndRepr(GenerateTopnSolutionsFn gen_fn, GetTilingDataRep
   std::sort(sorted_reprs.begin(), sorted_reprs.end());
   const auto unique_end = std::unique(sorted_reprs.begin(), sorted_reprs.end());
   EXPECT_EQ(unique_end, sorted_reprs.end());
-  return tiling_repr;
 }
 
 void CompileAndVerifyKernels(const std::string &tiling_def, const std::string &device_code,
