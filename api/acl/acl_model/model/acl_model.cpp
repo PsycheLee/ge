@@ -579,24 +579,24 @@ aclError aclmdlGetOutputIndexByName(const aclmdlDesc *modelDesc, const char *nam
 
 aclError aclmdlGetDynamicBatch(const aclmdlDesc *modelDesc, aclmdlBatch *batch)
 {
-    return aclmdlGetDynamicBatchImpl(modelDesc, batch);
+    return aclmdlGetDynamicBatchImplOm2(modelDesc, batch);
 }
 
 aclError aclmdlGetDynamicHW(const aclmdlDesc *modelDesc, size_t index, aclmdlHW *hw)
 {
-    return aclmdlGetDynamicHWImpl(modelDesc, index, hw);
+    return aclmdlGetDynamicHWImplOm2(modelDesc, index, hw);
 }
 
 aclError aclmdlGetInputDynamicGearCount(const aclmdlDesc *modelDesc, size_t index,
                                                             size_t *gearCount)
 {
-    return aclmdlGetInputDynamicGearCountImpl(modelDesc, index, gearCount);
+    return aclmdlGetInputDynamicGearCountImplOm2(modelDesc, index, gearCount);
 }
 
 aclError aclmdlGetInputDynamicDims(const aclmdlDesc *modelDesc, size_t index, aclmdlIODims *dims,
                                                        size_t gearCount)
 {
-    return aclmdlGetInputDynamicDimsImpl(modelDesc, index, dims, gearCount);
+    return aclmdlGetInputDynamicDimsImplOm2(modelDesc, index, dims, gearCount);
 }
 
 aclmdlAIPP *aclmdlCreateAIPP(uint64_t batchSize)
@@ -812,7 +812,7 @@ aclError aclmdlSetExecConfigOpt(aclmdlExecConfigHandle *handle, aclmdlExecConfig
 
 const char *aclmdlGetTensorRealName(const aclmdlDesc *modelDesc, const char *name)
 {
-    return aclmdlGetTensorRealNameImpl(modelDesc, name);
+    return aclmdlGetTensorRealNameImplOm2(modelDesc, name);
 }
 
 aclError aclRecoverAllHcclTasks(int32_t deviceId)

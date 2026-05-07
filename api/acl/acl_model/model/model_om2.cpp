@@ -25,6 +25,7 @@
 #include "model_common.h"
 #include "securec.h"
 #include "utils/math_utils.h"
+#include "utils/string_utils.h"
 
 namespace {
 constexpr int32_t DEFAULT_SYNC_TIMEOUT = -1;
@@ -1538,34 +1539,140 @@ aclError aclmdlGetOutputIndexByNameImplOm2(const aclmdlDesc *modelDesc, const ch
 
 aclError aclmdlGetDynamicBatchImplOm2(const aclmdlDesc *modelDesc, aclmdlBatch *batch)
 {
-    (void)modelDesc;
-    (void)batch;
-    return ACL_ERROR_API_NOT_SUPPORT;
+    ACL_LOG_INFO("start to execute aclmdlGetDynamicBatch");
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelDesc);
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(batch);
+
+    const size_t batchCnt = modelDesc->dynamicBatch.size();
+    if (batchCnt > static_cast<size_t>(ACL_MAX_BATCH_NUM)) {
+        ACL_LOG_ERROR("[Check][batchCnt]aclmdlGetBatch failed, batch count[%zu] is larger than max batch num[%d]",
+            batchCnt, ACL_MAX_BATCH_NUM);
+        const std::string errMsg =
+            acl::AclErrorLogManager::FormatStr("batch count[%zu] is larger than max batch num[%d]",
+                batchCnt, ACL_MAX_BATCH_NUM);
+        acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
+            std::vector<const char *>({"param", "value", "reason"}),
+            std::vector<const char *>({"batch count", std::to_string(batchCnt).c_str(), errMsg.c_str()}));
+        return ACL_ERROR_STORAGE_OVER_LIMIT;
+    }
+
+    batch->batchCount = batchCnt;
+    if (batchCnt == 0U) {
+        ACL_LOG_INFO("batch count is 0");
+        return ACL_SUCCESS;
+    }
+
+    for (size_t i = 0U; i < batchCnt; ++i) {
+        batch->batch[i] = modelDesc->dynamicBatch[i];
+    }
+
+    ACL_LOG_INFO("successfully execute aclmdlGetDynamicBatch");
+    return ACL_SUCCESS;
 }
 
 aclError aclmdlGetDynamicHWImplOm2(const aclmdlDesc *modelDesc, size_t index, aclmdlHW *hw)
 {
-    (void)modelDesc;
     (void)index;
-    (void)hw;
-    return ACL_ERROR_API_NOT_SUPPORT;
+    ACL_LOG_INFO("start to execute aclmdlGetDynamicHW");
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelDesc);
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(hw);
+
+    const size_t hwCnt = modelDesc->dynamicHW.size();
+    if (hwCnt > static_cast<size_t>(ACL_MAX_HW_NUM)) {
+        ACL_LOG_INNER_ERROR("[Check][hwCnt]aclmdlGetHW failed, hw count[%zu] is larger than max[%d]",
+            hwCnt, ACL_MAX_HW_NUM);
+        return ACL_ERROR_STORAGE_OVER_LIMIT;
+    }
+
+    hw->hwCount = hwCnt;
+    if (hwCnt == 0U) {
+        ACL_LOG_INFO("hw count is 0");
+        return ACL_SUCCESS;
+    }
+
+    for (size_t i = 0U; i < hwCnt; ++i) {
+        for (size_t j = 0U; j < 2U; ++j) { // dynamic hw,size is 2
+            hw->hw[i][j] = modelDesc->dynamicHW[i][j];
+        }
+    }
+    ACL_LOG_INFO("successfully execute aclmdlGetDynamicHW");
+    return ACL_SUCCESS;
 }
 
 aclError aclmdlGetInputDynamicGearCountImplOm2(const aclmdlDesc *modelDesc, size_t index, size_t *gearCount)
 {
-    (void)modelDesc;
-    (void)index;
-    (void)gearCount;
-    return ACL_ERROR_API_NOT_SUPPORT;
+    ACL_LOG_INFO("start to execute aclmdlGetInputDynamicGearCount");
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelDesc);
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(gearCount);
+
+    if (index != static_cast<size_t>(-1)) {
+        ACL_LOG_INNER_ERROR("[Check][index]aclmdlGetInputDynamicGearCount failed, index must be -1 while input is %zu.",
+            index);
+        return ACL_ERROR_INVALID_PARAM;
+    }
+
+    const size_t dimCnt = modelDesc->dynamicDims.size();
+    if (dimCnt > static_cast<size_t>(ACL_MAX_DIM_CNT)) {
+        ACL_LOG_INNER_ERROR("[Check][dimCnt]aclmdlGetInputDynamicGearCount failed, dimCnt[%zu] is "
+            "larger than max[%d]", dimCnt, ACL_MAX_DIM_CNT);
+        return ACL_ERROR_STORAGE_OVER_LIMIT;
+    }
+
+    if (dimCnt == 0U) {
+        *gearCount = 0U;
+        ACL_LOG_INFO("Gear count is 0");
+        return ACL_SUCCESS;
+    }
+    *gearCount = dimCnt;
+    ACL_LOG_INFO("successfully execute aclmdlGetInputDynamicGearCount");
+    return ACL_SUCCESS;
 }
 
 aclError aclmdlGetInputDynamicDimsImplOm2(const aclmdlDesc *modelDesc, size_t index, aclmdlIODims *dims, size_t gearCount)
 {
-    (void)modelDesc;
-    (void)index;
-    (void)dims;
-    (void)gearCount;
-    return ACL_ERROR_API_NOT_SUPPORT;
+    ACL_LOG_INFO("start to execute aclmdlGetInputDynamicDims");
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelDesc);
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(dims);
+    if (index != static_cast<std::size_t>(-1)) {
+        ACL_LOG_INNER_ERROR("[Check][index]aclmdlGetInputDynamicDims failed, index must be -1 but it is %zu", index);
+        return ACL_ERROR_INVALID_PARAM;
+    }
+    if (gearCount < modelDesc->dynamicDims.size()) {
+        ACL_LOG_INNER_ERROR("[Check][gearCount]Gear count[%zu] can not less than model's dynamic gear count[%zu]",
+            gearCount, modelDesc->dynamicDims.size());
+        return ACL_ERROR_INVALID_PARAM;
+    }
+    std::vector<int64_t> allRawDims;
+    for (auto &dataName : modelDesc->dataNameOrder) {
+        for (auto &inputDesc : modelDesc->inputDesc) {
+            if (inputDesc.name == dataName) {
+                (void)allRawDims.insert(allRawDims.cend(), inputDesc.dims.cbegin(), inputDesc.dims.cend());
+            }
+        }
+    }
+    if (allRawDims.size() > ACL_MAX_DIM_CNT) {
+        ACL_LOG_ERROR("current dynamic dims size %zu can not be larger than %d", allRawDims.size(), ACL_MAX_DIM_CNT);
+        return ACL_ERROR_FAILURE;
+    }
+
+    for (size_t i = 0U; i < modelDesc->dynamicDims.size(); ++i) {
+        size_t begIndex = 0U;
+        for (size_t j = 0U; j < allRawDims.size(); ++j) {
+            if (allRawDims[j] < 0) {
+                if (begIndex >= modelDesc->dynamicDims[i].size()) {
+                    ACL_LOG_INNER_ERROR("[Check][begIndex]User input data index[%zu] shape size overflow", index);
+                    return ACL_ERROR_INVALID_PARAM;
+                }
+                dims[i].dims[j] = static_cast<int64_t>(modelDesc->dynamicDims[i][begIndex]);
+                begIndex++;
+            } else {
+                dims[i].dims[j] = allRawDims[j];
+            }
+            dims[i].dimCount = allRawDims.size();
+        }
+    }
+    ACL_LOG_INFO("successfully execute aclmdlGetInputDynamicDims");
+    return ACL_SUCCESS;
 }
 
 aclError aclmdlCreateAndGetOpDescImplOm2(uint32_t deviceId, uint32_t streamId, uint32_t taskId, char *opName,
@@ -1592,8 +1699,20 @@ aclError aclmdlLoadWithConfigImplOm2(const aclmdlConfigHandle *handle, uint32_t 
 
 const char *aclmdlGetTensorRealNameImplOm2(const aclmdlDesc *modelDesc, const char *name)
 {
-    (void)modelDesc;
-    (void)name;
+    ACL_LOG_INFO("start to execute aclmdlGetTensorName");
+    ACL_REQUIRES_NOT_NULL_RET_NULL_INPUT_REPORT(modelDesc);
+    ACL_REQUIRES_NOT_NULL_RET_NULL_INPUT_REPORT(name);
+    const char_t *realTensorName = acl::GetRealTensorName(modelDesc, name);
+    if (realTensorName != nullptr) {
+        ACL_LOG_INFO("successfully execute aclmdlGetTensorName, realTensorName = %s", realTensorName);
+        return realTensorName;
+    }
+    realTensorName = acl::TransTensorNameToReal(modelDesc, name);
+    if (realTensorName != nullptr) {
+        ACL_LOG_INFO("successfully execute aclmdlGetTensorName, realTensorName = %s", realTensorName);
+        return realTensorName;
+    }
+    ACL_LOG_INNER_ERROR("[Get][TensorName]execute aclmdlGetTensorName failed, name[%s] is invalid.", name);
     return nullptr;
 }
 
