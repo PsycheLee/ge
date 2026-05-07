@@ -1019,34 +1019,58 @@ aclError aclmdlSetInputDynamicDimsImplOm2(uint32_t modelId, aclmdlDataset *datas
 
 aclError aclmdlGetInputDimsImplOm2(const aclmdlDesc *modelDesc, size_t index, aclmdlIODims *dims)
 {
-    (void)modelDesc;
-    (void)index;
-    (void)dims;
-    return ACL_ERROR_API_NOT_SUPPORT;
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelDesc);
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(dims);
+
+    const aclError ret = acl::GetDims(modelDesc, TensorType::INPUT_TENSOR_TYPE, DimsType::DIMS_TYPE_V1, index, dims);
+    if (ret != ACL_SUCCESS) {
+        ACL_LOG_INNER_ERROR("[Get][Dims]get input dims failed, result[%d], index[%zu], modelId[%u]", ret, index,
+            modelDesc->modelId);
+    }
+
+    return ret;
 }
 
 aclError aclmdlGetOutputDimsImplOm2(const aclmdlDesc *modelDesc, size_t index, aclmdlIODims *dims)
 {
-    (void)modelDesc;
-    (void)index;
-    (void)dims;
-    return ACL_ERROR_API_NOT_SUPPORT;
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelDesc);
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(dims);
+
+    const aclError ret = acl::GetDims(modelDesc, TensorType::OUTPUT_TENSOR_TYPE, DimsType::DIMS_TYPE_V1, index, dims);
+    if (ret != ACL_SUCCESS) {
+        ACL_LOG_INNER_ERROR("[Get][Dims]get output dims failed, result[%d], index[%zu], modelId[%u]",
+            ret, index, modelDesc->modelId);
+    }
+
+    return ret;
 }
 
 aclError aclmdlGetInputDimsV2ImplOm2(const aclmdlDesc *modelDesc, size_t index, aclmdlIODims *dims)
 {
-    (void)modelDesc;
-    (void)index;
-    (void)dims;
-    return ACL_ERROR_API_NOT_SUPPORT;
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelDesc);
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(dims);
+
+    const aclError ret = acl::GetDims(modelDesc, TensorType::INPUT_TENSOR_TYPE, DimsType::DIMS_TYPE_V2, index, dims);
+    if (ret != ACL_SUCCESS) {
+        ACL_LOG_INNER_ERROR("[Get][Dims]get input dims(v2) failed, result[%d], index[%zu], modelId[%u]",
+            ret, index, modelDesc->modelId);
+    }
+
+    return ret;
 }
 
 aclError aclmdlGetInputDimsRangeImplOm2(const aclmdlDesc *modelDesc, size_t index, aclmdlIODimsRange *dimsRange)
 {
-    (void)modelDesc;
-    (void)index;
-    (void)dimsRange;
-    return ACL_ERROR_API_NOT_SUPPORT;
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelDesc);
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(dimsRange);
+
+    const aclError ret = acl::GetDimsRange(modelDesc, TensorType::INPUT_TENSOR_TYPE, index, dimsRange);
+    if (ret != ACL_SUCCESS) {
+        ACL_LOG_INNER_ERROR("[Get][DimsRange]get input dims range failed, result[%d], index[%zu], modelId[%u]",
+            ret, index, modelDesc->modelId);
+    }
+
+    return ret;
 }
 
 aclError aclmdlGetCurOutputDimsImplOm2(const aclmdlDesc *modelDesc, size_t index, aclmdlIODims *dims)
@@ -1073,16 +1097,30 @@ const char *aclmdlGetOpAttrImplOm2(aclmdlDesc *modelDesc, const char *opName, co
 
 const char *aclmdlGetInputNameByIndexImplOm2(const aclmdlDesc *modelDesc, size_t index)
 {
-    (void)modelDesc;
-    (void)index;
-    return nullptr;
+    ACL_LOG_INFO("start to execute aclmdlGetInputNameByIndex");
+    if (modelDesc == nullptr) {
+        ACL_LOG_ERROR("[Check][ModelDesc]modelDesc is null");
+        acl::AclErrorLogManager::ReportInputError(acl::INVALID_NULL_POINTER_MSG,
+            std::vector<const char *>({"param"}),
+            std::vector<const char *>({"modelDesc"}));
+        return "";
+    }
+
+    return acl::aclmdlGetNameByIndex(modelDesc->inputDesc, index);
 }
 
 const char *aclmdlGetOutputNameByIndexImplOm2(const aclmdlDesc *modelDesc, size_t index)
 {
-    (void)modelDesc;
-    (void)index;
-    return nullptr;
+    ACL_LOG_INFO("start to execute aclmdlGetOutputNameByIndex");
+    if (modelDesc == nullptr) {
+        ACL_LOG_ERROR("[Check][ModelDesc]modelDesc is null");
+        acl::AclErrorLogManager::ReportInputError(acl::INVALID_NULL_POINTER_MSG,
+            std::vector<const char *>({"param"}),
+            std::vector<const char *>({"modelDesc"}));
+        return "";
+    }
+
+    return acl::aclmdlGetNameByIndex(modelDesc->outputDesc, index);
 }
 
 aclFormat aclmdlGetInputFormatImplOm2(const aclmdlDesc *modelDesc, size_t index)
