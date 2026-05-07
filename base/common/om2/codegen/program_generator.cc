@@ -74,6 +74,7 @@ Status ProgramGenerator::GenerateInterfaceHeader(Om2CodePrinter &code_printer) {
           interface_handler.BuildBinDataInfoStruct(),
           interface_handler.BuildAicpuParamHeadStruct(),
           interface_handler.BuildAicpuSessionInfoStruct(),
+          interface_handler.BuildTfAiCpuExInfoStruct(),
           interface_handler.BuildArgsInfoStruct(),
           ast_.StablePart(StablePartId::kScopeGuard, StablePartPlacement::kNamespace),
           interface_handler.BuildOm2ArgsTableClass(),

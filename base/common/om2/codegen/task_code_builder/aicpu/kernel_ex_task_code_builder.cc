@@ -105,7 +105,7 @@ Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items)
   const std::string &kernel_ex_args_str_var_name = "op" + std::to_string(header_.op_index) + "_kernel_ex_args_str";
   auto kernel_ex_args_str_var = ast_.Var("const char *", kernel_ex_args_str_var_name);
   items.emplace_back(ast_.VarDecl(kernel_ex_args_str_var, Arg::StringLiteral(kernel_ex_args_)));
-  auto tf_ai_cpu_var = ast_.Var("TfAiCpuExInfo *", "op" + std::to_string(op_index) + "_tf_ai_cpu_ex_info");
+  auto tf_ai_cpu_var = ast_.Var("TfAiCpuExInfo", "op" + std::to_string(op_index) + "_tf_ai_cpu_ex_info");
   items.emplace_back(ast_.VarDecl(tf_ai_cpu_var));
   items.emplace_back(ast_.Call("AssembleTfAicpuArgs", {
     ast_.ReinterpretCast("uint8_t *", ast_.ConstCast("char *", kernel_ex_args_str_var)),
