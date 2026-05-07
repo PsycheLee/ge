@@ -11,8 +11,10 @@
 #ifndef METADEF_INC_EXE_GRAPH_RUNTIME_ANNOTATED_KERNEL_ARGS_H_
 #define METADEF_INC_EXE_GRAPH_RUNTIME_ANNOTATED_KERNEL_ARGS_H_
 
+#include <cstddef>
 #include <type_traits>
 #include <utility>
+#include <vector>
 
 namespace gert {
 struct InputAddr {
@@ -30,6 +32,14 @@ struct WorkspaceAddr {
   const void *addr;
 };
 
+enum class ArgSlotType { INPUT, OUTPUT, WORKSPACE };
+
+struct ArgSlotDesc {
+  ArgSlotType type;
+  size_t io_index;
+  size_t byte_offset;
+};
+
 class AnnotatedKernelArgs {
  public:
   template <typename... Args>
@@ -43,7 +53,10 @@ class AnnotatedKernelArgs {
   AnnotatedKernelArgs(const AnnotatedKernelArgs &) = delete;
   AnnotatedKernelArgs &operator=(const AnnotatedKernelArgs &) = delete;
   
+  const std::vector<ArgSlotDesc> &GetSlotDescs() const;
+  
  private:
+  friend class EagerOpExecutionContext;
   friend class EagerOpExecutionContextImpl;
   
   void Append(const InputAddr &a);

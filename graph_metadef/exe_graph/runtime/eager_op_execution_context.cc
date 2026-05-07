@@ -9,6 +9,7 @@
  */
 
 #include "exe_graph/runtime/eager_op_execution_context.h"
+#include "exe_graph/runtime/annotated_kernel_args_impl.h"
 #include "graph/utils/op_desc_utils.h"
 #include "exe_graph/runtime/gert_mem_allocator.h"
 #include "common/checker.h"
@@ -119,6 +120,33 @@ void *EagerOpExecutionContext::MallocWorkSpace(size_t size) {
   GE_ASSERT_NOTNULL(mem_block);
   (void)memory_vec->emplace_back(mem_block);
   return mem_block->GetAddr();
+}
+
+ge::graphStatus EagerOpExecutionContext::LaunchKernel(aclrtFuncHandle func, uint32_t block_dim,
+                                                        const AnnotatedKernelArgs &args) {
+  auto additional_start_index = GetAdditionalInputStartIndex();
+  GE_ASSERT_TRUE(additional_start_index >= 0);
+
+  auto self_ptr = GetInputValue<void *>(additional_start_index +
+                                         static_cast<int64_t>(AdditionalInputIndex::kLaunchSelfPtr));
+  GE_ASSERT_NOTNULL(self_ptr);
+
+  auto launch_func = GetInputValue<LaunchKernelFunc>(additional_start_index +
+                                                      static_cast<int64_t>(AdditionalInputIndex::kLaunchFuncPtr));
+  GE_ASSERT_NOTNULL(launch_func);
+
+  auto stream = GetStream();
+
+  auto *impl = args.impl_;
+  if (impl == nullptr) {
+    GELOGE(ge::FAILED, "[LaunchKernel] AnnotatedKernelArgs not initialized");
+    return ge::FAILED;
+  }
+
+  const void *buf = impl->buffer.data();
+  size_t size = impl->buffer.size();
+
+  return launch_func(self_ptr, func, block_dim, const_cast<void *>(buf), size, stream);
 }
 
 }  // namespace gert

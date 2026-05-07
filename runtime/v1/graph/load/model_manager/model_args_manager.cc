@@ -32,6 +32,7 @@
 #include "runtime/mem.h"
 #include "task_args_refresh_type_classifier.h"
 #include "task_node_map.h"
+#include "task_info/ge/custom_task_info.h"
 
 namespace {
   constexpr uint32_t k32BitsMask = 0xFFFFFFFFU;  // 32 bits, 1111,1111,1111,1111,1111,1111,1111,1111
@@ -1664,6 +1665,83 @@ Status ModelArgsManager::GetHostInputMem(uint64_t &host_addr, uint64_t &device_a
   }
 
   GE_ASSERT_TRUE((host_addr != 0U) && (device_addr != 0U));
+  return SUCCESS;
+}
+
+Status ModelArgsManager::RegisterCustomOpRefreshInfos() {
+  for (const auto &task_info_ptr : *task_list_ptr_) {
+    auto *custom_task_info = dynamic_cast<CustomTaskInfo*>(task_info_ptr.get());
+    if (custom_task_info == nullptr) {
+      continue;
+    }
+
+    if (!custom_task_info->IsModeA()) {
+      continue;
+    }
+
+    std::vector<TaskArgsRefreshInfo> infos;
+    GE_ASSERT_SUCCESS(custom_task_info->GetTaskArgsRefreshInfos(infos));
+
+    for (const auto &info : infos) {
+      ModelArgsRefreshInfo model_info;
+      model_info.id = info.id;
+      model_info.offset = info.offset;
+      model_info.host_args_addr = ValueToPtr(info.args_host_addr);
+      model_info.device_args_addr = info.args_device_addr;
+
+      allocation_ids_to_model_args_refresh_infos_addr_all[model_info.id].push_back(model_info);
+      GELOGI("[RegisterCustomOp] id=%u, offset=0x%" PRIx64 ", host=0x%" PRIx64 ", dev=0x%" PRIx64,
+             model_info.id, model_info.offset, PtrToValue(model_info.host_args_addr), model_info.device_args_addr);
+    }
+  }
+  return SUCCESS;
+}
+
+Status ModelArgsManager::AppendCustomOpPartition(size_t built_in_len, size_t custom_op_len) {
+  size_t idx_hbm = 0;
+  for (size_t i = 0; i < model_args_.size(); i++) {
+    if (model_args_[i].placement == ArgsPlacement::kArgsPlacementHbm) {
+      idx_hbm = i;
+      break;
+    }
+  }
+
+  ModelArgPartition partition;
+  partition.partition_type = UpdateTriggerType::kTriggerByCustomOp;
+  partition.offset = static_cast<int64_t>(built_in_len);
+  partition.len = static_cast<int64_t>(custom_op_len);
+
+  model_args_[idx_hbm].model_args_partitions.push_back(partition);
+  model_args_len_[idx_hbm] += custom_op_len;
+
+  GELOGI("[AppendCustomOpPartition] offset=%zu, len=%zu, total_len=%zu",
+         built_in_len, custom_op_len, model_args_len_[idx_hbm]);
+  return SUCCESS;
+}
+
+Status ModelArgsManager::ReConstructH2DCopyParams() {
+  for (size_t policy = 0; policy < kUpdatePolicyEnd; policy++) {
+    auto &model_update_data = update_policies_to_model_data_[policy];
+    if (model_update_data == nullptr) {
+      continue;
+    }
+
+    size_t idx_hbm = 0;
+    for (size_t i = 0; i < model_args_.size(); i++) {
+      if (model_args_[i].placement == ArgsPlacement::kArgsPlacementHbm) {
+        idx_hbm = i;
+        break;
+      }
+    }
+
+    H2DCopyArg cp_arg;
+    GE_ASSERT_SUCCESS(ConstructH2DCopyParams(model_args_[idx_hbm],
+                                             static_cast<UpdatePolicy>(policy), cp_arg));
+
+    model_update_data->h2d_copy_datas[idx_hbm] = cp_arg;
+    GELOGI("[ReConstructH2D] policy=%zu, len=%zu, dev_addr=0x%" PRIx64 ", host_addr=0x%" PRIx64,
+           policy, cp_arg.len, cp_arg.device_addr, PtrToValue(cp_arg.host_addr));
+  }
   return SUCCESS;
 }
 

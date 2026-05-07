@@ -318,8 +318,14 @@ class ModelArgsManager {
                                          PisToArgs &pls_to_args, const NodePtr &node);
 
   Status GenAllocationToIowPaRemapInfos(TaskInfoPtr task_info, const NodePtr &node, std::vector<IowPaRemapInfo> pa_remap_infos);
+void InitForUpdate();
 
-  void InitForUpdate();
+  Status RegisterCustomOpRefreshInfos();
+
+  Status AppendCustomOpPartition(size_t built_in_len, size_t custom_op_len);
+
+  Status ReConstructH2DCopyParams();
+
  private:
   uint32_t update_version_{2};
   std::vector<TaskInfoPtr> *task_list_ptr_{nullptr};

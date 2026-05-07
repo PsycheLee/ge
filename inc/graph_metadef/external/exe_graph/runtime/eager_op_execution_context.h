@@ -14,9 +14,15 @@
 #include <type_traits>
 #include "tensor.h"
 #include "exe_graph/runtime/extended_kernel_context.h"
+#include "exe_graph/runtime/annotated_kernel_args.h"
+#include "graph/ge_error_codes.h"
 
 namespace gert {
 using rtStream = void *;
+using aclrtFuncHandle = void *;
+using LaunchKernelFunc = ge::graphStatus (*)(void *self_ptr, aclrtFuncHandle func,
+                                              uint32_t block_dim, void *host_buf,
+                                              size_t args_size, rtStream stream);
 class EagerOpExecutionContext : public ExtendedKernelContext {
  public:
   /**
@@ -101,10 +107,22 @@ class EagerOpExecutionContext : public ExtendedKernelContext {
     return GetOutputPointer<Tensor>(index);
   }
 
+  /**
+   * Launch kernel with address slot annotation (Mode A)
+   * @param func Kernel function handle
+   * @param block_dim Block dimension for kernel launch
+   * @param args Annotated kernel args containing address slots and other params
+   * @return Status of kernel launch
+   */
+  ge::graphStatus LaunchKernel(aclrtFuncHandle func, uint32_t block_dim,
+                               const AnnotatedKernelArgs &args);
+
  private:
   enum class AdditionalInputIndex : uint32_t {
     kDeviceAllocator = 0,
     kStream,
+    kLaunchSelfPtr,
+    kLaunchFuncPtr,
   };
 
   enum class AdditionalOutputIndex : uint32_t {

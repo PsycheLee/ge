@@ -12,6 +12,7 @@
 #include "acl/acl_rt.h"
 #include "framework/common/util.h"
 #include "graph/ge_context.h"
+#include "graph/def_types.h"
 
 namespace ge {
 VaPoolManager::~VaPoolManager() {
@@ -113,8 +114,8 @@ Status VaPoolManager::BindAllPhysicalMemory() {
     
     aclrtPhysicalMemProp prop = {};
     prop.handleType = ACL_MEM_HANDLE_TYPE_NONE;
-    prop.allocationType = ACL_MEM_ALLOCATION_TYPE_LINEAR;
-    prop.memAttr = ACL_MEM_ATTR_NORMAL;
+    prop.allocationType = ACL_MEM_ALLOCATION_TYPE_PINNED;
+    prop.memAttr = ACL_HBM_MEM;
     prop.location.id = device_id_;
     prop.location.type = ACL_MEM_LOCATION_TYPE_DEVICE;
     
@@ -149,7 +150,7 @@ size_t VaPoolManager::GetBuiltInTotalLen() const {
   return built_in_total_len_;
 }
 
-SegDefaultInfo VaPoolManager::GetDefaultSegInfo() {
+VaPoolManager::SegDefaultInfo VaPoolManager::GetDefaultSegInfo() {
   SegDefaultInfo info;
   if (segments_.empty()) {
     return info;

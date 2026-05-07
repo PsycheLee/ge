@@ -13,19 +13,12 @@
 
 #include <vector>
 #include <cstdint>
+#include "external/exe_graph/runtime/annotated_kernel_args.h"
 
 namespace gert {
 struct AnnotatedKernelArgs::Impl {
-  enum class ArgSlotType { INPUT, OUTPUT, WORKSPACE };
-  
-  struct SlotDesc {
-    ArgSlotType type;
-    size_t io_index;
-    size_t byte_offset;
-  };
-  
   std::vector<uint8_t> buffer;
-  std::vector<SlotDesc> slot_descs;
+  std::vector<ArgSlotDesc> slot_descs;
 };
 }  // namespace gert
 #endif

@@ -10,16 +10,19 @@
 
 #include "graph/load/model_manager/task_info/ge/custom_task_info.h"
 
+#include "exe_graph/runtime/annotated_kernel_args_impl.h"
 #include "common/checker.h"
 #include "graph/debug/ge_util.h"
 #include "common/tbe_handle_store/tbe_handle_store.h"
 #include "graph/load/model_manager/model_manager.h"
 #include "graph/load/model_manager/model_utils.h"
+#include "graph/load/model_manager/va_pool_manager.h"
 #include "graph/manager/graph_var_manager.h"
 #include "graph/utils/node_utils.h"
 #include "graph/custom_op_factory.h"
 #include "graph/custom_op.h"
 #include "graph/load/model_manager/sink_only_allocator.h"
+#include "exe_graph/runtime/eager_op_execution_context.h"
 
 namespace {
 bool IsInputDescValid(const ge::GeTensorDesc &input_desc, size_t &invalid_index_num) {
@@ -188,10 +191,33 @@ Status CustomTaskInfo::Distribute() {
   std::vector<std::unique_ptr<uint8_t[]>> outputs_holder;
   GE_ASSERT_SUCCESS(ConstructCustomKernelContextInputsOutputs(op_desc_, inputs_holder, outputs_holder));
 
+  std::vector<uint64_t> input_addrs;
+  std::vector<uint64_t> output_addrs;
+  std::vector<uint64_t> workspace_addrs;
+  for (const auto addr : input_data_addrs_) {
+    input_addrs.push_back(addr);
+  }
+  for (const auto addr : output_data_addrs_) {
+    output_addrs.push_back(addr);
+  }
+  for (const auto addr : workspace_addrs_) {
+    workspace_addrs.push_back(addr);
+  }
+
+  std::vector<uint64_t> all_addrs;
+  all_addrs.insert(all_addrs.end(), input_addrs.begin(), input_addrs.end());
+  all_addrs.insert(all_addrs.end(), output_addrs.begin(), output_addrs.end());
+  all_addrs.insert(all_addrs.end(), workspace_addrs.begin(), workspace_addrs.end());
+  
+  ArgsIoAddrsUpdater::OpInfo op_info{op_desc_->GetName(), op_desc_->GetType()};
+  GE_ASSERT_SUCCESS(args_io_addrs_updater_.Init(davinci_model_->GetLogicalMemAllocation(),
+                              all_addrs, input_mem_types_, op_info));
+
   std::vector<void *> ws_vec;
   eager_context_holder_ = gert::KernelRunContextBuilder()
       .Inputs(GetHoldersRawPtr(inputs_holder))
-      .Inputs({sink_only_allocator_.get(), stream_})
+      .Inputs({sink_only_allocator_.get(), stream_,
+               this, reinterpret_cast<void*>(LaunchKernel)})
       .Outputs(GetHoldersRawPtr(outputs_holder))
       .Outputs({&ws_vec})
       .Build(op_desc_);
@@ -225,6 +251,85 @@ void CustomTaskInfo::PostProcess(const domi::TaskDef &task_def) {
   const domi::KernelDef &kernel_def = task_def.kernel();
   const domi::KernelContext& context = kernel_def.context();
   davinci_model_->SaveDfxInfo(context.op_index(), task_def, *this);
+}
+
+ge::graphStatus CustomTaskInfo::LaunchKernel(void *self_ptr, aclrtFuncHandle func,
+                                              uint32_t block_dim, void *host_buf,
+                                              size_t args_size, rtStream stream) {
+  auto *self = static_cast<CustomTaskInfo*>(self_ptr);
+  GE_ASSERT_NOTNULL(self);
+  GE_ASSERT_NOTNULL(self->davinci_model_);
+
+  auto &va_pool = self->davinci_model_->GetVaPoolManager();
+  auto result = va_pool.Allocate(args_size);
+  if (result.status != SUCCESS) {
+    GELOGE(result.status, "[LaunchKernel] VaPool allocate failed, size=%zu", args_size);
+    return static_cast<ge::graphStatus>(result.status);
+  }
+
+  self->host_args_addr_ = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(result.host_addr));
+  self->device_args_addr_ = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(result.va_ptr));
+  self->segment_index_ = result.segment_index;
+  self->args_size_ = args_size;
+
+  std::memcpy(result.host_addr, host_buf, args_size);
+  
+  if (host_buf != nullptr) {
+    auto *args = static_cast<gert::AnnotatedKernelArgs *>(host_buf);
+    self->SaveSlotDescs(args->GetSlotDescs());
+  }
+
+  GELOGI("[LaunchKernel] op=%s, va_ptr=%p, host_addr=%p, size=%zu, seg_idx=%u",
+         self->op_desc_->GetName().c_str(), result.va_ptr, result.host_addr,
+         args_size, result.segment_index);
+  return ge::GRAPH_SUCCESS;
+}
+
+void CustomTaskInfo::SaveSlotDescs(const std::vector<gert::ArgSlotDesc> &descs) {
+  slot_descs_ = descs;
+}
+
+Status CustomTaskInfo::GetTaskArgsRefreshInfos(std::vector<TaskArgsRefreshInfo> &infos) {
+  if (slot_descs_.empty()) {
+    infos.clear();
+    return SUCCESS;
+  }
+
+  infos.clear();
+  infos.reserve(slot_descs_.size());
+
+  std::vector<MemAllocationAndOffset> mem_allocs;
+  args_io_addrs_updater_.GetArgsMemAllocationAndOffset(mem_allocs);
+  
+  size_t slot_idx = 0U;
+  for (const auto &slot : slot_descs_) {
+    TaskArgsRefreshInfo info;
+    
+    if (slot_idx < mem_allocs.size()) {
+      const auto &mem_alloc = mem_allocs[slot_idx];
+      info.id = static_cast<uint32_t>(mem_alloc.id);
+      info.offset = mem_alloc.offset;
+    }
+    
+    info.io_index = slot.io_index;
+    info.args_offset = slot.byte_offset;
+    
+    info.args_host_addr = host_args_addr_ + slot.byte_offset;
+    info.args_device_addr = device_args_addr_ + slot.byte_offset;
+    info.args_size = static_cast<uint32_t>(args_size_);
+    
+    info.placement = ArgsPlacement::kArgsPlacementHbm;
+    info.args_format_policy = ArgsFormatPolicy::kAddrAll;
+    
+    infos.push_back(info);
+    GELOGI("[GetTaskArgsRefreshInfos] slot: type=%d, io_idx=%zu, offset=%zu, "
+           "host_addr=0x%" PRIx64 ", device_addr=0x%" PRIx64,
+           static_cast<int>(slot.type), slot.io_index, slot.byte_offset,
+           info.args_host_addr, info.args_device_addr);
+    slot_idx++;
+  }
+
+  return SUCCESS;
 }
 
 

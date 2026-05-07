@@ -36,18 +36,22 @@ AnnotatedKernelArgs &AnnotatedKernelArgs::operator=(AnnotatedKernelArgs &&other)
   return *this;
 }
 
+const std::vector<ArgSlotDesc> &AnnotatedKernelArgs::GetSlotDescs() const {
+  return impl_->slot_descs;
+}
+
 void AnnotatedKernelArgs::Append(const InputAddr &a) {
-  impl_->slot_descs.push_back({Impl::ArgSlotType::INPUT, a.io_index, impl_->buffer.size()});
+  impl_->slot_descs.push_back({ArgSlotType::INPUT, a.io_index, impl_->buffer.size()});
   AppendData(&a.addr, sizeof(a.addr));
 }
 
 void AnnotatedKernelArgs::Append(const OutputAddr &a) {
-  impl_->slot_descs.push_back({Impl::ArgSlotType::OUTPUT, a.io_index, impl_->buffer.size()});
+  impl_->slot_descs.push_back({ArgSlotType::OUTPUT, a.io_index, impl_->buffer.size()});
   AppendData(&a.addr, sizeof(a.addr));
 }
 
 void AnnotatedKernelArgs::Append(const WorkspaceAddr &a) {
-  impl_->slot_descs.push_back({Impl::ArgSlotType::WORKSPACE, a.io_index, impl_->buffer.size()});
+  impl_->slot_descs.push_back({ArgSlotType::WORKSPACE, a.io_index, impl_->buffer.size()});
   AppendData(&a.addr, sizeof(a.addr));
 }
 
