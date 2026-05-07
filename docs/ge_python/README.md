@@ -13,7 +13,7 @@ GE-PY 模块包含以下核心组件：
 - **session 模块** - 图编译执行接口
 - **allocator 模块** - 内存分配器抽象，供异步执行场景注册外置 allocator
 - **es 模块** - Eager-Style 图构建接口，提供函数式风格的图构建方式
-- **pyatc 模块** - ATC 命令行等价入口，便于指定 ATC 进程内的 python 解释器
+- **pyatc 模块** - `atc` 命令行等价入口，便于指定 ATC 进程内的 python 解释器
 ## 文档导航
 
 ### 设计文档

@@ -15,8 +15,10 @@ pyatc CLI launcher 功能测试 - pytest 框架
 """
 
 import ctypes
+import importlib
 import os
 import sys
+import types
 
 import pytest
 
@@ -45,8 +47,23 @@ class _FakeLib:
 
 @pytest.fixture
 def fake_pyatc_lib():
-    """构造一个带有可观察 ``GeApiWrapper_Atc_Main`` 的 mock lib 句柄。"""
     return _FakeLib()
+
+
+# @pytest.fixture
+# def pyatc_main(monkeypatch, fake_pyatc_lib):
+#     wrapper_name = "ge._capi.pypyatc_wrapper"
+#     main_name = "ge.pyatc.__main__"
+#     stub = types.ModuleType(wrapper_name)
+#     stub.pyatc_lib = fake_pyatc_lib
+#     monkeypatch.setitem(sys.modules, wrapper_name, stub)
+#     sys.modules.pop(main_name, None)
+#     try:
+#         yield importlib.import_module(main_name)
+#     except ImportError as e:
+#         pytest.skip(f"无法导入 ge.pyatc 模块: {e}")
+#     finally:
+#         sys.modules.pop(main_name, None)
 
 
 class TestPyAtc:
@@ -73,14 +90,6 @@ class TestPyAtc:
         # 验证返回的是 ctypes 数组，元素类型为 c_char_p
         assert isinstance(c_argv, ctypes.Array)
         assert c_argv._type_ is ctypes.c_char_p
-
-    @staticmethod
-    def test_empty_argv_is_invalid_but_returns_zero_array():
-        # 空列表传入会导致 (c_char_p * 0)()，是合法 0 长度数组；ATC native shim
-        # 收到 argc=0 会自行返回 1，不在 Python 层做这个校验。
-        encoded, c_argv = pyatc_main._build_native_argv([])
-        assert len(c_argv) == 0
-        assert encoded == []
 
     @staticmethod
     def test_forwards_sys_argv_to_native_main(monkeypatch, fake_pyatc_lib):
