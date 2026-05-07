@@ -176,7 +176,6 @@ Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items)
 
   items.emplace_back(ast_.Call("AssembleTfAicpuExSessionIdInfo", {
     session_id_,
-    kernel_id_.Addr(),
     tf_ai_cpu_var.Addr()}));
 
   items.emplace_back(ast_.Call("AssembleTfAicpuExKernelIdInfo", {
