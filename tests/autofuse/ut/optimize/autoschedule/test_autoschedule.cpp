@@ -32,6 +32,7 @@
 #include "platform_context.h"
 #include "platform/v1/platformv1.h"
 #include "ascgraph_info_complete.h"
+#include "tests/autofuse/framework/easy_asc_graph/asc_graph_builder.h"
 
 using namespace std;
 using namespace ascir;
@@ -4666,5 +4667,61 @@ TEST_F(AutoSchedulerUT, AutoSchedule_cube_gen_tilingGroup) {
   EXPECT_EQ(autoSchedule.axes_group_.x_group.size(), 0UL);
   EXPECT_EQ(autoSchedule.axes_group_.y_group.size(), 2UL);
   EXPECT_EQ(autoSchedule.axes_group_.r_group.size(), 0UL);
+}
+
+// ==================== Broadcast Reorder Tests ====================
+
+TEST_F(AutoSchedulerUT, broadcast_reorder_basic) {
+  auto s0 = ge::testing::Sym(4);
+  auto s1 = ge::testing::Sym(8);
+  auto graph = ge::testing::AscGraphBuilder("broadcast_reorder_basic")
+                   .Loops({s0, s1})
+                   .Data("data0", 0, {ge::ops::One, s1}, {ge::ops::Zero, ge::ops::One}, ge::DT_FLOAT16)
+                   .Load("load0", "data0", {ge::ops::One, s1}, {ge::ops::Zero, ge::ops::One})
+                   .Abs("abs0", "load0")
+                   .Store("store0", "abs0")
+                   .Output("y", "store0", 0, ge::DT_FLOAT16)
+                   .Build();
+
+  auto load_node = graph.FindNode("load0");
+  ASSERT_NE(load_node, nullptr);
+  auto original_axis = load_node->attr.sched.axis;
+  ASSERT_EQ(original_axis.size(), 2UL);
+
+  std::vector<AutoScheduleOutput> results;
+  AutoSchedule schedule(graph, results);
+  EXPECT_EQ(schedule.DoAutoSchedule(), ge::SUCCESS);
+
+  // broadcast axis (z0, stride=0) moved to inner: expected [z1, z0]
+  std::vector<int64_t> expected_order = {original_axis[1], original_axis[0]};
+  EXPECT_EQ(load_node->attr.sched.axis, expected_order);
+
+  auto abs_node = graph.FindNode("abs0");
+  ASSERT_NE(abs_node, nullptr);
+  EXPECT_EQ(abs_node->attr.sched.axis, expected_order);
+}
+
+TEST_F(AutoSchedulerUT, broadcast_reorder_skip_large_expansion) {
+  auto s0 = ge::testing::Sym(32);
+  auto s1 = ge::testing::Sym(8);
+  auto graph = ge::testing::AscGraphBuilder("broadcast_reorder_large")
+                   .Loops({s0, s1})
+                   .Data("data0", 0, {ge::ops::One, s1}, {ge::ops::Zero, ge::ops::One}, ge::DT_FLOAT16)
+                   .Load("load0", "data0", {ge::ops::One, s1}, {ge::ops::Zero, ge::ops::One})
+                   .Abs("abs0", "load0")
+                   .Store("store0", "abs0")
+                   .Output("y", "store0", 0, ge::DT_FLOAT16)
+                   .Build();
+
+  auto load_node = graph.FindNode("load0");
+  ASSERT_NE(load_node, nullptr);
+  auto original_axis = load_node->attr.sched.axis;
+
+  std::vector<AutoScheduleOutput> results;
+  AutoSchedule schedule(graph, results);
+  EXPECT_EQ(schedule.DoAutoSchedule(), ge::SUCCESS);
+
+  // expansion=32 > kMaxBroadcastExpansion=16, reorder skipped
+  EXPECT_EQ(load_node->attr.sched.axis, original_axis);
 }
 }  // namespace optimize
