@@ -8,7 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include "aicpu_launch_kernel.h"
-
+#include <iostream>
 #include <cstddef>
 #include <iomanip>
 #include <cinttypes>
@@ -36,6 +36,7 @@
 #include "kernel/memory/mem_block.h"
 #include "kernel/memory/host_mem_allocator.h"
 #include "core/utils/tensor_utils.h"
+#include "exe_graph/runtime/gert_tensor_data.h"
 #include "graph/load/model_manager/model_manager.h"
 #include "aicpu_bin_handler.h"
 
@@ -200,6 +201,49 @@ ge::graphStatus UpdateAicpuIoAddr(KernelContext *context) {
   return SUCCESS;
 }
 REGISTER_KERNEL(UpdateAicpuIoAddr).RunFunc(UpdateAicpuIoAddr);
+
+ge::graphStatus ExpandAicpuOptionalInputAddrs(KernelContext *context) {
+  auto compute_node_info = reinterpret_cast<const ComputeNodeInfo *>(context->GetComputeNodeExtend());
+  GE_ASSERT_NOTNULL(compute_node_info);
+  const size_t total_input_num = context->GetOutputNum();
+
+  size_t actual_input_index = 0U;
+  for (size_t input_index = 0U; input_index < total_input_num; ++input_index) {
+    auto ins_info = compute_node_info->GetInputInstanceInfo(input_index);
+    auto out_tensor_data = context->GetOutputPointer<gert::GertTensorData>(input_index);
+    GE_ASSERT_NOTNULL(out_tensor_data);
+    if ((ins_info == nullptr) || (ins_info->GetInstanceNum() == 0U)) {
+      GE_ASSERT_SUCCESS(out_tensor_data->ShareFrom(gert::GertTensorData(nullptr, 0U, kOnDeviceHbm, -1)));
+      continue;
+    }
+
+    GE_ASSERT_TRUE(actual_input_index < context->GetInputNum());
+    auto in_tensor_data = context->GetInputPointer<gert::GertTensorData>(actual_input_index);
+    GE_ASSERT_NOTNULL(in_tensor_data);
+    GE_ASSERT_SUCCESS(out_tensor_data->ShareFrom(*in_tensor_data));
+    ++actual_input_index;
+  }
+
+  GE_ASSERT_TRUE(actual_input_index == context->GetInputNum());
+  return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus CreateExpandAicpuOptionalInputAddrsOutputs(const ge::FastNode *node, KernelContext *context) {
+  (void)node;
+  for (size_t i = 0U; i < context->GetOutputNum(); ++i) {
+    auto chain = context->GetOutput(i);
+    GE_ASSERT_NOTNULL(chain);
+    auto td = new (std::nothrow) GertTensorData();
+    GE_ASSERT_NOTNULL(td);
+    chain->SetWithDefaultDeleter(td);
+  }
+  return ge::GRAPH_SUCCESS;
+}
+
+REGISTER_KERNEL(ExpandAicpuOptionalInputAddrs)
+    .RunFunc(ExpandAicpuOptionalInputAddrs)
+    .OutputsCreator(CreateExpandAicpuOptionalInputAddrsOutputs)
+    .ConcurrentCriticalSectionKey(kKernelUseMemory);
 
 ge::graphStatus DistributeAsyncWaitTask(rtStream stream, const std::string &op_name, const AicpuArgsHandler *args_handler) {
   const auto is_block_op = args_handler->IsBlockOp();
