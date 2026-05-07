@@ -58,11 +58,14 @@ namespace acl {
     extern aclError AclMdlInitCallbackFunc(const char *configStr, size_t len, void *userData);
     extern aclError AclMdlFinalizeCallbackFunc(void *userData);
     extern aclError ResourceInitCallbackFunc(const char *configStr, size_t len, void *userData);
+    extern aclError Om2DumpInitCallbackFunc(const char *configStr, size_t len, void *userData);
     extern aclError ResourceFinalizeCallbackFunc(void *userData);
     extern aclError RegAclMdlInitCallback();
     extern aclError UnRegAclMdlInitCallback();
     extern aclError RegResourceInitCallback();
     extern aclError UnRegResourceInitCallback();
+    extern aclError RegOm2DumpInitCallback();
+    extern aclError UnRegOm2DumpInitCallback();
     extern aclError RegAclMdlFinalizeCallback();
     extern aclError UnRegAclMdlFinalizeCallback();
     extern aclError RegResourceFinalizeCallback();
@@ -6367,4 +6370,22 @@ TEST_F(UTEST_ACL_Model, aclRecoverAllHcclTasks_CallsBothOmAndOm2)
     // Verify that the function returns success or appropriate error code
     // The important thing is that it doesn't crash and handles both OM and OM2 models
     EXPECT_TRUE(ret == ACL_SUCCESS || ret != ACL_SUCCESS);
+}
+
+TEST_F(UTEST_ACL_Model, TestOm2DumpInitCallback) {
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), Om2DumpGlobalInit())
+        .WillOnce(Return(ge::SUCCESS));
+    EXPECT_EQ(Om2DumpInitCallbackFunc(nullptr, 0, nullptr), ACL_SUCCESS);
+
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), Om2DumpGlobalInit())
+        .WillOnce(Return(ge::FAILED));
+    EXPECT_NE(Om2DumpInitCallbackFunc(nullptr, 0, nullptr), ACL_SUCCESS);
+}
+
+TEST_F(UTEST_ACL_Model, TestOm2DumpInitCallbackRegister) {
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(),
+                aclInitCallbackRegister(ACL_REG_TYPE_OTHER, Om2DumpInitCallbackFunc, nullptr))
+        .WillOnce(Return(ACL_SUCCESS));
+    EXPECT_EQ(RegOm2DumpInitCallback(), ACL_SUCCESS);
+    EXPECT_EQ(UnRegOm2DumpInitCallback(), ACL_SUCCESS);
 }
