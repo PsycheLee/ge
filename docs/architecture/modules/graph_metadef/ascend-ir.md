@@ -266,6 +266,8 @@ GeTensorDesc 描述一个张量的元信息：
 - **Origin** 信息：origin_shape、origin_format、origin_data_type，记录优化前的原始信息
 - **扩展元数据**（通过 ext_meta_）：size、weight_size、reuse_input、data_offset、device_type 等
 
+当 `GeTensorDesc` 被转换为运行时 `gert::Tensor`（例如 InferShape 或 Tiling 上下文构建）时，转换逻辑需要同步这些元信息到 `gert::Tensor` 及其 `TensorData` 中，尤其是 TensorData size。否则下游通过 `Tensor::GetSize()` 或 `GetTensorData().GetSize()` 读取到的大小会与 `GeTensorDesc` 不一致。
+
 GeTensorDesc 使用了 Pimpl 模式（通过 `GeTensorDescImpl`），使其可以在不影响 API 的情况下修改内部实现。
 
 ### 6.2 序列化

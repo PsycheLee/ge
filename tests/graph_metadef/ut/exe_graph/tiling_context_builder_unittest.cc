@@ -17,6 +17,7 @@
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/node_utils.h"
 #include "graph/utils/graph_utils.h"
+#include "graph/utils/tensor_utils.h"
 #include "exe_graph/runtime/atomic_clean_tiling_context.h"
 #include "exe_graph/lowering/value_holder.h"
 #include "platform/platform_infos_def.h"
@@ -251,10 +252,11 @@ TEST_F(TilingContextBuilderUT, BuildWithInputConstSuccess) {
   ASSERT_NE(space_registry, nullptr);
   auto builder = TilingContextBuilder();
 
-  auto foo_node = ComputeNodeFaker().NameAndType("foo", "Foo").IoNum(1, 2).InputNames({"x"}).Build();
+  auto foo_node = ComputeNodeFaker().NameAndType("foo", "Foo").IoNum(1, 1).InputNames({"x"}).Build();
+  auto const_node = ComputeNodeFaker().NameAndType("const", "Const").IoNum(1, 1).InputNames({"x"}).Build();
   auto bar_node = ComputeNodeFaker().NameAndType("bar", "Bar").IoNum(2, 1).InputNames({"x", "y"}).Build();
   ge::GraphUtils::AddEdge(foo_node->GetOutDataAnchor(0), bar_node->GetInDataAnchor(0));
-  ge::GraphUtils::AddEdge(foo_node->GetOutDataAnchor(1), bar_node->GetInDataAnchor(1));
+  ge::GraphUtils::AddEdge(const_node->GetOutDataAnchor(0), bar_node->GetInDataAnchor(1));
   const size_t k_input_anchor = 2U;
   ge::NodeUtils::AppendInputAnchor(bar_node, k_input_anchor);
   EXPECT_EQ(bar_node->GetAllInDataAnchorsSize(), k_input_anchor);
@@ -264,6 +266,14 @@ TEST_F(TilingContextBuilderUT, BuildWithInputConstSuccess) {
   op_desc->MutableInputDesc(1)->SetDataType(ge::DT_INT32);
   op_desc->MutableInputDesc(1)->SetShape(ge::GeShape({1}));
   op_desc->MutableInputDesc(1)->SetOriginShape(ge::GeShape({1}));
+  const int64_t kInputTensorSize = 4;
+  ge::TensorUtils::SetSize(*op_desc->MutableInputDesc(1), kInputTensorSize);
+  *const_node->GetOpDesc()->MutableOutputDesc(0) = op_desc->GetInputDesc(1);
+  int32_t weight[1] = {1};
+  ge::GeTensorDesc weight_desc(ge::GeShape({1}), ge::FORMAT_ND, ge::DT_INT32);
+  ge::GeTensorPtr weight_tensor = std::make_shared<ge::GeTensor>(weight_desc, reinterpret_cast<uint8_t *>(weight),
+                                                                 sizeof(weight));
+  ge::OpDescUtils::SetWeights(const_node, {weight_tensor});
   auto op = ge::OpDescUtils::CreateOperatorFromNode(bar_node->shared_from_this());
   ge::graphStatus ret;
   auto tiling_context_holder = builder.CompileInfo(const_cast<char *>(op_compile_info_json.c_str()))
@@ -280,8 +290,11 @@ TEST_F(TilingContextBuilderUT, BuildWithInputConstSuccess) {
   // 1.check input shape and tensor
   auto input_tensor1 = tiling_context->GetInputTensor(1);
   EXPECT_NE(input_tensor1, nullptr);
+  EXPECT_NE(input_tensor1->GetAddr(), nullptr);
   EXPECT_EQ(input_tensor1->GetDataType(), ge::DT_INT32);
   EXPECT_EQ(input_tensor1->GetOriginShape().GetDim(0), 1);
+  EXPECT_EQ(input_tensor1->GetSize(), static_cast<size_t>(kInputTensorSize));
+  EXPECT_EQ(input_tensor1->GetTensorData().GetSize(), static_cast<size_t>(kInputTensorSize));
   //  强一致性计算紧急需求上库，ge暂时不能依赖metadef，已于BBIT及本地验证DT通过，后续补上
   //  auto deterministic_level = tiling_context->GetDeterministicLevel();
   //  EXPECT_EQ(deterministic_level, 1);

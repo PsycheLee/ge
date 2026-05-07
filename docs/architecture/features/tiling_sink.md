@@ -270,6 +270,7 @@ FFTS+（混合 AIC+AIV）算子同样支持 Tiling 下沉：
    - `Workspace`：workspace 地址区
    - `AddrRefreshedInputTensor`：Tiling 依赖的输入张量（地址可刷新）
    - `TiledHolder`：Tiling 上下文和计算节点信息
+   - Host 侧 `TilingContextBuilder` 从 `GeTensorDesc` 构造 `gert::Tensor` 时，需要在创建阶段完成 shape、format、dtype、地址与 TensorData size 初始化，避免 tiling 函数通过 `Tensor::GetSize()` 或 `GetTensorData().GetSize()` 读取到未初始化的 0 值
 
 5. **Host 到 Device 拷贝**：将整个 buffer 通过 `aclrtMemcpy` 拷贝到 Device
 
