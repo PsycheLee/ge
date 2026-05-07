@@ -184,7 +184,7 @@ RETURN_STATEMENTS = {
     'void* OpRunInfo::': '    return nullptr;',
     'ge::AscendString& OpCompileInfo::': '  static ge::AscendString compile_info;\n  return compile_info;',
     'std::unordered_map<std::string, OpTilingFuncV2>& OpTilingRegistryInterf_V2::':
-        '    static std::unordered_map<std::string, OpTilingFuncV2> interf;\n    return interf;',
+        '    static std::unordered_map<std::string, OpTilingFuncV2> interf;\n     return interf;',
     'OpTilingFunc& OpTilingFuncInfo::': '    return this->tiling_func_;',
     'OpTilingFuncV2& OpTilingFuncInfo::': '    return this->tiling_func_v2_;',
     'OpTilingFuncV3& OpTilingFuncInfo::': '    return this->tiling_func_v3_;',
