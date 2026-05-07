@@ -117,6 +117,7 @@ TEST_F(TaskSchedulerUnitTest, should_rebind_execute_stream_between_schedules_and
             std::vector<aclrtStream>({reinterpret_cast<aclrtStream>(0x11), reinterpret_cast<aclrtStream>(0x22)}));
   EXPECT_EQ(runtime_stub_guard.acl_runtime_stub->GetNotUseStreamResRecords(),
             std::vector<aclrtStream>({reinterpret_cast<aclrtStream>(0x11)}));
+  ASSERT_EQ(scheduler->SleepWorkers(), ge::SUCCESS);
 
   delete scheduler;
   EXPECT_EQ(runtime_stub_guard.acl_runtime_stub->GetNotUseStreamResRecords(),
