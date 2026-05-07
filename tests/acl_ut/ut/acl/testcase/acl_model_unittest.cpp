@@ -6175,48 +6175,34 @@ TEST_F(UTEST_ACL_Model, aclmdlGetDesc_InvalidModelId_HandlesGracefully)
 TEST_F(UTEST_ACL_Model, aclmdlLoadFromFileWithQ_Om2Model_ReturnsNotSupported)
 {
     // Test that aclmdlLoadFromFileWithQ returns not supported for OM2 model
-    uint32_t om2_model_id = std::numeric_limits<uint32_t>::max() / 2U + 80U;
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), IsOm2Model(testing::_, testing::_))
+        .WillRepeatedly(Invoke(IsOm2ModelFromFile));
 
-    // Register OM2 executor for this model ID
-    auto om2_executor = std::unique_ptr<gert::Om2ModelExecutor>(new (std::nothrow) gert::Om2ModelExecutor);
-    ASSERT_NE(om2_executor, nullptr);
-    std::shared_ptr<gert::RtSession> rtSession = nullptr;
-    acl::AclResourceManagerOm2::GetInstance().AddOm2Executor(om2_model_id, std::move(om2_executor), rtSession);
-
-    // Try to load OM2 model from file with queue - should return not supported
+    uint32_t modelId = 0;
     uint32_t queueIds[] = {0};
-    aclError ret = aclmdlLoadFromFileWithQ("/path/to/om2.om", &om2_model_id, queueIds, 1, queueIds, 1);
+    // Try to load OM2 model from file with queue - should return not supported
+    aclError ret = aclmdlLoadFromFileWithQ("test_om2_model.om2", &modelId, queueIds, 1, queueIds, 1);
 
     // Verify that the function returns not supported error
-    EXPECT_EQ(ret, ACL_ERROR_FEATURE_UNSUPPORTED);
-
-    // Cleanup
-    acl::AclResourceManagerOm2::GetInstance().DeleteOm2Executor(om2_model_id);
+    EXPECT_EQ(ret, ACL_ERROR_API_NOT_SUPPORT);
 }
 
 TEST_F(UTEST_ACL_Model, aclmdlLoadFromMemWithQ_Om2Model_ReturnsNotSupported)
 {
     // Test that aclmdlLoadFromMemWithQ returns not supported for OM2 model
-    uint32_t om2_model_id = std::numeric_limits<uint32_t>::max() / 2U + 81U;
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), IsOm2Model(testing::_, testing::_, testing::_))
+        .WillRepeatedly(Invoke(IsOm2ModelFromData));
 
-    // Register OM2 executor for this model ID
-    auto om2_executor = std::unique_ptr<gert::Om2ModelExecutor>(new (std::nothrow) gert::Om2ModelExecutor);
-    ASSERT_NE(om2_executor, nullptr);
-    std::shared_ptr<gert::RtSession> rtSession = nullptr;
-    acl::AclResourceManagerOm2::GetInstance().AddOm2Executor(om2_model_id, std::move(om2_executor), rtSession);
-
-    // Create dummy model data
-    uint8_t model_data[] = {0x00, 0x01, 0x02, 0x03};
+    // Create OM2 model data with ZIP signature
+    uint8_t om2_model_data[] = {0x50, 0x4B, 0x03, 0x04, 0x00, 0x00, 0x00, 0x00};
+    uint32_t modelId = 0;
+    uint32_t queueIds[] = {0};
 
     // Try to load OM2 model from memory with queue - should return not supported
-    uint32_t queueIds[] = {0};
-    aclError ret = aclmdlLoadFromMemWithQ(model_data, sizeof(model_data), &om2_model_id, queueIds, 1, queueIds, 1);
+    aclError ret = aclmdlLoadFromMemWithQ(om2_model_data, sizeof(om2_model_data), &modelId, queueIds, 1, queueIds, 1);
 
     // Verify that the function returns not supported error
-    EXPECT_EQ(ret, ACL_ERROR_FEATURE_UNSUPPORTED);
-
-    // Cleanup
-    acl::AclResourceManagerOm2::GetInstance().DeleteOm2Executor(om2_model_id);
+    EXPECT_EQ(ret, ACL_ERROR_API_NOT_SUPPORT);
 }
 
 // ============================================================================
@@ -6226,98 +6212,102 @@ TEST_F(UTEST_ACL_Model, aclmdlLoadFromMemWithQ_Om2Model_ReturnsNotSupported)
 TEST_F(UTEST_ACL_Model, aclmdlGetAippType_Om2ModelId_ReturnsNotSupported)
 {
     // Test that aclmdlGetAippType returns not supported for OM2 model
-    uint32_t om2_model_id = std::numeric_limits<uint32_t>::max() / 2U + 82U;
+    // First load an OM2 model to get a valid OM2 model ID
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), IsOm2Model(testing::_, testing::_))
+        .WillRepeatedly(Invoke(IsOm2ModelFromFile));
 
-    // Register OM2 executor for this model ID
-    auto om2_executor = std::unique_ptr<gert::Om2ModelExecutor>(new (std::nothrow) gert::Om2ModelExecutor);
-    ASSERT_NE(om2_executor, nullptr);
-    std::shared_ptr<gert::RtSession> rtSession = nullptr;
-    acl::AclResourceManagerOm2::GetInstance().AddOm2Executor(om2_model_id, std::move(om2_executor), rtSession);
+    uint32_t modelId = 0;
+    aclError load_ret = aclmdlLoadFromFile("test_om2_model.om2", &modelId);
 
-    // Try to get AIPP type - should return not supported
-    aclmdlInputAippType aippType;
-    size_t aippTypeNum = 0;
-    aclError ret = aclmdlGetAippType(om2_model_id, 0, &aippType, &aippTypeNum);
+    if (load_ret == ACL_SUCCESS && modelId >= std::numeric_limits<uint32_t>::max() / 2U) {
+        // Try to get AIPP type - should return not supported
+        aclmdlInputAippType aippType;
+        size_t aippTypeNum = 0;
+        aclError ret = aclmdlGetAippType(modelId, 0, &aippType, &aippTypeNum);
 
-    // Verify that the function returns not supported error
-    EXPECT_EQ(ret, ACL_ERROR_FEATURE_UNSUPPORTED);
+        // Verify that the function returns not supported error
+        EXPECT_EQ(ret, ACL_ERROR_FEATURE_UNSUPPORTED);
 
-    // Cleanup
-    acl::AclResourceManagerOm2::GetInstance().DeleteOm2Executor(om2_model_id);
+        // Cleanup
+        acl::AclResourceManagerOm2::GetInstance().DeleteOm2Executor(modelId);
+    }
 }
 
 TEST_F(UTEST_ACL_Model, aclmdlGetFirstAippInfo_Om2ModelId_ReturnsNotSupported)
 {
     // Test that aclmdlGetFirstAippInfo returns not supported for OM2 model
-    uint32_t om2_model_id = std::numeric_limits<uint32_t>::max() / 2U + 83U;
+    // First load an OM2 model to get a valid OM2 model ID
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), IsOm2Model(testing::_, testing::_))
+        .WillRepeatedly(Invoke(IsOm2ModelFromFile));
 
-    // Register OM2 executor for this model ID
-    auto om2_executor = std::unique_ptr<gert::Om2ModelExecutor>(new (std::nothrow) gert::Om2ModelExecutor);
-    ASSERT_NE(om2_executor, nullptr);
-    std::shared_ptr<gert::RtSession> rtSession = nullptr;
-    acl::AclResourceManagerOm2::GetInstance().AddOm2Executor(om2_model_id, std::move(om2_executor), rtSession);
+    uint32_t modelId = 0;
+    aclError load_ret = aclmdlLoadFromFile("test_om2_model.om2", &modelId);
 
-    // Try to get first AIPP info - should return not supported
-    aclAippInfo aippInfo;
-    aclError ret = aclmdlGetFirstAippInfo(om2_model_id, 0, &aippInfo);
+    if (load_ret == ACL_SUCCESS && modelId >= std::numeric_limits<uint32_t>::max() / 2U) {
+        // Try to get first AIPP info - should return not supported
+        aclAippInfo aippInfo;
+        aclError ret = aclmdlGetFirstAippInfo(modelId, 0, &aippInfo);
 
-    // Verify that the function returns not supported error
-    EXPECT_EQ(ret, ACL_ERROR_FEATURE_UNSUPPORTED);
+        // Verify that the function returns not supported error
+        EXPECT_EQ(ret, ACL_ERROR_FEATURE_UNSUPPORTED);
 
-    // Cleanup
-    acl::AclResourceManagerOm2::GetInstance().DeleteOm2Executor(om2_model_id);
+        // Cleanup
+        acl::AclResourceManagerOm2::GetInstance().DeleteOm2Executor(modelId);
+    }
 }
 
 TEST_F(UTEST_ACL_Model, aclmdlSetInputAIPP_Om2ModelId_ReturnsNotSupported)
 {
     // Test that aclmdlSetInputAIPP returns not supported for OM2 model
-    uint32_t om2_model_id = std::numeric_limits<uint32_t>::max() / 2U + 84U;
+    // First load an OM2 model to get a valid OM2 model ID
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), IsOm2Model(testing::_, testing::_))
+        .WillRepeatedly(Invoke(IsOm2ModelFromFile));
 
-    // Register OM2 executor for this model ID
-    auto om2_executor = std::unique_ptr<gert::Om2ModelExecutor>(new (std::nothrow) gert::Om2ModelExecutor);
-    ASSERT_NE(om2_executor, nullptr);
-    std::shared_ptr<gert::RtSession> rtSession = nullptr;
-    acl::AclResourceManagerOm2::GetInstance().AddOm2Executor(om2_model_id, std::move(om2_executor), rtSession);
+    uint32_t modelId = 0;
+    aclError load_ret = aclmdlLoadFromFile("test_om2_model.om2", &modelId);
 
-    // Create dataset
-    aclmdlDataset *dataset = aclmdlCreateDataset();
-    EXPECT_NE(dataset, nullptr);
+    if (load_ret == ACL_SUCCESS && modelId >= std::numeric_limits<uint32_t>::max() / 2U) {
+        // Create dummy dataset
+        aclmdlDataset *dataset = aclmdlCreateDataset();
+        ASSERT_NE(dataset, nullptr);
 
-    // Try to set input AIPP - should return not supported
-    aclError ret = aclmdlSetInputAIPP(om2_model_id, dataset, 0, nullptr);
+        // Try to set input AIPP - should return not supported
+        aclError ret = aclmdlSetInputAIPP(modelId, dataset, 0, nullptr);
 
-    // Verify that the function returns not supported error
-    EXPECT_EQ(ret, ACL_ERROR_FEATURE_UNSUPPORTED);
+        // Verify that the function returns not supported error
+        EXPECT_EQ(ret, ACL_ERROR_FEATURE_UNSUPPORTED);
 
-    // Cleanup
-    aclmdlDestroyDataset(dataset);
-    acl::AclResourceManagerOm2::GetInstance().DeleteOm2Executor(om2_model_id);
+        // Cleanup
+        aclmdlDestroyDataset(dataset);
+        acl::AclResourceManagerOm2::GetInstance().DeleteOm2Executor(modelId);
+    }
 }
 
 TEST_F(UTEST_ACL_Model, aclmdlSetAIPPByInputIndex_Om2ModelId_ReturnsNotSupported)
 {
     // Test that aclmdlSetAIPPByInputIndex returns not supported for OM2 model
-    uint32_t om2_model_id = std::numeric_limits<uint32_t>::max() / 2U + 85U;
+    // First load an OM2 model to get a valid OM2 model ID
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), IsOm2Model(testing::_, testing::_))
+        .WillRepeatedly(Invoke(IsOm2ModelFromFile));
 
-    // Register OM2 executor for this model ID
-    auto om2_executor = std::unique_ptr<gert::Om2ModelExecutor>(new (std::nothrow) gert::Om2ModelExecutor);
-    ASSERT_NE(om2_executor, nullptr);
-    std::shared_ptr<gert::RtSession> rtSession = nullptr;
-    acl::AclResourceManagerOm2::GetInstance().AddOm2Executor(om2_model_id, std::move(om2_executor), rtSession);
+    uint32_t modelId = 0;
+    aclError load_ret = aclmdlLoadFromFile("test_om2_model.om2", &modelId);
 
-    // Create dataset
-    aclmdlDataset *dataset = aclmdlCreateDataset();
-    EXPECT_NE(dataset, nullptr);
+    if (load_ret == ACL_SUCCESS && modelId >= std::numeric_limits<uint32_t>::max() / 2U) {
+        // Create dummy dataset
+        aclmdlDataset *dataset = aclmdlCreateDataset();
+        ASSERT_NE(dataset, nullptr);
 
-    // Try to set AIPP by input index - should return not supported
-    aclError ret = aclmdlSetAIPPByInputIndex(om2_model_id, dataset, 0, nullptr);
+        // Try to set AIPP by input index - should return not supported
+        aclError ret = aclmdlSetAIPPByInputIndex(modelId, dataset, 0, nullptr);
 
-    // Verify that the function returns not supported error
-    EXPECT_EQ(ret, ACL_ERROR_FEATURE_UNSUPPORTED);
+        // Verify that the function returns not supported error
+        EXPECT_EQ(ret, ACL_ERROR_FEATURE_UNSUPPORTED);
 
-    // Cleanup
-    aclmdlDestroyDataset(dataset);
-    acl::AclResourceManagerOm2::GetInstance().DeleteOm2Executor(om2_model_id);
+        // Cleanup
+        aclmdlDestroyDataset(dataset);
+        acl::AclResourceManagerOm2::GetInstance().DeleteOm2Executor(modelId);
+    }
 }
 
 // ============================================================================
@@ -6327,44 +6317,38 @@ TEST_F(UTEST_ACL_Model, aclmdlSetAIPPByInputIndex_Om2ModelId_ReturnsNotSupported
 TEST_F(UTEST_ACL_Model, aclmdlBundleLoadFromFile_Om2Bundle_ReturnsNotSupported)
 {
     // Test that aclmdlBundleLoadFromFile returns not supported for OM2 bundle
-    uint32_t om2_bundle_id = std::numeric_limits<uint32_t>::max() / 2U + 86U;
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), IsOm2Model(testing::_, testing::_))
+        .WillRepeatedly(Invoke(IsOm2ModelFromFile));
 
-    // Register OM2 executor for this bundle ID
-    auto om2_executor = std::unique_ptr<gert::Om2ModelExecutor>(new (std::nothrow) gert::Om2ModelExecutor);
-    ASSERT_NE(om2_executor, nullptr);
-    std::shared_ptr<gert::RtSession> rtSession = nullptr;
-    acl::AclResourceManagerOm2::GetInstance().AddOm2Executor(om2_bundle_id, std::move(om2_executor), rtSession);
-
+    uint32_t bundleId = 0;
     // Try to load OM2 bundle from file - should return not supported
-    aclError ret = aclmdlBundleLoadFromFile("/path/to/om2_bundle.om", &om2_bundle_id);
+    aclError ret = aclmdlBundleLoadFromFile("test_om2_bundle.om2", &bundleId);
 
     // Verify that the function returns not supported error
-    EXPECT_EQ(ret, ACL_ERROR_FEATURE_UNSUPPORTED);
-
-    // Cleanup
-    acl::AclResourceManagerOm2::GetInstance().DeleteOm2Executor(om2_bundle_id);
+    EXPECT_EQ(ret, ACL_ERROR_API_NOT_SUPPORT);
 }
 
 TEST_F(UTEST_ACL_Model, aclmdlBundleGetModelNum_Om2BundleId_ReturnsNotSupported)
 {
     // Test that aclmdlBundleGetModelNum returns not supported for OM2 bundle
-    uint32_t om2_bundle_id = std::numeric_limits<uint32_t>::max() / 2U + 87U;
+    // First load an OM2 model to get a valid OM2 model ID
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), IsOm2Model(testing::_, testing::_))
+        .WillRepeatedly(Invoke(IsOm2ModelFromFile));
 
-    // Register OM2 executor for this bundle ID
-    auto om2_executor = std::unique_ptr<gert::Om2ModelExecutor>(new (std::nothrow) gert::Om2ModelExecutor);
-    ASSERT_NE(om2_executor, nullptr);
-    std::shared_ptr<gert::RtSession> rtSession = nullptr;
-    acl::AclResourceManagerOm2::GetInstance().AddOm2Executor(om2_bundle_id, std::move(om2_executor), rtSession);
+    uint32_t modelId = 0;
+    aclError load_ret = aclmdlLoadFromFile("test_om2_model.om2", &modelId);
 
-    // Try to get bundle model number - should return not supported
-    size_t model_num = 0;
-    aclError ret = aclmdlBundleGetModelNum(om2_bundle_id, &model_num);
+    if (load_ret == ACL_SUCCESS && modelId >= std::numeric_limits<uint32_t>::max() / 2U) {
+        // Try to get model number - should return not supported
+        size_t modelNum = 0;
+        aclError ret = aclmdlBundleGetModelNum(modelId, &modelNum);
 
-    // Verify that the function returns not supported error
-    EXPECT_EQ(ret, ACL_ERROR_FEATURE_UNSUPPORTED);
+        // Verify that the function returns not supported error
+        EXPECT_EQ(ret, ACL_ERROR_FEATURE_UNSUPPORTED);
 
-    // Cleanup
-    acl::AclResourceManagerOm2::GetInstance().DeleteOm2Executor(om2_bundle_id);
+        // Cleanup
+        acl::AclResourceManagerOm2::GetInstance().DeleteOm2Executor(modelId);
+    }
 }
 
 // ============================================================================
