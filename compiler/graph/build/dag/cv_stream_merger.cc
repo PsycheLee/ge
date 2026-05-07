@@ -114,10 +114,12 @@ class CvStreamMergeSolver {
     BuildUnitDependencyGraph();
     BuildUnitsByEarliestLevel();
     if (options_.strategy == CvStreamMergeStrategy::kStrategy3) {
+      MINIDAG_LOG_INFO("Use kStrategy3 strategy.");
       return SolveStrategy3(logical_to_physical_stream);
     }
     BuildGlobalLevelLoads();
     BuildUnitSoloMass();
+    MINIDAG_LOG_INFO("Use kStrategy4 strategy.");
     return SolveStrategy4(logical_to_physical_stream);
   }
 
