@@ -9,13 +9,39 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # -----------------------------------------------------------------------------------------------------------
 
-get_lcov_major_version() {
-    local major_version
-    if ! major_version=$(set -o pipefail; lcov --version | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)*' | head -1 | cut -d. -f1); then
-        echo "Error: Failed to parse LCOV major version number, please check 'lcov --version'." >&2
+get_lcov_version() {
+    local version
+    if ! version=$(set -o pipefail; lcov --version | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)*' | head -1); then
+        echo "Error: Failed to parse LCOV version number, please check 'lcov --version'." >&2
         exit 1
     fi
+    echo "$version"
+}
+
+get_lcov_major_version() {
+    local version=$(get_lcov_version)
+    local major_version=$(echo "$version" | cut -d. -f1)
     echo "$major_version"
+}
+
+get_lcov_minor_version() {
+    local version=$(get_lcov_version)
+    local minor_version=$(echo "$version" | cut -d. -f2)
+    echo "$minor_version"
+}
+
+check_lcov_version_ge() {
+    local expected_major="$1"
+    local expected_minor="$2"
+    local current_major=$(get_lcov_major_version)
+    local current_minor=$(get_lcov_minor_version)
+    
+    if [ "$current_major" -ge "$expected_major" ]; then
+        if [ "$current_major" -gt "$expected_major" ] || [ "$current_minor" -ge "$expected_minor" ]; then
+            return 0
+        fi
+    fi
+    return 1
 }
 
 add_lcov_ops_by_major_version() {
@@ -24,4 +50,15 @@ add_lcov_ops_by_major_version() {
     if [ "$(get_lcov_major_version)" -ge $expected_major_version ]; then
         echo "$ops_to_be_added"
     fi   
+}
+
+get_lcov_parallel_params() {
+    local thread_count="$1"
+    if [ -z "$thread_count" ]; then
+        thread_count=4
+    fi
+    
+    if check_lcov_version_ge 2 3; then
+        echo "--parallel --thread-count ${thread_count}"
+    fi
 }

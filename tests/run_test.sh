@@ -677,11 +677,15 @@ run_ut_acl() {
   rm -rf ${BASEPATH}/cov
   mkdir ${BASEPATH}/cov
   source ${BASEPATH}/scripts/support_multiple_versions_of_lcov.sh
-  lcov -c -d ${BUILD_RELATIVE_PATH}/tests/acl_ut/ut/acl -o cov/tmp.info
+  LCOV_PARALLEL_PARAMS=$(get_lcov_parallel_params 4)
+  lcov -c -d ${BUILD_RELATIVE_PATH}/tests/acl_ut/ut/acl -o cov/tmp.info \
+       ${LCOV_PARALLEL_PARAMS}
   lcov -r cov/tmp.info '*/output/*' "*/${BUILD_RELATIVE_PATH}/opensrc/*" "*/${BUILD_RELATIVE_PATH}/proto/*" \
       '*/third_party/*' '*/tests/*' '/usr/local/*' '/usr/include/*' \
       "${ASCEND_INSTALL_PATH}/*" "${CANN_3RD_LIB_PATH}/*" \
-      -o cov/coverage.info $(add_lcov_ops_by_major_version 2 "--ignore-errors unused")
+      -o cov/coverage.info \
+      $(add_lcov_ops_by_major_version 2 "--ignore-errors unused") \
+      ${LCOV_PARALLEL_PARAMS}
   cd ${BASEPATH}/cov
   genhtml coverage.info -o cov/html
 }
