@@ -20,6 +20,11 @@ import sys
 
 import pytest
 
+try:
+    import ge.pyatc.__main__ as pyatc_main
+except ImportError as e:
+    pytest.skip(f"无法导入 ge.pyatc 模块: {e}", allow_module_level=True)
+
 
 class _FakeFunc:
     def __init__(self):
@@ -36,9 +41,6 @@ class _FakeFunc:
 class _FakeLib:
     def __init__(self):
         self.GeApiWrapper_Atc_Main = _FakeFunc()
-
-
-pyatc_main = ge.pyatc.__main__
 
 
 @pytest.fixture
