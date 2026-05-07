@@ -418,7 +418,9 @@ static const std::string kExpectPGOCode =
       }
     }
     workspaceSize += 16 * 1024 * 1024;
-    PgoConfig::Instance().batch_callback(stream, workspaceSize, &tiling_data_list_tmp);
+    if (PgoConfig::Instance().batch_callback) {
+      PgoConfig::Instance().batch_callback(stream, workspaceSize, &tiling_data_list_tmp);
+    }
     for (auto &tiling_data_perf : tiling_data_list_tmp) {
       tiling_data_list.push_back(tiling_data_perf);
       if (tiling_data_perf.best_perf < best_perf) {
@@ -443,7 +445,9 @@ static const std::string kExpectPGOCode =
       }
     }
     workspaceSize += 16 * 1024 * 1024;
-    PgoConfig::Instance().batch_callback(stream, workspaceSize, &tiling_data_list_tmp);
+    if (PgoConfig::Instance().batch_callback) {
+      PgoConfig::Instance().batch_callback(stream, workspaceSize, &tiling_data_list_tmp);
+    }
     for (auto &tiling_data_perf : tiling_data_list_tmp) {
       tiling_data_list.push_back(tiling_data_perf);
       if (tiling_data_perf.best_perf < best_perf) {

@@ -3276,75 +3276,80 @@ std::string TilingLib::GenEvaluateModeledPerfForInductor(
     ss << "  " << tiling << " tmp = tiling_data;" << std::endl;
     ss << "  return impl->GetPerf(tmp);" << std::endl;
   } else {
-    // multi-group: enumerate all results, match by graph{i}_tiling_key, aggregate group perf
-    const auto &node_results = fused_schedule_result.node_idx_to_scheduled_results;
-    ss << "  double cur_perf = 0.0;" << std::endl;
-    ss << "  double cur_tmp_perf = 0.0;" << std::endl;
-    ss << "  uint32_t cur_block = 0;" << std::endl;
-    ss << "  uint32_t limited_block = tiling_data.get_block_dim();" << std::endl;
-    bool first_result = true;
-    for (size_t asc_graph_id = 0; asc_graph_id < node_results.size(); ++asc_graph_id) {
-      const auto &scheduled_results = node_results[asc_graph_id];
-      for (size_t result_id = 0; result_id < scheduled_results.size(); ++result_id) {
-        const auto &schedule_groups = scheduled_results[result_id].schedule_groups;
-        if (first_result) {
-          ss << "  if (tiling_data.get_graph" << asc_graph_id << "_tiling_key() == "
-             << result_id << ") {" << std::endl;
-          first_result = false;
-        } else {
-          ss << "  } else if (tiling_data.get_graph" << asc_graph_id << "_tiling_key() == "
-             << result_id << ") {" << std::endl;
-        }
-        // Generate per-group perf aggregation for this result
-        bool enable_group_parallel = scheduled_results[result_id].enable_group_parallel && schedule_groups.size() > 1;
-        if (schedule_groups.size() == 1 || !enable_group_parallel) {
-          // Simple sum: each group contributes its perf
-          bool first_group = true;
-          for (size_t group_id = 0; group_id < schedule_groups.size(); ++group_id) {
-            std::string ns = "AscGraph" + std::to_string(asc_graph_id) + "ScheduleResult" +
-                             std::to_string(result_id) + "G" + std::to_string(group_id);
-            std::string item = "graph" + std::to_string(asc_graph_id) + "_result" + std::to_string(result_id) +
-                               "_g" + std::to_string(group_id) + "_tiling_data";
-            ss << "    { auto _tmp = tiling_data." << item << "; ";
-            if (first_group) {
-              ss << "cur_perf = " << ns << "::GetPerf(_tmp); }" << std::endl;
-              first_group = false;
-            } else {
-              ss << "cur_perf += " << ns << "::GetPerf(_tmp); }" << std::endl;
-            }
-          }
-        } else {
-          // Parallel groups: use UpdateCurPerfAndBlockByGroup
-          bool first_group = true;
-          for (size_t group_id = 0; group_id < schedule_groups.size(); ++group_id) {
-            std::string ns = "AscGraph" + std::to_string(asc_graph_id) + "ScheduleResult" +
-                             std::to_string(result_id) + "G" + std::to_string(group_id);
-            std::string item = "graph" + std::to_string(asc_graph_id) + "_result" + std::to_string(result_id) +
-                               "_g" + std::to_string(group_id) + "_tiling_data";
-            if (first_group) {
-              ss << "    { auto _tmp = tiling_data." << item << "; "
-                 << "cur_tmp_perf = " << ns << "::GetPerf(_tmp); }" << std::endl;
-              ss << "    cur_block = tiling_data." << item << ".get_block_dim();" << std::endl;
-              first_group = false;
-            } else {
-              ss << "    { auto _tmp = tiling_data." << item << "; "
-                 << "(void)UpdateCurPerfAndBlockByGroup({tiling_data." << item << ".get_block_dim(), "
-                 << ns << "::GetPerf(_tmp)}, limited_block, cur_block, cur_perf, "
-                 << "cur_tmp_perf); }" << std::endl;
-            }
-          }
-          ss << "    cur_perf += cur_tmp_perf;" << std::endl;
-        }
-      }
-      // Close the if-else chain for this asc_graph
-      if (!scheduled_results.empty()) {
-        ss << "  }" << std::endl;
-      }
-    }
-    ss << "  return cur_perf;" << std::endl;
+    GenMultiGroupPerfAggregation(ss, fused_schedule_result);
   }
   ss << "}" << std::endl;
   return ss.str();
+}
+
+void TilingLib::GenMultiGroupPerfAggregation(std::stringstream &ss,
+                                             const ::ascir::FusedScheduledResult &fused_schedule_result) const {
+  const auto &node_results = fused_schedule_result.node_idx_to_scheduled_results;
+  ss << "  double cur_perf = 0.0;" << std::endl;
+  ss << "  double cur_tmp_perf = 0.0;" << std::endl;
+  ss << "  uint32_t cur_block = 0;" << std::endl;
+  ss << "  uint32_t limited_block = tiling_data.get_block_dim();" << std::endl;
+  bool first_result = true;
+  for (size_t asc_graph_id = 0; asc_graph_id < node_results.size(); ++asc_graph_id) {
+    const auto &scheduled_results = node_results[asc_graph_id];
+    for (size_t result_id = 0; result_id < scheduled_results.size(); ++result_id) {
+      if (first_result) {
+        ss << "  if (tiling_data.get_graph" << asc_graph_id << "_tiling_key() == "
+           << result_id << ") {" << std::endl;
+        first_result = false;
+      } else {
+        ss << "  } else if (tiling_data.get_graph" << asc_graph_id << "_tiling_key() == "
+           << result_id << ") {" << std::endl;
+      }
+      GenGroupPerfForScheduleResult(ss, asc_graph_id, result_id, scheduled_results[result_id]);
+    }
+    if (!scheduled_results.empty()) {
+      ss << "  }" << std::endl;
+    }
+  }
+  ss << "  return cur_perf;" << std::endl;
+}
+
+void TilingLib::GenGroupPerfForScheduleResult(std::stringstream &ss, size_t asc_graph_id, size_t result_id,
+                                              const ::ascir::ScheduledResult &sched_result) const {
+  const auto &schedule_groups = sched_result.schedule_groups;
+  bool enable_group_parallel = sched_result.enable_group_parallel && schedule_groups.size() > 1;
+  if (schedule_groups.size() == 1 || !enable_group_parallel) {
+    bool first_group = true;
+    for (size_t group_id = 0; group_id < schedule_groups.size(); ++group_id) {
+      std::string ns = "AscGraph" + std::to_string(asc_graph_id) + "ScheduleResult" +
+                       std::to_string(result_id) + "G" + std::to_string(group_id);
+      std::string item = "graph" + std::to_string(asc_graph_id) + "_result" + std::to_string(result_id) +
+                         "_g" + std::to_string(group_id) + "_tiling_data";
+      ss << "    { auto _tmp = tiling_data." << item << "; ";
+      if (first_group) {
+        ss << "cur_perf = " << ns << "::GetPerf(_tmp); }" << std::endl;
+        first_group = false;
+      } else {
+        ss << "cur_perf += " << ns << "::GetPerf(_tmp); }" << std::endl;
+      }
+    }
+  } else {
+    bool first_group = true;
+    for (size_t group_id = 0; group_id < schedule_groups.size(); ++group_id) {
+      std::string ns = "AscGraph" + std::to_string(asc_graph_id) + "ScheduleResult" +
+                       std::to_string(result_id) + "G" + std::to_string(group_id);
+      std::string item = "graph" + std::to_string(asc_graph_id) + "_result" + std::to_string(result_id) +
+                         "_g" + std::to_string(group_id) + "_tiling_data";
+      if (first_group) {
+        ss << "    { auto _tmp = tiling_data." << item << "; "
+           << "cur_tmp_perf = " << ns << "::GetPerf(_tmp); }" << std::endl;
+        ss << "    cur_block = tiling_data." << item << ".get_block_dim();" << std::endl;
+        first_group = false;
+      } else {
+        ss << "    { auto _tmp = tiling_data." << item << "; "
+           << "(void)UpdateCurPerfAndBlockByGroup({tiling_data." << item << ".get_block_dim(), "
+           << ns << "::GetPerf(_tmp)}, limited_block, cur_block, cur_perf, "
+           << "cur_tmp_perf); }" << std::endl;
+      }
+    }
+    ss << "    cur_perf += cur_tmp_perf;" << std::endl;
+  }
 }
 
 std::string TilingLib::GenAppendCandidateSolutionForInductor(const std::string &tiling) const {
@@ -3407,7 +3412,13 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
     }
   }
 
-  // Generate topn GetTiling overload: request/response driven candidate collection
+  GenTopnGetTilingFunc(ss, fused_schedule_result, tiling, symbol_value_count);
+  GenGenerateTopnSolutionsEntry(ss, fused_schedule_result, tiling, pgo_shape_dim);
+  return ss.str();
+}
+
+void TilingLib::GenTopnGetTilingFunc(std::stringstream &ss, const ascir::FusedScheduledResult &fused_schedule_result,
+                                     const std::string &tiling, int symbol_value_count) const {
   ss << "static int64_t GetTiling(const GetTilingRequest &request, GetTilingResponse &response) {" << std::endl;
   ss << "  response.candidate_solutions.clear();" << std::endl;
   ss << "  OP_LOGI(OP_NAME, \"GetTiling enter: topn=%ld, symbol_values.size=%zu, input_configs=%s\", "
@@ -3427,8 +3438,6 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
   ss << "  const ResLimit *limit = (request.res_limit == nullptr || request.res_limit->aiv_num == 0) "
      << "? &g_no_limit_res : request.res_limit;" << std::endl;
   ss << "  if (request.symbol_values.size() != " << symbol_value_count << "ULL) { return -1; }" << std::endl;
-  ss << "  // internal_no_config_path must NOT participate in default-config detection (spec)"
-     << std::endl;
   ss << "  const bool is_default_config_request = "
      << "(request.input_configs != nullptr && request.input_configs->size() == 1 && request.input_configs->front().empty());"
      << std::endl;
@@ -3437,7 +3446,6 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
   ss << "  " << tiling << " search_tiling = {};" << std::endl;
   ss << "  search_tiling.set_block_dim(limit->aiv_num);" << std::endl;
   ss << "  search_tiling.set_ub_size(limit->ub_size - 256);" << std::endl;
-  // Set shape fields from request.symbol_values
   {
     int idx = 0;
     for (auto vars : fused_schedule_result.origin_vars) {
@@ -3480,27 +3488,8 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
   const bool is_single_group = ascgen_utils::IsSingleGroup(fused_schedule_result);
   if (is_single_group) {
     ss << "    std::unordered_map<int64_t, uint64_t> workspace_map;" << std::endl;
-  } else {
-    ss << "    // default all-group candidate: all non-reuse groups use their default candidate (index 0)" << std::endl;
-    ss << "    // single-group variant candidate: replace one non-reuse group with a non-default candidate" << std::endl;
-    ss << "    // reuse group follows source group: reuse groups track their source group's candidate index" << std::endl;
-    ss << "    // no unrestricted cartesian product: group combinations follow TF PGO real implementation" << std::endl;
   }
-  ss << "    helper_ret = optiling::PGOSearchTilingKey(raw_candidates, cur_search_tiling, -1, &cur_search_tiling, ";
-  for (auto input : fused_schedule_result.input_nodes) {
-    (void)input;
-    ss << "nullptr, ";
-  }
-  for (auto node : fused_schedule_result.output_nodes) {
-    if (IsOps<Output>(node)) {
-      ss << "nullptr, ";
-    }
-  }
-  if (is_single_group) {
-    ss << "nullptr, 0, best_perf, workspace_map);" << std::endl;
-  } else {
-    ss << "nullptr, 0, best_perf);" << std::endl;
-  }
+  GenTopnSearchTilingKeyCall(ss, fused_schedule_result, tiling);
   ss << "    if (!helper_ret) { continue; }" << std::endl;
   ss << "    OP_LOGI(OP_NAME, \"PGOSearchTilingKey returned %zu raw_candidates, best_perf=%.6f\", "
      << "raw_candidates.size(), best_perf);" << std::endl;
@@ -3530,6 +3519,33 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
   ss << "  return response.candidate_solutions.empty() ? -1 : 0;" << std::endl;
   ss << "}" << std::endl;
   ss << std::endl;
+}
+
+void TilingLib::GenTopnSearchTilingKeyCall(std::stringstream &ss,
+                                           const ascir::FusedScheduledResult &fused_schedule_result,
+                                           const std::string &tiling) const {
+  ss << "    helper_ret = optiling::PGOSearchTilingKey(raw_candidates, cur_search_tiling, -1, &cur_search_tiling, ";
+  for (auto input : fused_schedule_result.input_nodes) {
+    (void)input;
+    ss << "nullptr, ";
+  }
+  for (auto node : fused_schedule_result.output_nodes) {
+    if (IsOps<Output>(node)) {
+      ss << "nullptr, ";
+    }
+  }
+  const bool is_single_group = ascgen_utils::IsSingleGroup(fused_schedule_result);
+  if (is_single_group) {
+    ss << "nullptr, 0, best_perf, workspace_map);" << std::endl;
+  } else {
+    ss << "nullptr, 0, best_perf);" << std::endl;
+  }
+}
+
+void TilingLib::GenGenerateTopnSolutionsEntry(std::stringstream &ss,
+                                              const ascir::FusedScheduledResult &fused_schedule_result,
+                                              const std::string &tiling,
+                                              const codegen::PgoShapeStringStream &pgo_shape_dim) const {
   ss << "extern \"C\" int64_t GenerateTopnSolutions(";
   ss << pgo_shape_dim.shape_dim_def.str();
   ss << "const std::vector<std::map<std::string, std::string>> &input_configs, int64_t topn, ";
@@ -3546,13 +3562,7 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
   ss << "  if (normalized_configs.empty()) { normalized_configs = std::vector<std::map<std::string, std::string>>{{}}; }"
      << std::endl;
   ss << "  GetTilingRequest request;" << std::endl;
-  // Set symbol_values from GenerateTopnSolutions parameters
-  for (auto vars : fused_schedule_result.origin_vars) {
-    if (!(vars.IsConstExpr())) {
-      std::string var_define = std::string(vars.Str().get());
-      (void)var_define;  // already captured in pgo_shape_dim
-    }
-  }
+  (void)fused_schedule_result;  // symbol_values already captured in pgo_shape_dim
   ss << "  request.symbol_values = {" << pgo_shape_dim.shape_dim_use.str() << "};" << std::endl;
   ss << "  request.input_configs = &normalized_configs;" << std::endl;
   ss << "  request.res_limit = res_limit;" << std::endl;
@@ -3573,7 +3583,6 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
   ss << "  }" << std::endl;
   ss << "  return 0;" << std::endl;
   ss << "}" << std::endl;
-  return ss.str();
 }
 
 std::string TilingLib::GenCandidateSolutionProtocolForInductor(const std::string &tiling) const {
