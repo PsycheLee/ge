@@ -57,13 +57,17 @@ std::vector<std::string> SetOutputShapeKernelTrace(const KernelContext *context)
 
 ge::graphStatus SetOutputShapeProforUint32(KernelContext *context, const size_t output_size,
                                            const std::unique_ptr<uint8_t[]> host_shapebuffer) {
-  const auto output_shapes_data = reinterpret_cast<uint32_t(*)[kShapeBufferNum]>(host_shapebuffer.get());
   for (size_t i = 0U; i < output_size; ++i) {
     auto output_shape = context->GetOutputPointer<StorageShape>(i);
     if (output_shape == nullptr) {
       continue;
     }
-    const uint32_t dim_num = output_shapes_data[i][0];
+    // 这里保持与 device 侧 shape buffer 分配一致的 segment 步长：每个输出固定占
+    // 9 个 uint64 槽位。uint32 模式只改变 segment 内部元素的解释方式，
+    // 不改变下一个输出 segment 的起始偏移。
+    const auto *output_shape_record =
+        reinterpret_cast<const uint32_t *>(host_shapebuffer.get() + i * kShapeBufferNum * sizeof(uint64_t));
+    const uint32_t dim_num = output_shape_record[0];
     if (dim_num > kMaxDimNum) {
       KLOGE("output[%zu] dim_num=[%u] is greater than MaxDimNum[%zu]", i, dim_num, kMaxDimNum);
       return ge::GRAPH_FAILED;
@@ -73,8 +77,8 @@ ge::graphStatus SetOutputShapeProforUint32(KernelContext *context, const size_t 
     origin_shape.SetDimNum(0);
     storage_shape.SetDimNum(0);
     for (size_t j = 1U; j <= dim_num; ++j) {
-      origin_shape.AppendDim(static_cast<int64_t>(output_shapes_data[i][j]));
-      storage_shape.AppendDim(static_cast<int64_t>(output_shapes_data[i][j]));
+      origin_shape.AppendDim(static_cast<int64_t>(output_shape_record[j]));
+      storage_shape.AppendDim(static_cast<int64_t>(output_shape_record[j]));
     }
   }
   return ge::GRAPH_SUCCESS;
@@ -82,13 +86,16 @@ ge::graphStatus SetOutputShapeProforUint32(KernelContext *context, const size_t 
 
 ge::graphStatus SetOutputShapeProforUint64(KernelContext *context, const size_t output_size,
                                            const std::unique_ptr<uint8_t[]> host_shapebuffer) {
-  const auto output_shapes_data = reinterpret_cast<uint64_t(*)[kShapeBufferNum]>(host_shapebuffer.get());
   for (size_t i = 0U; i < output_size; ++i) {
     auto output_shape = context->GetOutputPointer<StorageShape>(i);
     if (output_shape == nullptr) {
       continue;
     }
-    const uint64_t dim_num = SetBit31ToZero(output_shapes_data[i][0]);
+    // uint64 模式同样遵循固定宽度 segment 协议，与分配侧和写回侧保持一致。
+    const auto *output_shape_record =
+        reinterpret_cast<const uint64_t *>(host_shapebuffer.get() + i * kShapeBufferNum * sizeof(uint64_t));
+    uint64_t dim_num = output_shape_record[0];
+    dim_num = SetBit31ToZero(dim_num);
     if (dim_num > kMaxDimNum) {
       KLOGE("output[%zu] dim_num=[%u] is greater than MaxDimNum[%zu]", i, dim_num, kMaxDimNum);
       return ge::GRAPH_FAILED;
@@ -98,8 +105,8 @@ ge::graphStatus SetOutputShapeProforUint64(KernelContext *context, const size_t 
     origin_shape.SetDimNum(0);
     storage_shape.SetDimNum(0);
     for (size_t j = 1U; j <= dim_num; ++j) {
-      origin_shape.AppendDim(static_cast<int64_t>(output_shapes_data[i][j]));
-      storage_shape.AppendDim(static_cast<int64_t>(output_shapes_data[i][j]));
+      origin_shape.AppendDim(static_cast<int64_t>(output_shape_record[j]));
+      storage_shape.AppendDim(static_cast<int64_t>(output_shape_record[j]));
     }
   }
   return ge::GRAPH_SUCCESS;
