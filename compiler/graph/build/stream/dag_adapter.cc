@@ -48,10 +48,20 @@ ge::graphStatus DAGAdapter::FromGEGraph(const ge::ConstGraphPtr &ge_graph,
   }
 
   // 2. 转换节点（并设置topo_id）
-  ConvertNodes(ge_graph, *dag);
+  auto nodes_ret = ConvertNodes(ge_graph, *dag);
+  if (nodes_ret != graphStatus::SUCCESS) {
+    GELOGE(ge::GRAPH_FAILED, "FromGEGraph failed: ConvertNodes returned %d",
+           static_cast<int>(nodes_ret));
+    return ToGEStatus(nodes_ret);  // 传递 ConvertNodes 错误
+  }
 
   // 3. 转换边（数据边和控制边）
-  ConvertEdges(ge_graph, *dag);
+  auto edges_ret = ConvertEdges(ge_graph, *dag);
+  if (edges_ret != graphStatus::SUCCESS) {
+    GELOGE(ge::GRAPH_FAILED, "FromGEGraph failed: ConvertEdges returned %d",
+           static_cast<int>(edges_ret));
+    return ToGEStatus(edges_ret);  // 传递 ConvertEdges 错误
+  }
 
   GELOGI("FromGEGraph done: nodes=%zu, edges=%zu",
           dag->GetNodeCount(), dag->GetEdgeCount());
