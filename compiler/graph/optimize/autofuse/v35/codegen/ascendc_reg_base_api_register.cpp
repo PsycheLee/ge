@@ -57,6 +57,12 @@ Register::Register() {
   const std::string kAscendcBroadcastRegStr = {
 #include "broadcast_reg_base.h"
   };
+  const std::string kAscendcBroadcastImplRegStr = {
+#include "broadcast_impl_reg_base.h"
+  };
+  const std::string kAscendcBroadcastGatherImplRegStr = {
+#include "broadcast_gather_impl_reg_base.h"
+  };
   const std::string kAscendcLogicalNotStr = {
 #include "logical_not_reg_base.h"
   };
@@ -129,6 +135,8 @@ Register::Register() {
       {"where_v2_reg_base.h", kAscendcWhereV2RegBaseStr},
       {"gather_reg_base.h", kAscendcGatherRegBaseStr},
       {"broadcast_reg_base.h", kAscendcBroadcastRegStr},
+      {"broadcast_impl_reg_base.h", kAscendcBroadcastImplRegStr},
+      {"broadcast_gather_impl_reg_base.h", kAscendcBroadcastGatherImplRegStr},
       {"utils_reg_base.h", kAscendcUtilsRegBaseStr},
       {"logical_not_reg_base.h", kAscendcLogicalNotStr},
       {"clipbyvalue_reg_base.h", kAscendcClipByValueRegStr},
