@@ -14,12 +14,14 @@
 #include <string>
 #include <queue>
 #include "ascir.h"
+
 #include "ascir_utils.h"
 #include "schedule_utils.h"
 #include "common_utils.h"
 #include "node_utils.h"
 #include "ascendc_ir/core/ascendc_ir_impl.h"
 #include "graph/symbolizer/symbolic_utils.h"
+
 #include "autoschedule/template_generator_handler.h"
 
 namespace {
@@ -84,6 +86,95 @@ bool IsNotLoopAxis(ascir::ImplGraph &impl_graph, int64_t axis,
     }
   }
   return true;
+}
+
+std::unordered_set<int64_t> CollectBroadcastAxes(const ascir::ImplGraph &impl_graph) {
+  std::unordered_set<int64_t> broadcast_axes;
+  for (const auto &node : impl_graph.GetAllNodes()) {
+    if (!optimize::ScheduleUtils::IsLoad(node)) {
+      continue;
+    }
+    const auto &output = node->outputs[0];
+    for (size_t i = 0; i < output.attr.axis.size(); ++i) {
+      if (ge::SymbolicUtils::StaticCheckEq(output.attr.strides[i], ge::sym::kSymbolZero) == ge::TriBool::kTrue) {
+        broadcast_axes.insert(output.attr.axis[i]);
+      }
+    }
+  }
+  return broadcast_axes;
+}
+
+void PartitionLoopAxes(const ascir::ImplGraph &impl_graph, const std::unordered_set<int64_t> &broadcast_axes,
+                       std::vector<int64_t> &new_order, std::vector<int64_t> &brc_axes) {
+  for (const auto &node : impl_graph.GetAllNodes()) {
+    if (!optimize::ScheduleUtils::IsBuffer(node)) {
+      new_order.reserve(node->attr.sched.axis.size());
+      for (const auto axis_id : node->attr.sched.axis) {
+        if (broadcast_axes.count(axis_id) > 0) {
+          brc_axes.push_back(axis_id);
+        } else {
+          new_order.push_back(axis_id);
+        }
+      }
+      break;
+    }
+  }
+}
+
+bool CheckBroadcastExpansion(ascir::ImplGraph &impl_graph, const std::vector<int64_t> &brc_axes,
+                             int64_t &expansion) {
+  expansion = 1;
+  for (const auto axis_id : brc_axes) {
+    auto axis = impl_graph.FindAxis(axis_id);
+    if (axis == nullptr || !axis->size.IsConstExpr()) {
+      return false;
+    }
+    int64_t static_size = 1;
+    if (!axis->size.GetConstValue(static_size) || static_size <= 0) {
+      return false;
+    }
+    expansion *= static_size;
+  }
+  constexpr int64_t kUbSizeBytes = 128LL * 1024LL;
+  constexpr int64_t kMinEffectiveTileBytes = 4LL * 1024LL;   // 4KB, reorder后有效tile至少4KB才值得
+  constexpr int64_t kMaxBroadcastExpansion = 16LL;            // 广播扩展因子上限，超过不做reorder
+  if (expansion > kMaxBroadcastExpansion || kUbSizeBytes / expansion < kMinEffectiveTileBytes) {
+    GELOGD("Skip broadcast reorder: expansion=%ld, effective_tile=%ldKB, limits=(max_expansion=%ld, min_tile=%ldKB).",
+           expansion, kUbSizeBytes / expansion / 1024LL, kMaxBroadcastExpansion, kMinEffectiveTileBytes / 1024LL);
+    return false;
+  }
+  return true;
+}
+
+Status ReorderByBroadcastReuse(ascir::ImplGraph &impl_graph) {
+  optimize::GraphPropertiesCache cache(impl_graph);
+  if (cache.HasReduce() || cache.HasGather() || cache.HasCube() ||
+      cache.HasTranspose() || cache.HasConcat() || cache.HasSplit()) {
+    return ge::SUCCESS;
+  }
+  auto broadcast_axes = CollectBroadcastAxes(impl_graph);
+  if (broadcast_axes.empty()) {
+    return ge::SUCCESS;
+  }
+  std::vector<int64_t> new_order;
+  std::vector<int64_t> brc_axes;
+  PartitionLoopAxes(impl_graph, broadcast_axes, new_order, brc_axes);
+  if (brc_axes.empty() || new_order.empty() || new_order.size() + brc_axes.size() > 2UL) {
+    return ge::SUCCESS;
+  }
+  int64_t expansion = 0;
+  if (!CheckBroadcastExpansion(impl_graph, brc_axes, expansion)) {
+    return ge::SUCCESS;
+  }
+  new_order.insert(new_order.end(), brc_axes.begin(), brc_axes.end());
+  for (const auto &node : impl_graph.GetAllNodes()) {
+    if (!optimize::ScheduleUtils::IsBuffer(node)) {
+      node->attr.sched.axis = new_order;
+    }
+  }
+  GELOGI("Broadcast reorder: %zu axes moved to inner, expansion=%ld, graph=[%s]",
+         brc_axes.size(), expansion, impl_graph.GetName().c_str());
+  return ge::SUCCESS;
 }
 
 void AppendIdIfNotDefault(std::stringstream &ss, const std::string &prefix, int64_t id) {
@@ -219,6 +310,7 @@ static std::string GetTilingCaseStr(const std::string &graph_name, const TilingC
 
 Status AutoSchedule::DoAutoSchedule() {
   graph_.SetGraphType(ge::AscGraphType::kImplGraph);
+  GE_CHK_STATUS_RET(ReorderByBroadcastReuse(graph_), "Reorder by broadcast reuse failed.");
 
   // 生成通用模版
   std::vector<TilingCase> tiling_cases;
