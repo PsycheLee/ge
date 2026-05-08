@@ -9,6 +9,9 @@
  */
 
 #include "codegen_kernel_loop.h"
+#include "codegen_kernel_memory.h"
+#include "codegen_kernel_tiler.h"
+#include "codegen_kernel_base.h"
 #include "codegen_kernel.h"
 #include "ascir_ops.h"
 #include "common_utils.h"
