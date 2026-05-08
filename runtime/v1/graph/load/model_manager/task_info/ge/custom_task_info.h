@@ -24,6 +24,7 @@
 #include "graph/load/model_manager/sink_only_allocator.h"
 #include "register/op_tiling_registry.h"
 #include "exe_graph/runtime/annotated_kernel_args.h"
+#include "exe_graph/runtime/args_update_sinkable_op.h"  // Mode B support
 
 namespace ge {
 using aclrtFuncHandle = void *;
@@ -67,6 +68,12 @@ static ge::graphStatus LaunchKernel(void *self_ptr, aclrtFuncHandle func,
 void SaveSlotDescs(const std::vector<gert::ArgSlotDesc> &descs);
 
 bool IsModeA() const { return !slot_descs_.empty(); }
+  
+  bool IsModeB() const { return args_update_op_ != nullptr; }
+  
+  ArgsUpdateSinkableOp* GetArgsUpdateOp() const { return args_update_op_; }
+  
+  graphStatus UpdateHostArgs(const std::vector<uint64_t> &active_mem_base_addr);
 
  private:
   void UpdateIoAndWorkspaceAddrs(const IowAddrs &iow_addrs);
@@ -91,6 +98,9 @@ std::shared_ptr<gert::memory::SinkOnlyAllocator> sink_only_allocator_;
 
 ArgsIoAddrsUpdater args_io_addrs_updater_;
 std::vector<gert::ArgSlotDesc> slot_descs_;
+ArgsUpdateSinkableOp *args_update_op_ = nullptr;  // Mode B: operator pointer (nullptr if not Mode B)
+size_t input_count_ = 0;  // Input count for I/O address update
+size_t output_count_ = 0;  // Output count for I/O address update
 uint64_t host_args_addr_ = 0;
 uint64_t device_args_addr_ = 0;
 uint32_t segment_index_ = 0;
