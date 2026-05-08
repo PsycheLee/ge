@@ -23,11 +23,14 @@ using KernelBinaryMap = std::map<std::string, KernelBinary>;
 
 namespace kernel_binary_map_utils {
 namespace {
+// buffer 采用固定小端布局：
+// [magic][version][kernel_count][key_len][key][value_len][value]...
 constexpr uint32_t kKernelBinaryMapMagic = 0x56415231U;
 constexpr uint32_t kKernelBinaryMapVersion = 1U;
 constexpr size_t kUint32ByteCount = sizeof(uint32_t);
 constexpr uint32_t kBitsPerByte = 8U;
 
+// 将 uint32_t 逐字节写入 buffer，保证跨进程/跨阶段读取时格式稳定。
 void AppendUint32(std::vector<uint8_t> &buffer, uint32_t value) {
   for (size_t i = 0U; i < kUint32ByteCount; ++i) {
     const auto shift = static_cast<uint32_t>(i) * kBitsPerByte;
@@ -35,6 +38,7 @@ void AppendUint32(std::vector<uint8_t> &buffer, uint32_t value) {
   }
 }
 
+// 按与 AppendUint32 相同的小端格式回读 uint32_t，并推进 offset。
 bool ReadUint32(const std::vector<uint8_t> &buffer, size_t &offset, uint32_t &value) {
   if ((offset > buffer.size()) || (sizeof(value) > (buffer.size() - offset))) {
     return false;
@@ -52,6 +56,7 @@ bool HasEnoughBytes(const std::vector<uint8_t> &buffer, size_t offset, size_t si
   return (offset <= buffer.size()) && (size <= (buffer.size() - offset));
 }
 
+// 当前协议使用 uint32_t 记录长度，序列化前先限制 key/value 数量和大小。
 bool CheckSizeFitsUint32(size_t size, const char *tag) {
   if (size <= std::numeric_limits<uint32_t>::max()) {
     return true;
@@ -63,6 +68,8 @@ bool CheckSizeFitsUint32(size_t size, const char *tag) {
 }  // namespace
 
 graphStatus Serialize(const KernelBinaryMap &kernel_binary_map, std::vector<uint8_t> &buffer) {
+  // 先写文件头，再逐项写入：
+  // key 的字节长度 + key 内容 + 二进制长度 + 二进制内容。
   if (!CheckSizeFitsUint32(kernel_binary_map.size(), "kernel binary map")) {
     return GRAPH_FAILED;
   }
@@ -90,6 +97,7 @@ graphStatus Serialize(const KernelBinaryMap &kernel_binary_map, std::vector<uint
 }
 
 graphStatus Deserialize(const std::vector<uint8_t> &buffer, KernelBinaryMap &kernel_binary_map) {
+  // 严格按 Serialize 的协议反序列化；任何截断、重复 key、尾部脏数据都直接失败。
   size_t offset = 0U;
   uint32_t magic = 0U;
   uint32_t version = 0U;

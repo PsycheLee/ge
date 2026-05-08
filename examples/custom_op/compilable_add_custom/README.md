@@ -90,8 +90,11 @@ compilable_add_custom
 ├── ge
 │   ├── add_custom_kernel.asc // 算子运行时编译时读取的 Ascend C kernel 源码
 │   ├── add_custom.h          // AddCustom 的唯一 proto 定义，供交付件和构图侧共用
-│   ├── custom_op.cpp         // CompilableOp/PortableOp 实现
-│   └── infershape.cpp        // shape/type 推导注册逻辑
+│   ├── custom_op.cpp         // CompilableOp/PortableOp 主流程实现
+│   ├── infershape.cpp        // shape/type 推导注册逻辑
+│   └── utils
+│       ├── compile_utils.cpp           // 编译期上下文、kernel 路径和 shape key 等辅助逻辑
+│       └── kernel_binary_map_utils.cpp // 多 bin 序列化/反序列化逻辑
 ├── graph_build
 │   └── main.cc               // 构图并导出 single_add.air
 └── model_exec
@@ -101,13 +104,17 @@ compilable_add_custom
 重点文件：
 
 - `ge/custom_op.cpp`
-  自定义算子的核心实现，负责算子运行时编译、序列化、反序列化和执行。
+  自定义算子的核心主流程，负责串起算子运行时编译、序列化、反序列化和执行。
 - `ge/infershape.cpp`
   注册 `AddCustom` 的 shape/type 推导逻辑。
 - `ge/add_custom.h`
   `AddCustom` 的唯一 proto 定义；构图侧使用生成到 `output/op_graph/include/` 下的同名头文件。
 - `ge/add_custom_kernel.asc`
   算子运行时编译阶段读取的 Ascend C kernel 源码。
+- `ge/utils/compile_utils.cpp`
+  封装编译期平台信息读取、kernel 源码路径定位，以及基于 shape 的 binary key 生成逻辑。
+- `ge/utils/kernel_binary_map_utils.cpp`
+  负责多份 kernel 二进制的序列化与反序列化。
 - `graph_build/main.cc`
   构建最小 Add 图并导出 `single_add.air`。
 - `model_exec/main.cc`

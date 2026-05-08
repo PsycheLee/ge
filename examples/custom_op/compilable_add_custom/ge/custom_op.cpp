@@ -7,20 +7,19 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
-#include <dlfcn.h>
 #include <cstdint>
-#include <fstream>
 #include <iostream>
 #include <map>
-#include <vector>
-#include <sstream>
 #include <string>
+#include <vector>
+#include <cmath>
+
 #include "add_custom.h"
-#include "graph/custom_op.h"
 #include "acl/acl_rt.h"
 // 使用aclrtc接口需要包含的头文件
 #include "acl/acl_rt_compile.h"
-#include <cmath>
+#include "graph/custom_op.h"
+
 
 using namespace ge;
 using KernelBinary = std::vector<uint8_t>;
@@ -31,12 +30,15 @@ graphStatus Serialize(const KernelBinaryMap &kernel_binary_map, std::vector<uint
 graphStatus Deserialize(const std::vector<uint8_t> &buffer, KernelBinaryMap &kernel_binary_map);
 }  // namespace kernel_binary_map_utils
 
-namespace custom_op_compile_context_utils {
+namespace compile_utils {
 graphStatus BuildRtcCompileOptionFromContext(gert::OpCompileContext *ctx, std::string &rtc_compile_option);
+std::string BuildBinaryKey(const gert::Shape &shape);
 void DumpComputeNodeInfo(gert::OpCompileContext *ctx);
 void DumpCompileOption(gert::OpCompileContext *ctx, const char *option_key);
 void DumpPlatformInfos(gert::OpCompileContext *ctx);
-}  // namespace custom_op_compile_context_utils
+std::string GetKernelSourcePath();
+std::string LoadTextFromFile(const std::string &file_path);
+}  // namespace compile_utils
 
 #define CHECK_ACL(x)                                                                  \
   do {                                                                                \
@@ -48,82 +50,8 @@ void DumpPlatformInfos(gert::OpCompileContext *ctx);
   } while (0)
 
 namespace {
-constexpr const char *kKernelSourceFileName = "add_custom_kernel.asc";
 constexpr const char *kCompileOptionDeviceId = "ge.exec.deviceId";
 constexpr const char *kCompileOptionJitCompile = "ge.jit_compile";
-
-std::string LoadTextFromFile(const std::string &filePath) {
-  std::ifstream file(filePath, std::ios::in);
-  if (!file) {
-    return {};
-  }
-
-  std::ostringstream buffer;
-  buffer << file.rdbuf();
-  return buffer.str();
-}
-
-std::string GetCurrentLibraryDir() {
-  Dl_info info {};
-  if ((dladdr(reinterpret_cast<void *>(&GetCurrentLibraryDir), &info) == 0) || (info.dli_fname == nullptr)) {
-    return {};
-  }
-  const std::string library_path = info.dli_fname;
-  const auto pos = library_path.find_last_of('/');
-  if (pos == std::string::npos) {
-    return ".";
-  }
-  if (pos == 0) {
-    return "/";
-  }
-  return library_path.substr(0, pos);
-}
-
-std::string GetKernelSourcePath() {
-  const auto library_dir = GetCurrentLibraryDir();
-  if (library_dir.empty()) {
-    return {};
-  }
-  if (library_dir == "/") {
-    return library_dir + kKernelSourceFileName;
-  }
-  return library_dir + "/" + kKernelSourceFileName;
-}
-
-template <typename ShapeT>
-std::string BuildShapeKey(const ShapeT &shape) {
-  std::ostringstream builder;
-  builder << "[";
-  for (size_t i = 0U; i < shape.GetDimNum(); ++i) {
-    if (i != 0U) {
-      builder << ",";
-    }
-    builder << shape.GetDim(i);
-  }
-  builder << "]";
-  return builder.str();
-}
-
-std::string BuildCompileBinaryKey(gert::OpCompileContext *ctx) {
-  if (ctx == nullptr) {
-    std::cerr << __FILE__ << ":" << __LINE__ << " compile context is null when building compile key" << std::endl;
-    return {};
-  }
-  const auto *const input_x_shape = ctx->GetInputShape(0);
-  if (input_x_shape == nullptr) {
-    std::cerr << __FILE__ << ":" << __LINE__ << " input_x shape is null when building compile key" << std::endl;
-    return {};
-  }
-  return BuildShapeKey(input_x_shape->GetStorageShape());
-}
-
-std::string BuildRuntimeBinaryKey(const gert::Tensor *input_x) {
-  if (input_x == nullptr) {
-    std::cerr << __FILE__ << ":" << __LINE__ << " input_x tensor is null when building runtime key" << std::endl;
-    return {};
-  }
-  return BuildShapeKey(input_x->GetShape().GetStorageShape());
-}
 }  // namespace
 
 class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp {
@@ -152,7 +80,7 @@ class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp 
     DataType data_type = input_x->GetDataType();
     const gert::StorageFormat &format = input_x->GetFormat();
     gert::Tensor *output_z = ctx->MallocOutputTensor(0, output_shape, format, data_type);
-    const auto key = BuildRuntimeBinaryKey(input_x);
+    const auto key = compile_utils::BuildBinaryKey(input_x->GetShape().GetStorageShape());
     if (key.empty()) {
       std::cerr << __FILE__ << ":" << __LINE__ << " failed to build runtime binary key" << std::endl;
       return GRAPH_FAILED;
@@ -220,25 +148,33 @@ class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp 
       std::cerr << __FILE__ << ":" << __LINE__ << " Compile context is null" << std::endl;
       return GRAPH_FAILED;
     }
-    custom_op_compile_context_utils::DumpCompileOption(ctx, kCompileOptionDeviceId);
-    custom_op_compile_context_utils::DumpCompileOption(ctx, kCompileOptionJitCompile);
-    custom_op_compile_context_utils::DumpComputeNodeInfo(ctx);
-    custom_op_compile_context_utils::DumpPlatformInfos(ctx);
-    const auto key = BuildCompileBinaryKey(ctx);
+    compile_utils::DumpCompileOption(ctx, kCompileOptionDeviceId);
+    compile_utils::DumpCompileOption(ctx, kCompileOptionJitCompile);
+    compile_utils::DumpComputeNodeInfo(ctx);
+    compile_utils::DumpPlatformInfos(ctx);
+    // 当前 SDK 的 OpCompileContext 未直接暴露 GetInputShape，编译期 shape 需要从
+    // KernelContext 的输入链上按第 0 个输入读取 StorageShape。
+    const auto *const kernel_context = reinterpret_cast<const gert::KernelContext *>(ctx);
+    const auto *const input_x_shape = (kernel_context == nullptr) ? nullptr
+                                                                  : kernel_context->GetInputPointer<gert::StorageShape>(0);
+    if (input_x_shape == nullptr) {
+      std::cerr << __FILE__ << ":" << __LINE__ << " input_x shape is null when building compile key" << std::endl;
+      return GRAPH_FAILED;
+    }
+    const auto key = compile_utils::BuildBinaryKey(input_x_shape->GetStorageShape());
     if (key.empty()) {
       std::cerr << __FILE__ << ":" << __LINE__ << " failed to build compile binary key" << std::endl;
       return GRAPH_FAILED;
     }
-    const auto source_path = GetKernelSourcePath();
-    const auto source = LoadTextFromFile(source_path);
+    const auto source_path = compile_utils::GetKernelSourcePath();
+    const auto source = compile_utils::LoadTextFromFile(source_path);
     if (source.empty()) {
       std::cerr << __FILE__ << ":" << __LINE__ << " failed to load kernel source from: " << source_path << std::endl;
       return GRAPH_FAILED;
     }
     std::cout << __FILE__ << ":" << __LINE__ << " Compile started" << std::endl;
     std::string rtc_compile_option;
-    const auto build_option_ret = custom_op_compile_context_utils::BuildRtcCompileOptionFromContext(ctx,
-                                                                                                     rtc_compile_option);
+    const auto build_option_ret = compile_utils::BuildRtcCompileOptionFromContext(ctx, rtc_compile_option);
     if (build_option_ret != GRAPH_SUCCESS) {
       std::cerr << __FILE__ << ":" << __LINE__ << " failed to build rtc compile option, ret: "
                 << build_option_ret << std::endl;
