@@ -8,11 +8,9 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#include "register/op_def_registry.h"
 #include "register/op_impl_registry.h"
 #include "exe_graph/runtime/infer_shape_context.h"
 #include "exe_graph/runtime/shape.h"
-#include "add_custom.h"
 
 namespace ge {
 graphStatus AddCustomShapeFn(gert::InferShapeContext *ctx) {
