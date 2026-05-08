@@ -325,8 +325,8 @@ ge::graphStatus CustomTaskInfo::LaunchKernel(void *self_ptr, aclrtFuncHandle fun
         // Update kHostArgsSize (index 5 relative to AdditionalInputStart)
         auto* chain_size = self->eager_context_holder_.context_->MutableInput(additional_input_start + 5U);
         if (chain_size != nullptr) {
-          // size_t is stored inplace, use GetValue reference
-          size_t& size_ref = chain_size->GetValue<size_t&>();
+          // size_t is stored inplace, GetValue returns reference
+          size_t& size_ref = chain_size->GetValue<size_t>();
           size_ref = args_size;
           GELOGD("[LaunchKernel] Mode B: Set kHostArgsSize=%zu", args_size);
         }
