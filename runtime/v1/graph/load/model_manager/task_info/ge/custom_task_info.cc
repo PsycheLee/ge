@@ -300,7 +300,9 @@ ge::graphStatus CustomTaskInfo::LaunchKernel(void *self_ptr, aclrtFuncHandle fun
 
   std::memcpy(result.host_addr, host_buf, args_size);
 
-  if (host_buf != nullptr) {
+  // Mode A: Save slot_descs for automatic refresh
+  // Mode B: Skip SaveSlotDescs (not needed for operator-controlled refresh)
+  if ((self->args_update_op_ == nullptr) && (host_buf != nullptr)) {
     auto *args = static_cast<gert::AnnotatedKernelArgs *>(host_buf);
     self->SaveSlotDescs(args->GetSlotDescs());
   }
