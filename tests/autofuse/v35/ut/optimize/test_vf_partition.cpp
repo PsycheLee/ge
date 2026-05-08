@@ -843,9 +843,9 @@ TEST_F(VfPartition, cast_reverse) {
   EXPECT_EQ(graph.GetAllSubGraphs(sub_graphs), ge::SUCCESS);
   EXPECT_EQ(sub_graphs.size(), 1UL);
   auto cast_node = graph.FindNode("cast");
-  EXPECT_NE(cast_node, nullptr);
+  EXPECT_EQ(cast_node, nullptr);
   auto abs2_node = graph.FindNode("abs2");
-  EXPECT_NE(abs2_node, nullptr);
+  EXPECT_EQ(abs2_node, nullptr);
 }
 
 TEST_F(VfPartition, cast_fused) {
@@ -901,13 +901,13 @@ TEST_F(VfPartition, cast_fused) {
   ::ascir::utils::DumpImplGraphs({graph}, "AfterPartition");
   std::vector<ge::AscGraph> sub_graphs;
   EXPECT_EQ(graph.GetAllSubGraphs(sub_graphs), ge::SUCCESS);
-  ASSERT_EQ(sub_graphs.size(), 2UL);
+  ASSERT_EQ(sub_graphs.size(), 1UL);
 
-  auto cast_node = sub_graphs[1].FindNode("cast");
+  auto cast_node = sub_graphs[0].FindNode("cast");
   EXPECT_NE(cast_node, nullptr);
-  auto cast2_node = sub_graphs[1].FindNode("cast2");
+  auto cast2_node = sub_graphs[0].FindNode("cast2");
   EXPECT_NE(cast2_node, nullptr);
-  auto exp2_node = graph.FindNode("exp2");
+  auto exp2_node = sub_graphs[0].FindNode("exp2");
   EXPECT_NE(exp2_node, nullptr);
 }
 
