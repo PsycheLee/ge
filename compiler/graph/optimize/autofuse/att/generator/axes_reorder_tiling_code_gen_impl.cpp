@@ -123,6 +123,7 @@ ge::Status AxesReorderTilingCodeGenImpl::GenDoTiling(const ModelInfo &model_info
   GetGroupNumAndSetToSolver(model_info, schedule_result_group_nums_, solver_pass_manager);
 
   solver_pass_manager.SetEnableEqualOrder(IsEnableEqualOrderTiling(model_info));
+  solver_pass_manager.SetIsInductorScene(config_.is_inductor_scene);
 
   GenGetSetTilingImpl(model_info);
   solver_pass_manager.SetInputOutputDef(GenLaunchLikeInputOutputDef());

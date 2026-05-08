@@ -1035,6 +1035,9 @@ ge::Status TilingCodeGenImpl::GenCacheHashMapDef() {
  ge::Status TilingCodeGenImpl::GenProtectedVars() {
    tiling_func_.AddLine("  uint32_t corenum_;");
    tiling_func_.AddLine("  bool is_empty_tensor_{false};");
+   if (config_.enable_autofuse_pgo || config_.is_inductor_scene) {
+     tiling_func_.AddLine("  const SearchConfig *pending_search_cfg_{nullptr};");
+   }
    return ge::SUCCESS;
  }
 
@@ -1636,8 +1639,8 @@ ge::Status TilingCodeGenImpl::GenVirtualDataTransferFuncs() {
                         "std::vector<uint32_t*> block_dim_vec={}, const SearchConfig *search_cfg=nullptr) override {");
    tiling_func_.AddLine("    (void)workspace_map;");
    tiling_func_.AddLine("    (void)block_dim_vec;");
-   tiling_func_.AddLine("    (void)search_cfg;");
    tiling_func_.AddLine("    (void)stream;");
+   tiling_func_.AddLine("    pending_search_cfg_ = search_cfg;");
    {
      std::string void_casts;
      int idx = 0;
@@ -1654,6 +1657,7 @@ ge::Status TilingCodeGenImpl::GenVirtualDataTransferFuncs() {
    }
    tiling_func_.AddLine("    double cur_ub_ratio = -1.0;");
    tiling_func_.AddLine("    if (!GetTiling(tiling_data, cur_ub_ratio)) {");
+   tiling_func_.AddLine("      pending_search_cfg_ = nullptr;");
    tiling_func_.AddLine("      return false;");
    tiling_func_.AddLine("    }");
    if (!is_uniq_group_) {
@@ -1668,10 +1672,10 @@ ge::Status TilingCodeGenImpl::GenVirtualDataTransferFuncs() {
    }
    tiling_func_.AddLine("    tiling_perf.best_perf = GetPerf(tiling_data);");
    tiling_func_.AddLine("    tiling_data_list.push_back(tiling_perf);");
+   tiling_func_.AddLine("    pending_search_cfg_ = nullptr;");
    tiling_func_.AddLine("    return true;");
    tiling_func_.AddLine("  }");
  }
-
  ge::Status TilingCodeGenImpl::GenPreTiling(const ModelInfo &model_info) {
    (void)model_info;
    return ge::SUCCESS;

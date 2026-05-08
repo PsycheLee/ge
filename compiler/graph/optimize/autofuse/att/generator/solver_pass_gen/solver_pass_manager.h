@@ -63,6 +63,9 @@ namespace att
     void SetEnableAutofusePGO(bool enable_autofuse_pgo) {
       enable_autofuse_pgo_ = enable_autofuse_pgo;
     }
+    void SetIsInductorScene(bool is_inductor_scene) {
+      is_inductor_scene_ = is_inductor_scene;
+    }
     void SetAutofusePGOStepMax(int64_t pgo_step_max) {
       pgo_step_max_ = pgo_step_max;
     }
@@ -136,6 +139,7 @@ namespace att
     std::string tiling_data_type_;
     bool enable_multicore_ub_tradeoff_{false}; // 表示用户配置是否需要开启多核权衡
     bool enable_autofuse_pgo_{false};
+    bool is_inductor_scene_{false};
     int64_t pgo_step_max_{16};
     bool do_variable_replace_{false};
     bool enable_high_perf_{false};

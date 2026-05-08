@@ -1338,6 +1338,17 @@ std::string AxesReorderSolverGen::GenSolverFuncImpl() {
     codes += "      input.corenum_threshold = g_secondary_tiling_ratio;\n";
     codes += "    }\n";
   }
+  // Override solver input thresholds from pending_search_cfg_ (set by ExecutePGOSolver)
+  if (enable_autofuse_pgo_ || is_inductor_scene_) {
+    codes += "    if (pending_search_cfg_ != nullptr) {\n";
+    codes += "      if (pending_search_cfg_->ub_threshold_enabled) {\n";
+    codes += "        input.ub_threshold = pending_search_cfg_->ub_threshold;\n";
+    codes += "      }\n";
+    codes += "      if (pending_search_cfg_->corenum_threshold_enabled) {\n";
+    codes += "        input.corenum_threshold = pending_search_cfg_->corenum_threshold;\n";
+    codes += "      }\n";
+    codes += "    }\n";
+  }
   codes += "    " + class_name + " solver(input);\n";
   codes += GenSolverRunInvoke(class_name);
   codes += GenEmptyTensorCheckInSolver();
