@@ -31,6 +31,7 @@
 #include "common/global_variables/diagnose_switch.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/execute_graph_utils.h"
+#include "graph/utils/fast_node_utils.h"
 
 using namespace ge;
 using namespace gert::bg;
@@ -40,27 +41,21 @@ std::string MockCompile() {
   return "mock_compile_path";
 }
 
-constexpr const char *kCustomOpTypeForSt = "FastRtV2CustomOpSt";
+constexpr const char *kBaselineCustomOpTypeForSt = "FastRtV2CustomOpStBaseline";
+constexpr const char *kThirdClassCustomOpTypeForSt = "FastRtV2CustomOpStThirdClass";
 constexpr size_t kThirdClassMaxOutputRows = 24U;
 constexpr size_t kThirdClassOutputRank = 3U;
 constexpr size_t kThirdClassActualOutputRows = 2U;
 constexpr size_t kThirdClassOutputElemNum = kThirdClassActualOutputRows * kThirdClassOutputRank;
 const std::array<float, kThirdClassOutputElemNum> kThirdClassOutputData = {0.0F, 1.0F, 2.0F, 1.0F, 2.0F, 3.0F};
 
-enum class CustomOpExecuteMode {
-  kBaseline,
-  kThirdClass
-};
-
-CustomOpExecuteMode g_custom_op_execute_mode = CustomOpExecuteMode::kBaseline;
-
-void UpdateCustomOpNodeType(const ge::ComputeGraphPtr &graph) {
+void UpdateCustomOpNodeType(const ge::ComputeGraphPtr &graph, const char *node_type) {
   auto custom_op = graph->FindNode("custom_op");
   EXPECT_NE(custom_op, nullptr);
   if (custom_op == nullptr) {
     return;
   }
-  custom_op->GetOpDesc()->SetType(kCustomOpTypeForSt);
+  custom_op->GetOpDesc()->SetType(node_type);
 }
 
 void UpdateThirdClassOutputDesc(const ge::ComputeGraphPtr &graph) {
@@ -100,14 +95,14 @@ void UpdateThirdClassOutputDesc(const ge::ComputeGraphPtr &graph) {
 
 ge::ComputeGraphPtr BuildRuntimeCustomOpGraph() {
   auto graph = gert::ShareGraph::BuildCustomOpGraph();
-  UpdateCustomOpNodeType(graph);
+  UpdateCustomOpNodeType(graph, kBaselineCustomOpTypeForSt);
   graph->TopologicalSorting();
   return graph;
 }
 
 ge::ComputeGraphPtr BuildThirdClassCustomOpGraph() {
   auto graph = gert::ShareGraph::BuildCustomOpGraph();
-  UpdateCustomOpNodeType(graph);
+  UpdateCustomOpNodeType(graph, kThirdClassCustomOpTypeForSt);
   auto custom_op = graph->FindNode("custom_op");
   EXPECT_NE(custom_op, nullptr);
   if (custom_op != nullptr) {
@@ -128,43 +123,9 @@ class TestCustomNodeKernel : public testing::Test {
 
 void *output_addr = nullptr;
 
-class TestBaseCustomOp : public EagerExecuteOp{
+class TestBaselineCustomOp : public EagerExecuteOp{
  public:
   graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
-    if (g_custom_op_execute_mode == CustomOpExecuteMode::kThirdClass) {
-      auto input_tensor0 = ctx->GetInputTensor(0);
-      GE_ASSERT_NOTNULL(input_tensor0);
-      auto input_shape0 = input_tensor0->GetShape().GetStorageShape();
-      GE_ASSERT_TRUE(input_shape0.GetDimNum() == 3);
-      GE_ASSERT_TRUE(input_shape0.GetDim(0) == 2);
-      GE_ASSERT_TRUE(input_shape0.GetDim(1) == 3);
-      GE_ASSERT_TRUE(input_shape0.GetDim(2) == 4);
-
-      auto workspaces = ctx->MallocWorkSpace(256);
-      GE_ASSERT_NOTNULL(workspaces);
-
-      auto output_tensor = ctx->MallocOutputTensorByMaxShape(
-          0, StorageShape({static_cast<int64_t>(kThirdClassMaxOutputRows), static_cast<int64_t>(kThirdClassOutputRank)},
-                          {static_cast<int64_t>(kThirdClassMaxOutputRows), static_cast<int64_t>(kThirdClassOutputRank)}),
-          StorageFormat(FORMAT_ND, FORMAT_ND, ExpandDimsType()), DT_FLOAT);
-      GE_ASSERT_NOTNULL(output_tensor);
-      void *shape_buffer = ctx->GetOutputShapeWriteBuffer(0);
-      GE_ASSERT_NOTNULL(shape_buffer);
-      auto *shape_buffer_u32 = reinterpret_cast<uint32_t *>(shape_buffer);
-      shape_buffer_u32[0] = static_cast<uint32_t>(kThirdClassActualOutputRows);
-      shape_buffer_u32[1] = static_cast<uint32_t>(kThirdClassActualOutputRows);
-      shape_buffer_u32[2] = static_cast<uint32_t>(kThirdClassOutputRank);
-
-      auto *output_data = static_cast<float *>(output_tensor->GetAddr());
-      GE_ASSERT_NOTNULL(output_data);
-      for (size_t i = 0U; i < kThirdClassOutputData.size(); ++i) {
-        output_data[i] = kThirdClassOutputData[i];
-      }
-      output_addr = output_tensor->GetAddr();
-      GE_ASSERT_NOTNULL(output_addr);
-      return SUCCESS;
-    }
-
     auto input_tensor0 = ctx->GetInputTensor(0);
     GE_ASSERT_NOTNULL(input_tensor0);
     auto input_shape0 = input_tensor0->GetShape().GetStorageShape();
@@ -194,12 +155,60 @@ class TestBaseCustomOp : public EagerExecuteOp{
   }
 };
 
-graphStatus RegisterCustomOpCreatorOnce() {
+class TestThirdClassCustomOp : public EagerExecuteOp {
+ public:
+  graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
+    auto input_tensor0 = ctx->GetInputTensor(0);
+    GE_ASSERT_NOTNULL(input_tensor0);
+    auto input_shape0 = input_tensor0->GetShape().GetStorageShape();
+    GE_ASSERT_TRUE(input_shape0.GetDimNum() == 3);
+    GE_ASSERT_TRUE(input_shape0.GetDim(0) == 2);
+    GE_ASSERT_TRUE(input_shape0.GetDim(1) == 3);
+    GE_ASSERT_TRUE(input_shape0.GetDim(2) == 4);
+
+    auto workspaces = ctx->MallocWorkSpace(256);
+    GE_ASSERT_NOTNULL(workspaces);
+
+    auto output_tensor = ctx->MallocOutputTensorByMaxShape(
+        0, StorageShape({static_cast<int64_t>(kThirdClassMaxOutputRows), static_cast<int64_t>(kThirdClassOutputRank)},
+                        {static_cast<int64_t>(kThirdClassMaxOutputRows), static_cast<int64_t>(kThirdClassOutputRank)}),
+        StorageFormat(FORMAT_ND, FORMAT_ND, ExpandDimsType()), DT_FLOAT);
+    GE_ASSERT_NOTNULL(output_tensor);
+    void *shape_buffer = ctx->GetOutputShapeWriteBuffer(0);
+    GE_ASSERT_NOTNULL(shape_buffer);
+    auto *shape_buffer_u32 = reinterpret_cast<uint32_t *>(shape_buffer);
+    shape_buffer_u32[0] = static_cast<uint32_t>(kThirdClassActualOutputRows);
+    shape_buffer_u32[1] = static_cast<uint32_t>(kThirdClassActualOutputRows);
+    shape_buffer_u32[2] = static_cast<uint32_t>(kThirdClassOutputRank);
+
+    auto *output_data = static_cast<float *>(output_tensor->GetAddr());
+    GE_ASSERT_NOTNULL(output_data);
+    for (size_t i = 0U; i < kThirdClassOutputData.size(); ++i) {
+      output_data[i] = kThirdClassOutputData[i];
+    }
+    output_addr = output_tensor->GetAddr();
+    GE_ASSERT_NOTNULL(output_addr);
+    return SUCCESS;
+  }
+};
+
+graphStatus RegisterBaselineCustomOpCreatorOnce() {
   static std::once_flag once;
   static graphStatus ret = GRAPH_SUCCESS;
   std::call_once(once, []() {
-    ret = CustomOpFactory::RegisterCustomOpCreator(kCustomOpTypeForSt, []()->std::unique_ptr<BaseCustomOp> {
-      return std::make_unique<TestBaseCustomOp>();
+    ret = CustomOpFactory::RegisterCustomOpCreator(kBaselineCustomOpTypeForSt, []()->std::unique_ptr<BaseCustomOp> {
+      return std::make_unique<TestBaselineCustomOp>();
+    });
+  });
+  return ret;
+}
+
+graphStatus RegisterThirdClassCustomOpCreatorOnce() {
+  static std::once_flag once;
+  static graphStatus ret = GRAPH_SUCCESS;
+  std::call_once(once, []() {
+    ret = CustomOpFactory::RegisterCustomOpCreator(kThirdClassCustomOpTypeForSt, []()->std::unique_ptr<BaseCustomOp> {
+      return std::make_unique<TestThirdClassCustomOp>();
     });
   });
   return ret;
@@ -225,16 +234,22 @@ REG_OP(CustomOp)
   .OUTPUT(y, TensorType::BasicType())
   .OP_END_FACTORY_REG(CustomOp)
 
-REG_OP(FastRtV2CustomOpSt)
+REG_OP(FastRtV2CustomOpStBaseline)
   .INPUT(x1, TensorType::BasicType())
   .INPUT(x2, TensorType::BasicType())
   .INPUT(x3, TensorType::BasicType())
   .OUTPUT(y, TensorType::BasicType())
-  .OP_END_FACTORY_REG(FastRtV2CustomOpSt)
+  .OP_END_FACTORY_REG(FastRtV2CustomOpStBaseline)
+
+REG_OP(FastRtV2CustomOpStThirdClass)
+  .INPUT(x1, TensorType::BasicType())
+  .INPUT(x2, TensorType::BasicType())
+  .INPUT(x3, TensorType::BasicType())
+  .OUTPUT(y, TensorType::BasicType())
+  .OP_END_FACTORY_REG(FastRtV2CustomOpStThirdClass)
 
 TEST_F(TestCustomNodeKernel, custom_op_kernel_execute_test) {
-  g_custom_op_execute_mode = CustomOpExecuteMode::kBaseline;
-  ASSERT_EQ(RegisterCustomOpCreatorOnce(), GRAPH_SUCCESS);
+  ASSERT_EQ(RegisterBaselineCustomOpCreatorOnce(), GRAPH_SUCCESS);
   auto graph = BuildRuntimeCustomOpGraph();
   GertRuntimeStub runtime_stub;
   runtime_stub.GetKernelStub().StubTiling();
@@ -244,6 +259,10 @@ TEST_F(TestCustomNodeKernel, custom_op_kernel_execute_test) {
   auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, {});
   ASSERT_NE(exe_graph, nullptr);
   ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
+  auto main_node = ge::ExecuteGraphUtils::FindFirstNodeMatchType(exe_graph.get(), "Main");
+  ASSERT_NE(main_node, nullptr);
+  auto main_graph = ge::FastNodeUtils::GetSubgraphFromNode(main_node, 0);
+  ASSERT_NE(main_graph, nullptr);
   TaskProducerFactory::GetInstance().SetProducerType(TaskProducerType::KERNEL);
   ASSERT_EQ(TaskProducerFactory::GetInstance().GetProducerType(), TaskProducerType::KERNEL);
   auto model_executor = ModelV2Executor::Create(exe_graph,
@@ -266,12 +285,12 @@ TEST_F(TestCustomNodeKernel, custom_op_kernel_execute_test) {
   ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
                                     reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
             GRAPH_SUCCESS);
-  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(kCustomOpTypeForSt, "ExecuteCustomOp"), 1);
-  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(kCustomOpTypeForSt, "FreeCustomOpWorkspaces"), 1);
-  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(kCustomOpTypeForSt, "FreeMemory"), 1);
-  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(kCustomOpTypeForSt, "UpdateCustomOpOutputShape"), 0);
-  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(kCustomOpTypeForSt, "SyncStream"), 0);
-  EXPECT_EQ(ge::ExecuteGraphUtils::FindFirstNodeMatchType(exe_graph.get(), "UpdateCustomOpOutputShape"), nullptr);
+  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(kBaselineCustomOpTypeForSt, "ExecuteCustomOp"), 1);
+  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(kBaselineCustomOpTypeForSt, "FreeCustomOpWorkspaces"), 1);
+  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(kBaselineCustomOpTypeForSt, "FreeMemory"), 1);
+  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(kBaselineCustomOpTypeForSt, "UpdateCustomOpOutputShape"), 0);
+  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(kBaselineCustomOpTypeForSt, "SyncStream"), 0);
+  EXPECT_EQ(ge::ExecuteGraphUtils::FindFirstNodeMatchType(main_graph, "UpdateCustomOpOutputShape"), nullptr);
   EXPECT_TRUE(MemoryTraceChecker(runtime_stub.GetSlogStub(), output_addr)
       .AppendExpectEvent(kAllocRe, 0) // (1) alloc in stream 0
       .AppendExpectEvent(kFreeRe, 0)  // (3) free on stream 0, trigger LocalRecycle
@@ -281,8 +300,7 @@ TEST_F(TestCustomNodeKernel, custom_op_kernel_execute_test) {
 }
 
 TEST_F(TestCustomNodeKernel, third_class_custom_op_kernel_execute_updates_actual_shape_and_data_test) {
-  g_custom_op_execute_mode = CustomOpExecuteMode::kThirdClass;
-  ASSERT_EQ(RegisterCustomOpCreatorOnce(), GRAPH_SUCCESS);
+  ASSERT_EQ(RegisterThirdClassCustomOpCreatorOnce(), GRAPH_SUCCESS);
   auto graph = BuildThirdClassCustomOpGraph();
   GertRuntimeStub runtime_stub;
   runtime_stub.GetKernelStub().StubTiling();
@@ -291,8 +309,12 @@ TEST_F(TestCustomNodeKernel, third_class_custom_op_kernel_execute_updates_actual
   bg::ValueHolder::PopGraphFrame();
   auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, {});
   ASSERT_NE(exe_graph, nullptr);
-  ASSERT_NE(ge::ExecuteGraphUtils::FindFirstNodeMatchType(exe_graph.get(), "UpdateCustomOpOutputShape"), nullptr);
-  ASSERT_NE(ge::ExecuteGraphUtils::FindFirstNodeMatchType(exe_graph.get(), "SyncStream"), nullptr);
+  auto main_node = ge::ExecuteGraphUtils::FindFirstNodeMatchType(exe_graph.get(), "Main");
+  ASSERT_NE(main_node, nullptr);
+  auto main_graph = ge::FastNodeUtils::GetSubgraphFromNode(main_node, 0);
+  ASSERT_NE(main_graph, nullptr);
+  ASSERT_NE(ge::ExecuteGraphUtils::FindFirstNodeMatchType(main_graph, "UpdateCustomOpOutputShape"), nullptr);
+  ASSERT_NE(ge::ExecuteGraphUtils::FindFirstNodeMatchType(main_graph, "SyncStream"), nullptr);
 
   TaskProducerFactory::GetInstance().SetProducerType(TaskProducerType::KERNEL);
   auto model_executor = ModelV2Executor::Create(exe_graph,
@@ -313,10 +335,10 @@ TEST_F(TestCustomNodeKernel, third_class_custom_op_kernel_execute_updates_actual
                                     reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
             GRAPH_SUCCESS);
 
-  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(kCustomOpTypeForSt, "ExecuteCustomOp"), 1);
-  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(kCustomOpTypeForSt, "UpdateCustomOpOutputShape"), 1);
-  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(kCustomOpTypeForSt, "SyncStream"), 1);
-  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(kCustomOpTypeForSt, "FreeCustomOpWorkspaces"), 1);
+  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(kThirdClassCustomOpTypeForSt, "ExecuteCustomOp"), 1);
+  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(kThirdClassCustomOpTypeForSt, "UpdateCustomOpOutputShape"), 1);
+  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(kThirdClassCustomOpTypeForSt, "SyncStream"), 1);
+  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(kThirdClassCustomOpTypeForSt, "FreeCustomOpWorkspaces"), 1);
 
   auto output_shape = outputs.at(0).GetShape().GetStorageShape();
   EXPECT_EQ(output_shape.GetDimNum(), 2U);
