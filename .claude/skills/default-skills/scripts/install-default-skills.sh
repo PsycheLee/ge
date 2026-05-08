@@ -13,7 +13,7 @@ set -e
 
 # 脚本功能：安装项目必备的 skills
 # 默认技能列表
-DEFAULT_SKILLS=("gitcode-pr" "gitcode-issue" "api-doc-generator")
+DEFAULT_SKILLS=("gitcode-pr" "gitcode-issue" "api-doc-generator" "gitcode-pipeline")
 
 # 超时时间（秒）
 CONNECT_TIMEOUT=5
