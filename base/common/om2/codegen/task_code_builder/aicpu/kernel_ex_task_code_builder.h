@@ -24,6 +24,7 @@ class KernelExTaskCodeBuilder : public TaskCodeBuilder {
 
 private:
   std::string SerializeBytesToOctalString(const std::vector<uint8_t> &buffer) const;
+  Status ParseExtInfo(const std::string &ext_info, const OpDescPtr &op_desc);
   Expr *BuildLaunchConfigExpr(const LaunchConfigSemantic &launch_config) const;
   VarRef AppendLaunchConfigSetup(size_t op_index, std::vector<BodyItem> &items) const;
   FunctionDef *BuildAssembleTfAicpuArgs() const;
@@ -43,6 +44,9 @@ private:
 
   std::string task_def_kernel_ex_ext_info_;
   size_t task_def_kernel_ex_ext_info_size_;
+
+  size_t handle_ext_info_len_;
+  uint8_t *handle_ext_info_;
 };
 }  // namespace ge
 

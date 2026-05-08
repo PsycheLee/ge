@@ -16,6 +16,9 @@
 #include "graph/debug/ge_attr_define.h"
 
 namespace ge {
+namespace {
+const std::string kAttrAicpuAllshape = "_AllShape";
+}
 
 std::string KernelExTaskCodeBuilder::SerializeBytesToOctalString(const std::vector<uint8_t> &buffer) const {
   std::ostringstream code_stream;
@@ -163,6 +166,44 @@ FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuExExtInfo() const {
     });
 }
 
+Status KernelExTaskCodeBuilder::ParseExtInfo(const std::string &ext_info, const OpDescPtr &op_desc) {
+  if (ext_info.empty()) {
+    return SUCCESS;
+  }
+  int32_t unknown_shape_type_val = 0;
+  (void)AttrUtils::GetInt(op_desc, ATTR_NAME_UNKNOWN_SHAPE_TYPE, unknown_shape_type_val);
+  const auto unknown_type = static_cast<UnknowShapeOpType>(unknown_shape_type_val);
+  const uint32_t num_inputs = static_cast<uint32_t>(op_desc->GetInputsSize());
+  const uint32_t num_outputs = static_cast<uint32_t>(op_desc->GetOutputsSize());
+  om2::Om2AicpuExtInfoHandler om2_ai_cpu_ext_handle(op_desc->GetName(), num_inputs, num_outputs, unknown_type);
+  GE_CHK_STATUS_RET(om2_ai_cpu_ext_handle.Parse(ext_info), "[OM2][Parse][KernelExtInfo] failed, ext_info_size: %zu", ext_info.size());
+  GE_CHK_STATUS_RET(om2_ai_cpu_ext_handle.UpdateExecuteMode(true), "[OM2][Update][ExecuteMode] failed.");
+  bool all_shape = false;
+  (void)AttrUtils::GetBool(op_desc, kAttrAicpuAllshape, all_shape);
+  if (all_shape) {
+    GELOGD("[OM2] Aicpu all_shape kernel need to update io shape.");
+    for (uint32_t i = 0U; i < num_inputs; i++) {
+      const auto input_desc = op_desc->MutableInputDesc(i);
+      GE_CHECK_NOTNULL(input_desc);
+      GE_CHK_STATUS_RET(om2_ai_cpu_ext_handle.UpdateInputShapeAndType(i, *input_desc),
+                        "[OM2][Call][UpdateInputShapeAndType] Input[%u] update input shape failed, op:%s.",
+                        i, op_desc->GetName().c_str());
+    }
+    if (unknown_type != DEPEND_COMPUTE) {
+      for (uint32_t i = 0U; i < num_outputs; ++i) {
+        const auto output_desc = op_desc->MutableOutputDesc(i);
+        GE_CHECK_NOTNULL(output_desc);
+        GE_CHK_STATUS_RET(om2_ai_cpu_ext_handle.UpdateOutputShapeAndType(i, *output_desc),
+                          "[Call][UpdateOutputShapeAndType] Output[%u] update output shape failed, op:%s.",
+                          i, op_desc->GetName().c_str());
+      }
+    }
+  }
+  handle_ext_info_ = om2_ai_cpu_ext_handle.GetExtInfo();
+  handle_ext_info_len_ = om2_ai_cpu_ext_handle.GetExtInfoLen();
+  return SUCCESS;
+}
+
 Status KernelExTaskCodeBuilder::Contribute(TaskSemanticContributeContext &context) {
   GE_ASSERT_SUCCESS(TaskCodeBuilder::Contribute(context));
   GE_ASSERT_NOTNULL(context.next_args_table_index);
@@ -197,16 +238,7 @@ Status KernelExTaskCodeBuilder::Contribute(TaskSemanticContributeContext &contex
     *context.next_host_args_offset += Om2ModelUtils::ArgsSizeAlign8(semantic_.args_table_entry->args_size);
   }
 
-  if (task_def_kernel_ex_ext_info_.empty()) {
-    return SUCCESS;
-  }
-  int32_t unknown_shape_type_val = 0;
-  (void)AttrUtils::GetInt(context.op_desc, ATTR_NAME_UNKNOWN_SHAPE_TYPE, unknown_shape_type_val);
-  const auto unknown_type = static_cast<UnknowShapeOpType>(unknown_shape_type_val);
-  const uint32_t num_inputs = static_cast<uint32_t>(context.op_desc->GetInputsSize());
-  const uint32_t num_outputs = static_cast<uint32_t>(context.op_desc->GetOutputsSize());
-  om2::Om2AicpuExtInfoHandler om2_ai_cpu_ext_handle(context.op_desc->GetName(), num_inputs, num_outputs, unknown_type);
-  GE_CHK_STATUS_RET(om2_ai_cpu_ext_handle.Parse(task_def_kernel_ex_ext_info_), "[OM2][Parse][KernelExtInfo] failed, ext_info_size: %zu", task_def_kernel_ex_ext_info_size_);
+  ParseExtInfo(context.task_def.kernel_ex().kernel_ext_info(), context.op_desc);
 
   return SUCCESS;
 }
@@ -239,6 +271,8 @@ Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items)
   std::vector<uint8_t>  kernel_ex_ext_info_buffer(task_def_kernel_ex_ext_info_.begin(), task_def_kernel_ex_ext_info_.end());
   items.emplace_back(ast_.VarDecl(kernel_ex_ext_info_str_var, Arg::StringLiteral(SerializeBytesToOctalString(kernel_ex_ext_info_buffer))));
 
+  auto handle_ext_info_var = ast_.Var("uint8_t *", "handle_ext_info_");
+
   items.emplace_back(ast_.Call("AssembleTfAicpuExSessionIdInfo", {
     session_id_,
     tf_ai_cpu_ex_info_var.Addr()}));
@@ -256,8 +290,8 @@ Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items)
     tf_ai_cpu_ex_info_var.Addr()}));
 
   items.emplace_back(ast_.Call("AssembleTfAicpuExExtInfo", {
-    ast_.ReinterpretCast("uint8_t *", ast_.ConstCast("char *", kernel_ex_ext_info_str_var)),
-    static_cast<int64_t>(task_def_kernel_ex_ext_info_size_),
+    handle_ext_info_var.Addr(),
+    static_cast<int64_t>(handle_ext_info_len_),
     tf_ai_cpu_ex_info_var.Addr()}));
 
   items.emplace_back(ast_.Call("AssembleTfAicpuArgs", {
