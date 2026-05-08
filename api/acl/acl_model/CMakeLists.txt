@@ -218,12 +218,17 @@ target_include_directories(acl_mdl PRIVATE
     ${ASCEND_INSTALL_PATH}/include
     ${ASCEND_INSTALL_PATH}/include/acl
 
-        ${TOP_DIR}/air/inc
-        ${TOP_DIR}/air/inc/framework
+    ${TOP_DIR}/air/inc
+    ${TOP_DIR}/air/inc/framework
     ${TOP_DIR}/air/inc/external
     ${TOP_DIR}/air/inc/external/acl
+    ${TOP_DIR}/air/inc/graph_metadef
+    ${TOP_DIR}/air/inc/graph_metadef/external
+    ${TOP_DIR}/air/base/metadef/pkg_inc
     ${TOP_DIR}/runtime/include/external
     ${TOP_DIR}/runtime/include/external/acl
+    ${TOP_DIR}/metadef/inc
+    ${TOP_DIR}/metadef/inc/external
 
     ${AIR_CODE_DIR}/inc/framework
     ${AIR_CODE_DIR}/base/metadef/pkg_inc
