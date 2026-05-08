@@ -68,6 +68,7 @@ class KernelTaskCodeBuilder : public TaskCodeBuilder {
   Status InitAicpuTaskExtInfo(uint8_t *ext_info, size_t ext_info_len, const OpDescPtr op_desc,
                               int32_t &session_info_offset);
   Status BuildLaunchSemantic(const TaskSemanticContributeContext &context);
+  void LogDumpTaskInfoSemantic() const;
   void AppendOrderedArgValue(const AddrSemantic &semantic);
   void AppendOrderedArg(const AddrSemantic &semantic);
   Status UpdateShapeAndType(const std::vector<int64_t> &dims, const DataType data_type,
