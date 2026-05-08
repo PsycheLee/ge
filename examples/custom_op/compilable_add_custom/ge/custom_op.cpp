@@ -32,6 +32,8 @@ graphStatus Deserialize(const std::vector<uint8_t> &buffer, KernelBinaryMap &ker
 
 namespace compile_utils {
 graphStatus BuildRtcCompileOptionFromContext(gert::OpCompileContext *ctx, std::string &rtc_compile_option);
+const gert::Tensor *GetCompileInputTensor(gert::OpCompileContext *ctx, size_t index);
+void DumpCompileInputTensor(gert::OpCompileContext *ctx, size_t index);
 std::string BuildBinaryKey(const gert::Shape &shape);
 void DumpComputeNodeInfo(gert::OpCompileContext *ctx);
 void DumpCompileOption(gert::OpCompileContext *ctx, const char *option_key);
@@ -154,19 +156,17 @@ class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp 
     compile_utils::DumpCompileOption(ctx, kCompileOptionJitCompile);
     compile_utils::DumpComputeNodeInfo(ctx);
     compile_utils::DumpPlatformInfos(ctx);
-    // 当前 SDK 的 OpCompileContext 未直接暴露 GetInputShape，编译期 shape 需要从
-    // KernelContext 的输入链上按第 0 个输入读取 StorageShape。
-    const auto *const kernel_context = reinterpret_cast<const gert::KernelContext *>(ctx);
-    const auto *const input_x_shape = (kernel_context == nullptr) ? nullptr
-                                                                  : kernel_context->GetInputPointer<gert::StorageShape>(0);
-    if (input_x_shape == nullptr) {
-      std::cerr << __FILE__ << ":" << __LINE__ << " input_x shape is null when building compile key" << std::endl;
+    const auto *const input_x = compile_utils::GetCompileInputTensor(ctx, 0U);
+    if (input_x == nullptr) {
+      std::cerr << __FILE__ << ":" << __LINE__ << " input_x tensor is null when building compile key" << std::endl;
       return GRAPH_FAILED;
     }
+    compile_utils::DumpCompileInputTensor(ctx, 0U);
     // 当前 sample 用第一输入 shape 生成 binary key，并按 key 缓存编译产物。
-    // 这体现的是多 shape 场景下如何管理多份 binary，但当前 sample 的编译流程本身
-    // 并没有体现 kernel 会随着 key 不同而不同。
-    const auto key = compile_utils::BuildBinaryKey(input_x_shape->GetStorageShape());
+    // 这里已经可以直接拿到输入 tensor 的 shape、data type、format 等元信息。
+    // 但当前 sample 仍只使用 shape 参与 key 生成，用来展示多份 binary 的管理方式；
+    // 编译流程本身并没有体现 kernel 会随着 key 不同而不同。
+    const auto key = compile_utils::BuildBinaryKey(input_x->GetShape().GetStorageShape());
     if (key.empty()) {
       std::cerr << __FILE__ << ":" << __LINE__ << " failed to build compile binary key" << std::endl;
       return GRAPH_FAILED;

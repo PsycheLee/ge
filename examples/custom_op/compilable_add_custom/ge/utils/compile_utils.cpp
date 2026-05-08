@@ -55,6 +55,8 @@ std::string GetCurrentLibraryDir() {
 }  // namespace
 
 namespace compile_utils {
+std::string BuildBinaryKey(const gert::Shape &shape);
+
 ge::graphStatus BuildRtcCompileOptionFromContext(gert::OpCompileContext *ctx, std::string &rtc_compile_option) {
   if (ctx == nullptr) {
     std::cerr << __FILE__ << ":" << __LINE__ << " Compile context is null, can not build rtc compile option"
@@ -80,6 +82,35 @@ ge::graphStatus BuildRtcCompileOptionFromContext(gert::OpCompileContext *ctx, st
             << ", optional soc_version: " << optional_infos.GetSocVersion()
             << ", option: " << rtc_compile_option << std::endl;
   return ge::GRAPH_SUCCESS;
+}
+
+const gert::Tensor *GetCompileInputTensor(gert::OpCompileContext *ctx, size_t index) {
+  if (ctx == nullptr) {
+    return nullptr;
+  }
+  const auto *const kernel_context = reinterpret_cast<const gert::KernelContext *>(ctx);
+  if (kernel_context == nullptr) {
+    return nullptr;
+  }
+  return kernel_context->GetInputPointer<gert::Tensor>(index);
+}
+
+void DumpCompileInputTensor(gert::OpCompileContext *ctx, size_t index) {
+  const auto *const input_tensor = GetCompileInputTensor(ctx, index);
+  if (input_tensor == nullptr) {
+    std::cout << __FILE__ << ":" << __LINE__ << " compile input tensor[" << index << "] is null" << std::endl;
+    return;
+  }
+
+  const auto &storage_shape = input_tensor->GetShape().GetStorageShape();
+  const auto &origin_shape = input_tensor->GetShape().GetOriginShape();
+  std::cout << __FILE__ << ":" << __LINE__ << " compile input tensor[" << index << "]"
+            << ", storage_shape: " << BuildBinaryKey(storage_shape)
+            << ", origin_shape: " << BuildBinaryKey(origin_shape)
+            << ", data_type: " << input_tensor->GetDataType()
+            << ", origin_format: " << input_tensor->GetOriginFormat()
+            << ", storage_format: " << input_tensor->GetStorageFormat()
+            << std::endl;
 }
 
 std::string BuildBinaryKey(const gert::Shape &shape) {
