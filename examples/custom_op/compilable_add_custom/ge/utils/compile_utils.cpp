@@ -84,19 +84,12 @@ ge::graphStatus BuildRtcCompileOptionFromContext(gert::OpCompileContext *ctx, st
   return ge::GRAPH_SUCCESS;
 }
 
-const gert::Tensor *GetCompileInputTensor(gert::OpCompileContext *ctx, size_t index) {
-  if (ctx == nullptr) {
-    return nullptr;
-  }
-  const auto *const kernel_context = reinterpret_cast<const gert::KernelContext *>(ctx);
-  if (kernel_context == nullptr) {
-    return nullptr;
-  }
-  return kernel_context->GetInputPointer<gert::Tensor>(index);
-}
-
 void DumpCompileInputTensor(gert::OpCompileContext *ctx, size_t index) {
-  const auto *const input_tensor = GetCompileInputTensor(ctx, index);
+  if (ctx == nullptr) {
+    std::cout << __FILE__ << ":" << __LINE__ << " compile context is null" << std::endl;
+    return;
+  }
+  const auto *const input_tensor = ctx->GetInputTensor(index);
   if (input_tensor == nullptr) {
     std::cout << __FILE__ << ":" << __LINE__ << " compile input tensor[" << index << "] is null" << std::endl;
     return;

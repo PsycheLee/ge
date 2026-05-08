@@ -32,7 +32,6 @@ graphStatus Deserialize(const std::vector<uint8_t> &buffer, KernelBinaryMap &ker
 
 namespace compile_utils {
 graphStatus BuildRtcCompileOptionFromContext(gert::OpCompileContext *ctx, std::string &rtc_compile_option);
-const gert::Tensor *GetCompileInputTensor(gert::OpCompileContext *ctx, size_t index);
 void DumpCompileInputTensor(gert::OpCompileContext *ctx, size_t index);
 std::string BuildBinaryKey(const gert::Shape &shape);
 void DumpComputeNodeInfo(gert::OpCompileContext *ctx);
@@ -151,7 +150,7 @@ class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp 
     compile_utils::DumpCompileOption(ctx, kCompileOptionJitCompile);
     compile_utils::DumpComputeNodeInfo(ctx);
     compile_utils::DumpPlatformInfos(ctx);
-    const auto *const input_x = compile_utils::GetCompileInputTensor(ctx, 0U);
+    const auto *const input_x = ctx->GetInputTensor(0U);
     if (input_x == nullptr) {
       std::cerr << __FILE__ << ":" << __LINE__ << " input_x tensor is null when building compile key" << std::endl;
       return GRAPH_FAILED;
