@@ -12,6 +12,8 @@
 #include "common/om2/codegen/task_code_builder_factory.h"
 #include "common/om2/codegen/om2_model_utils.h"
 #include "aicpu_engine_struct.h"
+#include "common/om2/codegen/om2_aicpu_ext_info_handler.h"
+#include "graph/debug/ge_attr_define.h"
 
 namespace ge {
 
@@ -194,6 +196,18 @@ Status KernelExTaskCodeBuilder::Contribute(TaskSemanticContributeContext &contex
     ++(*context.next_args_table_index);
     *context.next_host_args_offset += Om2ModelUtils::ArgsSizeAlign8(semantic_.args_table_entry->args_size);
   }
+
+  if (task_def_kernel_ex_ext_info_.empty()) {
+    return SUCCESS;
+  }
+  int32_t unknown_shape_type_val = 0;
+  (void)AttrUtils::GetInt(context.op_desc, ATTR_NAME_UNKNOWN_SHAPE_TYPE, unknown_shape_type_val);
+  const auto unknown_type = static_cast<UnknowShapeOpType>(unknown_shape_type_val);
+  const uint32_t num_inputs = static_cast<uint32_t>(context.op_desc->GetInputsSize());
+  const uint32_t num_outputs = static_cast<uint32_t>(context.op_desc->GetOutputsSize());
+  om2::Om2AicpuExtInfoHandler om2_ai_cpu_ext_handle(context.op_desc->GetName(), num_inputs, num_outputs, unknown_type);
+  GE_CHK_STATUS_RET(om2_ai_cpu_ext_handle.Parse(task_def_kernel_ex_ext_info_), "[OM2][Parse][KernelExtInfo] failed, ext_info_size: %zu", task_def_kernel_ex_ext_info_size_);
+
   return SUCCESS;
 }
 
