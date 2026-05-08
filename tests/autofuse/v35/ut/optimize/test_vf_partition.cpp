@@ -842,10 +842,12 @@ TEST_F(VfPartition, cast_reverse) {
   std::vector<ge::AscGraph> sub_graphs;
   EXPECT_EQ(graph.GetAllSubGraphs(sub_graphs), ge::SUCCESS);
   EXPECT_EQ(sub_graphs.size(), 1UL);
+  // Cast VF融合限制放开后，DT_FLOAT→DT_FLOAT16 支持VF融合
+  // Cast和abs2节点被融合到VF子图中，主图中不存在独立节点
   auto cast_node = graph.FindNode("cast");
-  EXPECT_NE(cast_node, nullptr);
+  EXPECT_EQ(cast_node, nullptr);
   auto abs2_node = graph.FindNode("abs2");
-  EXPECT_NE(abs2_node, nullptr);
+  EXPECT_EQ(abs2_node, nullptr);
 }
 
 TEST_F(VfPartition, cast_fused) {
@@ -901,13 +903,15 @@ TEST_F(VfPartition, cast_fused) {
   ::ascir::utils::DumpImplGraphs({graph}, "AfterPartition");
   std::vector<ge::AscGraph> sub_graphs;
   EXPECT_EQ(graph.GetAllSubGraphs(sub_graphs), ge::SUCCESS);
-  ASSERT_EQ(sub_graphs.size(), 2UL);
+  // Cast VF融合限制放开后，DT_FLOAT16→DT_FLOAT 和 DT_FLOAT→DT_FLOAT16 都支持VF融合
+  // 所有算子融合到单个VF子图，只生成1个子图
+  ASSERT_EQ(sub_graphs.size(), 1UL);
 
-  auto cast_node = sub_graphs[1].FindNode("cast");
+  auto cast_node = sub_graphs[0].FindNode("cast");
   EXPECT_NE(cast_node, nullptr);
-  auto cast2_node = sub_graphs[1].FindNode("cast2");
+  auto cast2_node = sub_graphs[0].FindNode("cast2");
   EXPECT_NE(cast2_node, nullptr);
-  auto exp2_node = graph.FindNode("exp2");
+  auto exp2_node = sub_graphs[0].FindNode("exp2");
   EXPECT_NE(exp2_node, nullptr);
 }
 
