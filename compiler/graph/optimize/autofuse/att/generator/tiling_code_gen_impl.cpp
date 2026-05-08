@@ -3702,22 +3702,27 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
     tiling_func_.AddLine("  uint32_t ori_block_dim = tiling_data.get_block_dim();");
     tiling_func_.AddLine("  AutofuseTilingData tilingTmp;");
     tiling_func_.AddLine("  tilingTmp = tiling_data;");
-    tiling_func_.AddLine("  uint32_t max_block_dim = 0U;");
-    tiling_func_.AddLine("  std::vector<uint32_t*> multi_group_block_dim_list;");
-    int block_dim_idx = 0;
-    for (const auto &asc_graph_namespace_map : namespace_map) {
-      for (auto &asc_graph_map_iter : asc_graph_namespace_map.second) {
-        auto &asc_graph_map = asc_graph_map_iter.second;
-        for (const auto &graph_info : asc_graph_map) {
-          auto &graph_info_map = graph_info.second;
-          std::string tiling_item_name = graph_info_map.second + "_tiling_data";
-          std::string var_name = "block_dim_" + std::to_string(block_dim_idx++);
-          tiling_func_.AddLine("  uint32_t " + var_name + " = tilingTmp." + tiling_item_name +
-                               ".get_block_dim();");
-          tiling_func_.AddLine("  multi_group_block_dim_list.push_back(&" + var_name + ");");
+    std::string block_dim_list_arg = "multi_group_block_dim_list";
+    if (config_.is_inductor_scene) {
+      // inductor 场景不构造 multi_group_block_dim_list，统一使用 max_block_dim
+      block_dim_list_arg = "{}";
+    } else {
+      tiling_func_.AddLine("  std::vector<uint32_t*> multi_group_block_dim_list;");
+      int block_dim_idx = 0;
+      for (const auto &asc_graph_namespace_map : namespace_map) {
+        for (auto &asc_graph_map_iter : asc_graph_namespace_map.second) {
+          auto &asc_graph_map = asc_graph_map_iter.second;
+          for (const auto &graph_info : asc_graph_map) {
+            auto &graph_info_map = graph_info.second;
+            std::string tiling_item_name = graph_info_map.second + "_tiling_data";
+            std::string var_name = "block_dim_" + std::to_string(block_dim_idx++);
+            tiling_func_.AddLine("  uint32_t " + var_name + " = tilingTmp." + tiling_item_name +
+                                 ".get_block_dim();");
+            tiling_func_.AddLine("  multi_group_block_dim_list.push_back(&" + var_name + ");");
+          }
         }
+        asc_graph_id++;
       }
-      asc_graph_id++;
     }
 
     asc_graph_id = 0UL;
@@ -3725,7 +3730,7 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
       const std::string &asc_graph_namespace = "AscGraph" + std::to_string(asc_graph_namespace_map.first);
       tiling_func_.AddLine("  if (!" + asc_graph_namespace +
                            "::PGOSearchTilingKey(tiling_data_list, tilingTmp, tiling_case_id, &tilingTmp, " +
-                           GenLaunchLikeInputOutputDef(false) + "stream, workspaceSize, cur_perf, multi_group_block_dim_list, search_cfg)) {");
+                           GenLaunchLikeInputOutputDef(false) + "stream, workspaceSize, cur_perf, " + block_dim_list_arg + ", search_cfg)) {");
       tiling_func_.AddLine("    OP_LOGE(OP_NAME, \"Failed to get tiling of " + asc_graph_namespace + ".\");");
       tiling_func_.AddLine("    return false;");
       tiling_func_.AddLine("  }");
