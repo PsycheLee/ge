@@ -44,7 +44,7 @@ OpFactory &OpFactory::Instance() {
 
 std::shared_ptr<Op> OpFactory::CreateOp(const Node &node, RunContext &runContext) {
   if (node.GetOpDesc() == nullptr) {
-    RTS_REPORT_CALL_ERROR("Create op failed, param can not be NULL.");
+    RTS_REPORT_CALL_ERROR("Create op failed, param cannot be NULL.");
     return nullptr;
   }
 

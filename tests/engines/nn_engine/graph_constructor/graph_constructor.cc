@@ -422,7 +422,7 @@ Status GraphConstructor::AddTensorIntoExistingNodes(
       }
     }
     /* Create a new node and use it to replace the old one.
-     * Reason: We can not add anchor into old node. */
+     * Reason: We cannot add anchor into old node. */
     auto new_node = graph_->AddNode(new_opdesc_ptr);
     if (ReplaceNodeWithNewBode(node, new_node) != SUCCESS) {
       return FAILED;

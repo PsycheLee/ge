@@ -75,7 +75,7 @@ Status LabelSwitchByIndexOp::Run(vector<TaskDef> &tasks) {
 
 Status LabelSwitchByIndexOp::GenerateCtxDef(const Node &node) {
   if (node.GetOpDesc() == nullptr) {
-    RTS_REPORT_CALL_ERROR("Create op failed, param can not be NULL.");
+    RTS_REPORT_CALL_ERROR("Create op failed, param cannot be NULL.");
     return FAILED;
   }
 

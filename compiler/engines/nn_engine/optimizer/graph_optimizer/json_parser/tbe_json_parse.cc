@@ -828,7 +828,7 @@ Status TbeJsonFileParse::ParseOpKBHitrate() {
   }
   std::string kernel_name;
   (void)ge::AttrUtils::GetStr(op_desc_, GetAttrPrefix() + kKernelName, kernel_name);
-  // kb_hit log can not be deleted, other components are already in use.
+  // kb_hit log cannot be deleted, other components are already in use.
   FE_LOGI("[op_kb_hit][%s][%d][%s]", graph_node_name.c_str(), kb_hit, kernel_name.c_str());
   return SUCCESS;
 }

@@ -39,7 +39,7 @@ enum class FormatScore {
 constexpr int32_t INVALID_KERNEL_INDEX = -1;
 
 enum class FormatSelectionType {
-  /* FORMAT_DEPENDS_ON_OP_KERNEL_INFO means this op can not use arbitrary
+  /* FORMAT_DEPENDS_ON_OP_KERNEL_INFO means this op cannot use arbitrary
    * format. So we need to loop up for the ops kernel first to get all supported
    * formats. */
   FORMAT_DEPENDS_ON_OP_KERNEL_INFO = 0,

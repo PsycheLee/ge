@@ -207,7 +207,7 @@ DvppErrorCode DvppOptimizer::SetMemoryType(ge::OpDescPtr& op_desc_ptr) const {
   DvppOpInfo dvpp_op_info;
   bool ret = DvppOpsLib::Instance().GetDvppOpInfo(op_type, dvpp_op_info);
   DVPP_CHECK_IF_THEN_DO(!ret,
-      DVPP_REPORT_INNER_ERR_MSG("can not find op[%s] in dvpp info store.",
+      DVPP_REPORT_INNER_ERR_MSG("cannot find op[%s] in dvpp info store.",
                               op_type.c_str());
       return DvppErrorCode::kFailed);
 
