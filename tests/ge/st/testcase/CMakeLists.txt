@@ -177,6 +177,7 @@ add_executable(graph_engine_compile_test
         "${AIR_CODE_DIR}/tests/ge/st/testcase/common_setup.cc"
         "${AIR_CODE_DIR}/tests/ge/ut/ge/jit_execution/jit_share_graph.cc"
         "${AIR_CODE_DIR}/tests/ge/ut/ge/graph/common/ge_utils_unittest.cc"
+        "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/pass/pattern_fusion_pass_v2_unittest.cc"
         "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/pattern_unittest.cc"
         "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/fusion_utils_unittest.cc"
         "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/node_matcher/constant_node_matcher_unittest.cc"
