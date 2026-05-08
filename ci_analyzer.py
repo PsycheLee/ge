@@ -202,6 +202,24 @@ class CIAnalyzer:
         logger.info(f"生成超时默认数据: {self.DEFAULT_TIMEOUT_DURATION_MINUTES}分钟")
         return default_ci_data
     
+    def _get_pr_created_time(self, pr_number: int) -> Optional[str]:
+        """从 GitCode API 获取 PR 真实创建时间"""
+        url = f"{self.api_base_url}/repos/{self.target_repo}/pulls/{pr_number}"
+        headers = {"Authorization": f"Bearer {self.api_token}"}
+        
+        try:
+            req = urllib.request.Request(url, headers=headers)
+            with urllib.request.urlopen(req, timeout=30) as response:
+                pr_data = json.loads(response.read().decode('utf-8'))
+                created_at = pr_data.get('created_at')
+                if created_at:
+                    created_at_clean = created_at.replace('+08:00', '').replace('+00:00', '')
+                    return created_at_clean
+        except Exception as e:
+            logger.warning(f"获取PR #{pr_number} 创建时间失败: {e}")
+        
+        return None
+    
     def _save_pr_record(self, pr_number: int, ci_data: List[Dict], status: str = "collected"):
         """存储PR记录"""
         conn = sqlite3.connect(self.db_path)
@@ -210,15 +228,20 @@ class CIAnalyzer:
         ci_names = [ci['ci_name'] for ci in ci_data]
         ci_links_json = json.dumps(ci_names)
         
+        real_created_at = self._get_pr_created_time(pr_number)
+        created_at_to_save = real_created_at if real_created_at else datetime.now().isoformat()
+        
         cursor.execute("""
             INSERT OR REPLACE INTO pr_records 
             (pr_number, created_at, ci_links, status)
             VALUES (?, ?, ?, ?)
-        """, (pr_number, datetime.now().isoformat(), ci_links_json, status))
+        """, (pr_number, created_at_to_save, ci_links_json, status))
         
         conn.commit()
         conn.close()
-        logger.info(f"PR记录已存储: #{pr_number}")
+        
+        time_source = "GitCode真实时间" if real_created_at else "本地时间（API失败）"
+        logger.info(f"PR记录已存储: #{pr_number}, 创建时间来源: {time_source}")
     
     def _save_ci_metrics(self, pr_number: int, ci_data: List[Dict]):
         """存储CI耗时指标"""
