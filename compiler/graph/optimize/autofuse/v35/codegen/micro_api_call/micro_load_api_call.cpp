@@ -74,6 +74,8 @@ void DetermineLoadDistAndUnPackSequence(uint32_t input_dtype_size, uint32_t max_
 namespace codegen {
 Status MicroLoadApiCall::Generate(const TensorManager &tensor_mng, const TPipe &tpipe, CallParam &param,
                                   string &result) {
+  (void)UpdateDistModeByStrideInfo(tpipe);
+
   std::stringstream ss;
   auto tensor_id = GetOutputTensorIdByIndex(0);
   GE_ASSERT_NOTNULL(tensor_mng.GetTensor(tensor_id));
@@ -115,6 +117,12 @@ Status MicroLoadApiCall::Generate(const TensorManager &tensor_mng, const TPipe &
     load_result_dtype = remaining_dtype_sequence[i];
   }
 
+  // 8字节广播通过 Duplicate API 处理
+  if (this->need_duplicate_for_broadcast_) {
+    ss << "AscendC::Reg::Duplicate(" << tensor_ptr->name << ", " << tensor_ptr->name << ", " << param.p_reg << ");"
+       << std::endl;
+  }
+
   result = ss.str();
   return ge::SUCCESS;
 }
@@ -124,33 +132,39 @@ Status MicroLoadApiCall::Init(const ascir::NodeView &node) {
   return ge::SUCCESS;
 }
 
-// 对于DIST_BRC_XXX属性，由于Init函数入参不包含TPipe字段，导致无法拿到输入tensor的stride信息，去判断是否需要使用DIST_BRC_XXX模式
-// 因此需要在Generate函数中额外判断一次
-// 典型场景: src0 (A0, B1) + src(A0, A1)
-// src0在Load时，随路完成尾轴brc, 根据尾轴stride是否为0，判断是否采用尾轴brc
+// 根据 stride 判断是否为 UbScalar 场景，需要使用 DIST_BRC 广播加载
 Status MicroLoadApiCall::UpdateDistModeByStrideInfo(const TPipe &tpipe) {
   auto tensor_id = GetInputTensorIdByIndex(0);
   const Tensor *tensor_ptr = tpipe.GetTensor(tensor_id);
   GE_ASSERT_NOTNULL(tensor_ptr);
-  ascir::SizeExpr last_dim_stride = tensor_ptr->vectorized_strides.back();
-  if (ge::SymbolicUtils::StaticCheckEq(last_dim_stride.Simplify(), ge::sym::kSymbolZero) != ge::TriBool::kTrue) {
-    // 尾轴stride不为0，默认采用DIST_NORM加载
-    return ge::SUCCESS;
-  }
 
-  bool is_all_zero = std::all_of(
+  // 检查输入 tensor 是否为 UbScalar（所有维度 stride 都为 0）
+  bool is_ub_scalar = std::all_of(
       tensor_ptr->vectorized_strides.begin(), tensor_ptr->vectorized_strides.end(), [](const ascir::SizeExpr &stride) {
         return ge::SymbolicUtils::StaticCheckEq(stride.Simplify(), ge::sym::kSymbolZero) == ge::TriBool::kTrue;
       });
-  if (is_all_zero) {
-    // 如果stride全部为0，也是用DIST_NORM模式进行加载
+  if (!is_ub_scalar) {
     return ge::SUCCESS;
   }
 
-  std::map<int, string> LOAD_BRC_DIST_MODE = {
-      {DTYPE_SIZE_1BYTE, "DIST_BRC_B8"}, {DTYPE_SIZE_2BYTE, "DIST_BRC_B16"}, {DTYPE_SIZE_4BYTE, "DIST_BRC_B32"}};
   auto dtype_size = ge::GetSizeByDataType(tensor_ptr->dtype);
-  this->dist_ = LOAD_BRC_DIST_MODE[dtype_size];
+  switch (dtype_size) {
+    case DTYPE_SIZE_1BYTE:
+      this->dist_ = "DIST_BRC_B8";
+      break;
+    case DTYPE_SIZE_2BYTE:
+      this->dist_ = "DIST_BRC_B16";
+      break;
+    case DTYPE_SIZE_4BYTE:
+      this->dist_ = "DIST_BRC_B32";
+      break;
+    case DTYPE_SIZE_8BYTE:
+      // LoadDist 不支持 DIST_BRC_B64，设置标志位通过 Duplicate API 处理
+      this->need_duplicate_for_broadcast_ = true;
+      break;
+    default:
+      break;
+  }
   return ge::SUCCESS;
 }
 
