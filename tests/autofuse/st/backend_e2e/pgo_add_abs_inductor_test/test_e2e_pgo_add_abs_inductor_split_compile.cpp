@@ -255,7 +255,7 @@ void VerifyTopnUniqueness(GenerateTopnSolutionsFn gen_fn, GetTilingDataReprFn re
   std::vector<int64_t> topn_workspaces;
   std::vector<int64_t> topn_block_dims;
   constexpr int64_t topn = 4;
-  EXPECT_EQ(gen_fn(32, 16, 16, input_configs, topn, topn_tiling_datas, topn_workspaces, topn_block_dims, &res_limit), 0);
+  EXPECT_EQ(gen_fn(32, 16, 16, input_configs, topn, topn_tiling_datas, topn_workspaces, topn_block_dims, const_cast<ResLimit*>(&res_limit)), 0);
   if (topn_tiling_datas.empty()) {
     return;
   }

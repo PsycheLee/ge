@@ -221,7 +221,6 @@ std::map<std::string, std::string> TilingLib::GenerateForInductor(
   ss << TilingFuncDefForInductor(fused_schedule_result) << std::endl;
   ss << this->GenCandidateSolutionProtocolForInductor("AutofuseTilingData") << std::endl;
   ss << this->GenTopnSelectorHelpersForInductor("AutofuseTilingData") << std::endl;
-  ss << this->GenSearchConfigProtocolForInductor() << std::endl;
   ss << this->GenBuiltinTfPgoConfigsForInductor() << std::endl;
   ss << this->GenInductorConfigParserForInductor() << std::endl;
   ss << GenGetTilingKeyCount(fused_schedule_result) << std::endl;
@@ -1582,12 +1581,13 @@ std::string TilingLib::GetStubTilingHeaders(const ascir::FusedScheduledResult &f
   ss << "  return true;" << std::endl;
   ss << "}" << std::endl;
   if (enable_autofuse_pgo_) {
+    ss << "struct SearchConfig;" << std::endl;
     ss << "bool PGOSearchTilingKey(std::vector<AutofuseTilingDataPerf>& tiling_data_list, "
        << "AutofuseTilingData &tiling_data, int32_t tilingCaseId, AutofuseTilingData* autofuseTilingData, "
        << PGOSearchFuncInputOutputCallBackDef(fused_schedule_result)
        << "void* stream, uint32_t workspaceSize, double& out_best_perf, "
        << "std::unordered_map<int64_t, uint64_t> &workspace_map, "
-       << "std::vector<uint32_t*> block_dim_vec={}) {" << std::endl;
+       << "std::vector<uint32_t*> block_dim_vec={}, const SearchConfig *search_cfg=nullptr) {" << std::endl;
     ss << "  return true;" << std::endl;
     ss << "}" << std::endl;
     ss << "bool PGOByCoreNumSearchTilingKey(std::vector<AutofuseTilingData>& tiling_data_list, "
@@ -3478,21 +3478,11 @@ void TilingLib::GenTopnGetTilingFunc(std::stringstream &ss, const ascir::FusedSc
 void TilingLib::GenTopnSearchTilingSetup(std::stringstream &ss, const std::string &tiling,
                                          const ascir::FusedScheduledResult &fused_schedule_result) const {
   ss << "  for (const auto &cfg : configs) {" << std::endl;
-  ss << "    PgoConfigRuntimeGuard pgo_config_guard;" << std::endl;
   ss << "    OP_LOGI(OP_NAME, \"config: ub_thresh=%.3f(enabled=%d), corenum_thresh=%.3f(enabled=%d), "
      << "multicore_ub_tradeoff=%d\", cfg.ub_threshold, cfg.ub_threshold_enabled, "
      << "cfg.corenum_threshold, cfg.corenum_threshold_enabled, cfg.enable_multicore_ub_tradeoff);" << std::endl;
   ss << "    std::vector<AutofuseTilingDataPerf> raw_candidates;" << std::endl;
   ss << "    " << tiling << " cur_search_tiling = search_tiling;" << std::endl;
-  ss << "    if (cfg.ub_threshold_enabled) {" << std::endl;
-  ss << "      cur_search_tiling.set_ub_size(static_cast<uint32_t>((limit->ub_size - 256) * (1.0 - cfg.ub_threshold)));" << std::endl;
-  ss << "    }" << std::endl;
-  ss << "    if (cfg.corenum_threshold_enabled || cfg.enable_multicore_ub_tradeoff) {" << std::endl;
-  ss << "      PgoConfig::Instance().need_change_solver_run = true;" << std::endl;
-  ss << "      PgoConfig::Instance().pgo_threshold_index = 0;" << std::endl;
-  ss << "      PgoConfig::Instance().pgo_ub_threshold_list[0] = cfg.ub_threshold_enabled ? cfg.ub_threshold : 0.2;" << std::endl;
-  ss << "      PgoConfig::Instance().pgo_corenum_threshold_list[0] = cfg.corenum_threshold_enabled ? cfg.corenum_threshold : 0.4;" << std::endl;
-  ss << "    }" << std::endl;
   ss << "    double best_perf = DBL_MAX;" << std::endl;
   ss << "    bool helper_ret = false;" << std::endl;
   const bool is_single_group = ascgen_utils::IsSingleGroup(fused_schedule_result);
@@ -3544,7 +3534,7 @@ void TilingLib::GenTopnSearchTilingKeyCall(std::stringstream &ss,
   }
   const bool is_single_group = ascgen_utils::IsSingleGroup(fused_schedule_result);
   if (is_single_group) {
-    ss << "nullptr, 0, best_perf, workspace_map);" << std::endl;
+    ss << "nullptr, 0, best_perf, workspace_map, {}, &cfg);" << std::endl;
   } else {
     ss << "nullptr, 0, best_perf);" << std::endl;
   }
@@ -3623,7 +3613,7 @@ std::string TilingLib::GenTopnSelectorHelpersForInductor(const std::string &tili
   ss << "// Topn selector helpers: default-first, modeled_perf ascending, canonical_repr tiebreak." << std::endl;
   ss << "inline bool CompareCandidateSolution(const CandidateSolution &lhs, const CandidateSolution &rhs) {" << std::endl;
   ss << "  if (lhs.is_default != rhs.is_default) { return lhs.is_default; }" << std::endl;
-  ss << "  if (lhs.modeled_perf != rhs.modeled_perf) { return lhs.modeled_perf < rhs.modeled_perf; }" << std::endl;
+  ss << "  if (lhs.modeled_perf < rhs.modeled_perf || rhs.modeled_perf < lhs.modeled_perf) { return lhs.modeled_perf < rhs.modeled_perf; }" << std::endl;
   ss << "  return lhs.canonical_repr < rhs.canonical_repr;" << std::endl;
   ss << "}" << std::endl;
   ss << std::endl;
