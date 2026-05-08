@@ -31,6 +31,16 @@ class DAGAdapter {
  private:
   static graphStatus ConvertNodes(const ge::ConstGraphPtr &ge_graph, DAGGraph &dag);
   static graphStatus ConvertEdges(const ge::ConstGraphPtr &ge_graph, DAGGraph &dag);
+  static graphStatus ConvertDataEdgesForNode(
+      const ge::GNode &gnode,
+      const std::shared_ptr<DAGNode> &src_node,
+      DAGGraph &dag,
+      int64_t &edge_count);
+  static graphStatus ConvertControlEdgesForNode(
+      const ge::GNode &gnode,
+      const std::shared_ptr<DAGNode> &src_node,
+      DAGGraph &dag,
+      int64_t &edge_count);
 };
 }  // namespace minidag
 #endif  // GE_GRAPH_BUILD_STREAM_DAG_ADAPTER_H_

@@ -116,63 +116,82 @@ graphStatus DAGAdapter::ConvertEdges(const ge::ConstGraphPtr &ge_graph, DAGGraph
       return graphStatus::NODE_NOT_FOUND;
     }
 
-    // 转换数据边
-    for (size_t i = 0; i < gnode.GetOutputsSize(); ++i) {
-      auto dst_pairs = gnode.GetOutDataNodesAndPortIndexs(static_cast<int32_t>(i));
-      for (const auto& [dst_gnode, dst_port] : dst_pairs) {
-        if (dst_gnode == nullptr) {
-          continue;
-        }
-        ge::AscendString dst_name;
-        if (dst_gnode->GetName(dst_name) != ge::GRAPH_SUCCESS) {
-          GELOGE(ge::GRAPH_FAILED, "ConvertEdges failed: GetName failed for dst gnode (data edge)");
-          return graphStatus::INVALID_NODE;
-        }
-        auto dst_node = dag.FindNode(dst_name.GetString());
-        if (dst_node == nullptr) {
-          GELOGE(ge::GRAPH_FAILED, "ConvertEdges failed: dst_node not found in dag: %s", dst_name.GetString());
-          return graphStatus::NODE_NOT_FOUND;
-        }
-
-        graphStatus ret = dag.AddEdge(src_node, static_cast<int32_t>(i), dst_node, dst_port);
-        if (ret != graphStatus::SUCCESS) {
-          GELOGE(ge::GRAPH_FAILED, "ConvertEdges failed: AddEdge failed for %s[port %d] -> %s[port %d]",
-                  src_name.GetString(), static_cast<int32_t>(i),
-                  dst_name.GetString(), dst_port);
-          return ret;
-        }
-        ++data_edge_count;
-      }
+    auto data_ret = ConvertDataEdgesForNode(gnode, src_node, dag, data_edge_count);
+    if (data_ret != graphStatus::SUCCESS) {
+      return data_ret;
     }
 
-    // 转换控制边
-    for (const auto &dst_gnode : gnode.GetOutControlNodes()) {
-      if (dst_gnode == nullptr) {
-        continue;
-      }
-      ge::AscendString dst_name;
-      if (dst_gnode->GetName(dst_name) != ge::GRAPH_SUCCESS) {
-        GELOGE(ge::GRAPH_FAILED, "ConvertEdges failed: GetName failed for dst gnode (control edge)");
-        return graphStatus::INVALID_NODE;
-      }
-      auto dst_node = dag.FindNode(dst_name.GetString());
-      if (dst_node == nullptr) {
-        GELOGE(ge::GRAPH_FAILED, "ConvertEdges failed: dst_node not found in dag for control edge: %s", dst_name.GetString());
-        return graphStatus::NODE_NOT_FOUND;
-      }
-
-      graphStatus ret = dag.AddEdge(src_node, -1, dst_node, -1);
-      if (ret != graphStatus::SUCCESS) {
-        GELOGE(ge::GRAPH_FAILED, "ConvertEdges failed: AddEdge failed for control edge %s -> %s",
-                src_name.GetString(), dst_name.GetString());
-        return ret;
-      }
-      ++control_edge_count;
+    auto control_ret = ConvertControlEdgesForNode(gnode, src_node, dag, control_edge_count);
+    if (control_ret != graphStatus::SUCCESS) {
+      return control_ret;
     }
   }
 
   GELOGI("ConvertEdges done: data_edges=%ld, control_edges=%ld",
           data_edge_count, control_edge_count);
+  return graphStatus::SUCCESS;
+}
+
+graphStatus DAGAdapter::ConvertDataEdgesForNode(
+    const ge::GNode &gnode,
+    const std::shared_ptr<DAGNode> &src_node,
+    DAGGraph &dag,
+    int64_t &edge_count) {
+  for (size_t i = 0; i < gnode.GetOutputsSize(); ++i) {
+    auto dst_pairs = gnode.GetOutDataNodesAndPortIndexs(static_cast<int32_t>(i));
+    for (const auto& [dst_gnode, dst_port] : dst_pairs) {
+      if (dst_gnode == nullptr) {
+        continue;
+      }
+      ge::AscendString dst_name;
+      if (dst_gnode->GetName(dst_name) != ge::GRAPH_SUCCESS) {
+        GELOGE(ge::GRAPH_FAILED, "ConvertDataEdgesForNode failed: GetName failed for dst gnode");
+        return graphStatus::INVALID_NODE;
+      }
+      auto dst_node = dag.FindNode(dst_name.GetString());
+      if (dst_node == nullptr) {
+        GELOGE(ge::GRAPH_FAILED, "ConvertDataEdgesForNode failed: dst_node not found: %s", dst_name.GetString());
+        return graphStatus::NODE_NOT_FOUND;
+      }
+
+      graphStatus ret = dag.AddEdge(src_node, static_cast<int32_t>(i), dst_node, dst_port);
+      if (ret != graphStatus::SUCCESS) {
+        GELOGE(ge::GRAPH_FAILED, "ConvertDataEdgesForNode failed: AddEdge failed");
+        return ret;
+      }
+      ++edge_count;
+    }
+  }
+  return graphStatus::SUCCESS;
+}
+
+graphStatus DAGAdapter::ConvertControlEdgesForNode(
+    const ge::GNode &gnode,
+    const std::shared_ptr<DAGNode> &src_node,
+    DAGGraph &dag,
+    int64_t &edge_count) {
+  for (const auto &dst_gnode : gnode.GetOutControlNodes()) {
+    if (dst_gnode == nullptr) {
+      continue;
+    }
+    ge::AscendString dst_name;
+    if (dst_gnode->GetName(dst_name) != ge::GRAPH_SUCCESS) {
+      GELOGE(ge::GRAPH_FAILED, "ConvertControlEdgesForNode failed: GetName failed for dst gnode");
+      return graphStatus::INVALID_NODE;
+    }
+    auto dst_node = dag.FindNode(dst_name.GetString());
+    if (dst_node == nullptr) {
+      GELOGE(ge::GRAPH_FAILED, "ConvertControlEdgesForNode failed: dst_node not found: %s", dst_name.GetString());
+      return graphStatus::NODE_NOT_FOUND;
+    }
+
+    graphStatus ret = dag.AddEdge(src_node, -1, dst_node, -1);
+    if (ret != graphStatus::SUCCESS) {
+      GELOGE(ge::GRAPH_FAILED, "ConvertControlEdgesForNode failed: AddEdge failed");
+      return ret;
+    }
+    ++edge_count;
+  }
   return graphStatus::SUCCESS;
 }
 
