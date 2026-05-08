@@ -38,7 +38,7 @@ std::string NormalizeRtcNpuArch(const std::string &npu_arch) {
 }
 
 std::string GetCurrentLibraryDir() {
-  Dl_info info {};
+  Dl_info info{};
   if ((dladdr(reinterpret_cast<void *>(&GetCurrentLibraryDir), &info) == 0) || (info.dli_fname == nullptr)) {
     return {};
   }
@@ -73,14 +73,14 @@ ge::graphStatus BuildRtcCompileOptionFromContext(gert::OpCompileContext *ctx, st
   std::string npu_arch;
   if (!GetNpuArch(platform_infos, npu_arch)) {
     std::cerr << __FILE__ << ":" << __LINE__
-              << " failed to get NpuArch from platform infos, optional soc_version: "
-              << optional_infos.GetSocVersion() << std::endl;
+              << " failed to get NpuArch from platform infos, optional soc_version: " << optional_infos.GetSocVersion()
+              << std::endl;
     return ge::GRAPH_FAILED;
   }
   rtc_compile_option = std::string("--npu-arch=") + NormalizeRtcNpuArch(npu_arch);
   std::cout << __FILE__ << ":" << __LINE__ << " build rtc compile option from " << kPlatformInfoNpuArch
-            << ", optional soc_version: " << optional_infos.GetSocVersion()
-            << ", option: " << rtc_compile_option << std::endl;
+            << ", optional soc_version: " << optional_infos.GetSocVersion() << ", option: " << rtc_compile_option
+            << std::endl;
   return ge::GRAPH_SUCCESS;
 }
 
@@ -106,11 +106,9 @@ void DumpCompileInputTensor(gert::OpCompileContext *ctx, size_t index) {
   const auto &origin_shape = input_tensor->GetShape().GetOriginShape();
   std::cout << __FILE__ << ":" << __LINE__ << " compile input tensor[" << index << "]"
             << ", storage_shape: " << BuildBinaryKey(storage_shape)
-            << ", origin_shape: " << BuildBinaryKey(origin_shape)
-            << ", data_type: " << input_tensor->GetDataType()
+            << ", origin_shape: " << BuildBinaryKey(origin_shape) << ", data_type: " << input_tensor->GetDataType()
             << ", origin_format: " << input_tensor->GetOriginFormat()
-            << ", storage_format: " << input_tensor->GetStorageFormat()
-            << std::endl;
+            << ", storage_format: " << input_tensor->GetStorageFormat() << std::endl;
 }
 
 std::string BuildBinaryKey(const gert::Shape &shape) {
@@ -143,8 +141,7 @@ void DumpComputeNodeInfo(gert::OpCompileContext *ctx) {
             << ((compute_node_info->GetNodeName() == nullptr) ? "<null>" : compute_node_info->GetNodeName())
             << ", node_type: "
             << ((compute_node_info->GetNodeType() == nullptr) ? "<null>" : compute_node_info->GetNodeType())
-            << ", ir_inputs_num: " << compute_node_info->GetIrInputsNum()
-            << ", inputs_num: " << inputs_num
+            << ", ir_inputs_num: " << compute_node_info->GetIrInputsNum() << ", inputs_num: " << inputs_num
             << ", outputs_num: " << outputs_num << std::endl;
 }
 
@@ -182,10 +179,8 @@ void DumpPlatformInfos(gert::OpCompileContext *ctx) {
   std::string npu_arch;
   const bool got_npu_arch = GetNpuArch(platform_infos, npu_arch);
   std::cout << __FILE__ << ":" << __LINE__ << " platform_infos core_num: " << core_num
-            << ", got_npu_arch: " << got_npu_arch
-            << ", npu_arch_key: " << kPlatformInfoNpuArch
-            << ", npu_arch: " << (got_npu_arch ? npu_arch : "<unavailable>")
-            << std::endl;
+            << ", got_npu_arch: " << got_npu_arch << ", npu_arch_key: " << kPlatformInfoNpuArch
+            << ", npu_arch: " << (got_npu_arch ? npu_arch : "<unavailable>") << std::endl;
 
   std::cout << __FILE__ << ":" << __LINE__ << " optional_infos soc_version: " << optional_infos.GetSocVersion()
             << ", ai_core_num: " << optional_infos.GetAICoreNum() << std::endl;

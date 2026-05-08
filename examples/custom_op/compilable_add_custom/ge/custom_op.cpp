@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -7,6 +7,7 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
+
 #include <cstdint>
 #include <iostream>
 #include <map>
@@ -19,7 +20,6 @@
 // 使用aclrtc接口需要包含的头文件
 #include "acl/acl_rt_compile.h"
 #include "graph/custom_op.h"
-
 
 using namespace ge;
 using KernelBinary = std::vector<uint8_t>;
@@ -91,8 +91,7 @@ class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp 
     }
     const auto binary_it = device_elves_.find(key);
     if (binary_it == device_elves_.end()) {
-      std::cerr << __FILE__ << ":" << __LINE__ << " failed to find kernel binary for key: " << key
-                << std::endl;
+      std::cerr << __FILE__ << ":" << __LINE__ << " failed to find kernel binary for key: " << key << std::endl;
       return GRAPH_FAILED;
     }
     const auto &device_elf = binary_it->second;
@@ -111,8 +110,7 @@ class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp 
     binary_load_options.options = &binary_load_option;
 
     CHECK_ACL(aclrtBinaryLoadFromData(device_elf.data(), device_elf.size(), &binary_load_options, &bin_handle));
-    std::cout << __FILE__ << ":" << __LINE__ << " binary loaded successfully, size: " << device_elf.size()
-              << std::endl;
+    std::cout << __FILE__ << ":" << __LINE__ << " binary loaded successfully, size: " << device_elf.size() << std::endl;
 
     CHECK_ACL(aclrtBinaryGetFunction(bin_handle, "add_custom", &func_handle));
     std::cout << __FILE__ << ":" << __LINE__ << " function add_custom obtained successfully" << std::endl;
@@ -122,9 +120,7 @@ class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp 
       const void *arg0 __attribute__((aligned(8)));
       const void *arg1 __attribute__((aligned(8)));
       void *arg2 __attribute__((aligned(8)));
-    } args = {
-      input_x->GetAddr(), input_y->GetAddr(), output_z->GetAddr()
-    };
+    } args = {input_x->GetAddr(), input_y->GetAddr(), output_z->GetAddr()};
 
     // 获取需处理的元素个数和 grid
     const int64_t n_elements = input_x->GetShapeSize();
@@ -181,8 +177,8 @@ class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp 
     std::string rtc_compile_option;
     const auto build_option_ret = compile_utils::BuildRtcCompileOptionFromContext(ctx, rtc_compile_option);
     if (build_option_ret != GRAPH_SUCCESS) {
-      std::cerr << __FILE__ << ":" << __LINE__ << " failed to build rtc compile option, ret: "
-                << build_option_ret << std::endl;
+      std::cerr << __FILE__ << ":" << __LINE__ << " failed to build rtc compile option, ret: " << build_option_ret
+                << std::endl;
       return build_option_ret;
     }
     aclrtcProg prog = nullptr;
@@ -240,8 +236,8 @@ class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp 
     if (ret != GRAPH_SUCCESS) {
       return ret;
     }
-    std::cout << __FILE__ << ":" << __LINE__ << " Deserialize completed, kernel binary count: "
-              << device_elves_.size() << std::endl;
+    std::cout << __FILE__ << ":" << __LINE__ << " Deserialize completed, kernel binary count: " << device_elves_.size()
+              << std::endl;
     return ret;
   }
 
