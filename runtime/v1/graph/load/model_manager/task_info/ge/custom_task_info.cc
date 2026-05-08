@@ -386,7 +386,7 @@ graphStatus CustomTaskInfo::UpdateHostArgs(const std::vector<uint64_t> &active_m
     // Note: Need to distinguish input vs output based on input_count_
     if (io_index < input_count_) {
       // Update input address
-      auto* tensor = eager_context_holder_.context_->GetInputTensor(io_index);
+      auto* tensor = eager_context_holder_.context_->GetInputPointer<gert::Tensor>(io_index);
       if (tensor != nullptr) {
         // Get current tensor placement
         const void* current_addr = tensor->GetAddr();
@@ -401,7 +401,7 @@ graphStatus CustomTaskInfo::UpdateHostArgs(const std::vector<uint64_t> &active_m
     } else {
       // Update output address
       size_t output_index = io_index - input_count_;
-      auto* tensor = eager_context_holder_.context_->GetOutputTensor(output_index);
+      auto* tensor = eager_context_holder_.context_->GetOutputPointer<gert::Tensor>(output_index);
       if (tensor != nullptr) {
         gert::TensorData new_tensor_data(reinterpret_cast<void*>(new_addr));
         tensor->SetData(std::move(new_tensor_data));
