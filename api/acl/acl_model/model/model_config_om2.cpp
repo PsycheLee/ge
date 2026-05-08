@@ -13,7 +13,7 @@
 #include "common/log_inner.h"
 #include "model_desc_internal.h"
 #include "error_codes_inner.h"
-#include "acl_model_impl.h"
+#include "model/acl_model_impl_om2.h"
 
 namespace {
     using CheckMdlConfigFunc = aclError (*)(const void *const, const size_t);
@@ -581,7 +581,7 @@ bool CheckMdlConfigHandle(const aclmdlConfigHandle *const handle)
 }
 }
 
-aclError aclmdlSetConfigOptImpl(aclmdlConfigHandle *handle, aclmdlConfigAttr attr,
+aclError aclmdlSetConfigOptImplOm2(aclmdlConfigHandle *handle, aclmdlConfigAttr attr,
     const void *attrValue, size_t valueSize)
 {
     ACL_LOG_INFO("start to execute aclmdlSetConfigOpt, attr[%d]", static_cast<int32_t>(attr));
@@ -617,7 +617,7 @@ aclError aclmdlSetConfigOptImpl(aclmdlConfigHandle *handle, aclmdlConfigAttr att
     return ACL_SUCCESS;
 }
 
-aclError aclmdlSetExternalWeightAddressImpl(aclmdlConfigHandle *handle, const char *weightFileName,
+aclError aclmdlSetExternalWeightAddressImplOm2(aclmdlConfigHandle *handle, const char *weightFileName,
     void *devPtr, size_t size) {
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(handle);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(weightFileName);
@@ -634,19 +634,19 @@ aclError aclmdlSetExternalWeightAddressImpl(aclmdlConfigHandle *handle, const ch
     return ACL_SUCCESS;
 }
 
-aclmdlConfigHandle *aclmdlCreateConfigHandleImpl()
+aclmdlConfigHandle *aclmdlCreateConfigHandleImplOm2()
 {
     return new(std::nothrow) aclmdlConfigHandle();
 }
 
-aclError aclmdlDestroyConfigHandleImpl(aclmdlConfigHandle *handle)
+aclError aclmdlDestroyConfigHandleImplOm2(aclmdlConfigHandle *handle)
 {
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(handle);
     ACL_DELETE_AND_SET_NULL(handle);
     return ACL_SUCCESS;
 }
 
-aclError aclmdlSetExecConfigOptImpl(aclmdlExecConfigHandle *handle, aclmdlExecConfigAttr attr,
+aclError aclmdlSetExecConfigOptImplOm2(aclmdlExecConfigHandle *handle, aclmdlExecConfigAttr attr,
                                 const void *attrValue, size_t valueSize)
 {
     ACL_LOG_INFO("start to execute aclmdlSetExecConfigOpt, attr[%d]", static_cast<int32_t>(attr));
