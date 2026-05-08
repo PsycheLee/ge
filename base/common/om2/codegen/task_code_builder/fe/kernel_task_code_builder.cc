@@ -120,6 +120,11 @@ void KernelTaskCodeBuilder::AppendOrderedArgValue(const AddrSemantic &semantic) 
   semantic_.ordered_arg_values.push_back(semantic);
 }
 
+void KernelTaskCodeBuilder::AppendOrderedArg(const AddrSemantic &semantic) {
+  AppendOrderedArgValue(semantic);
+  current_args_offset_ += GetOrderedArgByteSize(semantic);
+}
+
 void KernelTaskCodeBuilder::AppendOrderedArgValueForAicpu(const AddrSemantic &semantic, const uint64_t addr_offset) {
   if (args_table_entry_ == nullptr) {
     REPORT_INNER_ERR_MSG("E19999", "Args table entry is required before append ordered arg.");
@@ -1021,7 +1026,7 @@ void KernelTaskCodeBuilder::AppendOrderedPlaceholder(const TaskSemanticContribut
   placeholder.kind = AddrValueKind::kPlaceholder;
   placeholder.symbol_hint =
       "op" + std::to_string(context.op_index) + "_place_holder" + std::to_string(place_holder_var_index_++);
-  AppendOrderedArgValue(placeholder);
+  AppendOrderedArg(placeholder);
 }
 
 void KernelTaskCodeBuilder::AppendOrderedCustomValue(const TaskSemanticContributeContext &context,
@@ -1031,24 +1036,39 @@ void KernelTaskCodeBuilder::AppendOrderedCustomValue(const TaskSemanticContribut
   custom_value_semantic.symbol_hint = "op" + std::to_string(context.op_index) + "_custom_value" +
                                       std::to_string(cust_value_var_index_++);
   custom_value_semantic.custom_value = custom_value;
-  AppendOrderedArgValue(custom_value_semantic);
+  AppendOrderedArg(custom_value_semantic);
+}
+
+Status KernelTaskCodeBuilder::AppendOrderedInputArg(size_t input_idx) {
+  GE_ASSERT_TRUE(input_idx < semantic_.input_addrs.size(),
+                 "[OM2] Input instance idx [%zu] is invalid, size:[%zu].", input_idx,
+                 semantic_.input_addrs.size());
+  auto &input_addr = semantic_.input_addrs[input_idx];
+  if (input_addr.tensor_info.has_value()) {
+    input_addr.tensor_info->args_offset = current_args_offset_;
+  }
+  AppendOrderedArg(input_addr);
+  return SUCCESS;
+}
+
+Status KernelTaskCodeBuilder::AppendOrderedOutputArg(size_t output_idx) {
+  GE_ASSERT_TRUE(output_idx < materialized_output_indices_.size(),
+                 "[OM2] Output instance idx [%zu] is invalid, size:[%zu].", output_idx,
+                 materialized_output_indices_.size());
+  auto &output_addr = semantic_.output_addrs[materialized_output_indices_[output_idx]];
+  if (output_addr.tensor_info.has_value()) {
+    output_addr.tensor_info->args_offset = current_args_offset_;
+  }
+  AppendOrderedArg(output_addr);
+  return SUCCESS;
 }
 
 Status KernelTaskCodeBuilder::AppendOrderedInputOutputByInstanceIndex(
     const ArgDesc &arg_format) {
   if (arg_format.addr_type == AddrType::INPUT_INSTANCE) {
-    const size_t inst_idx = static_cast<size_t>(arg_format.ir_idx);
-    GE_ASSERT_TRUE(inst_idx < semantic_.input_addrs.size(),
-                   "[OM2] Input instance idx [%zu] is invalid, size:[%zu].", inst_idx,
-                   semantic_.input_addrs.size());
-    AppendOrderedArgValue(semantic_.input_addrs[inst_idx]);
-    return SUCCESS;
+    return AppendOrderedInputArg(static_cast<size_t>(arg_format.ir_idx));
   }
-  const size_t inst_idx = static_cast<size_t>(arg_format.ir_idx);
-  GE_ASSERT_TRUE(inst_idx < materialized_output_indices_.size(),
-                 "[OM2] Output instance idx [%zu] is invalid, size:[%zu].", inst_idx,
-                 materialized_output_indices_.size());
-  AppendOrderedArgValue(semantic_.output_addrs[materialized_output_indices_[inst_idx]]);
+  GE_ASSERT_SUCCESS(AppendOrderedOutputArg(static_cast<size_t>(arg_format.ir_idx)));
   return SUCCESS;
 }
 
@@ -1067,15 +1087,9 @@ Status KernelTaskCodeBuilder::AppendOrderedInputOutputRange(
   size_t begin_idx = range_pair.first;
   for (size_t i = 0UL; i < range_pair.second; ++i, ++begin_idx) {
     if (is_input) {
-      GE_ASSERT_TRUE(begin_idx < semantic_.input_addrs.size(),
-                     "[OM2] Input range index [%zu] is invalid, size:[%zu].", begin_idx,
-                     semantic_.input_addrs.size());
-      AppendOrderedArgValue(semantic_.input_addrs[begin_idx]);
+      GE_ASSERT_SUCCESS(AppendOrderedInputArg(begin_idx));
     } else {
-      GE_ASSERT_TRUE(begin_idx < materialized_output_indices_.size(),
-                     "[OM2] Output range index [%zu] is invalid, size:[%zu].", begin_idx,
-                     materialized_output_indices_.size());
-      AppendOrderedArgValue(semantic_.output_addrs[materialized_output_indices_[begin_idx]]);
+      GE_ASSERT_SUCCESS(AppendOrderedOutputArg(begin_idx));
     }
   }
   return SUCCESS;
@@ -1084,7 +1098,7 @@ Status KernelTaskCodeBuilder::AppendOrderedInputOutputRange(
 Status KernelTaskCodeBuilder::AppendOrderedWorkspace(const ArgDesc &arg_format) {
   if (arg_format.ir_idx < 0) {
     for (const auto &workspace_addr : semantic_.workspace_addrs) {
-      AppendOrderedArgValue(workspace_addr);
+      AppendOrderedArg(workspace_addr);
     }
     return SUCCESS;
   }
@@ -1092,7 +1106,7 @@ Status KernelTaskCodeBuilder::AppendOrderedWorkspace(const ArgDesc &arg_format) 
   GE_ASSERT_TRUE(workspace_idx < semantic_.workspace_addrs.size(),
                  "[OM2] Workspace idx [%zu] is invalid, size:[%zu].", workspace_idx,
                  semantic_.workspace_addrs.size());
-  AppendOrderedArgValue(semantic_.workspace_addrs[workspace_idx]);
+  AppendOrderedArg(semantic_.workspace_addrs[workspace_idx]);
   return SUCCESS;
 }
 
@@ -1129,7 +1143,7 @@ Status KernelTaskCodeBuilder::AppendOrderedArgsByFormat(
         level1_desc_ptr.kind = AddrValueKind::kLevel1DescPtr;
         level1_desc_ptr.symbol_hint =
             "op" + std::to_string(context.op_index) + "_io_desc" + std::to_string(dynamic_idx);
-        AppendOrderedArgValue(level1_desc_ptr);
+        AppendOrderedArg(level1_desc_ptr);
         break;
       }
       default:
@@ -1159,7 +1173,7 @@ Status KernelTaskCodeBuilder::AppendShapeInfoOrderedArgs(
     shape_info_buffer.kind = AddrValueKind::kShapeInfoBuffer;
     shape_info_buffer.symbol_hint = "op" + std::to_string(context.op_index) + "_shape_info" + std::to_string(i);
     shape_info_buffer.shape_info = args_format_holder.shape_infos[i];
-    AppendOrderedArgValue(shape_info_buffer);
+    AppendOrderedArg(shape_info_buffer);
 
     const auto &dynamic_arg = dynamic_args_desc[i];
     const bool is_input = (dynamic_arg.addr_type == AddrType::INPUT_DESC);
@@ -1170,15 +1184,9 @@ Status KernelTaskCodeBuilder::AppendShapeInfoOrderedArgs(
     size_t begin_idx = range_pair.first;
     for (size_t idx = 0UL; idx < range_pair.second; ++idx, ++begin_idx) {
       if (is_input) {
-        GE_ASSERT_TRUE(begin_idx < semantic_.input_addrs.size(),
-                       "[OM2] Input desc range index [%zu] is invalid, size:[%zu].", begin_idx,
-                       semantic_.input_addrs.size());
-        AppendOrderedArgValue(semantic_.input_addrs[begin_idx]);
+        GE_ASSERT_SUCCESS(AppendOrderedInputArg(begin_idx));
       } else {
-        GE_ASSERT_TRUE(begin_idx < materialized_output_indices_.size(),
-                       "[OM2] Output desc range index [%zu] is invalid, size:[%zu].", begin_idx,
-                       materialized_output_indices_.size());
-        AppendOrderedArgValue(semantic_.output_addrs[materialized_output_indices_[begin_idx]]);
+        GE_ASSERT_SUCCESS(AppendOrderedOutputArg(begin_idx));
       }
     }
   }
@@ -1207,6 +1215,7 @@ Status KernelTaskCodeBuilder::BuildOrderedArgValuesForAicore(const TaskSemanticC
 
   InitArgsTableEntry(context, args_size);
   materialized_output_indices_ = BuildMaterializedOutputIndices(semantic_);
+  current_args_offset_ = 0U;
   std::vector<ArgDesc> dynamic_args_desc;
   std::vector<size_t> level1_desc_indices;
   GE_ASSERT_SUCCESS(AppendOrderedArgsByFormat(context, args_format_holder, dynamic_args_desc, level1_desc_indices));
