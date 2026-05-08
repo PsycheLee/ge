@@ -116,6 +116,18 @@ class EagerOpExecutionContext : public ExtendedKernelContext {
    */
   ge::graphStatus LaunchKernel(aclrtFuncHandle func, uint32_t block_dim,
                                const AnnotatedKernelArgs &args);
+  
+  /**
+   * Launch kernel without address slot description (Mode B / dynamic path)
+   * Mode B operators use this to launch kernel with their own args content
+   * @param func Kernel function handle
+   * @param block_dim Block dimension for kernel launch
+   * @param host_buf Host buffer containing kernel args (operator-managed)
+   * @param args_size Size of host buffer in bytes
+   * @return Status of kernel launch
+   */
+  ge::graphStatus LaunchKernel(aclrtFuncHandle func, uint32_t block_dim,
+                               void *host_buf, size_t args_size);
 
  private:
   enum class AdditionalInputIndex : uint32_t {

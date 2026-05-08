@@ -149,4 +149,25 @@ ge::graphStatus EagerOpExecutionContext::LaunchKernel(aclrtFuncHandle func, uint
   return launch_func(self_ptr, func, block_dim, const_cast<void *>(buf), size, stream);
 }
 
+ge::graphStatus EagerOpExecutionContext::LaunchKernel(aclrtFuncHandle func, uint32_t block_dim,
+                                                        void *host_buf, size_t args_size) {
+  auto additional_start_index = GetAdditionalInputStartIndex();
+  GE_ASSERT_TRUE(additional_start_index >= 0);
+
+  auto self_ptr = GetInputValue<void *>(additional_start_index +
+                                         static_cast<int64_t>(AdditionalInputIndex::kLaunchSelfPtr));
+  GE_ASSERT_NOTNULL(self_ptr);
+
+  auto launch_func = GetInputValue<LaunchKernelFunc>(additional_start_index +
+                                                      static_cast<int64_t>(AdditionalInputIndex::kLaunchFuncPtr));
+  GE_ASSERT_NOTNULL(launch_func);
+
+  auto stream = GetStream();
+
+  GE_ASSERT_NOTNULL(host_buf);
+  GE_ASSERT_TRUE(args_size > 0U);
+
+  return launch_func(self_ptr, func, block_dim, host_buf, args_size, stream);
+}
+
 }  // namespace gert
