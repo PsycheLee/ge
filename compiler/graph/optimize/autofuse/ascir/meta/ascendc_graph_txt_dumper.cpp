@@ -1529,7 +1529,7 @@ static void DumpNodeOutputs(std::stringstream &ss, const ascir::Graph &graph,
     // 构建 tensor 名称：多输出用 y[0]，单输出用 y
     std::string tensor_name = (output_count > 1) ? ("y[" + std::to_string(i) + "]") : "y";
     ss << std::string(kPropertyIndent, ' ') << "." << tensor_name
-        << ": " << GetDtypeString(output_attr.dtype) << std::endl;
+        << ": {dtype: " << GetDtypeString(output_attr.dtype) << ", tensor_id: " << output_attr.mem.tensor_id << "}" << std::endl;
 
     // 输出形状、向量化信息
     OutputShapeStr(ss, graph, output_attr, axis_id_to_name);
