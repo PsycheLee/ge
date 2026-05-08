@@ -236,12 +236,8 @@ message AxisDef {
 
 message AttrGroupDef {
   oneof attr_group {
-    bytes op_attr_group = 2;              // AscendCIROpAttrGroupsDef, maintained by graph-autofusion
     TensorDescAttrGroupsDef tensor_attr_group = 3;
     ShapeEnvAttrGroupsDef shape_env_attr_group = 4;
-    bytes asc_graph_attr_group = 5;       // AscGraphAttrGroupsDef, maintained by graph-autofusion
-    bytes asc_node_attr_group = 6;        // AscNodeAttrGroupsDef, maintained by graph-autofusion
-    bytes asc_tensor_attr_group = 7;      // AscTensorAttrGroupsDef, maintained by graph-autofusion
   }
 }
 
