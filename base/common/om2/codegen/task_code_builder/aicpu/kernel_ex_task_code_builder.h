@@ -44,9 +44,6 @@ private:
 
   std::string task_def_kernel_ex_ext_info_;
   size_t task_def_kernel_ex_ext_info_size_;
-
-  size_t handle_ext_info_len_;
-  uint8_t *handle_ext_info_;
 };
 }  // namespace ge
 

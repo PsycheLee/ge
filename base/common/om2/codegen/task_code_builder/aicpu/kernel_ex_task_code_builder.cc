@@ -199,8 +199,6 @@ Status KernelExTaskCodeBuilder::ParseExtInfo(const std::string &ext_info, const 
       }
     }
   }
-  handle_ext_info_ = om2_ai_cpu_ext_handle.GetExtInfo();
-  handle_ext_info_len_ = om2_ai_cpu_ext_handle.GetExtInfoLen();
   return SUCCESS;
 }
 
@@ -271,8 +269,6 @@ Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items)
   std::vector<uint8_t>  kernel_ex_ext_info_buffer(task_def_kernel_ex_ext_info_.begin(), task_def_kernel_ex_ext_info_.end());
   items.emplace_back(ast_.VarDecl(kernel_ex_ext_info_str_var, Arg::StringLiteral(SerializeBytesToOctalString(kernel_ex_ext_info_buffer))));
 
-  auto handle_ext_info_var = ast_.Var("uint8_t *", "handle_ext_info_");
-
   items.emplace_back(ast_.Call("AssembleTfAicpuExSessionIdInfo", {
     session_id_,
     tf_ai_cpu_ex_info_var.Addr()}));
@@ -290,7 +286,7 @@ Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items)
     tf_ai_cpu_ex_info_var.Addr()}));
 
   items.emplace_back(ast_.Call("AssembleTfAicpuExExtInfo", {
-    handle_ext_info_var.Addr(),
+    ast_.ReinterpretCast("uint8_t *", ast_.ConstCast("char *", kernel_ex_ext_info_str_var)),
     static_cast<int64_t>(handle_ext_info_len_),
     tf_ai_cpu_ex_info_var.Addr()}));
 
