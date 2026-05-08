@@ -188,6 +188,9 @@ Status CustomTaskInfo::Distribute() {
   AscendString op_type(op_desc_->GetType().c_str());
   auto custom_op_ptr = CustomOpFactory::CreateOrGetCustomOp(op_type);
   GE_ASSERT_NOTNULL(custom_op_ptr);
+  
+  // Mode B detection before Context construction
+  auto* args_update_op = dynamic_cast<ArgsUpdateSinkableOp*>(custom_op_ptr);
   std::vector<std::unique_ptr<uint8_t[]>> inputs_holder;
   std::vector<std::unique_ptr<uint8_t[]>> outputs_holder;
   GE_ASSERT_SUCCESS(ConstructCustomKernelContextInputsOutputs(op_desc_, inputs_holder, outputs_holder));
@@ -215,10 +218,22 @@ Status CustomTaskInfo::Distribute() {
                               all_addrs, input_mem_types_, op_info));
 
   std::vector<void *> ws_vec;
+  
+  // Construct Context with AdditionalInput placeholders
+  std::vector<void*> additional_inputs;
+  if (args_update_op != nullptr) {
+    // Mode B: reserve placeholders for kHostArgsBuffer, kHostArgsSize, kDeviceArgs
+    additional_inputs = {sink_only_allocator_.get(), stream_, this, reinterpret_cast<void*>(LaunchKernel),
+                         nullptr, nullptr, nullptr};  // placeholders for Mode B
+    GELOGI("Mode B operator detected, reserving AdditionalInput placeholders: %s", op_desc_->GetName().c_str());
+  } else {
+    // Mode A or non-Mode B: only reserve standard AdditionalInputs
+    additional_inputs = {sink_only_allocator_.get(), stream_, this, reinterpret_cast<void*>(LaunchKernel)};
+  }
+  
   eager_context_holder_ = gert::KernelRunContextBuilder()
       .Inputs(GetHoldersRawPtr(inputs_holder))
-      .Inputs({sink_only_allocator_.get(), stream_,
-               this, reinterpret_cast<void*>(LaunchKernel)})
+      .Inputs(additional_inputs)
       .Outputs(GetHoldersRawPtr(outputs_holder))
       .Outputs({&ws_vec})
       .Build(op_desc_);
@@ -230,14 +245,12 @@ Status CustomTaskInfo::Distribute() {
   }
   GE_ASSERT_SUCCESS(eager_execute_op_ptr->Execute(eager_context));
   
-  // Mode B detection: Check if operator implements ArgsUpdateSinkableOp
-  auto* args_update_op = dynamic_cast<ArgsUpdateSinkableOp*>(custom_op_ptr);
+  // Store Mode B operator pointer and input/output counts
   if (args_update_op != nullptr) {
     args_update_op_ = args_update_op;
-    GELOGI("Mode B operator detected: %s, args_update_op stored", op_desc_->GetName().c_str());
+    GELOGI("Mode B operator stored: %s", op_desc_->GetName().c_str());
   }
   
-  // Store input/output counts for UpdateHostArgs address update
   input_count_ = input_data_addrs_.size();
   output_count_ = output_data_addrs_.size();
   
