@@ -116,6 +116,7 @@ ClassDecl *InterfaceFileCodeGenerator::BuildOm2ModelClass(const Om2CodegenModel 
   items.push_back(ast_.Field("uint64_t *", "session_id_"));
   items.push_back(ast_.Field("uint64_t", "kernel_id_"));
   items.push_back(ast_.Field("std::vector<void *>", "dev_ext_info_mem_ptrs_"));
+  items.push_back(ast_.Field("std::vector<void *>", "dev_tf_ai_cpu_info_mem_ptrs_"));
   return ast_.Class("Om2Model", items);
 }
 

@@ -39,6 +39,7 @@ struct TaskSemanticContributeContext {
   uint64_t *next_args_table_index{nullptr};
   uint64_t *next_host_args_offset{nullptr};
   uint32_t *aicpu_task_count{nullptr};
+  uint32_t *tf_aicpu_task_count{nullptr};
 };
 
 class TaskCodeBuilder : public Om2ModelClassGeneratorBase {

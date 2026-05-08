@@ -43,6 +43,7 @@ MethodDef *LoadAndRunFileCodeGenerator::BuildLoadMethod(const Om2CodegenModel &c
 Status LoadAndRunFileCodeGenerator::BuildLoadBody(std::vector<BodyItem> &body, const Om2CodegenModel &codegen_model,
                                                 const std::vector<TaskCodeBuilderPtr> &task_code_builders) {
   body.push_back(dev_ext_info_mem_ptrs_.Resize(codegen_model.aicpu_task_count));
+  body.push_back(dev_tf_ai_cpu_info_mem_ptrs_.Resize(codegen_model.tf_aicpu_task_count));
   for (const auto &entry : codegen_model.const_inputs) {
     body.push_back(ast_.VarDecl("auto", entry.var_name, constants_[entry.const_index]));
   }

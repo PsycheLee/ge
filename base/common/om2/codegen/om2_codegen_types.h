@@ -186,6 +186,7 @@ struct KernelTaskSemantic {
   std::vector<AddrSemantic> ordered_arg_values;
   std::optional<ArgsTableEntrySemantic> args_table_entry;
   uint64_t aicpu_task_index{0U};
+  uint64_t tf_aicpu_task_index{0U};
   std::optional<AicpuArgsSemantic> aicpu_args;
   std::optional<AicpuExtInfoSemantic> aicpu_ext_info;
 };
@@ -212,6 +213,7 @@ struct Om2CodegenModel {
   ArgsTableSemantic args_table;
   std::vector<ConstInputEntry> const_inputs;
   uint32_t aicpu_task_count{0U};
+  uint32_t tf_aicpu_task_count{0U};
 };
 
 } // namespace ge

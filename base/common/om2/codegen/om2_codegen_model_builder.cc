@@ -638,7 +638,8 @@ Status Om2CodegenModelBuilder::BuildTaskSemantics(const GeModelPtr &model,
         op_desc,                    &codegen_model.runtime,         &codegen_model.model_io,
         &codegen_model.kernel_registry.func_handle_indices, &weight_offset_to_varname_,
         &fileconst_output_offset_to_varname_, &op_id_to_input_edges_, &op_index_to_count_map_,
-        &next_args_table_index,     &next_host_args_offset,         &codegen_model.aicpu_task_count};
+        &next_args_table_index,     &next_host_args_offset,         &codegen_model.aicpu_task_count,
+        &codegen_model.tf_aicpu_task_count};
     GE_ASSERT_SUCCESS(task_builder->Contribute(context));
   }
   return SUCCESS;

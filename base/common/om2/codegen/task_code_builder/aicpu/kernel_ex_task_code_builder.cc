@@ -106,11 +106,14 @@ FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuExWorkSpaceAddrInfo() 
   auto kernel_ex_task_info_len = ast_.Var("size_t", "kernel_ex_task_info_len");
   auto tf_ai_cpu_ex_info = ast_.Var("TfAiCpuExInfo *", "tf_ai_cpu_ex_info");
 
+  auto dev_tf_ai_cpu_info_mem_ptrs_ = ast_.Var("std::vector<void *> &", "dev_tf_ai_cpu_info_mem_ptrs");
+  auto index = ast_.Var("size_t", "index");
+
   auto tmp_task_info = ast_.Var("std::unique_ptr<uint8_t[]>", "tmp_task_info");
   auto workspace_dev_ptr = ast_.Var("void *", "workspace_dev_ptr");
 
   return ast_.DefineFunction("AssembleTfAicpuExWorkSpaceAddrInfo",{kernel_ex_task_info,
-    kernel_ex_task_info_len,tf_ai_cpu_ex_info},
+    kernel_ex_task_info_len,tf_ai_cpu_ex_info, index},
     "aclError", {
       ast_.VarDecl(tmp_task_info, ast_.MakeUniqueArray(BuiltinType::kUInt8, kernel_ex_task_info_len)),
       MemcpyS(tmp_task_info.GetPtr(), kernel_ex_task_info_len, kernel_ex_task_info, kernel_ex_task_info_len),
@@ -118,6 +121,7 @@ FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuExWorkSpaceAddrInfo() 
       ChkStatus(AclrtMallocAlign32(workspace_dev_ptr.Addr(), kernel_ex_task_info_len, "ACL_MEM_MALLOC_HUGE_FIRST")),
       ChkStatus(AclrtMemcpy(workspace_dev_ptr, kernel_ex_task_info_len, tmp_task_info.GetPtr(), kernel_ex_task_info_len, "ACL_MEMCPY_HOST_TO_DEVICE")),
       ast_.Assign(tf_ai_cpu_ex_info.Arrow("workspaceAddr"), ast_.StaticCast("uint64_t", ast_.ReinterpretCast("uintptr_t", workspace_dev_ptr))),
+      ast_.Assign(dev_tf_ai_cpu_info_mem_ptrs_[index], workspace_dev_ptr),
       ast_.Return("ACL_SUCCESS")
     });
 }
@@ -151,6 +155,7 @@ Status KernelExTaskCodeBuilder::Contribute(TaskSemanticContributeContext &contex
 
   GE_ASSERT_NOTNULL(context.next_args_table_index);
   GE_ASSERT_NOTNULL(context.next_host_args_offset);
+  GE_ASSERT_NOTNULL(context.tf_aicpu_task_count);
 
   semantic_.launch.stream_id = context.task_def.stream_id();
   semantic_.launch.block_dim = 1U;
@@ -169,6 +174,12 @@ Status KernelExTaskCodeBuilder::Contribute(TaskSemanticContributeContext &contex
     ++(*context.next_args_table_index);
     *context.next_host_args_offset += Om2ModelUtils::ArgsSizeAlign8(semantic_.args_table_entry->args_size);
   }
+
+  if (semantic_.kernel_type == ge::ccKernelType::TE_AI_CPU) {
+    semantic_.tf_aicpu_task_index = *context.tf_aicpu_task_count;
+    ++(*context.tf_aicpu_task_count);
+  }
+
   return SUCCESS;
 }
 
@@ -205,9 +216,11 @@ Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items)
   tf_ai_cpu_var.Addr()}));
 
   items.emplace_back(ast_.Call("AssembleTfAicpuExWorkSpaceAddrInfo", {
-   ast_.ReinterpretCast("uint8_t *", ast_.ConstCast("char *", kernel_ex_task_info_str_var)),
+    ast_.ReinterpretCast("uint8_t *", ast_.ConstCast("char *", kernel_ex_task_info_str_var)),
     static_cast<int64_t>(task_def_kernel_ex_task_info_size_),
-   tf_ai_cpu_var.Addr()}));
+    tf_ai_cpu_var.Addr(),
+    dev_tf_ai_cpu_info_mem_ptrs_,
+    static_cast<int64_t>(semantic_.tf_aicpu_task_index)}));
 
   items.emplace_back(ast_.Call("AssembleTfAicpuExInputOutputAddrInfo", {
 tf_ai_cpu_var.Addr()}));

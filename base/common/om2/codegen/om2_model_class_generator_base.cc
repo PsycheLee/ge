@@ -29,6 +29,7 @@ Om2ModelClassGeneratorBase::Om2ModelClassGeneratorBase(AstBuildContext &ast)
       session_id_(ast.Var("uint64_t *", "session_id_")),
       kernel_id_(ast.Var("uint64_t", "kernel_id_")),
       dev_ext_info_mem_ptrs_(ast.Var("std::vector<void *>", "dev_ext_info_mem_ptrs_")),
+      dev_tf_ai_cpu_info_mem_ptrs_(ast.Var("std::vector<void *>", "dev_tf_ai_cpu_info_mem_ptrs_")),
       label_switch_label_list_(ast_.Var("std::map<uint32_t, aclrtLabelList>", "label_switch_label_list_")),
       label_goto_ex_index_values_(ast_.Var("std::vector<void *>", "label_goto_ex_index_values_")),
       label_goto_args_(ast_.Var("std::map<uint32_t, std::pair<void *, uint32_t>>", "label_goto_args_")),

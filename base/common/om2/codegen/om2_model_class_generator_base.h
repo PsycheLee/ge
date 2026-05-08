@@ -36,6 +36,7 @@ class Om2ModelClassGeneratorBase : public CodeGeneratorBase {
   VarRef session_id_;
   VarRef kernel_id_;
   VarRef dev_ext_info_mem_ptrs_;
+  VarRef dev_tf_ai_cpu_info_mem_ptrs_;
   VarRef label_switch_label_list_;
   VarRef label_goto_ex_index_values_;
   VarRef label_goto_args_;

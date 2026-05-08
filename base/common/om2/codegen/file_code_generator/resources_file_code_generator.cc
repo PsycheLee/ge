@@ -154,6 +154,12 @@ MethodDef *ResourcesFileCodeGenerator::BuildReleaseResourcesMethod(const Om2Code
   body.emplace_back(ast_.For(ast_.VarDecl(i, 0), i < dev_ext_info_mem_ptrs_.Size(), ast_.PostInc(i), {
       ast_.If(dev_ext_info_mem_ptrs_[i] != nullptr, {ChkStatus(AclrtFree(dev_ext_info_mem_ptrs_[i]))}),
   }));
+
+  auto j = ast_.Var("int", "j");
+  body.emplace_back(ast_.For(ast_.VarDecl(j, 0), i < dev_tf_ai_cpu_info_mem_ptrs_.Size(), ast_.PostInc(j), {
+    ast_.If(dev_tf_ai_cpu_info_mem_ptrs_[j] != nullptr, {ChkStatus(AclrtFree(dev_tf_ai_cpu_info_mem_ptrs_[j]))}),
+  }));
+
   body.emplace_back(ast_.Return("ACL_SUCCESS"));
   return ast_.DefineMethod("Om2Model", "ReleaseResources", {}, "aclError", body);
 }
