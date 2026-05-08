@@ -488,10 +488,14 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
 
       # 获取 lcov 并行参数（仅在 >= 2.3 时生效）
       LCOV_PARALLEL_PARAMS=$(get_lcov_parallel_params ${THREAD_NUM})
+      LCOV_PARALLEL_IGNORE=$(get_lcov_parallel_ignore_errors)
+      LCOV_RC_PARAM=$(get_lcov_unexecuted_blocks_param)
 
       lcov -c "${COV_DIRS_PARAMS[@]}" -o cov/tmp.info \
            $(add_lcov_ops_by_major_version 2 "--ignore-errors empty,mismatch,negative") \
-           ${LCOV_PARALLEL_PARAMS}
+           ${LCOV_PARALLEL_PARAMS} \
+           ${LCOV_PARALLEL_IGNORE} \
+           ${LCOV_RC_PARAM}
       if [ ! -s "cov/tmp.info" ] || ! grep -q "SF:" "cov/tmp.info"; then
         echo "No valid cpp coverage data found; skip filtering."
         touch cov/coverage.info  # 生成空文件占位，避免后续流程报错
@@ -502,7 +506,9 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
                              "${ASCEND_INSTALL_PATH}/*" "${CANN_3RD_LIB_PATH}/*" \
                              -o cov/coverage.info \
                              $(add_lcov_ops_by_major_version 2 "--ignore-errors unused") \
-                             ${LCOV_PARALLEL_PARAMS}
+                             ${LCOV_PARALLEL_PARAMS} \
+                             ${LCOV_PARALLEL_IGNORE} \
+                             ${LCOV_RC_PARAM}
         genhtml cov/coverage.info -o cov/html
 
         if [[ "X$ENABLE_ICOV" = "Xon" ]]; then
@@ -705,10 +711,14 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
 
       # 获取 lcov 并行参数（仅在 >= 2.3 时生效）
       LCOV_PARALLEL_PARAMS=$(get_lcov_parallel_params ${THREAD_NUM})
+      LCOV_PARALLEL_IGNORE=$(get_lcov_parallel_ignore_errors)
+      LCOV_RC_PARAM=$(get_lcov_unexecuted_blocks_param)
 
       lcov -c "${COV_DIRS_PARAMS[@]}" -o cov/tmp.info \
            $(add_lcov_ops_by_major_version 2 "--ignore-errors empty,mismatch,negative") \
-           ${LCOV_PARALLEL_PARAMS}
+           ${LCOV_PARALLEL_PARAMS} \
+           ${LCOV_PARALLEL_IGNORE} \
+           ${LCOV_RC_PARAM}
       if [ ! -s "cov/tmp.info" ] || ! grep -q "SF:" "cov/tmp.info"; then
         echo "No valid cpp coverage data found; skip filtering."
         touch cov/coverage.info  # 生成空文件占位，避免后续流程报错
@@ -720,7 +730,9 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
                              "${ASCEND_INSTALL_PATH}/*" "${CANN_3RD_LIB_PATH}/*" \
                              -o cov/coverage.info \
                              $(add_lcov_ops_by_major_version 2 "--ignore-errors unused") \
-                             ${LCOV_PARALLEL_PARAMS}
+                             ${LCOV_PARALLEL_PARAMS} \
+                             ${LCOV_PARALLEL_IGNORE} \
+                             ${LCOV_RC_PARAM}
         genhtml cov/coverage.info -o cov/html
 
         if [[ "X$ENABLE_ICOV" = "Xon" ]]; then

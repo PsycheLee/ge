@@ -90,3 +90,24 @@ detect_lcov_ignore_errors() {
     echo "Warning: Unable to detect lcov version, assuming version < 2.0"
   fi
 }
+
+get_lcov_parallel_ignore_errors() {
+    local major=$(get_lcov_major_version)
+    local minor=$(get_lcov_minor_version)
+    
+    if [ "$major" -ge 2 ] 2>/dev/null; then
+        if [ "$minor" -eq 3 ] 2>/dev/null; then
+            echo "--ignore-errors child,inconsistent,negative"
+        elif [ "$minor" -ge 4 ] 2>/dev/null; then
+            echo "--ignore-errors child,inconsistent,negative"
+        fi
+    fi
+}
+
+get_lcov_unexecuted_blocks_param() {
+    local major=$(get_lcov_major_version)
+    
+    if [ "$major" -ge 2 ] 2>/dev/null; then
+        echo "--rc geninfo_unexecuted_blocks=1"
+    fi
+}
