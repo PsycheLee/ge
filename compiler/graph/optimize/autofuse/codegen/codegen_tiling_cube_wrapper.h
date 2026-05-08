@@ -27,7 +27,6 @@ inline const std::string kCubeKernelTilingWrapperHppValue = R"(
 #include <iomanip>
 #include <algorithm>
 
-
 namespace ge {
 namespace autofuse {
 

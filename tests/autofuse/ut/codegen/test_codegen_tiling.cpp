@@ -2280,9 +2280,13 @@ TEST_F(TestCodegenTiling, TestConv2dElemwiseDynamicShapeFuse) {
   auto dynamic_shape_pos = res["tiling_def_and_tiling_const"].find("extern \"C\" bool AutofuseIsStaticShape() {\n  return false;");
   ASSERT_NE(dynamic_shape_pos, std::string::npos);
   
-  // 验证TilingFunc入口（动态shape时函数体为空）
-  auto tiling_func_pos = res["tiling_def_and_tiling_const"].find("extern \"C\" ge::graphStatus TilingFunc(gert::TilingSymbolEvalContext *context)\n{\n}");
+  // 验证TilingFunc入口（动态shape时函数体不为空，包含完整tiling逻辑）
+  auto tiling_func_pos = res["tiling_def_and_tiling_const"].find("extern \"C\" ge::graphStatus TilingFunc(gert::TilingSymbolEvalContext *context)");
   ASSERT_NE(tiling_func_pos, std::string::npos);
+  
+  // 验证TilingFunc包含AutofuseTilingWithConfig调用
+  auto tiling_call_pos = res["tiling_def_and_tiling_const"].find("AutofuseTilingWithConfig");
+  ASSERT_NE(tiling_call_pos, std::string::npos);
   
   // 验证GetSymbolTilingCacheKey（动态shape特有，包含shape信息）
   auto cache_key_pos = res["tiling_def_and_tiling_const"].find("extern \"C\" ge::graphStatus GetSymbolTilingCacheKey");
@@ -2623,9 +2627,13 @@ TEST_F(TestCodegenTiling, TestConv2dBiasElemwiseDynamicShapeFuse) {
   auto dynamic_shape_pos = res["tiling_def_and_tiling_const"].find("extern \"C\" bool AutofuseIsStaticShape() {\n  return false;");
   ASSERT_NE(dynamic_shape_pos, std::string::npos);
   
-  // 验证TilingFunc入口（动态shape时函数体为空）
-  auto tiling_func_pos = res["tiling_def_and_tiling_const"].find("extern \"C\" ge::graphStatus TilingFunc(gert::TilingSymbolEvalContext *context)\n{\n}");
+  // 验证TilingFunc入口（动态shape时函数体不为空，包含完整tiling逻辑）
+  auto tiling_func_pos = res["tiling_def_and_tiling_const"].find("extern \"C\" ge::graphStatus TilingFunc(gert::TilingSymbolEvalContext *context)");
   ASSERT_NE(tiling_func_pos, std::string::npos);
+  
+  // 验证TilingFunc包含AutofuseTilingWithConfig调用
+  auto tiling_call_pos = res["tiling_def_and_tiling_const"].find("AutofuseTilingWithConfig");
+  ASSERT_NE(tiling_call_pos, std::string::npos);
   
   // 验证GetSymbolTilingCacheKey（动态shape特有）
   auto cache_key_pos = res["tiling_def_and_tiling_const"].find("extern \"C\" ge::graphStatus GetSymbolTilingCacheKey");

@@ -527,7 +527,7 @@ def _process_tiling_funcs_and_infershape(tiling_func_srcs, graph_name, host_buil
             if key == "TilingHead":
                 generate_file(template_dir, "autofuse_tiling_func_common.h", value)
             elif key == "CubeKernelTilingWrapperHpp":
-               generate_file(template_dir, "cube_kernel_tiling_wrapper.h", value)
+                generate_file(template_dir, "cube_kernel_tiling_wrapper.h", value)
             elif key == "CubeKernelTilingWrapperCpp":
                 generate_file(template_dir, "cube_kernel_tiling_wrapper.cpp", value)
             elif "TilingData" not in key:
@@ -1089,7 +1089,7 @@ def _build_conv_args(args_list, input_num, data_format):
     _origin_outputs_ = []
     logger.info("CV fusion op, conv input(%s)", input_num)
 
-    FORMAT_SHAPE_TRANSFER_MAP = {
+    format_shape_transfer_map = {
         ("HWCN", "NCHW"): [3, 2, 0, 1],
         ("NCHW", "HWCN"): [2, 3, 1, 0],
         ("NHWC", "NCHW"): [0, 3, 1, 2],
@@ -1103,8 +1103,8 @@ def _build_conv_args(args_list, input_num, data_format):
         if old_format == new_format:
             return shape
         transfer_key = (old_format.upper(), new_format.upper())
-        if transfer_key in FORMAT_SHAPE_TRANSFER_MAP:
-            indices = FORMAT_SHAPE_TRANSFER_MAP[transfer_key]
+        if transfer_key in format_shape_transfer_map:
+            indices = format_shape_transfer_map[transfer_key]
             return tuple(shape[i] for i in indices)
         return shape
 
@@ -1174,7 +1174,7 @@ def is_matmul_relu_fixpip(tiling_info, cube_info):
     return has_relu and (cube_tiling_key_fixpip == 1)
 
 
-def template_decider(kernel_name, temp_dir, graph_name, tiling_info, cube_info, is_conv = False):
+def template_decider(kernel_name, temp_dir, graph_name, tiling_info, cube_info, is_conv=False):
     _, is_batch, cube_block_dim, use_cv_common, has_relu = cube_info[:5]
     tiling_key = static_shape_cv_compile(kernel_name=kernel_name, temp_dir=temp_dir,
                                          graph_name=graph_name)
@@ -1416,11 +1416,11 @@ def ascbc_conv_kernel_tiling_pro(
 
     if cube_attrs is None:
         logger.error("kernel_name=[%s] can't find cube attrs", kernel_name)
-        return None
+        return
     cube_attributes = cube_attrs.get("cube_attributes", {})
     if not cube_attributes:
         logger.error("kernel_name=[%s] can't find cube attributes", kernel_name)
-        return None
+        return
 
     is_bias = cube_attributes.get("is_bias", False)
     is_offset_w = cube_attributes.get("is_offset_w", False)
@@ -1499,22 +1499,22 @@ def ascbc_matmul_kernel_tiling_pro(
 
     if cube_attrs is None:
         logger.error("kernel_name=[%s] can't find cube attrs", kernel_name)
-        return None
+        return
     cube_attributes = cube_attrs.get("cube_attributes", {})
     if not cube_attributes:
         logger.error("kernel_name=[%s] can't find cube attributes", kernel_name)
-        return None
+        return
 
     is_batch = cube_attributes.get("is_batch", False)
     has_relu = cube_attributes.get("has_relu", False)
 
-    mm_attr1 = {"name" : "transpose_x1", "dtype" : "bool", "value" : cube_attributes.get("transpose_x1", False)}
-    mm_attr2 = {"name" : "transpose_x2", "dtype" : "bool", "value" : cube_attributes.get("transpose_x2", False)}
-    mm_attr3 = {"name" : "offset_x", "dtype" : "int", "value" : cube_attributes.get("offset_x", 0)}
+    mm_attr1 = {"name":"transpose_x1", "dtype":"bool", "value":cube_attributes.get("transpose_x1", False)}
+    mm_attr2 = {"name":"transpose_x2", "dtype":"bool", "value":cube_attributes.get("transpose_x2", False)}
+    mm_attr3 = {"name":"offset_x", "dtype":"int", "value":cube_attributes.get("offset_x", 0)}
     if is_batch:
-        mm_attr4 = {"name" : "enable_hf32", "dtype" : "bool", "value" : cube_attributes.get("enable_hf32", False)}
+        mm_attr4 = {"name":"enable_hf32", "dtype":"bool", "value":cube_attributes.get("enable_hf32", False)}
     else:
-        mm_attr4 = {"name" : "opImplMode", "dtype" : "int", "value" : cube_attributes.get("enable_hf32", 0x1)}
+        mm_attr4 = {"name":"opImplMode", "dtype":"int", "value":cube_attributes.get("enable_hf32", 0x1)}
 
     mm_input_num = cube_attributes.get("input_num", 0)
     _origin_inputs_, _origin_outputs_, _inputs_ = \
@@ -1526,7 +1526,7 @@ def ascbc_matmul_kernel_tiling_pro(
     _change_param_name_to_name(_inputs_)
     _change_param_name_to_name(_origin_inputs_)
     compile_info = context.get_compile_info()
-    tiling_config = {"name" : "ascendc_op_para_size", "dtype" : "int", "value" : 2 * 1024 * 1024}
+    tiling_config = {"name":"ascendc_op_para_size", "dtype":"int", "value":2 * 1024 * 1024}
     attrs.append(tiling_config)
     is_batch = cube_attributes.get("is_batch", False)
     tiling_info, cube_block_dim = _process_tiling_info(is_batch, compile_info, _origin_inputs_, _origin_outputs_, attrs,
@@ -1538,6 +1538,7 @@ def ascbc_matmul_kernel_tiling_pro(
     cube_info = [cube_output_type_size, is_batch, cube_block_dim, use_cv_common, has_relu, _origin_inputs_,
                  _origin_outputs_]
     create_matmul_tiling_data(kernel_name, temp_dir, graph_name, tiling_info, cube_info)
+
 
 def ascbc_matmul_kernel_dynamic_tiling_pro(
     *args,
@@ -1565,13 +1566,13 @@ def ascbc_matmul_kernel_dynamic_tiling_pro(
     cube_attributes = cube_attrs.get("cube_attributes", {})
     if not cube_attributes:
         logger.error("kernel_name=[%s] can't find cube attributes", kernel_name)
-        return None
+        return
 
     is_batch = cube_attributes.get("is_batch", False)
     has_relu = cube_attributes.get("has_relu", False)
 
-    mm_attr1 = {"name" : "transpose_x1", "dtype" : "bool", "value" : cube_attributes.get("transpose_x1", False)}
-    mm_attr2 = {"name" : "transpose_x2", "dtype" : "bool", "value" : cube_attributes.get("transpose_x2", False)}
+    mm_attr1 = {"name":"transpose_x1", "dtype":"bool", "value":cube_attributes.get("transpose_x1", False)}
+    mm_attr2 = {"name":"transpose_x2", "dtype":"bool", "value":cube_attributes.get("transpose_x2", False)}
 
     mm_input_num = cube_attributes.get("input_num", 0)
     _origin_inputs_, _origin_outputs_, _ = \
