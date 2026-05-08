@@ -139,7 +139,7 @@ bool TeFusionManager::CheckResultInBinaryBuildDir(const OpBuildTaskPtr &opTask, 
     TE_DBGLOG("Update file[%s] authority result: %d.", lockKernelName.c_str(), res);
 
     if (!TeFileUtils::FcntlLockFileSet(fileno(fp), F_WRLCK, 0)) {
-        TE_INFOLOG("Can not Lock file[%s].", lockKernelName.c_str());
+        TE_INFOLOG("Cannot Lock file[%s].", lockKernelName.c_str());
         fclose(fp);
         isBuilding = true;
         return true;
@@ -155,7 +155,7 @@ bool TeFusionManager::CheckResultInBinaryBuildDir(const OpBuildTaskPtr &opTask, 
 /*
  * check if can reuse binary build cache
  * if can reuse disk cache or task cache, true is returned;
- * if can not reuse disk cache or task cache, false is returned
+ * if cannot reuse disk cache or task cache, false is returned
  * if error occurs, false is returned and hasError is set to true
  */
 bool TeFusionManager::CanReuseBuildBinaryCache(OpBuildTaskPtr &opTask, bool &hasError)

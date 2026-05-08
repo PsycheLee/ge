@@ -577,7 +577,7 @@ ge::Status AddKernelBinToManager(const ge::GeModelPtr& ge_model,
                     kernel_name.c_str());
                 task->mutable_kernel()->set_stub_func(kernel_name);
             } else {
-                GELOGI("[Mobile] can not find node name: %s in stub_func: %s", node_name.c_str(),
+                GELOGI("[Mobile] cannot find node name: %s in stub_func: %s", node_name.c_str(),
                     task->kernel().stub_func().c_str());
             }
         }
