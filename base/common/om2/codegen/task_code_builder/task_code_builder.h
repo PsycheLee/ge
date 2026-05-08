@@ -78,6 +78,7 @@ class TaskCodeBuilder : public Om2ModelClassGeneratorBase {
     header.op_index = context.op_index;
     header.stream_id = context.task_def.stream_id();
     if (context.op_desc != nullptr) {
+      header.op_desc_id = context.op_desc->GetId();
       header.op_name = context.op_desc->GetName();
       header.op_type = context.op_desc->GetType();
     }
