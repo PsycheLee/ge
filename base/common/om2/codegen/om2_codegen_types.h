@@ -73,9 +73,18 @@ struct ModelIoSemantic {
   uint32_t output_count{0U};
 };
 
+struct Om2TensorInfo {
+  uint64_t args_offset{0U};
+  uint64_t size{0U};
+  int32_t data_type{0};
+  int32_t format{0};
+  std::vector<int64_t> shape_dims;
+};
+
 struct ConstInputEntry {
   size_t const_index{0U};
   std::string var_name;
+  Om2TensorInfo tensor_info;
 };
 
 struct Om2ConstMeta {
@@ -157,6 +166,7 @@ struct AddrSemantic {
   bool is_reused_from_upstream{false};
   std::optional<std::vector<int64_t>> shape_info;
   std::optional<uint64_t> level1_target_offset;
+  std::optional<Om2TensorInfo> tensor_info;
 };
 
 struct ArgsTableEntrySemantic {
@@ -192,6 +202,7 @@ struct KernelTaskSemantic {
 
 struct TaskSemanticHeader {
   int64_t op_index{kInvalidOpIndex};
+  int64_t op_desc_id{kInvalidOpId};
   std::string op_name;
   std::string op_type;
   uint32_t stream_id{0U};

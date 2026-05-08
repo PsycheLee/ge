@@ -69,6 +69,7 @@ class KernelTaskCodeBuilder : public TaskCodeBuilder {
                               int32_t &session_info_offset);
   Status BuildLaunchSemantic(const TaskSemanticContributeContext &context);
   void AppendOrderedArgValue(const AddrSemantic &semantic);
+  void AppendOrderedArg(const AddrSemantic &semantic);
   Status UpdateShapeAndType(const std::vector<int64_t> &dims, const DataType data_type,
                             AicpuShapeAndType &shape_and_type) const;
   Status UpdateShapeAndType(const GeShape &shape, AicpuShapeAndType *const shape_and_type) const;
@@ -81,6 +82,8 @@ class KernelTaskCodeBuilder : public TaskCodeBuilder {
   std::vector<size_t> BuildMaterializedOutputIndices(const KernelTaskSemantic &kernel_semantic) const;
   void AppendOrderedPlaceholder(const TaskSemanticContributeContext &context);
   void AppendOrderedCustomValue(const TaskSemanticContributeContext &context, const uint64_t custom_value);
+  Status AppendOrderedInputArg(size_t input_idx);
+  Status AppendOrderedOutputArg(size_t output_idx);
   Status AppendOrderedInputOutputByInstanceIndex(const ArgDesc &arg_format);
   Status AppendOrderedInputOutputRange(const ArgDesc &arg_format, const ArgsFormatInfo &args_format_holder,
                                        const TaskSemanticContributeContext &context);
@@ -125,6 +128,7 @@ class KernelTaskCodeBuilder : public TaskCodeBuilder {
   bool is_soft_sync_op_{false};
   bool is_separately_clean_task_{false};
   bool is_blocking_aicpu_op_{false};
+  uint64_t current_args_offset_{0U};
   KernelTaskSemantic semantic_;
 };
 }  // namespace ge
