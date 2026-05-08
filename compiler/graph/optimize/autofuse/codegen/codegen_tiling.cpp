@@ -3242,26 +3242,7 @@ void TilingLib::GenReprMultiGroup(std::stringstream &ss,
 }
 
 std::string TilingLib::GenUpdateCurPerfAndBlockByGroupHelper() const {
-  return R"(
-inline bool UpdateCurPerfAndBlockByGroup(std::pair<uint32_t, double> group_block_and_perf,
-                                         const uint32_t limited_block,
-                                         uint32_t &cur_block,
-                                         double &cur_perf,
-                                         double &cur_tmp_perf) {
-  const auto &group_block = group_block_and_perf.first;
-  const auto &group_perf = group_block_and_perf.second;
-  if ((cur_block + group_block) > limited_block) {
-    cur_block = group_block;
-    cur_perf += cur_tmp_perf;
-    cur_tmp_perf = group_perf;
-    return true;
-  } else {
-    cur_block += group_block;
-    cur_tmp_perf = std::max(cur_tmp_perf, group_perf);
-    return false;
-  }
-}
-)";
+  return ascgen_utils::GenUpdateCurPerfAndBlockByGroupHelper(false, true);
 }
 
 std::string TilingLib::GenEvaluateModeledPerfForInductor(

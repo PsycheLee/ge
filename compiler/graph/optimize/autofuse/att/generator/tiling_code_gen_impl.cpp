@@ -20,6 +20,7 @@
 #include "mmpa/mmpa_api.h"
 #include "base_types_printer.h"
 #include "base/att_const_values.h"
+#include "common_utils.h"
 #include "generator_utils/tilingdata_gen_utils.h"
 #include "tiling_data_gen/tiling_data_generator.h"
 #include "autofuse_config/auto_fuse_config.h"
@@ -212,28 +213,7 @@ inline std::string GenPGOScheduleGroupDoTiling(const std::string &hardware_param
  }
 
  inline std::string GenUpdateCurPerfAndBlockByGroup() {
-   return R"(
-inline bool UpdateCurPerfAndBlockByGroup(std::pair<uint32_t, double> group_block_and_perf,
-                                         const uint32_t limited_block,
-                                         uint32_t &cur_block,
-                                         double &cur_perf,
-                                         double &cur_tmp_perf) {
-  const auto &group_block = group_block_and_perf.first;
-  const auto &group_perf = group_block_and_perf.second;
-  if ((cur_block + group_block) > limited_block) {
-    OP_LOGD(OP_NAME, "Cur block %u + group block %u > limited block %u, need to update cur perf %lf.",
-             cur_block, group_block, limited_block, cur_tmp_perf);
-    cur_block = group_block;
-    cur_perf += cur_tmp_perf;
-    cur_tmp_perf = group_perf;
-    return true;
-  } else {
-    cur_block += group_block;
-    cur_tmp_perf = Max(cur_tmp_perf, group_perf);
-    return false;
-  }
-}
-)";
+   return ascgen_utils::GenUpdateCurPerfAndBlockByGroupHelper(true, false);
  }
 
  inline std::string GenSumAllGroupsPerf(const std::vector<std::string> &groups_perf) {
