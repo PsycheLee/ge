@@ -12,7 +12,6 @@
 #include "common/ge_inner_error_codes.h"
 #include "common/log_inner.h"
 #include "model_desc_internal.h"
-#include "error_codes_inner.h"
 #include "model/acl_model_impl_om2.h"
 
 namespace {
