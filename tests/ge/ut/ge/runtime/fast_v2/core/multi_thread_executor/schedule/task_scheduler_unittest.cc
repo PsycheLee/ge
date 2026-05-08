@@ -109,7 +109,8 @@ TEST_F(TaskSchedulerUnitTest, should_rebind_execute_stream_between_schedules_and
   ASSERT_EQ(kStatusSuccess, scheduler->Schedule());
   EXPECT_EQ(runtime_stub_guard.acl_runtime_stub->GetUseStreamResRecords(),
             std::vector<aclrtStream>({reinterpret_cast<aclrtStream>(0x11)}));
-  EXPECT_TRUE(runtime_stub_guard.acl_runtime_stub->GetNotUseStreamResRecords().empty());
+  EXPECT_EQ(runtime_stub_guard.acl_runtime_stub->GetNotUseStreamResRecords(),
+            std::vector<aclrtStream>({reinterpret_cast<aclrtStream>(0x11)}));
 
   ASSERT_EQ(ge::GRAPH_SUCCESS, scheduler->Prepare(TaskScheduler::ScheduleData{second_execution_data.Data()}));
   ASSERT_EQ(kStatusSuccess, scheduler->Schedule());

@@ -214,7 +214,8 @@ class TaskWorkerImpl : public TaskWorker {
             ge::GetThreadLocalContext() = ge_context;
             error_message::SetErrMgrContext(error_context);
             SaveCurrentThreadId();
-            Wait();
+            aclrtStream bound_stream = nullptr;
+            Wait(bound_stream);
             ExecuteTasks(*thread);
           })) {
         break;
@@ -281,7 +282,7 @@ class TaskWorkerImpl : public TaskWorker {
     aclrtStream bound_stream = nullptr;
     while (is_running_.load(std::memory_order_acquire)) {
       ExecTask *task = nullptr;
-      Wait();
+      Wait(bound_stream);
       RebindStreamResLimitIfNeeded(bound_stream);
       if (!pending_task_queue_.Pop(task)) {
         thread.OnTaskPopFailed();
@@ -314,8 +315,17 @@ class TaskWorkerImpl : public TaskWorker {
     }
   }
 
-  void Wait() {
+  void Wait(aclrtStream &bound_stream) {
     if (is_sleep_.load(std::memory_order_relaxed)) {
+      if (bound_stream != nullptr) {
+        const auto acl_error = aclrtUnuseStreamResInCurrentThread(bound_stream);
+        if (acl_error != ACL_SUCCESS) {
+          GELOGW("Failed to unbind stream resource limit in thread, stream %p, ret %d", bound_stream, acl_error);
+        } else {
+          GELOGI("Worker[%s] unbind stream %p before sleep success.", name_.c_str(), bound_stream);
+        }
+        bound_stream = nullptr;
+      }
       std::unique_lock<std::mutex> lk(lk_);
       cv_.wait(lk, [this] { return !is_sleep_.load(std::memory_order_relaxed); });
     }
