@@ -238,22 +238,44 @@ struct CompileInfo {
     std::string GenGetTilingKeyKernelTypeForStatic(const ::ascir::FusedScheduledResult &fused_schedule_result) const;
     std::string GenCVTilingFunc() const;
     std::string GenTilingDataBlockDimAndWss() const;
+    void AppendCVFusionHeaders(std::stringstream &ss, bool is_static) const;
+    std::map<std::string, std::string> GenerateCVFusionStatic(
+        const ::ascir::FusedScheduledResult &elemwise_schedule_result,
+        const std::map<std::string, std::string> &shape_info, const std::string &pgo_dir,
+        const std::string &core_num) const;
+    std::map<std::string, std::string> GenerateCVFusionDynamic(
+        const ::ascir::FusedScheduledResult &fused_schedule_result,
+        const ::ascir::FusedScheduledResult &elemwise_schedule_result,
+        const std::map<std::string, std::string> &shape_info, const std::string &pgo_dir,
+        const std::string &core_num) const;
     std::map<std::string, std::string> GenerateCVFusion(const ::ascir::FusedScheduledResult &fused_schedule_result,
                                                         const std::map<std::string, std::string> &shape_info,
                                                         const std::string &pgo_dir, const std::string &core_num) const;
+    std::string GenCubeFusionTilingBody(const ::ascir::FusedScheduledResult &fused_schedule_result,
+                                        const std::string &shape_dim_param) const;
+    std::string GenNonCubeFusionTilingBody(const ::ascir::FusedScheduledResult &fused_schedule_result,
+                                           const std::string &tiling, const std::string &shape_dim_param) const;
     std::string GenExternTilingFuncBody(const ::ascir::FusedScheduledResult &fused_schedule_result,
                                         const std::map<std::string, std::string> &shape_info, const std::string &tiling,
                                         const std::string &pgo_dir) const;
     std::string GenAscirTilingAndLaunchFunc(const ::ascir::FusedScheduledResult &fused_schedule_result) const;
     Status ExtractMatMulCubeInfoFromImplGraph(const ge::AscGraph &impl_graph, MatMulCubeInfo &cube_info) const;
     Status ExtractMatMulCubeInfoFromFusedResult(const ::ascir::FusedScheduledResult &fused_schedule_result,
-                                                    MatMulCubeInfo &cube_info) const;
+                                                MatMulCubeInfo &cube_info) const;
     Status GetInputTensorInfoFromLoadNode(const ge::NodePtr &load_node, TensorInfo &tensor_info) const;
     Status ExtractInputsFromMatMulNode(const ge::AscNodePtr &matmul_node, std::vector<TensorInfo> &inputs) const;
     Status ExtractOutputsFromMatMulNode(const ge::AscNodePtr &matmul_node, std::vector<TensorInfo> &outputs) const;
     std::string GenerateTensorInfoCode(const TensorInfo &tensor, const std::string &var_name) const;
     std::string GenerateAttrInfoCode(const AttrInfo &attr, const std::string &var_name) const;
-    std::string ProcessCubeKernelTilingFromFusedResult(const ::ascir::FusedScheduledResult &fused_schedule_result) const;
+    void PrepareMatMulAttrs(const MatMulCubeInfo &cube_info, std::vector<AttrInfo> &attrs) const;
+    void GenerateTensorListCode(std::stringstream &code_ss, const std::vector<TensorInfo> &inputs,
+                                const std::vector<TensorInfo> &outputs) const;
+    void GenerateTilingCallCode(std::stringstream &code_ss, bool is_batch) const;
+    std::string GenerateMatMulTilingCode(const CompileInfo &compile_info, const std::vector<TensorInfo> &inputs,
+                                         const std::vector<TensorInfo> &outputs, const std::vector<AttrInfo> &attrs,
+                                         bool is_batch) const;
+    std::string ProcessCubeKernelTilingFromFusedResult(
+        const ::ascir::FusedScheduledResult &fused_schedule_result) const;
     TilingLibCodegenFunc codegen_func_{nullptr};
     bool enable_autofuse_pgo_{false};
   };

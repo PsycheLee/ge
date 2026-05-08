@@ -2155,13 +2155,10 @@ std::string Kernel::KernelFuncDeclare(const std::string &graph_name,
       ss << flag << " ";
     }
   }
-  const char *return_type = "void";
-  ss << return_type << " ";
-  ss << CamelToLowerSneak(graph_name) << "(";
+  ss << "void " << CamelToLowerSneak(graph_name) << "(";
 
   if (use_list_tensor) {
-    ss << GM_ADDR("inputs").AsArg() << ", ";
-    ss << GM_ADDR("outputs").AsArg() << ", ";
+    ss << GM_ADDR("inputs").AsArg() << ", " << GM_ADDR("outputs").AsArg() << ", ";
   } else {
     for (auto &input : fused_schedule_result.input_nodes) {
       if (IsOps<ScalarData>(input)) {

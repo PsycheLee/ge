@@ -791,14 +791,21 @@ bool IsConv2DGraphType(const ascir::ImplGraph &impl_graph) {
 }
 
 bool IsConv2DFusedScheduled(const ascir::FusedScheduledResult &fused_schedule_result) {
-  for (auto &scheduled_results : fused_schedule_result.node_idx_to_scheduled_results) {
-    for (auto &scheduled_result : scheduled_results) {
-      for (auto &group : scheduled_result.schedule_groups) {
-        for (auto &impl_graph : group.impl_graphs) {
-          if (IsConv2DGraphType(impl_graph)) {
-            return true;
-          }
+  auto check_conv2d_in_impl_graphs = [](const auto &schedule_groups) {
+    for (const auto &schedule_group : schedule_groups) {
+      for (const auto &impl_graph : schedule_group.impl_graphs) {
+        if (IsConv2DGraphType(impl_graph)) {
+          return true;
         }
+      }
+    }
+    return false;
+  };
+
+  for (const auto &scheduled_results : fused_schedule_result.node_idx_to_scheduled_results) {
+    for (const auto &scheduled_result : scheduled_results) {
+      if (check_conv2d_in_impl_graphs(scheduled_result.schedule_groups)) {
+        return true;
       }
     }
   }
