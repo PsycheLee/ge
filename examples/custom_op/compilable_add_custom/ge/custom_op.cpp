@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -7,6 +7,7 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
+
 #include <cstdint>
 #include <iostream>
 #include <map>
@@ -20,7 +21,6 @@
 #include "acl/acl_rt_compile.h"
 #include "graph/custom_op.h"
 
-
 using namespace ge;
 using KernelBinary = std::vector<uint8_t>;
 using KernelBinaryMap = std::map<std::string, KernelBinary>;
@@ -32,6 +32,7 @@ graphStatus Deserialize(const std::vector<uint8_t> &buffer, KernelBinaryMap &ker
 
 namespace compile_utils {
 graphStatus BuildRtcCompileOptionFromContext(gert::OpCompileContext *ctx, std::string &rtc_compile_option);
+void DumpCompileInputTensor(gert::OpCompileContext *ctx, size_t index);
 std::string BuildBinaryKey(const gert::Shape &shape);
 void DumpComputeNodeInfo(gert::OpCompileContext *ctx);
 void DumpCompileOption(gert::OpCompileContext *ctx, const char *option_key);
@@ -80,6 +81,7 @@ class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp 
     DataType data_type = input_x->GetDataType();
     const gert::StorageFormat &format = input_x->GetFormat();
     gert::Tensor *output_z = ctx->MallocOutputTensor(0, output_shape, format, data_type);
+    // 这里按输入 shape 生成 key 选择已下沉的 binary，用来展示多 shape / 多 kernel 的处理框架；
     const auto key = compile_utils::BuildBinaryKey(input_x->GetShape().GetStorageShape());
     if (key.empty()) {
       std::cerr << __FILE__ << ":" << __LINE__ << " failed to build runtime binary key" << std::endl;
@@ -87,8 +89,7 @@ class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp 
     }
     const auto binary_it = device_elves_.find(key);
     if (binary_it == device_elves_.end()) {
-      std::cerr << __FILE__ << ":" << __LINE__ << " failed to find kernel binary for key: " << key
-                << std::endl;
+      std::cerr << __FILE__ << ":" << __LINE__ << " failed to find kernel binary for key: " << key << std::endl;
       return GRAPH_FAILED;
     }
     const auto &device_elf = binary_it->second;
@@ -107,8 +108,7 @@ class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp 
     binary_load_options.options = &binary_load_option;
 
     CHECK_ACL(aclrtBinaryLoadFromData(device_elf.data(), device_elf.size(), &binary_load_options, &bin_handle));
-    std::cout << __FILE__ << ":" << __LINE__ << " binary loaded successfully, size: " << device_elf.size()
-              << std::endl;
+    std::cout << __FILE__ << ":" << __LINE__ << " binary loaded successfully, size: " << device_elf.size() << std::endl;
 
     CHECK_ACL(aclrtBinaryGetFunction(bin_handle, "add_custom", &func_handle));
     std::cout << __FILE__ << ":" << __LINE__ << " function add_custom obtained successfully" << std::endl;
@@ -118,9 +118,7 @@ class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp 
       const void *arg0 __attribute__((aligned(8)));
       const void *arg1 __attribute__((aligned(8)));
       void *arg2 __attribute__((aligned(8)));
-    } args = {
-      input_x->GetAddr(), input_y->GetAddr(), output_z->GetAddr()
-    };
+    } args = {input_x->GetAddr(), input_y->GetAddr(), output_z->GetAddr()};
 
     // 获取需处理的元素个数和 grid
     const int64_t n_elements = input_x->GetShapeSize();
@@ -152,16 +150,16 @@ class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp 
     compile_utils::DumpCompileOption(ctx, kCompileOptionJitCompile);
     compile_utils::DumpComputeNodeInfo(ctx);
     compile_utils::DumpPlatformInfos(ctx);
-    // 当前 SDK 的 OpCompileContext 未直接暴露 GetInputShape，编译期 shape 需要从
-    // KernelContext 的输入链上按第 0 个输入读取 StorageShape。
-    const auto *const kernel_context = reinterpret_cast<const gert::KernelContext *>(ctx);
-    const auto *const input_x_shape = (kernel_context == nullptr) ? nullptr
-                                                                  : kernel_context->GetInputPointer<gert::StorageShape>(0);
-    if (input_x_shape == nullptr) {
-      std::cerr << __FILE__ << ":" << __LINE__ << " input_x shape is null when building compile key" << std::endl;
+    const auto *const input_x = ctx->GetInputTensor(0U);
+    if (input_x == nullptr) {
+      std::cerr << __FILE__ << ":" << __LINE__ << " input_x tensor is null when building compile key" << std::endl;
       return GRAPH_FAILED;
     }
-    const auto key = compile_utils::BuildBinaryKey(input_x_shape->GetStorageShape());
+    compile_utils::DumpCompileInputTensor(ctx, 0U);
+    // 当前 sample 用第一输入 shape 生成 binary key，并按 key 缓存编译产物。
+    // 这里已经可以直接拿到输入 tensor 的 shape、data type、format 等元信息。
+    // 当前 sample 只提供多 shape / 多 kernel 的处理框架，因此这里仅用 shape 参与 key 生成；
+    const auto key = compile_utils::BuildBinaryKey(input_x->GetShape().GetStorageShape());
     if (key.empty()) {
       std::cerr << __FILE__ << ":" << __LINE__ << " failed to build compile binary key" << std::endl;
       return GRAPH_FAILED;
@@ -176,8 +174,8 @@ class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp 
     std::string rtc_compile_option;
     const auto build_option_ret = compile_utils::BuildRtcCompileOptionFromContext(ctx, rtc_compile_option);
     if (build_option_ret != GRAPH_SUCCESS) {
-      std::cerr << __FILE__ << ":" << __LINE__ << " failed to build rtc compile option, ret: "
-                << build_option_ret << std::endl;
+      std::cerr << __FILE__ << ":" << __LINE__ << " failed to build rtc compile option, ret: " << build_option_ret
+                << std::endl;
       return build_option_ret;
     }
     aclrtcProg prog = nullptr;
@@ -208,7 +206,7 @@ class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp 
                 << ", keep existing kernel binary" << std::endl;
     } else {
       std::cerr << __FILE__ << ":" << __LINE__ << " compile binary key collision, key: " << key
-                << ". Current sample only uses the first input shape as key."
+                << ". Current sample only uses the first input shape as key to demonstrate multi-binary management."
                 << std::endl;
       aclrtcDestroyProg(&prog);
       return GRAPH_FAILED;
@@ -235,12 +233,14 @@ class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp 
     if (ret != GRAPH_SUCCESS) {
       return ret;
     }
-    std::cout << __FILE__ << ":" << __LINE__ << " Deserialize completed, kernel binary count: "
-              << device_elves_.size() << std::endl;
+    std::cout << __FILE__ << ":" << __LINE__ << " Deserialize completed, kernel binary count: " << device_elves_.size()
+              << std::endl;
     return ret;
   }
 
  private:
+  // 按 shape-derived key 保存多份 binary，供序列化下沉和执行期查找使用
+  // 当前 sample 主要提供多 shape / 多 kernel 的处理框架
   KernelBinaryMap device_elves_;
 };
 

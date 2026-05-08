@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -7,6 +7,7 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
+
 #include <cstddef>
 #include <cstdint>
 #include <iostream>
@@ -61,8 +62,7 @@ bool CheckSizeFitsUint32(size_t size, const char *tag) {
   if (size <= std::numeric_limits<uint32_t>::max()) {
     return true;
   }
-  std::cerr << __FILE__ << ":" << __LINE__ << " " << tag << " size exceeds uint32 range, size: " << size
-            << std::endl;
+  std::cerr << __FILE__ << ":" << __LINE__ << " " << tag << " size exceeds uint32 range, size: " << size << std::endl;
   return false;
 }
 }  // namespace
@@ -112,8 +112,7 @@ graphStatus Deserialize(const std::vector<uint8_t> &buffer, KernelBinaryMap &ker
     return GRAPH_FAILED;
   }
   if (version != kKernelBinaryMapVersion) {
-    std::cerr << __FILE__ << ":" << __LINE__ << " unsupported kernel binary map version: " << version
-              << std::endl;
+    std::cerr << __FILE__ << ":" << __LINE__ << " unsupported kernel binary map version: " << version << std::endl;
     return GRAPH_FAILED;
   }
 
@@ -121,8 +120,7 @@ graphStatus Deserialize(const std::vector<uint8_t> &buffer, KernelBinaryMap &ker
   for (uint32_t i = 0U; i < kernel_count; ++i) {
     uint32_t key_size = 0U;
     if (!ReadUint32(buffer, offset, key_size) || !HasEnoughBytes(buffer, offset, key_size)) {
-      std::cerr << __FILE__ << ":" << __LINE__ << " failed to parse kernel binary key, index: " << i
-                << std::endl;
+      std::cerr << __FILE__ << ":" << __LINE__ << " failed to parse kernel binary key, index: " << i << std::endl;
       return GRAPH_FAILED;
     }
     std::string key(reinterpret_cast<const char *>(buffer.data() + offset), key_size);
@@ -130,8 +128,7 @@ graphStatus Deserialize(const std::vector<uint8_t> &buffer, KernelBinaryMap &ker
 
     uint32_t value_size = 0U;
     if (!ReadUint32(buffer, offset, value_size) || !HasEnoughBytes(buffer, offset, value_size)) {
-      std::cerr << __FILE__ << ":" << __LINE__ << " failed to parse kernel binary value, index: " << i
-                << std::endl;
+      std::cerr << __FILE__ << ":" << __LINE__ << " failed to parse kernel binary value, index: " << i << std::endl;
       return GRAPH_FAILED;
     }
     KernelBinary value(buffer.begin() + static_cast<std::ptrdiff_t>(offset),
@@ -139,15 +136,14 @@ graphStatus Deserialize(const std::vector<uint8_t> &buffer, KernelBinaryMap &ker
     offset += value_size;
 
     if (!deserialized.emplace(std::move(key), std::move(value)).second) {
-      std::cerr << __FILE__ << ":" << __LINE__ << " duplicated kernel binary key found during deserialize"
-                << std::endl;
+      std::cerr << __FILE__ << ":" << __LINE__ << " duplicated kernel binary key found during deserialize" << std::endl;
       return GRAPH_FAILED;
     }
   }
 
   if (offset != buffer.size()) {
-    std::cerr << __FILE__ << ":" << __LINE__ << " kernel binary map buffer has trailing bytes, remaining: "
-              << (buffer.size() - offset) << std::endl;
+    std::cerr << __FILE__ << ":" << __LINE__
+              << " kernel binary map buffer has trailing bytes, remaining: " << (buffer.size() - offset) << std::endl;
     return GRAPH_FAILED;
   }
 

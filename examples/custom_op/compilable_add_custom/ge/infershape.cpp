@@ -8,12 +8,9 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#include "register/op_def_registry.h"
 #include "register/op_impl_registry.h"
 #include "exe_graph/runtime/infer_shape_context.h"
 #include "exe_graph/runtime/shape.h"
-#include "exe_graph/runtime/range.h"
-#include "add_custom.h"
 
 namespace ge {
 graphStatus AddCustomShapeFn(gert::InferShapeContext *ctx) {
@@ -22,11 +19,13 @@ graphStatus AddCustomShapeFn(gert::InferShapeContext *ctx) {
   *y1_shape = *x1_shape;
   return GRAPH_SUCCESS;
 }
+
 graphStatus AddCustomInferDataTypeFn(gert::InferDataTypeContext *ctx) {
   const auto inputDataType = ctx->GetInputDataType(0);
   ctx->SetOutputDataType(0, inputDataType);
   return GRAPH_SUCCESS;
 }
+
 graphStatus AddCustomInferShapeRange(gert::InferShapeRangeContext *ctx) {
   (void)ctx;
   return GRAPH_SUCCESS;
