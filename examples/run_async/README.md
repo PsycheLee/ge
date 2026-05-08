@@ -55,8 +55,8 @@
    ./build/run_graph_exec --model_path="./model/conv2d.onnx" --model_type=2 --device_id=1 --input_shapes="0:[1,1,5,5]" --output_shapes="0:[1,1,5,5]" --is_static_model=true
 
    # 2. 推理一个动态模型, output_shapes可传可不传
-   ./build/run_graph_async --model_path="./model/dynamic_conv2d.onnx" --model_type=2 --device_id=1 --input_shapes="0:[1,3,224,224]" --is_static_model=false
+   ./build/run_graph_exec --model_path="./model/dynamic_conv2d.onnx" --model_type=2 --device_id=1 --input_shapes="0:[1,3,224,224]" --is_static_model=false
    # 3. 推理一个带通信算子的模型，使用多卡多进程推理，此时推理时需要传入rank_table.json文件，用来创建通信域
-   ./build/run_graph_async --model_path="./model/mp_rank1.air" --model_type=1 --device_id=0 --input_shapes="0:[2,2];1:[2,2]" --output_shapes="0:[2,2]" --is_static_model=true --rank_table="./rank_table/rank_table_2p.json" &
-   ./build/run_graph_async --model_path="./model/mp_rank1.air" --model_type=1 --device_id=1 --input_shapes="0:[2,2];1:[2,2]" --output_shapes="0:[2,2]" --is_static_model=true --rank_table="./rank_table/rank_table_2p.json" &
+   ./build/run_graph_exec --model_path="./model/mp_rank1.air" --model_type=1 --device_id=0 --input_shapes="0:[2,2];1:[2,2]" --output_shapes="0:[2,2]" --is_static_model=true --rank_table="./rank_table/rank_table_2p.json" &
+   ./build/run_graph_exec --model_path="./model/mp_rank1.air" --model_type=1 --device_id=1 --input_shapes="0:[2,2];1:[2,2]" --output_shapes="0:[2,2]" --is_static_model=true --rank_table="./rank_table/rank_table_2p.json" &
    ```
