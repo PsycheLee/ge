@@ -304,6 +304,45 @@ ge::graphStatus CustomTaskInfo::LaunchKernel(void *self_ptr, aclrtFuncHandle fun
     auto *args = static_cast<gert::AnnotatedKernelArgs *>(host_buf);
     self->SaveSlotDescs(args->GetSlotDescs());
   }
+  
+  // Mode B: Fill AdditionalInput placeholders with VA pool allocated addresses
+  if (self->args_update_op_ != nullptr) {
+    auto* eager_context = reinterpret_cast<gert::EagerOpExecutionContext*>(self->eager_context_holder_.context_);
+    if (eager_context != nullptr) {
+      const auto compute_node_info = eager_context->GetComputeNodeInfo();
+      if (compute_node_info != nullptr) {
+        size_t additional_input_start = static_cast<size_t>(compute_node_info->GetInputsNum());
+        
+        // Update kHostArgsBuffer (index 4 relative to AdditionalInputStart)
+        auto* chain_host_buf = self->eager_context_holder_.context_->MutableInput(additional_input_start + 4U);
+        if (chain_host_buf != nullptr) {
+          chain_host_buf->Set(result.host_addr, nullptr);  // Set pointer, no deleter
+          GELOGD("[LaunchKernel] Mode B: Set kHostArgsBuffer=%p", result.host_addr);
+        }
+        
+        // Update kHostArgsSize (index 5 relative to AdditionalInputStart)
+        auto* chain_size = self->eager_context_holder_.context_->MutableInput(additional_input_start + 5U);
+        if (chain_size != nullptr) {
+          // size_t is stored inplace, use GetValue reference
+          size_t& size_ref = chain_size->GetValue<size_t&>();
+          size_ref = args_size;
+          GELOGD("[LaunchKernel] Mode B: Set kHostArgsSize=%zu", args_size);
+        }
+        
+        // Update kDeviceArgs (index 6 relative to AdditionalInputStart)
+        auto* chain_device = self->eager_context_holder_.context_->MutableInput(additional_input_start + 6U);
+        if (chain_device != nullptr) {
+          chain_device->Set(result.va_ptr, nullptr);  // Set pointer, no deleter
+          GELOGD("[LaunchKernel] Mode B: Set kDeviceArgs=%p", result.va_ptr);
+        }
+        
+        GELOGI("[LaunchKernel] Mode B: Filled AdditionalInput placeholders, host=%p, size=%zu, device=%p",
+               result.host_addr, args_size, result.va_ptr);
+      } else {
+        GELOGW("[LaunchKernel] Mode B: GetComputeNodeInfo failed, cannot fill placeholders");
+      }
+    }
+  }
 
   GELOGI("[LaunchKernel] op=%s, va_ptr=%p, host_addr=%p, size=%zu, seg_idx=%u",
          self->op_desc_->GetName().c_str(), result.va_ptr, result.host_addr,
