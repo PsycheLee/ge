@@ -1373,7 +1373,7 @@ class EqAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] std::string GetApiName() const override {
     return "EQ";
   }
-  [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
+  [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles([[maybe_unused]] bool is_dynamic) const override {
     return {"compare_reg_base.h"};
   }
   [[nodiscard]] std::string GetMicroApiName() const override {
@@ -1425,7 +1425,7 @@ class NeAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] std::string GetApiName() const override {
     return "NE";
   }
-  [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
+  [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles([[maybe_unused]] bool is_dynamic) const override {
     return {"compare_reg_base.h"};
   }
 
@@ -1501,7 +1501,7 @@ class GtAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] std::string GetApiName() const override {
     return "GT";
   }
-  [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
+  [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles([[maybe_unused]] bool is_dynamic) const override {
     return {"compare_reg_base.h"};
   }
 
@@ -1558,7 +1558,7 @@ class LeAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] std::string GetApiName() const override {
     return "LE";
   }
-  [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
+  [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles([[maybe_unused]] bool is_dynamic) const override {
     return {"compare_reg_base.h"};
   }
 
@@ -1614,7 +1614,7 @@ class LtAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] std::string GetApiName() const override {
     return "LT";
   }
-  [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
+  [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles([[maybe_unused]] bool is_dynamic) const override {
     return {"compare_reg_base.h"};
   }
 
