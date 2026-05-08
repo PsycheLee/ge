@@ -152,7 +152,7 @@ target_include_directories(acl_mdl_impl_om2 PRIVATE
     ${TOP_DIR}/air/inc/external
     ${TOP_DIR}/runtime/include/external
     ${TOP_DIR}/runtime/include/external/acl
-        ${TOP_DIR}/abl/libc_sec/include
+    ${TOP_DIR}/abl/libc_sec/include
 )
 
 target_compile_options(acl_mdl_impl_om2 PRIVATE
