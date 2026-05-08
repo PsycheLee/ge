@@ -478,13 +478,14 @@ get_coverage() {
     
     if [ "$(get_lcov_major_version)" -ge 2 ] 2>/dev/null; then
         # lcov 2.x 基础错误处理（不含 child，child 只在并行模式有效）
-        lcov_ignore_params="--ignore-errors inconsistent,negative,mismatch"
+        # 包含 empty 以处理没有 .gcda 文件的目录
+        lcov_ignore_params="--ignore-errors inconsistent,negative,mismatch,empty"
         lcov_rc_param="--rc geninfo_unexecuted_blocks=1"
         
         # 如果使用并行模式且版本 >= 2.3，添加 child 错误处理
         lcov_parallel_params=$(get_lcov_parallel_params 4)
         if [ -n "$lcov_parallel_params" ]; then
-            lcov_ignore_params="--ignore-errors child,inconsistent,negative,mismatch"
+            lcov_ignore_params="--ignore-errors child,inconsistent,negative,mismatch,empty"
         fi
     fi
     

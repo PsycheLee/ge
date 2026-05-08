@@ -96,14 +96,14 @@ get_lcov_parallel_ignore_errors() {
     local minor=$(get_lcov_minor_version)
     
     # child 错误类型只在 lcov >= 2.3 的并行模式下有效
-    # 其他版本不支持 child 参数，会导致 "unknown argument" 错误
+    # empty 错误类型处理没有 .gcda 文件的目录
     if [ "$major" -ge 2 ] 2>/dev/null; then
         if [ "$minor" -ge 3 ] 2>/dev/null; then
-            # lcov 2.3+ 并行模式：包含 child
-            echo "--ignore-errors child,inconsistent,negative,mismatch"
+            # lcov 2.3+ 并行模式：包含 child 和 empty
+            echo "--ignore-errors child,inconsistent,negative,mismatch,empty"
         else
-            # lcov 2.0-2.2：不含 child（不支持）
-            echo "--ignore-errors inconsistent,negative,mismatch"
+            # lcov 2.0-2.2：不含 child，包含 empty
+            echo "--ignore-errors inconsistent,negative,mismatch,empty"
         fi
     fi
 }
@@ -111,9 +111,9 @@ get_lcov_parallel_ignore_errors() {
 get_lcov_base_ignore_errors() {
     local major=$(get_lcov_major_version)
     
-    # 基础错误处理（用于非并行模式）
+    # 基础错误处理（用于非并行模式），包含 empty
     if [ "$major" -ge 2 ] 2>/dev/null; then
-        echo "--ignore-errors inconsistent,negative,mismatch"
+        echo "--ignore-errors inconsistent,negative,mismatch,empty"
     fi
 }
 

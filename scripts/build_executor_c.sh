@@ -17,8 +17,9 @@ BASEPATH=$(cd "$(dirname $0)/.."; pwd)
 source ${BASEPATH}/scripts/support_multiple_versions_of_lcov.sh
 
 # 获取 lcov 2.x 的错误处理参数（不含 child，child 只在并行模式有效）
+# 包含 empty 以处理没有 .gcda 文件的目录
 if [ "$(get_lcov_major_version)" -ge 2 ] 2>/dev/null; then
-    LCOV_IGNORE_ERRORS="inconsistent,negative,mismatch"
+    LCOV_IGNORE_ERRORS="inconsistent,negative,mismatch,empty"
     LCOV_RC_PARAM="--rc geninfo_unexecuted_blocks=1"
 else
     LCOV_IGNORE_ERRORS=""
