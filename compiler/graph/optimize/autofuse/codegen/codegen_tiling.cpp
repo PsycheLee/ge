@@ -3556,13 +3556,16 @@ void TilingLib::GenGenerateTopnSolutionsEntry(std::stringstream &ss,
   ss << "  if (topn <= 0) { return -1; }" << std::endl;
   ss << "  OP_LOGI(OP_NAME, \"GenerateTopnSolutions enter: topn=%ld, input_configs.size=%zu\", "
      << "static_cast<long>(topn), input_configs.size());" << std::endl;
-  ss << "  std::vector<std::map<std::string, std::string>> normalized_configs = input_configs;" << std::endl;
-  ss << "  if (normalized_configs.empty()) { normalized_configs = std::vector<std::map<std::string, std::string>>{{}}; }"
-     << std::endl;
   ss << "  GetTilingRequest request;" << std::endl;
   (void)fused_schedule_result;  // symbol_values already captured in pgo_shape_dim
   ss << "  request.symbol_values = {" << pgo_shape_dim.shape_dim_use.str() << "};" << std::endl;
-  ss << "  request.input_configs = &normalized_configs;" << std::endl;
+  ss << "  std::vector<std::map<std::string, std::string>> normalized_configs;" << std::endl;
+  ss << "  if (input_configs.empty()) {" << std::endl;
+  ss << "    request.input_configs = nullptr;" << std::endl;
+  ss << "  } else {" << std::endl;
+  ss << "    normalized_configs = input_configs;" << std::endl;
+  ss << "    request.input_configs = &normalized_configs;" << std::endl;
+  ss << "  }" << std::endl;
   ss << "  request.res_limit = res_limit;" << std::endl;
   ss << "  request.topn = topn;" << std::endl;
   ss << "  GetTilingResponse response;" << std::endl;
@@ -3659,11 +3662,11 @@ std::string TilingLib::GenSearchConfigProtocolForInductor() const {
   std::stringstream ss;
   ss << "// SearchConfig for dual-path PGO: TF builtin and Inductor request configs." << std::endl;
   ss << "struct SearchConfig {" << std::endl;
-  ss << "  bool ub_threshold_enabled = false;" << std::endl;
+  ss << "  bool ub_threshold_enabled = true;" << std::endl;
   ss << "  double ub_threshold = 0.0;" << std::endl;
-  ss << "  bool corenum_threshold_enabled = false;" << std::endl;
-  ss << "  double corenum_threshold = 0.0;" << std::endl;
-  ss << "  bool enable_multicore_ub_tradeoff = false;" << std::endl;
+  ss << "  bool corenum_threshold_enabled = true;" << std::endl;
+  ss << "  double corenum_threshold = 1.0;" << std::endl;
+  ss << "  bool enable_multicore_ub_tradeoff = true;" << std::endl;
   ss << "};" << std::endl;
   ss << std::endl;
   return ss.str();

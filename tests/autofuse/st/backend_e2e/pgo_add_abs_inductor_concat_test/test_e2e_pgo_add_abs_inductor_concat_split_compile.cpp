@@ -214,7 +214,7 @@ std::string GenerateTopnAndRepr(GenerateTopnSolutionsFn gen_fn, GetTilingDataRep
   std::vector<int64_t> workspaces;
   std::vector<int64_t> block_dims;
   ResLimit res_limit = {1, 48, 0, 192 * 1024, {0}};
-  const std::vector<std::map<std::string, std::string>> input_configs;
+  const std::vector<std::map<std::string, std::string>> input_configs = {{}};
 
   std::vector<AutofuseTilingData> invalid_tiling_datas;
   std::vector<int64_t> invalid_workspaces;
@@ -304,6 +304,19 @@ TEST_F(TestBackendPgoAddAbsInductorConcatSplitCompile, SplitCompileChainWorks) {
 
   std::string tiling_repr = GenerateTopnAndRepr(gen_fn, repr_fn, perf_fn, autofuse_tiling_fn);
   ASSERT_FALSE(tiling_repr.empty());
+
+  // Verify empty input_configs (internal path) also works in the same session
+  {
+    std::vector<AutofuseTilingData> empty_tiling_datas;
+    std::vector<int64_t> empty_workspaces;
+    std::vector<int64_t> empty_block_dims;
+    ResLimit res_limit = {1, 48, 0, 192 * 1024, {0}};
+    const std::vector<std::map<std::string, std::string>> empty_configs;
+    EXPECT_EQ(gen_fn(empty_configs, 1, empty_tiling_datas, empty_workspaces, empty_block_dims, &res_limit), 0);
+    ASSERT_EQ(empty_tiling_datas.size(), 1U);
+    EXPECT_GT(empty_block_dims[0], 0);
+    EXPECT_FALSE(repr_fn(&empty_tiling_datas[0]).empty());
+  }
 
   CompileAndVerifyKernels(tiling_def, device_code, tiling_repr);
 }

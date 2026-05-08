@@ -2736,11 +2736,11 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
    GE_ASSERT_SUCCESS(GenMacroInclude(), "Generate macro include failed.");
    if (config_.enable_autofuse_pgo || config_.is_inductor_scene) {
       tiling_head_.AddLine("struct SearchConfig {");
-      tiling_head_.AddLine("  bool ub_threshold_enabled = false;");
+      tiling_head_.AddLine("  bool ub_threshold_enabled = true;");
       tiling_head_.AddLine("  double ub_threshold = 0.0;");
-      tiling_head_.AddLine("  bool corenum_threshold_enabled = false;");
-      tiling_head_.AddLine("  double corenum_threshold = 0.0;");
-      tiling_head_.AddLine("  bool enable_multicore_ub_tradeoff = false;");
+      tiling_head_.AddLine("  bool corenum_threshold_enabled = true;");
+      tiling_head_.AddLine("  double corenum_threshold = 1.0;");
+      tiling_head_.AddLine("  bool enable_multicore_ub_tradeoff = true;");
       tiling_head_.AddLine("};");
    }
    tiling_head_.AddLine("namespace optiling{};");

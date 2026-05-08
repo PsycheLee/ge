@@ -211,7 +211,7 @@ std::string GenerateTopnAndRepr(GenerateTopnSolutionsFn gen_fn, GetTilingDataRep
   std::vector<int64_t> workspaces;
   std::vector<int64_t> block_dims;
   ResLimit res_limit = {1, 48, 0, 192 * 1024, {0}};
-  const std::vector<std::map<std::string, std::string>> input_configs;
+  const std::vector<std::map<std::string, std::string>> input_configs = {{}};
 
   std::vector<AutofuseTilingData> invalid_tiling_datas;
   std::vector<int64_t> invalid_workspaces;
