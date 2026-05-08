@@ -471,23 +471,35 @@ get_coverage() {
     rm -rf ${BASEPATH}/cov
     mk_dir ${BASEPATH}/cov
     
-    # 获取 lcov 2.3+ 的错误处理参数
+    # 获取 lcov 2.x 的错误处理参数
     local lcov_ignore_params=""
     local lcov_rc_param=""
+    local lcov_parallel_params=""
     
     if [ "$(get_lcov_major_version)" -ge 2 ] 2>/dev/null; then
-        lcov_ignore_params="--ignore-errors child,inconsistent,negative,mismatch"
+        # lcov 2.x 基础错误处理（不含 child，child 只在并行模式有效）
+        lcov_ignore_params="--ignore-errors inconsistent,negative,mismatch"
         lcov_rc_param="--rc geninfo_unexecuted_blocks=1"
+        
+        # 如果使用并行模式且版本 >= 2.3，添加 child 错误处理
+        lcov_parallel_params=$(get_lcov_parallel_params 4)
+        if [ -n "$lcov_parallel_params" ]; then
+            lcov_ignore_params="--ignore-errors child,inconsistent,negative,mismatch"
+        fi
     fi
     
     lcov -c \
       -d ${BUILD_RELATIVE_PATH}/ \
       ${lcov_ignore_params} \
       ${lcov_rc_param} \
+      ${lcov_parallel_params} \
       -o cov/tmp.info
+    
     echo ${ASCEND_INSTALL_PATH}
-    lcov -r cov/tmp.info '${ASCEND_INSTALL_PATH}/*' '*/output/*' '*/base/metadef/*' '*/nlohmann/*' '*/${BUILD_RELATIVE_PATH}/opensrc/*' '*/${BUILD_RELATIVE_PATH}/proto/*' '*/third_party/*' '/usr/*' \
-        ${lcov_ignore_params} \
+    # 注意：使用双引号以展开变量，添加 unused 错误处理
+    lcov -r cov/tmp.info "${ASCEND_INSTALL_PATH}/*" '*/output/*' '*/base/metadef/*' '*/nlohmann/*' \
+        "*/${BUILD_RELATIVE_PATH}/opensrc/*" "*/${BUILD_RELATIVE_PATH}/proto/*" '*/third_party/*' '/usr/*' \
+        ${lcov_ignore_params} --ignore-errors unused \
         ${lcov_rc_param} \
         -o cov/coverage.info
     genhtml cov/coverage.info --output-directory cov/coverage_report
