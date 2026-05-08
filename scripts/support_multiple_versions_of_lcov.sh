@@ -97,9 +97,9 @@ get_lcov_parallel_ignore_errors() {
     
     if [ "$major" -ge 2 ] 2>/dev/null; then
         if [ "$minor" -eq 3 ] 2>/dev/null; then
-            echo "--ignore-errors child,inconsistent,negative"
+            echo "--ignore-errors child,inconsistent,negative,mismatch"
         elif [ "$minor" -ge 4 ] 2>/dev/null; then
-            echo "--ignore-errors child,inconsistent,negative"
+            echo "--ignore-errors child,inconsistent,negative,mismatch"
         fi
     fi
 }
