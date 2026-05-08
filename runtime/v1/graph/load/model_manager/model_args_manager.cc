@@ -930,10 +930,10 @@ Status ModelArgsManager::ReportKernelLaunchOpProfilingData(const uint64_t begin_
             auto* custom_task_info = static_cast<CustomTaskInfo*>(task_info);
             graphStatus ret = custom_task_info->UpdateHostArgs(active_mem_base_addr_vec);
             if (ret != GRAPH_SUCCESS) {
-              GELOGE(ret, "CustomTaskInfo::UpdateHostArgs failed, task_index=%zu", task_info->GetTaskIndex());
+              GELOGE(ret, "CustomTaskInfo::UpdateHostArgs failed, task_id=%u", task_info->GetTaskID());
               return static_cast<Status>(ret);
             }
-            GELOGD("Mode B UpdateHostArgs succeeded, task_index=%zu", task_info->GetTaskIndex());
+            GELOGD("Mode B UpdateHostArgs succeeded, task_id=%u", task_info->GetTaskID());
           }
         }
       }
