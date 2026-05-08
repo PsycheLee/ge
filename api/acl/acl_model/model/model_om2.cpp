@@ -23,6 +23,7 @@
 #include "types/data_buffer_internal.h"
 #include "acl/acl_rt.h"
 #include "model_common.h"
+#include "model_config.h"
 #include "securec.h"
 #include "utils/math_utils.h"
 #include "utils/string_utils.h"
@@ -31,7 +32,7 @@ namespace {
 constexpr int32_t DEFAULT_SYNC_TIMEOUT = -1;
 
 // Helper function to set device ID in OM2 model load argument
-aclError SetOm2ModelLoadArgDevice(gert::Om2ModelLoadArg &loadArgs) {
+aclError SetOm2ModelLoadArgDevice(gert::Om2ModelLoadArg& loadArgs) {
     int32_t deviceId = -1;
     const auto ret = aclrtGetDevice(&deviceId);
     if ((ret != ACL_SUCCESS) || (deviceId < 0)) {
@@ -42,10 +43,22 @@ aclError SetOm2ModelLoadArgDevice(gert::Om2ModelLoadArg &loadArgs) {
     return ACL_SUCCESS;
 }
 
-aclError PrepareOm2Tensor(std::vector<gert::Tensor> &tensor, std::vector<gert::Tensor *> &vec,
-    const size_t inputNum, const aclmdlDataset *const dataset, const std::vector<ge::Om2TensorDesc> &tensorDesc,
-    const uint32_t modelId)
-{
+aclError aclmdlCheckQueueParam(const uint32_t* const inputQ, const size_t inputQNum, const uint32_t* const outputQ,
+                               const size_t outputQNum) {
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(inputQ);
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(outputQ);
+    if ((inputQNum == 0U) || (outputQNum == 0U)) {
+        ACL_LOG_INNER_ERROR("[Check][QNum]inputQNum[%zu] or outputQNum[%zu] is invalid, can't be zero",
+                            inputQNum, outputQNum);
+        return ACL_ERROR_INVALID_PARAM;
+    }
+    return ACL_SUCCESS;
+}
+
+aclError PrepareOm2Tensor(std::vector<gert::Tensor>& tensor, std::vector<gert::Tensor*>& vec,
+                          const size_t inputNum, const aclmdlDataset* const dataset,
+                          const std::vector<ge::Om2TensorDesc>& tensorDesc,
+                          const uint32_t modelId) {
     for (size_t i = 0UL; i < inputNum; ++i) {
         const auto dataBuffer = dataset->blobs[i].dataBuf;
         if (dataBuffer == nullptr) {
@@ -57,7 +70,7 @@ aclError PrepareOm2Tensor(std::vector<gert::Tensor> &tensor, std::vector<gert::T
         tensor[i].MutableTensorData().SetSize(dataBuffer->length);
 
         // Convert std::vector<int64_t> to gert::Shape
-        const auto &originShapeDims = tensorDesc[i].GetOriginShape();
+        const auto& originShapeDims = tensorDesc[i].GetOriginShape();
         gert::Shape originShape;
         originShape.SetDimNum(originShapeDims.size());
         for (size_t j = 0U; j < originShapeDims.size(); ++j) {
@@ -65,7 +78,7 @@ aclError PrepareOm2Tensor(std::vector<gert::Tensor> &tensor, std::vector<gert::T
         }
         tensor[i].MutableOriginShape() = originShape;
 
-        const auto &storageshapeDims = tensorDesc[i].GetShape();
+        const auto& storageshapeDims = tensorDesc[i].GetShape();
         gert::Shape storageShape;
         storageShape.SetDimNum(storageshapeDims.size());
         for (size_t j = 0U; j < storageshapeDims.size(); ++j) {
@@ -81,10 +94,11 @@ aclError PrepareOm2Tensor(std::vector<gert::Tensor> &tensor, std::vector<gert::T
     return ACL_SUCCESS;
 }
 
-aclError Om2GetModelTensorDesc(std::vector<ge::Om2TensorDesc> &inputDesc, std::vector<ge::Om2TensorDesc> &outputDesc,
-    size_t &inputNum, size_t &outputNum, const std::shared_ptr<gert::Om2ModelExecutor> &executor,
-    const aclmdlDataset *const input, const aclmdlDataset *const output, const uint32_t modelId)
-{
+aclError Om2GetModelTensorDesc(std::vector<ge::Om2TensorDesc>& inputDesc, std::vector<ge::Om2TensorDesc>& outputDesc,
+                               size_t& inputNum, size_t& outputNum,
+                               const std::shared_ptr<gert::Om2ModelExecutor>& executor,
+                               const aclmdlDataset* const input, const aclmdlDataset* const output,
+                               const uint32_t modelId) {
     ge::Status getDescRet = executor->GetModelDescInfo(inputDesc, outputDesc);
     if (getDescRet != ge::SUCCESS) {
         ACL_LOG_ERROR("[Get][ModelDesc]Get model desc info failed, ge result[%u], modelId[%u]", getDescRet, modelId);
@@ -93,8 +107,9 @@ aclError Om2GetModelTensorDesc(std::vector<ge::Om2TensorDesc> &inputDesc, std::v
 
     inputNum = inputDesc.size();
     outputNum = outputDesc.size();
-    ACL_LOG_INFO("Om2GetModelTensorDesc get model input num %zu, output num %zu, input blobs num %zu, output blobs num %zu",
-                 inputNum, outputNum, input->blobs.size(), output->blobs.size());
+    ACL_LOG_INFO(
+        "Om2GetModelTensorDesc get model input num %zu, output num %zu, input blobs num %zu, output blobs num %zu",
+        inputNum, outputNum, input->blobs.size(), output->blobs.size());
     if (input->blobs.size() != inputNum) {
         ACL_LOG_ERROR("Input blobs size mismatch. actual_size[%zu], expected_size[%zu]", input->blobs.size(), inputNum);
         return ACL_ERROR_INVALID_PARAM;
@@ -108,8 +123,8 @@ aclError Om2GetModelTensorDesc(std::vector<ge::Om2TensorDesc> &inputDesc, std::v
     return ACL_SUCCESS;
 }
 
-aclError Om2UpdateOutputTensorDesc(aclmdlDataset *const &output, std::vector<gert::Tensor> &outputTensor, const bool isAsync)
-{
+aclError Om2UpdateOutputTensorDesc(aclmdlDataset* const & output, std::vector<gert::Tensor>& outputTensor,
+                                   const bool isAsync) {
     for (size_t i = 0UL; i < output->blobs.size(); ++i) {
         if (output->blobs[i].tensorDesc != nullptr) {
             aclDestroyTensorDesc(output->blobs[i].tensorDesc);
@@ -133,7 +148,7 @@ aclError Om2UpdateOutputTensorDesc(aclmdlDataset *const &output, std::vector<ger
             }
         }
 
-        auto &dataBuffer = output->blobs[i].dataBuf;
+        auto& dataBuffer = output->blobs[i].dataBuf;
         if ((dataBuffer->data == nullptr) && (!isAsync)) {
             ACL_REQUIRES_NOT_NULL(outputTensor[i].MutableTensorData().GetAddr());
             const auto outputSize = outputTensor[i].MutableTensorData().GetSize();
@@ -142,7 +157,7 @@ aclError Om2UpdateOutputTensorDesc(aclmdlDataset *const &output, std::vector<ger
                 aclrtMalloc);
             ACL_REQUIRES_CALL_RTS_OK(
                 aclrtMemcpy(dataBuffer->data, outputSize, outputTensor[i].MutableTensorData().GetAddr(), outputSize,
-                            ACL_MEMCPY_DEVICE_TO_DEVICE),
+                    ACL_MEMCPY_DEVICE_TO_DEVICE),
                 aclrtMemcpy);
             dataBuffer->length = outputSize;
             ACL_LOG_DEBUG("ModelExecute, assign acl-malloced output addr to user-defined buffer, addr:[%p], len:[%lu]",
@@ -153,9 +168,10 @@ aclError Om2UpdateOutputTensorDesc(aclmdlDataset *const &output, std::vector<ger
 }
 
 // Internal OM2 model loading functions
-aclError ConstructOm2ModelLoadArg(void *workPtr, size_t workSize, void *weightPtr, size_t weightSize,
-    gert::Om2ModelLoadArg &loadArgs, gert::RtSession *rtSession = nullptr,
-    const std::vector<ge::FileConstantMem> &fileConstantMems = std::vector<ge::FileConstantMem>()) {
+aclError ConstructOm2ModelLoadArg(void* workPtr, size_t workSize, void* weightPtr, size_t weightSize,
+                                  gert::Om2ModelLoadArg& loadArgs, gert::RtSession* rtSession = nullptr,
+                                  const std::vector<ge::FileConstantMem>& fileConstantMems = std::vector<
+                                      ge::FileConstantMem>()) {
     loadArgs = {};
     loadArgs.work_ptr = workPtr;
     loadArgs.work_size = workSize;
@@ -166,38 +182,43 @@ aclError ConstructOm2ModelLoadArg(void *workPtr, size_t workSize, void *weightPt
     return SetOm2ModelLoadArgDevice(loadArgs);
 }
 
-aclError Om2ModelLoadFromFileWithMem(const char_t *const modelPath, uint32_t *const modelId,
-                                            const gert::Om2ModelLoadArg &loadArgs) {
+aclError Om2ModelLoadFromFileWithMem(const char_t* const modelPath, uint32_t* const modelId,
+                                     const gert::Om2ModelLoadArg& loadArgs) {
     auto rtSession = acl::AclResourceManagerOm2::GetInstance().CreateRtSession();
     ACL_REQUIRES_NOT_NULL(rtSession);
     ge::ModelData modelData;
     auto ret = gert::LoadOm2DataFromFile(modelPath, modelData);
     std::shared_ptr<void> dataGuarder;
-    dataGuarder.reset(modelData.model_data, [](const void *const p) {
+    dataGuarder.reset(modelData.model_data, [](const void* const p) {
         if (p != nullptr) {
-            delete[] static_cast<const uint8_t *>(p);
+            delete[] static_cast<const uint8_t*>(p);
         }
     });
     if (ret != ge::SUCCESS) {
-      ACL_LOG_CALL_ERROR("[Model][FromData]call gert::LoadOm2DataFromFile failed, ge result[%u]", ret);
-      return ACL_GET_ERRCODE_GE(static_cast<int32_t>(ret));
+        ACL_LOG_CALL_ERROR("[Model][FromData]call gert::LoadOm2DataFromFile failed, ge result[%u]", ret);
+        return ACL_GET_ERRCODE_GE(static_cast<int32_t>(ret));
     }
 
     std::unique_ptr<gert::Om2ModelExecutor> executor = gert::LoadOm2ExecutorFromData(modelData, loadArgs, ret);
     if (ret != ge::SUCCESS) {
-      ACL_LOG_CALL_ERROR("[Model][FromData]call gert::LoadOm2ExecutorFromData failed, ge result[%u]", ret);
-      return ACL_GET_ERRCODE_GE(static_cast<int32_t>(ret));
+        ACL_LOG_CALL_ERROR("[Model][FromData]call gert::LoadOm2ExecutorFromData failed, ge result[%u]", ret);
+        return ACL_GET_ERRCODE_GE(static_cast<int32_t>(ret));
     }
     ACL_REQUIRES_NOT_NULL(executor);
-    acl::AclResourceManagerOm2::GetInstance().AddOm2Executor(*modelId , std::move(executor), rtSession);
+    acl::AclResourceManagerOm2::GetInstance().AddOm2Executor(*modelId, std::move(executor), rtSession);
     return ACL_SUCCESS;
 }
 
-aclError Om2ModelLoadFromMemWithMem(const void *const model, const size_t modelSize,
-                                           uint32_t *const modelId, const gert::Om2ModelLoadArg &loadArgs) {
+aclError Om2ModelLoadFromMemWithMem(const void* const model, const size_t modelSize,
+                                    uint32_t* const modelId, const gert::Om2ModelLoadArg& loadArgs,
+                                    const char_t* const weightPath) {
     ge::ModelData modelData = {};
-    modelData.model_data = const_cast<void *>(model);
+    modelData.model_data = const_cast<void*>(model);
     modelData.model_len = static_cast<uint64_t>(modelSize);
+    if (weightPath != nullptr) {
+        modelData.weight_path = std::string(weightPath);
+        ACL_LOG_INFO("[Model][WeightPath]Load weight path is [%s]", modelData.weight_path.c_str());
+    }
     ge::Status errorStatus = ge::SUCCESS;
     std::unique_ptr<gert::Om2ModelExecutor> executor = gert::LoadOm2ExecutorFromData(modelData, loadArgs, errorStatus);
     if (errorStatus != ge::SUCCESS) {
@@ -210,12 +231,11 @@ aclError Om2ModelLoadFromMemWithMem(const void *const model, const size_t modelS
 }
 
 // FillModelDescFromTensorDescs - internal helper for populating aclmdlDesc
-aclError FillModelDescFromTensorDescs(aclmdlDesc *modelDesc,
-                                      const std::vector<ge::Om2TensorDesc> &inputDesc,
-                                      const std::vector<ge::Om2TensorDesc> &outputDesc,
-                                      const std::vector<ge::Om2TensorDesc> &inputDescV2,
-                                      const std::vector<ge::Om2TensorDesc> &outputDescV2)
-{
+aclError FillModelDescFromTensorDescs(aclmdlDesc* modelDesc,
+                                      const std::vector<ge::Om2TensorDesc>& inputDesc,
+                                      const std::vector<ge::Om2TensorDesc>& outputDesc,
+                                      const std::vector<ge::Om2TensorDesc>& inputDescV2,
+                                      const std::vector<ge::Om2TensorDesc>& outputDescV2) {
     // Check size consistency
     if ((inputDescV2.size() < inputDesc.size()) || (outputDescV2.size() < outputDesc.size())) {
         ACL_LOG_CALL_ERROR("[Get][ModelDescInfo]description v2 size less than description v1 size");
@@ -252,15 +272,14 @@ aclError FillModelDescFromTensorDescs(aclmdlDesc *modelDesc,
 }
 
 // PopulateDescFromOm2Data - internal helper for populating aclmdlDesc from OM2 data
-aclError PopulateDescFromOm2Data(aclmdlDesc *modelDesc, const ge::ModelData &om2Data)
-{
+aclError PopulateDescFromOm2Data(aclmdlDesc* modelDesc, const ge::ModelData& om2Data) {
     ACL_LOG_INFO("Populating aclmdlDesc from OM2 data");
 
     // Create temporary executor from OM2 data
     gert::Om2ModelLoadArg loadArgs;
     ge::graphStatus ret = ge::GRAPH_SUCCESS;
     // Remove const qualifier for LoadOm2ExecutorFromData call
-    ge::ModelData &mutableOm2Data = const_cast<ge::ModelData &>(om2Data);
+    ge::ModelData& mutableOm2Data = const_cast<ge::ModelData&>(om2Data);
     std::unique_ptr<gert::Om2ModelExecutor> executor = gert::LoadOm2ExecutorFromData(mutableOm2Data, loadArgs, ret);
     if (executor == nullptr) {
         ACL_LOG_CALL_ERROR("[Load][Om2Executor]create temporary OM2 executor failed, ge result[%u]", ret);
@@ -293,9 +312,8 @@ aclError PopulateDescFromOm2Data(aclmdlDesc *modelDesc, const ge::ModelData &om2
 }
 
 // Om2ModelExecuteCommon - internal function for executing OM2 models
-aclError Om2ModelExecuteCommon(uint32_t modelId, const aclmdlDataset *input, aclmdlDataset *output,
-                               bool isAsync, aclrtStream stream)
-{
+aclError Om2ModelExecuteCommon(uint32_t modelId, const aclmdlDataset* input, aclmdlDataset* output,
+                               bool isAsync, aclrtStream stream) {
     ACL_LOG_INFO("start to execute Om2ModelExecuteCommon, modelId[%u]", modelId);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(input);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(output);
@@ -319,7 +337,7 @@ aclError Om2ModelExecuteCommon(uint32_t modelId, const aclmdlDataset *input, acl
 
     // Prepare input tensors
     std::vector<gert::Tensor> inputTensor(inputNum);
-    std::vector<gert::Tensor *> inputVec(inputNum);
+    std::vector<gert::Tensor*> inputVec(inputNum);
     ret = PrepareOm2Tensor(inputTensor, inputVec, inputNum, input, inputDesc, modelId);
     if (ret != ACL_SUCCESS) {
         ACL_LOG_ERROR("Prepare input tensors failed.");
@@ -328,7 +346,7 @@ aclError Om2ModelExecuteCommon(uint32_t modelId, const aclmdlDataset *input, acl
 
     // Prepare output tensors
     std::vector<gert::Tensor> outputTensor(outputNum);
-    std::vector<gert::Tensor *> outputVec(outputNum);
+    std::vector<gert::Tensor*> outputVec(outputNum);
     ret = PrepareOm2Tensor(outputTensor, outputVec, outputNum, output, outputDesc, modelId);
     if (ret != ACL_SUCCESS) {
         ACL_LOG_ERROR("Prepare output tensors failed.");
@@ -360,9 +378,8 @@ aclError Om2ModelExecuteCommon(uint32_t modelId, const aclmdlDataset *input, acl
 } // namespace
 
 namespace acl {
-static size_t aclmdlGetTensorSize(aclmdlTensorDesc &tensorDesc, size_t idx)
-{
-    std::vector<int64_t> &dims = tensorDesc.dims;
+static size_t aclmdlGetTensorSize(aclmdlTensorDesc& tensorDesc, size_t idx) {
+    std::vector<int64_t>& dims = tensorDesc.dims;
     bool needCalcByMaxShapeRange = false;
     for (size_t i = 0U; i < dims.size(); ++i) {
         if (dims[i] < 0) {
@@ -376,7 +393,7 @@ static size_t aclmdlGetTensorSize(aclmdlTensorDesc &tensorDesc, size_t idx)
     }
 
     if (needCalcByMaxShapeRange) {
-        std::vector<std::pair<int64_t, int64_t>> &shapeRanges = tensorDesc.shapeRanges;
+        std::vector<std::pair<int64_t, int64_t>>& shapeRanges = tensorDesc.shapeRanges;
         const size_t elementTypeSize = aclDataTypeSize(tensorDesc.dataType);
         size_t outputSizeByMaxShapeRange = elementTypeSize;
         for (size_t i = 0U; i < shapeRanges.size(); ++i) {
@@ -397,15 +414,14 @@ static size_t aclmdlGetTensorSize(aclmdlTensorDesc &tensorDesc, size_t idx)
 }
 
 // Constants for tensor name conversion
-constexpr const char_t *TENSOR_NAME_PREFIX = "acl";
-constexpr const char_t *TENSOR_INPUT_STR = "input";
-constexpr const char_t *TENSOR_OUTPUT_STR = "output";
-constexpr const char_t *MODEL_ID_STR = "modelId";
+constexpr const char_t* TENSOR_NAME_PREFIX = "acl";
+constexpr const char_t* TENSOR_INPUT_STR = "input";
+constexpr const char_t* TENSOR_OUTPUT_STR = "output";
+constexpr const char_t* MODEL_ID_STR = "modelId";
 constexpr size_t TENSOR_NAME_ATTR_NUM = 5U;
 
 // get real tensor name from modelDesc, it will return nullptr if tensorName isn't in modelDesc
-static const char_t *GetRealTensorName(const aclmdlDesc *const modelDesc, const std::string &tensorName)
-{
+static const char_t* GetRealTensorName(const aclmdlDesc* const modelDesc, const std::string& tensorName) {
     for (size_t idx = 0U; idx < modelDesc->inputDesc.size(); ++idx) {
         if (modelDesc->inputDesc[idx].name == tensorName) {
             return modelDesc->inputDesc[idx].name.c_str();
@@ -420,14 +436,12 @@ static const char_t *GetRealTensorName(const aclmdlDesc *const modelDesc, const 
     return nullptr;
 }
 
-static bool IsConvertTensorNameLegal(const aclmdlDesc *const modelDesc, const std::string &tensorName)
-{
+static bool IsConvertTensorNameLegal(const aclmdlDesc* const modelDesc, const std::string& tensorName) {
     return (GetRealTensorName(modelDesc, tensorName) == nullptr);
 }
 
 // current conversion tensor name illegal needs to be transformed
-static bool TransConvertTensorNameToLegal(const aclmdlDesc *const modelDesc, std::string &tensorName)
-{
+static bool TransConvertTensorNameToLegal(const aclmdlDesc* const modelDesc, std::string& tensorName) {
     size_t depth = 0U;
     tensorName = tensorName + "_";
     std::queue<std::string> q;
@@ -459,9 +473,8 @@ static bool TransConvertTensorNameToLegal(const aclmdlDesc *const modelDesc, std
 }
 
 // convert params to convertName
-static void GetConvertTensorName(const aclmdlDesc *const modelDesc, const size_t idx,
-    const TensorType tensorType, std::string &convertName)
-{
+static void GetConvertTensorName(const aclmdlDesc* const modelDesc, const size_t idx,
+                                 const TensorType tensorType, std::string& convertName) {
     convertName = std::string(TENSOR_NAME_PREFIX) + "_" +
         std::string(MODEL_ID_STR) + "_" + std::to_string(modelDesc->modelId);
     if (tensorType == TensorType::INPUT_TENSOR_TYPE) {
@@ -474,9 +487,8 @@ static void GetConvertTensorName(const aclmdlDesc *const modelDesc, const size_t
 }
 
 // get tensor name to dims with or without realname
-static aclError GetTensorDescNameToDims(const aclmdlDesc *const modelDesc, const std::string &realName,
-    const TensorType tensorType, const size_t idx, aclmdlIODims *const dims)
-{
+static aclError GetTensorDescNameToDims(const aclmdlDesc* const modelDesc, const std::string& realName,
+                                        const TensorType tensorType, const size_t idx, aclmdlIODims* const dims) {
     const size_t dimsNameLen = sizeof(dims->name);
     std::string tensorName;
     if ((realName.size() + 1U) > dimsNameLen) {
@@ -486,7 +498,7 @@ static aclError GetTensorDescNameToDims(const aclmdlDesc *const modelDesc, const
         if (!IsConvertTensorNameLegal(modelDesc, tensorName)) {
             if (!TransConvertTensorNameToLegal(modelDesc, tensorName)) {
                 ACL_LOG_WARN("cannot generate legal tensor name, use conversion name %s may has conflict risk",
-                    tensorName.c_str());
+                             tensorName.c_str());
             }
         }
     } else {
@@ -501,9 +513,8 @@ static aclError GetTensorDescNameToDims(const aclmdlDesc *const modelDesc, const
     return ACL_SUCCESS;
 }
 
-static aclError GetDims(const aclmdlDesc *const modelDesc, const TensorType tensorType, const DimsType dimsType,
-    const size_t idx, aclmdlIODims *const dims)
-{
+static aclError GetDims(const aclmdlDesc* const modelDesc, const TensorType tensorType, const DimsType dimsType,
+                        const size_t idx, aclmdlIODims* const dims) {
     ACL_REQUIRES_NOT_NULL(dims);
     std::vector<aclmdlTensorDesc> desc;
     if (tensorType == TensorType::INPUT_TENSOR_TYPE) {
@@ -515,11 +526,11 @@ static aclError GetDims(const aclmdlDesc *const modelDesc, const TensorType tens
     const size_t descSize = desc.size();
     if (idx >= descSize) {
         ACL_LOG_INNER_ERROR("[Check][Params]GetDims failed, index[%zu] can not greater than or equal to tensor "
-            "size[%zu]", idx, descSize);
+                            "size[%zu]", idx, descSize);
         return ACL_ERROR_INVALID_PARAM;
     }
 
-    const aclmdlTensorDesc &tensorDesc = desc[idx];
+    const aclmdlTensorDesc& tensorDesc = desc[idx];
     const auto ret = GetTensorDescNameToDims(modelDesc, tensorDesc.name, tensorType, idx, dims);
     if (ret != ACL_SUCCESS) {
         ACL_LOG_INNER_ERROR("[Get][TensorDescName]get tensor desc name to dims failed, errorCode = %d", ret);
@@ -538,7 +549,7 @@ static aclError GetDims(const aclmdlDesc *const modelDesc, const TensorType tens
     const size_t dimSize = tensorDims.size();
     if (dimSize > static_cast<size_t>(ACL_MAX_DIM_CNT)) {
         ACL_LOG_INNER_ERROR("[Check][dimSize]get dims failed, dims count[%zu] can not larger than max[%d]",
-            dims->dimCount, ACL_MAX_DIM_CNT);
+                            dims->dimCount, ACL_MAX_DIM_CNT);
         return ACL_ERROR_STORAGE_OVER_LIMIT;
     }
     dims->dimCount = dimSize;
@@ -550,12 +561,11 @@ static aclError GetDims(const aclmdlDesc *const modelDesc, const TensorType tens
     return ACL_SUCCESS;
 }
 
-static aclError GetDimsRange(const aclmdlDesc *const modelDesc, const TensorType tensorType, const size_t idx,
-                             aclmdlIODimsRange *const dimsRange)
-{
+static aclError GetDimsRange(const aclmdlDesc* const modelDesc, const TensorType tensorType, const size_t idx,
+                             aclmdlIODimsRange* const dimsRange) {
     ACL_REQUIRES_NOT_NULL(dimsRange);
     const bool isDynamicGear = (!modelDesc->dynamicBatch.empty() || !modelDesc->dynamicDims.empty() ||
-                          !modelDesc->dynamicHW.empty());
+        !modelDesc->dynamicHW.empty());
     if (isDynamicGear) {
         dimsRange->rangeCount = 0U;
         ACL_LOG_INFO("set rangeCount[%zu] in the dynamic gear model scenario success.", dimsRange->rangeCount);
@@ -572,12 +582,12 @@ static aclError GetDimsRange(const aclmdlDesc *const modelDesc, const TensorType
     const size_t descSize = desc.size();
     if (idx >= descSize) {
         ACL_LOG_INNER_ERROR("[Check][Params]GetDimsRange failed, index[%zu] can not greater than or equal to tensor "
-            "size[%zu]", idx, descSize);
+                            "size[%zu]", idx, descSize);
         return ACL_ERROR_INVALID_PARAM;
     }
 
-    const auto &tensorDesc = desc[idx];
-    const auto &shapeRanges = tensorDesc.shapeRanges;
+    const auto& tensorDesc = desc[idx];
+    const auto& shapeRanges = tensorDesc.shapeRanges;
     const size_t dynamicDimSize = shapeRanges.size();
     constexpr size_t MIN = 0U;
     constexpr size_t MAX = 1U;
@@ -587,7 +597,7 @@ static aclError GetDimsRange(const aclmdlDesc *const modelDesc, const TensorType
         return ACL_ERROR_INTERNAL_ERROR;
     }
     if (dynamicDimSize == 0U) {
-        const auto &staticDims = tensorDesc.dims;
+        const auto& staticDims = tensorDesc.dims;
         const size_t staticDimSize = staticDims.size();
         if (staticDimSize > static_cast<size_t>(ACL_MAX_DIM_CNT)) {
             ACL_LOG_INNER_ERROR("[Check][staticDimSize]GetDimsRange failed, dim size[%zu] can not larger than max[%d]",
@@ -621,47 +631,45 @@ static aclError GetDimsRange(const aclmdlDesc *const modelDesc, const TensorType
     return ACL_SUCCESS;
 }
 
-static const char *aclmdlGetNameByIndex(const std::vector<aclmdlTensorDesc> &desc, const size_t idx)
-{
+static const char* aclmdlGetNameByIndex(const std::vector<aclmdlTensorDesc>& desc, const size_t idx) {
     if (idx >= desc.size()) {
         ACL_LOG_ERROR("[Check][index]get name by index failed, index[%zu] is larger than or equal to desc size[%zu]",
-            idx, desc.size());
+                      idx, desc.size());
         const std::string errMsg = acl::AclErrorLogManager::FormatStr("cannot larger than or equal to desc size[%zu]",
-            desc.size());
+                                                                      desc.size());
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-            std::vector<const char *>({"param", "value", "reason"}),
-            std::vector<const char *>({"index", std::to_string(idx).c_str(), errMsg.c_str()}));
+                                                  std::vector<const char*>({"param", "value", "reason"}),
+                                                  std::vector<const char*>({
+                                                      "index", std::to_string(idx).c_str(), errMsg.c_str()
+                                                  }));
         return "";
     }
 
     return desc[idx].name.c_str();
 }
 
-static aclFormat aclmdlGetFormat(const std::vector<aclmdlTensorDesc> &desc, const size_t idx)
-{
+static aclFormat aclmdlGetFormat(const std::vector<aclmdlTensorDesc>& desc, const size_t idx) {
     if (idx >= desc.size()) {
         ACL_LOG_INNER_ERROR("[Check][index]get data format by index failed, index[%zu] is larger "
-            "than or equal to desc size[%zu]", idx, desc.size());
+                            "than or equal to desc size[%zu]", idx, desc.size());
         return ACL_FORMAT_UNDEFINED;
     }
 
     return desc[idx].format;
 }
 
-static aclDataType aclmdlGetDataType(const std::vector<aclmdlTensorDesc> &desc, const size_t idx)
-{
+static aclDataType aclmdlGetDataType(const std::vector<aclmdlTensorDesc>& desc, const size_t idx) {
     if (idx >= desc.size()) {
         ACL_LOG_INNER_ERROR("[Check][Index]get data type by index failed, index[%zu] is larger than or "
-            "equal to desc size[%zu]", idx, desc.size());
+                            "equal to desc size[%zu]", idx, desc.size());
         return ACL_DT_UNDEFINED;
     }
 
     return desc[idx].dataType;
 }
 
-static aclError aclmdlGetIndexByName(const std::vector<aclmdlTensorDesc> &desc,
-    const char_t *const name, size_t *const idx)
-{
+static aclError aclmdlGetIndexByName(const std::vector<aclmdlTensorDesc>& desc,
+                                     const char_t* const name, size_t* const idx) {
     ACL_REQUIRES_NOT_NULL(name);
     ACL_REQUIRES_NOT_NULL(idx);
 
@@ -680,18 +688,17 @@ static aclError aclmdlGetIndexByName(const std::vector<aclmdlTensorDesc> &desc,
 
 // try to transfer conversion name to real tensor name, it will return nullptr if conversion name isn't
 // satisfy condition
-static const char_t *TransTensorNameToReal(const aclmdlDesc *const modelDesc, const std::string &tensorName)
-{
+static const char_t* TransTensorNameToReal(const aclmdlDesc* const modelDesc, const std::string& tensorName) {
     std::vector<std::string> valArr;
     acl::StringUtils::Split(tensorName, '_', valArr);
     if ((valArr.size() != TENSOR_NAME_ATTR_NUM) && (valArr.size() != (TENSOR_NAME_ATTR_NUM + 1U))) {
         ACL_LOG_INNER_ERROR("[Check][Params]tensorName[%s] cannot be devided into %zu parts",
-            tensorName.c_str(), TENSOR_NAME_ATTR_NUM);
+                            tensorName.c_str(), TENSOR_NAME_ATTR_NUM);
         return nullptr;
     }
     if (valArr[0U] != TENSOR_NAME_PREFIX) {
         ACL_LOG_INNER_ERROR("[Check][Param]cannot find Attr[%s] in tensorName[%s]",
-            TENSOR_NAME_PREFIX, tensorName.c_str());
+                            TENSOR_NAME_PREFIX, tensorName.c_str());
         return nullptr;
     }
     const int32_t base = 10;
@@ -703,7 +710,7 @@ static const char_t *TransTensorNameToReal(const aclmdlDesc *const modelDesc, co
         }
     } else {
         ACL_LOG_INNER_ERROR("[Check][modelId]cannot find attr[%s] or modelId in tensorName[%s]",
-            MODEL_ID_STR, tensorName.c_str());
+                            MODEL_ID_STR, tensorName.c_str());
         return nullptr;
     }
     if (acl::StringUtils::IsDigit(valArr[4U])) {
@@ -711,7 +718,7 @@ static const char_t *TransTensorNameToReal(const aclmdlDesc *const modelDesc, co
         if (valArr[3U] == TENSOR_INPUT_STR) {
             if (idex >= modelDesc->inputDesc.size()) {
                 ACL_LOG_INNER_ERROR("[Check][index]inputDesc index[%lu] should be in [0, %zu), tensorName[%s]",
-                    idex, modelDesc->inputDesc.size(), tensorName.c_str());
+                                    idex, modelDesc->inputDesc.size(), tensorName.c_str());
                 return nullptr;
             }
             return modelDesc->inputDesc[idex].name.c_str();
@@ -719,7 +726,7 @@ static const char_t *TransTensorNameToReal(const aclmdlDesc *const modelDesc, co
         if (valArr[3U] == TENSOR_OUTPUT_STR) {
             if (idex >= modelDesc->outputDesc.size()) {
                 ACL_LOG_INNER_ERROR("[Check][index]outputDesc index[%lu] should be in [0, %zu), tensorName[%s]", idex,
-                    modelDesc->outputDesc.size(), tensorName.c_str());
+                                    modelDesc->outputDesc.size(), tensorName.c_str());
                 return nullptr;
             }
             return modelDesc->outputDesc[idex].name.c_str();
@@ -727,32 +734,95 @@ static const char_t *TransTensorNameToReal(const aclmdlDesc *const modelDesc, co
     }
 
     ACL_LOG_INNER_ERROR("[Find][Attr]cannot find [input_%s] or [output_%s] in tensorName[%s]", valArr[4U].c_str(),
-        valArr[4U].c_str(), tensorName.c_str());
+                        valArr[4U].c_str(), tensorName.c_str());
     return nullptr;
+}
+
+static aclError LoadFromFile(const aclmdlConfigHandle* handle, const std::vector<ge::FileConstantMem>& fileConstantMems,
+                             uint32_t* const modelId) {
+    ACL_REQUIRES_OK(CheckOm2UserLoadConfigOptValid(handle));
+    gert::Om2ModelLoadArg loadArgs;
+    ACL_REQUIRES_OK(ConstructOm2ModelLoadArg(nullptr, 0U, nullptr, 0U, loadArgs, nullptr, fileConstantMems));
+    return Om2ModelLoadFromFileWithMem(handle->loadPath.c_str(), modelId, loadArgs);
+}
+
+static aclError LoadFromFileWithMem(const aclmdlConfigHandle* handle,
+                                    const std::vector<ge::FileConstantMem>& fileConstantMems,
+                                    uint32_t* const modelId) {
+    ACL_REQUIRES_OK(CheckOm2UserLoadConfigOptValid(handle));
+    gert::Om2ModelLoadArg loadArgs;
+    ACL_REQUIRES_OK(ConstructOm2ModelLoadArg(handle->workPtr, handle->workSize, handle->weightPtr,
+        handle->weightSize, loadArgs, nullptr, fileConstantMems));
+    return Om2ModelLoadFromFileWithMem(handle->loadPath.c_str(), modelId, loadArgs);
+}
+
+static aclError LoadFromMem(const aclmdlConfigHandle* handle, const std::vector<ge::FileConstantMem>& fileConstantMems,
+                            uint32_t* const modelId) {
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(handle->mdlAddr);
+    ACL_REQUIRES_OK(CheckOm2UserLoadConfigOptValid(handle));
+    gert::Om2ModelLoadArg loadArgs;
+    ACL_REQUIRES_OK(ConstructOm2ModelLoadArg(nullptr, 0U, nullptr, 0U, loadArgs, nullptr, fileConstantMems));
+    return Om2ModelLoadFromMemWithMem(handle->mdlAddr, handle->mdlSize, modelId, loadArgs,
+                                      handle->weightPath.c_str());
+}
+
+static aclError LoadFromMemWithMem(const aclmdlConfigHandle* handle,
+                                   const std::vector<ge::FileConstantMem>& fileConstantMems,
+                                   uint32_t* const modelId) {
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(handle->mdlAddr);
+
+    ACL_REQUIRES_OK(CheckOm2UserLoadConfigOptValid(handle));
+    gert::Om2ModelLoadArg loadArgs;
+    ACL_REQUIRES_OK(ConstructOm2ModelLoadArg(handle->workPtr, handle->workSize, handle->weightPtr,
+        handle->weightSize, loadArgs, nullptr, fileConstantMems));
+    return Om2ModelLoadFromMemWithMem(handle->mdlAddr, handle->mdlSize, modelId, loadArgs, nullptr);
+}
+
+static aclError LoadFromFileWithQ(const aclmdlConfigHandle* handle,
+                                  const std::vector<ge::FileConstantMem>& fileConstantMems,
+                                  uint32_t* const modelId) {
+    (void) fileConstantMems;
+    (void) modelId;
+    if (aclmdlCheckQueueParam(handle->inputQ, handle->inputQNum, handle->outputQ, handle->outputQNum) !=
+        ACL_SUCCESS) {
+        return ACL_ERROR_INVALID_PARAM;
+    }
+    ACL_LOG_INNER_ERROR("[Load][Model]model load type[%zu] is not supported in om2", handle->mdlLoadType);
+    return ACL_ERROR_INVALID_PARAM;
+}
+
+static aclError LoadFromMemWithQ(const aclmdlConfigHandle* handle,
+                                 const std::vector<ge::FileConstantMem>& fileConstantMems,
+                                 uint32_t* const modelId) {
+    (void) fileConstantMems;
+    (void) modelId;
+    if (aclmdlCheckQueueParam(handle->inputQ, handle->inputQNum, handle->outputQ, handle->outputQNum) !=
+        ACL_SUCCESS) {
+        return ACL_ERROR_INVALID_PARAM;
+    }
+    ACL_LOG_INNER_ERROR("[Load][Model] model load type[%zu] is not supported in om2", handle->mdlLoadType);
+    return ACL_ERROR_INVALID_PARAM;
 }
 } // namespace acl
 
-aclmdlDesc *aclmdlCreateDescImplOm2()
-{
+aclmdlDesc* aclmdlCreateDescImplOm2() {
     return new(std::nothrow) aclmdlDesc();
 }
 
-aclError aclmdlDestroyDescImplOm2(aclmdlDesc *modelDesc)
-{
+aclError aclmdlDestroyDescImplOm2(aclmdlDesc* modelDesc) {
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelDesc);
     ACL_DELETE_AND_SET_NULL(modelDesc);
     return ACL_SUCCESS;
 }
 
-aclError aclmdlGetDescImplOm2(aclmdlDesc *modelDesc, uint32_t modelId)
-{
+aclError aclmdlGetDescImplOm2(aclmdlDesc* modelDesc, uint32_t modelId) {
     ACL_PROFILING_REG(acl::AclProfType::AclmdlGetDesc);
     ACL_LOG_INFO("[OM2] start to execute aclmdlGetDesc, modelId[%u]", modelId);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelDesc);
     modelDesc->Clear();
 
     // Get OM2 executor from resource manager
-    auto &rm = acl::AclResourceManagerOm2::GetInstance();
+    auto& rm = acl::AclResourceManagerOm2::GetInstance();
     auto executor = rm.GetOm2Executor(modelId);
     ACL_REQUIRES_NOT_NULL(executor);
 
@@ -784,8 +854,7 @@ aclError aclmdlGetDescImplOm2(aclmdlDesc *modelDesc, uint32_t modelId)
     return ACL_SUCCESS;
 }
 
-aclError aclmdlGetDescFromFileImplOm2(aclmdlDesc *modelDesc, const char *modelPath)
-{
+aclError aclmdlGetDescFromFileImplOm2(aclmdlDesc* modelDesc, const char* modelPath) {
     ACL_PROFILING_REG(acl::AclProfType::AclmdlGetDesc);
     ACL_LOG_INFO("[OM2] start to execute aclmdlGetDescFromFile, path[%s]", modelPath);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelDesc);
@@ -801,9 +870,9 @@ aclError aclmdlGetDescFromFileImplOm2(aclmdlDesc *modelDesc, const char *modelPa
     }
 
     // Create shared_ptr guard to manage memory lifecycle
-    std::shared_ptr<void> dataGuarder(om2Data.model_data, [](const void *const p) {
+    std::shared_ptr<void> dataGuarder(om2Data.model_data, [](const void* const p) {
         if (p != nullptr) {
-            delete[] static_cast<const uint8_t *>(p);
+            delete[] static_cast<const uint8_t*>(p);
         }
     });
 
@@ -814,8 +883,7 @@ aclError aclmdlGetDescFromFileImplOm2(aclmdlDesc *modelDesc, const char *modelPa
     return ACL_SUCCESS;
 }
 
-aclError aclmdlGetDescFromMemImplOm2(aclmdlDesc *modelDesc, const void *model, size_t modelSize)
-{
+aclError aclmdlGetDescFromMemImplOm2(aclmdlDesc* modelDesc, const void* model, size_t modelSize) {
     ACL_PROFILING_REG(acl::AclProfType::AclmdlGetDesc);
     ACL_LOG_INFO("[OM2] start to execute aclmdlGetDescFromMem, modelSize[%zu]", modelSize);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelDesc);
@@ -825,7 +893,7 @@ aclError aclmdlGetDescFromMemImplOm2(aclmdlDesc *modelDesc, const void *model, s
 
     // Create OM2 model data
     ge::ModelData om2Data;
-    om2Data.model_data = const_cast<void *>(model);
+    om2Data.model_data = const_cast<void*>(model);
     om2Data.model_len = static_cast<uint64_t>(modelSize);
 
     // Populate desc from OM2 data
@@ -835,8 +903,7 @@ aclError aclmdlGetDescFromMemImplOm2(aclmdlDesc *modelDesc, const void *model, s
     return ACL_SUCCESS;
 }
 
-size_t aclmdlGetNumInputsImplOm2(aclmdlDesc *modelDesc)
-{
+size_t aclmdlGetNumInputsImplOm2(aclmdlDesc* modelDesc) {
     if (modelDesc == nullptr) {
         return 0U;
     }
@@ -844,8 +911,7 @@ size_t aclmdlGetNumInputsImplOm2(aclmdlDesc *modelDesc)
     return modelDesc->inputDesc.size();
 }
 
-size_t aclmdlGetNumOutputsImplOm2(aclmdlDesc *modelDesc)
-{
+size_t aclmdlGetNumOutputsImplOm2(aclmdlDesc* modelDesc) {
     if (modelDesc == nullptr) {
         return 0U;
     }
@@ -853,46 +919,40 @@ size_t aclmdlGetNumOutputsImplOm2(aclmdlDesc *modelDesc)
     return modelDesc->outputDesc.size();
 }
 
-size_t aclmdlGetInputSizeByIndexImplOm2(aclmdlDesc *modelDesc, size_t index)
-{
+size_t aclmdlGetInputSizeByIndexImplOm2(aclmdlDesc* modelDesc, size_t index) {
     if ((modelDesc == nullptr) || (index >= modelDesc->inputDesc.size())) {
         ACL_LOG_INNER_ERROR("input param is invalid, modelDesc[%p], index[%zu]", modelDesc, index);
         return 0U;
     }
 
-    aclmdlTensorDesc &tensorDesc = modelDesc->inputDesc[index];
+    aclmdlTensorDesc& tensorDesc = modelDesc->inputDesc[index];
     return acl::aclmdlGetTensorSize(tensorDesc, index);
 }
 
-size_t aclmdlGetOutputSizeByIndexImplOm2(aclmdlDesc *modelDesc, size_t index)
-{
+size_t aclmdlGetOutputSizeByIndexImplOm2(aclmdlDesc* modelDesc, size_t index) {
     if ((modelDesc == nullptr) || (index >= modelDesc->outputDesc.size())) {
         ACL_LOG_INNER_ERROR("input param is invalid, index[%zu]", index);
         return 0U;
     }
-    aclmdlTensorDesc &tensorDesc = modelDesc->outputDesc[index];
+    aclmdlTensorDesc& tensorDesc = modelDesc->outputDesc[index];
     return acl::aclmdlGetTensorSize(tensorDesc, index);
 }
 
-aclmdlExecConfigHandle *aclmdlCreateExecConfigHandleImplOm2()
-{
+aclmdlExecConfigHandle* aclmdlCreateExecConfigHandleImplOm2() {
     return new(std::nothrow) aclmdlExecConfigHandle();
 }
 
-aclError aclmdlDestroyExecConfigHandleImplOm2(const aclmdlExecConfigHandle *handle)
-{
+aclError aclmdlDestroyExecConfigHandleImplOm2(const aclmdlExecConfigHandle* handle) {
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(handle);
     ACL_DELETE_AND_SET_NULL(handle);
     return ACL_SUCCESS;
 }
 
-aclmdlDataset *aclmdlCreateDatasetImplOm2()
-{
+aclmdlDataset* aclmdlCreateDatasetImplOm2() {
     return new(std::nothrow) aclmdlDataset();
 }
 
-aclError aclmdlDestroyDatasetImplOm2(const aclmdlDataset *dataset)
-{
+aclError aclmdlDestroyDatasetImplOm2(const aclmdlDataset* dataset) {
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(dataset);
     for (size_t i = 0U; i < dataset->blobs.size(); ++i) {
         ACL_DELETE_ARRAY_AND_SET_NULL((const_cast<aclmdlDataset *>(dataset))->blobs[i].tensorDesc);
@@ -901,8 +961,7 @@ aclError aclmdlDestroyDatasetImplOm2(const aclmdlDataset *dataset)
     return ACL_SUCCESS;
 }
 
-aclError aclmdlAddDatasetBufferImplOm2(aclmdlDataset *dataset, aclDataBuffer *dataBuffer)
-{
+aclError aclmdlAddDatasetBufferImplOm2(aclmdlDataset* dataset, aclDataBuffer* dataBuffer) {
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(dataset);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(dataBuffer);
     const acl::AclModelTensor tensor = acl::AclModelTensor(dataBuffer, nullptr);
@@ -910,56 +969,60 @@ aclError aclmdlAddDatasetBufferImplOm2(aclmdlDataset *dataset, aclDataBuffer *da
     return ACL_SUCCESS;
 }
 
-size_t aclmdlGetDatasetNumBuffersImplOm2(const aclmdlDataset *dataset)
-{
+size_t aclmdlGetDatasetNumBuffersImplOm2(const aclmdlDataset* dataset) {
     if (dataset == nullptr) {
         ACL_LOG_ERROR("[Check][Dataset]input param[dataset] is null");
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_NULL_POINTER_MSG,
-            std::vector<const char *>({"param"}),
-            std::vector<const char *>({"dataset"}));
+                                                  std::vector<const char*>({"param"}),
+                                                  std::vector<const char*>({"dataset"}));
         return 0U;
     }
 
     return dataset->blobs.size();
 }
 
-aclDataBuffer *aclmdlGetDatasetBufferImplOm2(const aclmdlDataset *dataset, size_t index)
-{
+aclDataBuffer* aclmdlGetDatasetBufferImplOm2(const aclmdlDataset* dataset, size_t index) {
     if ((dataset == nullptr) || (index >= dataset->blobs.size())) {
         ACL_LOG_ERROR("[Check][Params]input param is invalid, dataset[%p], index[%zu]", dataset, index);
         const std::string errMsg = acl::AclErrorLogManager::FormatStr("dataset[%p], index[%zu]", dataset, index);
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-            std::vector<const char *>({"param", "value", "reason"}),
-            std::vector<const char *>({"input param", errMsg.c_str(), "check failed"}));
+                                                  std::vector<const char*>({"param", "value", "reason"}),
+                                                  std::vector<const char*>({
+                                                      "input param", errMsg.c_str(), "check failed"
+                                                  }));
         return nullptr;
     }
 
     return dataset->blobs[index].dataBuf;
 }
 
-aclTensorDesc *aclmdlGetDatasetTensorDescImplOm2(const aclmdlDataset *dataset, size_t index)
-{
+aclTensorDesc* aclmdlGetDatasetTensorDescImplOm2(const aclmdlDataset* dataset, size_t index) {
     ACL_REQUIRES_NOT_NULL_RET_NULL_INPUT_REPORT(dataset);
     if (index >= dataset->blobs.size()) {
         ACL_LOG_ERROR("[Check][Index]input param index[%zu] must be smaller than output databuf size[%zu]",
                       index, dataset->blobs.size());
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-            std::vector<const char *>({"param", "value", "reason"}),
-            std::vector<const char *>({"index", std::to_string(index).c_str(), "must be smaller than output databuf size"}));
+                                                  std::vector<const char*>({"param", "value", "reason"}),
+                                                  std::vector<const char*>({
+                                                      "index", std::to_string(index).c_str(),
+                                                      "must be smaller than output databuf size"
+                                                  }));
         return nullptr;
     }
     return dataset->blobs[index].tensorDesc;
 }
 
-aclError aclmdlSetDatasetTensorDescImplOm2(aclmdlDataset *dataset, aclTensorDesc *tensorDesc, size_t index)
-{
+aclError aclmdlSetDatasetTensorDescImplOm2(aclmdlDataset* dataset, aclTensorDesc* tensorDesc, size_t index) {
     ACL_REQUIRES_NOT_NULL(dataset);
     if (index >= dataset->blobs.size()) {
         ACL_LOG_ERROR("[Check][Index]input param index[%zu] must be smaller than input databuf size[%zu]",
                       index, dataset->blobs.size());
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-            std::vector<const char *>({"param", "value", "reason"}),
-            std::vector<const char *>({"index", std::to_string(index).c_str(), "must be smaller than input databuf size"}));
+                                                  std::vector<const char*>({"param", "value", "reason"}),
+                                                  std::vector<const char*>({
+                                                      "index", std::to_string(index).c_str(),
+                                                      "must be smaller than input databuf size"
+                                                  }));
         return ACL_ERROR_INVALID_PARAM;
     }
 
@@ -979,23 +1042,20 @@ aclError aclmdlSetDatasetTensorDescImplOm2(aclmdlDataset *dataset, aclTensorDesc
     return ACL_SUCCESS;
 }
 
-aclError aclmdlBundleLoadFromFileImplOm2(const char *modelPath, uint32_t *bundleId)
-{
+aclError aclmdlBundleLoadFromFileImplOm2(const char* modelPath, uint32_t* bundleId) {
     (void)modelPath;
     (void)bundleId;
     return ACL_ERROR_API_NOT_SUPPORT;
 }
 
-aclError aclmdlBundleLoadFromMemImplOm2(const void *model,  size_t modelSize, uint32_t *bundleId)
-{
+aclError aclmdlBundleLoadFromMemImplOm2(const void* model, size_t modelSize, uint32_t* bundleId) {
     (void)model;
     (void)modelSize;
     (void)bundleId;
     return ACL_ERROR_API_NOT_SUPPORT;
 }
 
-aclError aclmdlLoadFromFileImplOm2(const char *modelPath, uint32_t *modelId)
-{
+aclError aclmdlLoadFromFileImplOm2(const char* modelPath, uint32_t* modelId) {
     ACL_PROFILING_REG(acl::AclProfType::AclmdlLoadFromFile);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelPath);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelId);
@@ -1012,10 +1072,9 @@ aclError aclmdlLoadFromFileImplOm2(const char *modelPath, uint32_t *modelId)
     return ret;
 }
 
-aclError aclmdlLoadFromFileWithMemImplOm2(const char *modelPath, uint32_t *modelId,
-                                         void *workPtr, size_t workSize,
-                                         void *weightPtr, size_t weightSize)
-{
+aclError aclmdlLoadFromFileWithMemImplOm2(const char* modelPath, uint32_t* modelId,
+                                          void* workPtr, size_t workSize,
+                                          void* weightPtr, size_t weightSize) {
     ACL_PROFILING_REG(acl::AclProfType::AclmdlLoadFromFileWithMem);
     ACL_LOG_INFO("[OM2] start to execute aclmdlLoadFromFileWithMem, workSize[%zu], weightSize[%zu]",
                  workSize, weightSize);
@@ -1034,8 +1093,7 @@ aclError aclmdlLoadFromFileWithMemImplOm2(const char *modelPath, uint32_t *model
     return ret;
 }
 
-aclError aclmdlLoadFromMemImplOm2(const void *model, size_t modelSize, uint32_t *modelId)
-{
+aclError aclmdlLoadFromMemImplOm2(const void* model, size_t modelSize, uint32_t* modelId) {
     ACL_PROFILING_REG(acl::AclProfType::AclmdlLoadFromMem);
     ACL_LOG_INFO("[OM2] start to execute aclmdlLoadFromMem, modelSize[%zu]", modelSize);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(model);
@@ -1045,70 +1103,61 @@ aclError aclmdlLoadFromMemImplOm2(const void *model, size_t modelSize, uint32_t 
     gert::Om2ModelLoadArg loadArgs;
     ACL_REQUIRES_OK(ConstructOm2ModelLoadArg(nullptr, 0U, nullptr, 0U, loadArgs));
 
-    return Om2ModelLoadFromMemWithMem(model, modelSize, modelId, loadArgs);
+    return Om2ModelLoadFromMemWithMem(model, modelSize, modelId, loadArgs, nullptr);
 }
 
-aclError aclmdlBundleGetModelNumImplOm2(uint32_t bundleId, size_t *modelNum)
-{
+aclError aclmdlBundleGetModelNumImplOm2(uint32_t bundleId, size_t* modelNum) {
     (void)bundleId;
     (void)modelNum;
     return ACL_ERROR_API_NOT_SUPPORT;
 }
 
-aclError aclmdlBundleGetModelIdImplOm2(uint32_t bundleId, size_t index, uint32_t *modelId)
-{
+aclError aclmdlBundleGetModelIdImplOm2(uint32_t bundleId, size_t index, uint32_t* modelId) {
     (void)bundleId;
     (void)index;
     (void)modelId;
     return ACL_ERROR_API_NOT_SUPPORT;
 }
 
-aclmdlBundleQueryInfo *aclmdlBundleCreateQueryInfoImplOm2()
-{
+aclmdlBundleQueryInfo* aclmdlBundleCreateQueryInfoImplOm2() {
     return new(std::nothrow) aclmdlBundleQueryInfo();
 }
 
-aclError aclmdlBundleDestroyQueryInfoImplOm2(aclmdlBundleQueryInfo *queryInfo)
-{
+aclError aclmdlBundleDestroyQueryInfoImplOm2(aclmdlBundleQueryInfo* queryInfo) {
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(queryInfo);
     ACL_DELETE_AND_SET_NULL(queryInfo);
     return ACL_SUCCESS;
 }
 
-aclError aclmdlBundleQueryInfoFromFileImplOm2(const char *fileName, aclmdlBundleQueryInfo *queryInfo)
-{
+aclError aclmdlBundleQueryInfoFromFileImplOm2(const char* fileName, aclmdlBundleQueryInfo* queryInfo) {
     (void)fileName;
     (void)queryInfo;
     return ACL_ERROR_API_NOT_SUPPORT;
 }
 
-aclError aclmdlBundleQueryInfoFromMemImplOm2(const void *model, size_t modelSize, aclmdlBundleQueryInfo *queryInfo)
-{
+aclError aclmdlBundleQueryInfoFromMemImplOm2(const void* model, size_t modelSize, aclmdlBundleQueryInfo* queryInfo) {
     (void)model;
     (void)modelSize;
     (void)queryInfo;
     return ACL_ERROR_API_NOT_SUPPORT;
 }
 
-aclError aclmdlBundleGetQueryModelNumImplOm2(const aclmdlBundleQueryInfo *queryInfo, size_t *modelNum)
-{
+aclError aclmdlBundleGetQueryModelNumImplOm2(const aclmdlBundleQueryInfo* queryInfo, size_t* modelNum) {
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(queryInfo);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelNum);
     *modelNum = queryInfo->subModelInfos.size();
     return ACL_SUCCESS;
 }
 
-aclError aclmdlBundleGetVarWeightSizeImplOm2(const aclmdlBundleQueryInfo *queryInfo, size_t *variableWeightSize)
-{
+aclError aclmdlBundleGetVarWeightSizeImplOm2(const aclmdlBundleQueryInfo* queryInfo, size_t* variableWeightSize) {
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(queryInfo);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(variableWeightSize);
     *variableWeightSize = queryInfo->varSize;
     return ACL_SUCCESS;
 }
 
-aclError aclmdlBundleGetSizeImplOm2(const aclmdlBundleQueryInfo *queryInfo, size_t index, size_t *workSize,
-                                   size_t *constWeightSize)
-{
+aclError aclmdlBundleGetSizeImplOm2(const aclmdlBundleQueryInfo* queryInfo, size_t index, size_t* workSize,
+                                    size_t* constWeightSize) {
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(queryInfo);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(workSize);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(constWeightSize);
@@ -1121,9 +1170,8 @@ aclError aclmdlBundleGetSizeImplOm2(const aclmdlBundleQueryInfo *queryInfo, size
     return ACL_SUCCESS;
 }
 
-aclError aclmdlBundleInitFromFileImplOm2(const char *modelPath, void *varWeightPtr, size_t varWeightSize,
-                                        uint32_t *bundleId)
-{
+aclError aclmdlBundleInitFromFileImplOm2(const char* modelPath, void* varWeightPtr, size_t varWeightSize,
+                                         uint32_t* bundleId) {
     (void)modelPath;
     (void)varWeightPtr;
     (void)varWeightSize;
@@ -1131,9 +1179,8 @@ aclError aclmdlBundleInitFromFileImplOm2(const char *modelPath, void *varWeightP
     return ACL_ERROR_API_NOT_SUPPORT;
 }
 
-aclError aclmdlBundleInitFromMemImplOm2(const void *model, size_t modelSize, void *varWeightPtr,
-                                       size_t varWeightSize, uint32_t *bundleId)
-{
+aclError aclmdlBundleInitFromMemImplOm2(const void* model, size_t modelSize, void* varWeightPtr,
+                                        size_t varWeightSize, uint32_t* bundleId) {
     (void)model;
     (void)modelSize;
     (void)varWeightPtr;
@@ -1142,17 +1189,15 @@ aclError aclmdlBundleInitFromMemImplOm2(const void *model, size_t modelSize, voi
     return ACL_ERROR_API_NOT_SUPPORT;
 }
 
-aclError aclmdlBundleLoadModelImplOm2(uint32_t bundleId, size_t index, uint32_t *modelId)
-{
+aclError aclmdlBundleLoadModelImplOm2(uint32_t bundleId, size_t index, uint32_t* modelId) {
     (void)bundleId;
     (void)index;
     (void)modelId;
     return ACL_ERROR_API_NOT_SUPPORT;
 }
 
-aclError aclmdlBundleLoadModelWithMemImplOm2(uint32_t bundleId, size_t index, void *workPtr, size_t workSize,
-                                            void *weightPtr, size_t weightSize, uint32_t *modelId)
-{
+aclError aclmdlBundleLoadModelWithMemImplOm2(uint32_t bundleId, size_t index, void* workPtr, size_t workSize,
+                                             void* weightPtr, size_t weightSize, uint32_t* modelId) {
     (void)bundleId;
     (void)index;
     (void)workPtr;
@@ -1163,9 +1208,8 @@ aclError aclmdlBundleLoadModelWithMemImplOm2(uint32_t bundleId, size_t index, vo
     return ACL_ERROR_API_NOT_SUPPORT;
 }
 
-aclError aclmdlBundleLoadModelWithConfigImplOm2(uint32_t bundleId, size_t index, aclmdlConfigHandle *handle,
-                                               uint32_t *modelId)
-{
+aclError aclmdlBundleLoadModelWithConfigImplOm2(uint32_t bundleId, size_t index, aclmdlConfigHandle* handle,
+                                                uint32_t* modelId) {
     (void)bundleId;
     (void)index;
     (void)handle;
@@ -1173,17 +1217,15 @@ aclError aclmdlBundleLoadModelWithConfigImplOm2(uint32_t bundleId, size_t index,
     return ACL_ERROR_API_NOT_SUPPORT;
 }
 
-aclError aclmdlBundleUnloadModelImplOm2(uint32_t bundleId, uint32_t modelId)
-{
+aclError aclmdlBundleUnloadModelImplOm2(uint32_t bundleId, uint32_t modelId) {
     (void)bundleId;
     (void)modelId;
     return ACL_ERROR_API_NOT_SUPPORT;
 }
 
-aclError aclmdlLoadFromMemWithMemImplOm2(const void *model, size_t modelSize,
-                                        uint32_t *modelId, void *workPtr, size_t workSize,
-                                        void *weightPtr, size_t weightSize)
-{
+aclError aclmdlLoadFromMemWithMemImplOm2(const void* model, size_t modelSize,
+                                         uint32_t* modelId, void* workPtr, size_t workSize,
+                                         void* weightPtr, size_t weightSize) {
     ACL_PROFILING_REG(acl::AclProfType::AclmdlLoadFromMemWithMem);
     ACL_LOG_INFO("[OM2] start...");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(model);
@@ -1192,7 +1234,7 @@ aclError aclmdlLoadFromMemWithMemImplOm2(const void *model, size_t modelSize,
     gert::Om2ModelLoadArg loadArgs;
     ACL_REQUIRES_OK(ConstructOm2ModelLoadArg(workPtr, workSize, weightPtr, weightSize, loadArgs));
 
-    const aclError ret = Om2ModelLoadFromMemWithMem(model, modelSize, modelId, loadArgs);
+    const aclError ret = Om2ModelLoadFromMemWithMem(model, modelSize, modelId, loadArgs, nullptr);
     if (ret != ACL_SUCCESS) {
         ACL_LOG_ERROR("[OM2] Load OM2 model from memory with mem failed, errorCode [%u]", ret);
     } else {
@@ -1201,9 +1243,8 @@ aclError aclmdlLoadFromMemWithMemImplOm2(const void *model, size_t modelSize,
     return ret;
 }
 
-aclError aclmdlLoadFromFileWithQImplOm2(const char *modelPath, uint32_t *modelId, const uint32_t *inputQ,
-                                       size_t inputQNum, const uint32_t *outputQ, size_t outputQNum)
-{
+aclError aclmdlLoadFromFileWithQImplOm2(const char* modelPath, uint32_t* modelId, const uint32_t* inputQ,
+                                        size_t inputQNum, const uint32_t* outputQ, size_t outputQNum) {
     (void)modelPath;
     (void)modelId;
     (void)inputQ;
@@ -1213,9 +1254,9 @@ aclError aclmdlLoadFromFileWithQImplOm2(const char *modelPath, uint32_t *modelId
     return ACL_ERROR_API_NOT_SUPPORT;
 }
 
-aclError aclmdlLoadFromMemWithQImplOm2(const void *model, size_t modelSize, uint32_t *modelId,
-    const uint32_t *inputQ, size_t inputQNum, const uint32_t *outputQ, size_t outputQNum)
-{
+aclError aclmdlLoadFromMemWithQImplOm2(const void* model, size_t modelSize, uint32_t* modelId,
+                                       const uint32_t* inputQ, size_t inputQNum, const uint32_t* outputQ,
+                                       size_t outputQNum) {
     (void)model;
     (void)modelSize;
     (void)modelId;
@@ -1226,8 +1267,7 @@ aclError aclmdlLoadFromMemWithQImplOm2(const void *model, size_t modelSize, uint
     return ACL_ERROR_API_NOT_SUPPORT;
 }
 
-aclError aclmdlExecuteImplOm2(uint32_t modelId, const aclmdlDataset *input, aclmdlDataset *output)
-{
+aclError aclmdlExecuteImplOm2(uint32_t modelId, const aclmdlDataset* input, aclmdlDataset* output) {
     ACL_PROFILING_REG(acl::AclProfType::AclmdlExecute);
     ACL_LOG_INFO("[OM2] start...");
 
@@ -1238,9 +1278,8 @@ aclError aclmdlExecuteImplOm2(uint32_t modelId, const aclmdlDataset *input, aclm
     return ret;
 }
 
-aclError aclmdlExecuteV2ImplOm2(uint32_t modelId, const aclmdlDataset *input, aclmdlDataset *output, aclrtStream stream,
-                               const aclmdlExecConfigHandle *handle)
-{
+aclError aclmdlExecuteV2ImplOm2(uint32_t modelId, const aclmdlDataset* input, aclmdlDataset* output, aclrtStream stream,
+                                const aclmdlExecConfigHandle* handle) {
     ACL_LOG_INFO("[OM2] start...");
 
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(handle);
@@ -1256,21 +1295,19 @@ aclError aclmdlExecuteV2ImplOm2(uint32_t modelId, const aclmdlDataset *input, ac
     return Om2ModelExecuteCommon(modelId, input, output, false, stream);
 }
 
-aclError aclmdlExecuteAsyncImplOm2(uint32_t modelId, const aclmdlDataset *input,
-                                  aclmdlDataset *output, aclrtStream stream)
-{
+aclError aclmdlExecuteAsyncImplOm2(uint32_t modelId, const aclmdlDataset* input,
+                                   aclmdlDataset* output, aclrtStream stream) {
     ACL_PROFILING_REG(acl::AclProfType::AclmdlExecuteAsync);
     ACL_LOG_INFO("[OM2] start...");
 
     return Om2ModelExecuteCommon(modelId, input, output, true, stream);
 }
 
-aclError aclmdlUnloadImplOm2(uint32_t modelId)
-{
+aclError aclmdlUnloadImplOm2(uint32_t modelId) {
     ACL_PROFILING_REG(acl::AclProfType::AclmdlUnload);
     ACL_LOG_INFO("[OM2] start...");
 
-    auto &resourceManagerV2 = acl::AclResourceManagerOm2::GetInstance();
+    auto& resourceManagerV2 = acl::AclResourceManagerOm2::GetInstance();
     if (resourceManagerV2.IsBundleInnerId(modelId)) {
         ACL_LOG_ERROR("[OM2] bundle inner modelId %u, please use aclmdlBundleUnload api instead", modelId);
         return ACL_ERROR_INVALID_PARAM;
@@ -1279,14 +1316,12 @@ aclError aclmdlUnloadImplOm2(uint32_t modelId)
     return resourceManagerV2.DeleteOm2Executor(modelId);
 }
 
-aclError aclmdlBundleUnloadImplOm2(uint32_t bundleId)
-{
+aclError aclmdlBundleUnloadImplOm2(uint32_t bundleId) {
     (void)bundleId;
     return ACL_ERROR_API_NOT_SUPPORT;
 }
 
-aclError aclmdlQuerySizeImplOm2(const char *fileName, size_t *workSize, size_t *weightSize)
-{
+aclError aclmdlQuerySizeImplOm2(const char* fileName, size_t* workSize, size_t* weightSize) {
     ACL_PROFILING_REG(acl::AclProfType::AclmdlQuerySize);
     ACL_LOG_INFO("[OM2] start to execute aclmdlQuerySize");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(fileName);
@@ -1310,8 +1345,7 @@ aclError aclmdlQuerySizeImplOm2(const char *fileName, size_t *workSize, size_t *
     return ACL_SUCCESS;
 }
 
-aclError aclmdlQuerySizeFromMemImplOm2(const void *model, size_t modelSize, size_t *workSize, size_t *weightSize)
-{
+aclError aclmdlQuerySizeFromMemImplOm2(const void* model, size_t modelSize, size_t* workSize, size_t* weightSize) {
     ACL_PROFILING_REG(acl::AclProfType::AclmdlQuerySizeFromMem);
     ACL_LOG_INFO("[OM2] start to execute aclmdlQuerySizeFromMem, modelSize[%zu]", modelSize);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(model);
@@ -1334,8 +1368,7 @@ aclError aclmdlQuerySizeFromMemImplOm2(const void *model, size_t modelSize, size
     return ACL_SUCCESS;
 }
 
-aclError aclmdlSetDynamicBatchSizeImplOm2(uint32_t modelId, aclmdlDataset *dataset, size_t index, uint64_t batchSize)
-{
+aclError aclmdlSetDynamicBatchSizeImplOm2(uint32_t modelId, aclmdlDataset* dataset, size_t index, uint64_t batchSize) {
     (void)modelId;
     (void)dataset;
     (void)index;
@@ -1343,9 +1376,8 @@ aclError aclmdlSetDynamicBatchSizeImplOm2(uint32_t modelId, aclmdlDataset *datas
     return ACL_ERROR_API_NOT_SUPPORT;
 }
 
-aclError aclmdlSetDynamicHWSizeImplOm2(uint32_t modelId, aclmdlDataset *dataset, size_t index,
-    uint64_t height, uint64_t width)
-{
+aclError aclmdlSetDynamicHWSizeImplOm2(uint32_t modelId, aclmdlDataset* dataset, size_t index,
+                                       uint64_t height, uint64_t width) {
     (void)modelId;
     (void)dataset;
     (void)index;
@@ -1354,8 +1386,8 @@ aclError aclmdlSetDynamicHWSizeImplOm2(uint32_t modelId, aclmdlDataset *dataset,
     return ACL_ERROR_API_NOT_SUPPORT;
 }
 
-aclError aclmdlSetInputDynamicDimsImplOm2(uint32_t modelId, aclmdlDataset *dataset, size_t index, const aclmdlIODims *dims)
-{
+aclError aclmdlSetInputDynamicDimsImplOm2(uint32_t modelId, aclmdlDataset* dataset, size_t index,
+                                          const aclmdlIODims* dims) {
     (void)modelId;
     (void)dataset;
     (void)index;
@@ -1363,169 +1395,158 @@ aclError aclmdlSetInputDynamicDimsImplOm2(uint32_t modelId, aclmdlDataset *datas
     return ACL_ERROR_API_NOT_SUPPORT;
 }
 
-aclError aclmdlGetInputDimsImplOm2(const aclmdlDesc *modelDesc, size_t index, aclmdlIODims *dims)
-{
+aclError aclmdlGetInputDimsImplOm2(const aclmdlDesc* modelDesc, size_t index, aclmdlIODims* dims) {
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelDesc);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(dims);
 
     const aclError ret = acl::GetDims(modelDesc, TensorType::INPUT_TENSOR_TYPE, DimsType::DIMS_TYPE_V1, index, dims);
     if (ret != ACL_SUCCESS) {
         ACL_LOG_INNER_ERROR("[Get][Dims]get input dims failed, result[%d], index[%zu], modelId[%u]", ret, index,
-            modelDesc->modelId);
+                            modelDesc->modelId);
     }
 
     return ret;
 }
 
-aclError aclmdlGetOutputDimsImplOm2(const aclmdlDesc *modelDesc, size_t index, aclmdlIODims *dims)
-{
+aclError aclmdlGetOutputDimsImplOm2(const aclmdlDesc* modelDesc, size_t index, aclmdlIODims* dims) {
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelDesc);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(dims);
 
     const aclError ret = acl::GetDims(modelDesc, TensorType::OUTPUT_TENSOR_TYPE, DimsType::DIMS_TYPE_V1, index, dims);
     if (ret != ACL_SUCCESS) {
         ACL_LOG_INNER_ERROR("[Get][Dims]get output dims failed, result[%d], index[%zu], modelId[%u]",
-            ret, index, modelDesc->modelId);
+                            ret, index, modelDesc->modelId);
     }
 
     return ret;
 }
 
-aclError aclmdlGetInputDimsV2ImplOm2(const aclmdlDesc *modelDesc, size_t index, aclmdlIODims *dims)
-{
+aclError aclmdlGetInputDimsV2ImplOm2(const aclmdlDesc* modelDesc, size_t index, aclmdlIODims* dims) {
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelDesc);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(dims);
 
     const aclError ret = acl::GetDims(modelDesc, TensorType::INPUT_TENSOR_TYPE, DimsType::DIMS_TYPE_V2, index, dims);
     if (ret != ACL_SUCCESS) {
         ACL_LOG_INNER_ERROR("[Get][Dims]get input dims(v2) failed, result[%d], index[%zu], modelId[%u]",
-            ret, index, modelDesc->modelId);
+                            ret, index, modelDesc->modelId);
     }
 
     return ret;
 }
 
-aclError aclmdlGetInputDimsRangeImplOm2(const aclmdlDesc *modelDesc, size_t index, aclmdlIODimsRange *dimsRange)
-{
+aclError aclmdlGetInputDimsRangeImplOm2(const aclmdlDesc* modelDesc, size_t index, aclmdlIODimsRange* dimsRange) {
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelDesc);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(dimsRange);
 
     const aclError ret = acl::GetDimsRange(modelDesc, TensorType::INPUT_TENSOR_TYPE, index, dimsRange);
     if (ret != ACL_SUCCESS) {
         ACL_LOG_INNER_ERROR("[Get][DimsRange]get input dims range failed, result[%d], index[%zu], modelId[%u]",
-            ret, index, modelDesc->modelId);
+                            ret, index, modelDesc->modelId);
     }
 
     return ret;
 }
 
-aclError aclmdlGetCurOutputDimsImplOm2(const aclmdlDesc *modelDesc, size_t index, aclmdlIODims *dims)
-{
+aclError aclmdlGetCurOutputDimsImplOm2(const aclmdlDesc* modelDesc, size_t index, aclmdlIODims* dims) {
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelDesc);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(dims);
 
     // OM2 currently only supports static models, directly return static dims
     ACL_LOG_DEBUG("[OM2] OM2 model detected, using static dims, modelId[%u]", modelDesc->modelId);
-    aclError aclRet = GetDimsFromModelDesc(modelDesc, TensorType::OUTPUT_TENSOR_TYPE, DimsType::DIMS_TYPE_V1, index, dims);
+    aclError aclRet = GetDimsFromModelDesc(modelDesc, TensorType::OUTPUT_TENSOR_TYPE, DimsType::DIMS_TYPE_V1, index,
+                                           dims);
     ACL_REQUIRES_OK_WITH_INNER_MESSAGE(aclRet,
-        "[Get][Dims]get output dims failed for OM2 model, result[%d], index[%zu], modelId[%u]",
-        aclRet, index, modelDesc->modelId);
+                                       "[Get][Dims]get output dims failed for OM2 model, result[%d], index[%zu], modelId[%u]",
+                                       aclRet, index, modelDesc->modelId);
     return ACL_SUCCESS;
 }
 
-const char *aclmdlGetOpAttrImplOm2(aclmdlDesc *modelDesc, const char *opName, const char *attr)
-{
+const char* aclmdlGetOpAttrImplOm2(aclmdlDesc* modelDesc, const char* opName, const char* attr) {
     (void)modelDesc;
     (void)opName;
     (void)attr;
     return nullptr;
 }
 
-const char *aclmdlGetInputNameByIndexImplOm2(const aclmdlDesc *modelDesc, size_t index)
-{
+const char* aclmdlGetInputNameByIndexImplOm2(const aclmdlDesc* modelDesc, size_t index) {
     ACL_LOG_INFO("start to execute aclmdlGetInputNameByIndex");
     if (modelDesc == nullptr) {
         ACL_LOG_ERROR("[Check][ModelDesc]modelDesc is null");
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_NULL_POINTER_MSG,
-            std::vector<const char *>({"param"}),
-            std::vector<const char *>({"modelDesc"}));
+                                                  std::vector<const char*>({"param"}),
+                                                  std::vector<const char*>({"modelDesc"}));
         return "";
     }
 
     return acl::aclmdlGetNameByIndex(modelDesc->inputDesc, index);
 }
 
-const char *aclmdlGetOutputNameByIndexImplOm2(const aclmdlDesc *modelDesc, size_t index)
-{
+const char* aclmdlGetOutputNameByIndexImplOm2(const aclmdlDesc* modelDesc, size_t index) {
     ACL_LOG_INFO("start to execute aclmdlGetOutputNameByIndex");
     if (modelDesc == nullptr) {
         ACL_LOG_ERROR("[Check][ModelDesc]modelDesc is null");
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_NULL_POINTER_MSG,
-            std::vector<const char *>({"param"}),
-            std::vector<const char *>({"modelDesc"}));
+                                                  std::vector<const char*>({"param"}),
+                                                  std::vector<const char*>({"modelDesc"}));
         return "";
     }
 
     return acl::aclmdlGetNameByIndex(modelDesc->outputDesc, index);
 }
 
-aclFormat aclmdlGetInputFormatImplOm2(const aclmdlDesc *modelDesc, size_t index)
-{
+aclFormat aclmdlGetInputFormatImplOm2(const aclmdlDesc* modelDesc, size_t index) {
     ACL_LOG_INFO("start to execute aclmdlGetInputFormat");
     if (modelDesc == nullptr) {
         ACL_LOG_ERROR("[Check][ModelDesc]modelDesc is null");
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_NULL_POINTER_MSG,
-            std::vector<const char *>({"param"}),
-            std::vector<const char *>({"modelDesc"}));
+                                                  std::vector<const char*>({"param"}),
+                                                  std::vector<const char*>({"modelDesc"}));
         return ACL_FORMAT_UNDEFINED;
     }
 
     return acl::aclmdlGetFormat(modelDesc->inputDesc, index);
 }
 
-aclFormat aclmdlGetOutputFormatImplOm2(const aclmdlDesc *modelDesc, size_t index)
-{
+aclFormat aclmdlGetOutputFormatImplOm2(const aclmdlDesc* modelDesc, size_t index) {
     ACL_LOG_INFO("start to execute aclmdlGetOutputFormat");
     if (modelDesc == nullptr) {
         ACL_LOG_ERROR("[Check][ModelDesc]modelDesc is null");
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_NULL_POINTER_MSG,
-            std::vector<const char *>({"params"}),
-            std::vector<const char *>({"modelDesc"}));
+                                                  std::vector<const char*>({"params"}),
+                                                  std::vector<const char*>({"modelDesc"}));
         return ACL_FORMAT_UNDEFINED;
     }
 
     return acl::aclmdlGetFormat(modelDesc->outputDesc, index);
 }
 
-aclDataType aclmdlGetInputDataTypeImplOm2(const aclmdlDesc *modelDesc, size_t index)
-{
+aclDataType aclmdlGetInputDataTypeImplOm2(const aclmdlDesc* modelDesc, size_t index) {
     ACL_LOG_INFO("start to execute aclmdlGetInputDataType");
     if (modelDesc == nullptr) {
         ACL_LOG_ERROR("[Check][ModelDesc]modelDesc is null");
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_NULL_POINTER_MSG,
-            std::vector<const char *>({"param"}), std::vector<const char *>({"modelDesc"}));
+                                                  std::vector<const char*>({"param"}),
+                                                  std::vector<const char*>({"modelDesc"}));
         return ACL_DT_UNDEFINED;
     }
 
     return acl::aclmdlGetDataType(modelDesc->inputDesc, index);
 }
 
-aclDataType aclmdlGetOutputDataTypeImplOm2(const aclmdlDesc *modelDesc, size_t index)
-{
+aclDataType aclmdlGetOutputDataTypeImplOm2(const aclmdlDesc* modelDesc, size_t index) {
     ACL_LOG_INFO("start to execute aclmdlGetOutputDataType");
     if (modelDesc == nullptr) {
         ACL_LOG_ERROR("[Check][ModelDesc]modelDesc is null");
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_NULL_POINTER_MSG,
-            std::vector<const char *>({"param"}),
-            std::vector<const char *>({"modelDesc"}));
+                                                  std::vector<const char*>({"param"}),
+                                                  std::vector<const char*>({"modelDesc"}));
         return ACL_DT_UNDEFINED;
     }
 
     return acl::aclmdlGetDataType(modelDesc->outputDesc, index);
 }
 
-aclError aclmdlGetInputIndexByNameImplOm2(const aclmdlDesc *modelDesc, const char *name, size_t *index)
-{
+aclError aclmdlGetInputIndexByNameImplOm2(const aclmdlDesc* modelDesc, const char* name, size_t* index) {
     ACL_LOG_INFO("start to execute aclmdlGetInputIndexByName");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelDesc);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(name);
@@ -1535,8 +1556,7 @@ aclError aclmdlGetInputIndexByNameImplOm2(const aclmdlDesc *modelDesc, const cha
     return acl::aclmdlGetIndexByName(modelDesc->inputDesc, name, index);
 }
 
-aclError aclmdlGetOutputIndexByNameImplOm2(const aclmdlDesc *modelDesc, const char *name, size_t *index)
-{
+aclError aclmdlGetOutputIndexByNameImplOm2(const aclmdlDesc* modelDesc, const char* name, size_t* index) {
     ACL_LOG_INFO("start to execute aclmdlGetOutputIndexByName");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelDesc);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(name);
@@ -1546,8 +1566,7 @@ aclError aclmdlGetOutputIndexByNameImplOm2(const aclmdlDesc *modelDesc, const ch
     return acl::aclmdlGetIndexByName(modelDesc->outputDesc, name, index);
 }
 
-aclError aclmdlGetDynamicBatchImplOm2(const aclmdlDesc *modelDesc, aclmdlBatch *batch)
-{
+aclError aclmdlGetDynamicBatchImplOm2(const aclmdlDesc* modelDesc, aclmdlBatch* batch) {
     ACL_LOG_INFO("start to execute aclmdlGetDynamicBatch");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelDesc);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(batch);
@@ -1555,13 +1574,15 @@ aclError aclmdlGetDynamicBatchImplOm2(const aclmdlDesc *modelDesc, aclmdlBatch *
     const size_t batchCnt = modelDesc->dynamicBatch.size();
     if (batchCnt > static_cast<size_t>(ACL_MAX_BATCH_NUM)) {
         ACL_LOG_ERROR("[Check][batchCnt]aclmdlGetBatch failed, batch count[%zu] is larger than max batch num[%d]",
-            batchCnt, ACL_MAX_BATCH_NUM);
+                      batchCnt, ACL_MAX_BATCH_NUM);
         const std::string errMsg =
             acl::AclErrorLogManager::FormatStr("batch count[%zu] is larger than max batch num[%d]",
-                batchCnt, ACL_MAX_BATCH_NUM);
+                                               batchCnt, ACL_MAX_BATCH_NUM);
         acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
-            std::vector<const char *>({"param", "value", "reason"}),
-            std::vector<const char *>({"batch count", std::to_string(batchCnt).c_str(), errMsg.c_str()}));
+                                                  std::vector<const char*>({"param", "value", "reason"}),
+                                                  std::vector<const char*>({
+                                                      "batch count", std::to_string(batchCnt).c_str(), errMsg.c_str()
+                                                  }));
         return ACL_ERROR_STORAGE_OVER_LIMIT;
     }
 
@@ -1579,8 +1600,7 @@ aclError aclmdlGetDynamicBatchImplOm2(const aclmdlDesc *modelDesc, aclmdlBatch *
     return ACL_SUCCESS;
 }
 
-aclError aclmdlGetDynamicHWImplOm2(const aclmdlDesc *modelDesc, size_t index, aclmdlHW *hw)
-{
+aclError aclmdlGetDynamicHWImplOm2(const aclmdlDesc* modelDesc, size_t index, aclmdlHW* hw) {
     (void)index;
     ACL_LOG_INFO("start to execute aclmdlGetDynamicHW");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelDesc);
@@ -1589,7 +1609,7 @@ aclError aclmdlGetDynamicHWImplOm2(const aclmdlDesc *modelDesc, size_t index, ac
     const size_t hwCnt = modelDesc->dynamicHW.size();
     if (hwCnt > static_cast<size_t>(ACL_MAX_HW_NUM)) {
         ACL_LOG_INNER_ERROR("[Check][hwCnt]aclmdlGetHW failed, hw count[%zu] is larger than max[%d]",
-            hwCnt, ACL_MAX_HW_NUM);
+                            hwCnt, ACL_MAX_HW_NUM);
         return ACL_ERROR_STORAGE_OVER_LIMIT;
     }
 
@@ -1600,7 +1620,8 @@ aclError aclmdlGetDynamicHWImplOm2(const aclmdlDesc *modelDesc, size_t index, ac
     }
 
     for (size_t i = 0U; i < hwCnt; ++i) {
-        for (size_t j = 0U; j < 2U; ++j) { // dynamic hw,size is 2
+        for (size_t j = 0U; j < 2U; ++j) {
+            // dynamic hw,size is 2
             hw->hw[i][j] = modelDesc->dynamicHW[i][j];
         }
     }
@@ -1608,22 +1629,21 @@ aclError aclmdlGetDynamicHWImplOm2(const aclmdlDesc *modelDesc, size_t index, ac
     return ACL_SUCCESS;
 }
 
-aclError aclmdlGetInputDynamicGearCountImplOm2(const aclmdlDesc *modelDesc, size_t index, size_t *gearCount)
-{
+aclError aclmdlGetInputDynamicGearCountImplOm2(const aclmdlDesc* modelDesc, size_t index, size_t* gearCount) {
     ACL_LOG_INFO("start to execute aclmdlGetInputDynamicGearCount");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelDesc);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(gearCount);
 
     if (index != static_cast<size_t>(-1)) {
         ACL_LOG_INNER_ERROR("[Check][index]aclmdlGetInputDynamicGearCount failed, index must be -1 while input is %zu.",
-            index);
+                            index);
         return ACL_ERROR_INVALID_PARAM;
     }
 
     const size_t dimCnt = modelDesc->dynamicDims.size();
     if (dimCnt > static_cast<size_t>(ACL_MAX_DIM_CNT)) {
         ACL_LOG_INNER_ERROR("[Check][dimCnt]aclmdlGetInputDynamicGearCount failed, dimCnt[%zu] is "
-            "larger than max[%d]", dimCnt, ACL_MAX_DIM_CNT);
+                            "larger than max[%d]", dimCnt, ACL_MAX_DIM_CNT);
         return ACL_ERROR_STORAGE_OVER_LIMIT;
     }
 
@@ -1637,8 +1657,8 @@ aclError aclmdlGetInputDynamicGearCountImplOm2(const aclmdlDesc *modelDesc, size
     return ACL_SUCCESS;
 }
 
-aclError aclmdlGetInputDynamicDimsImplOm2(const aclmdlDesc *modelDesc, size_t index, aclmdlIODims *dims, size_t gearCount)
-{
+aclError aclmdlGetInputDynamicDimsImplOm2(const aclmdlDesc* modelDesc, size_t index, aclmdlIODims* dims,
+                                          size_t gearCount) {
     ACL_LOG_INFO("start to execute aclmdlGetInputDynamicDims");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelDesc);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(dims);
@@ -1648,12 +1668,12 @@ aclError aclmdlGetInputDynamicDimsImplOm2(const aclmdlDesc *modelDesc, size_t in
     }
     if (gearCount < modelDesc->dynamicDims.size()) {
         ACL_LOG_INNER_ERROR("[Check][gearCount]Gear count[%zu] can not less than model's dynamic gear count[%zu]",
-            gearCount, modelDesc->dynamicDims.size());
+                            gearCount, modelDesc->dynamicDims.size());
         return ACL_ERROR_INVALID_PARAM;
     }
     std::vector<int64_t> allRawDims;
-    for (auto &dataName : modelDesc->dataNameOrder) {
-        for (auto &inputDesc : modelDesc->inputDesc) {
+    for (auto& dataName : modelDesc->dataNameOrder) {
+        for (auto& inputDesc : modelDesc->inputDesc) {
             if (inputDesc.name == dataName) {
                 (void)allRawDims.insert(allRawDims.cend(), inputDesc.dims.cbegin(), inputDesc.dims.cend());
             }
@@ -1684,9 +1704,9 @@ aclError aclmdlGetInputDynamicDimsImplOm2(const aclmdlDesc *modelDesc, size_t in
     return ACL_SUCCESS;
 }
 
-aclError aclmdlCreateAndGetOpDescImplOm2(uint32_t deviceId, uint32_t streamId, uint32_t taskId, char *opName,
-    size_t opNameLen, aclTensorDesc **inputDesc, size_t *numInputs, aclTensorDesc **outputDesc, size_t *numOutputs)
-{
+aclError aclmdlCreateAndGetOpDescImplOm2(uint32_t deviceId, uint32_t streamId, uint32_t taskId, char* opName,
+                                         size_t opNameLen, aclTensorDesc** inputDesc, size_t* numInputs,
+                                         aclTensorDesc** outputDesc, size_t* numOutputs) {
     (void)deviceId;
     (void)streamId;
     (void)taskId;
@@ -1699,19 +1719,45 @@ aclError aclmdlCreateAndGetOpDescImplOm2(uint32_t deviceId, uint32_t streamId, u
     return ACL_ERROR_API_NOT_SUPPORT;
 }
 
-aclError aclmdlLoadWithConfigImplOm2(const aclmdlConfigHandle *handle, uint32_t *modelId)
-{
-    (void)handle;
-    (void)modelId;
-    return ACL_ERROR_API_NOT_SUPPORT;
+aclError aclmdlLoadWithConfigImplOm2(const aclmdlConfigHandle* handle, uint32_t* modelId) {
+    ACL_PROFILING_REG(acl::AclProfType::AclmdlLoadWithConfig);
+    ACL_LOG_INFO("start to execute aclmdlLoadWithConfig");
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(handle);
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelId);
+    if (!acl::CheckMdlConfigHandle(handle)) {
+        ACL_LOG_ERROR("[Check][ConfigHandle]model config is invalid because some params may not be set or invalid");
+        return ACL_ERROR_INVALID_PARAM;
+    }
+    auto& file_constant_mems = handle->fileConstantMem;
+    for (const auto& file_constant_mem : file_constant_mems) {
+        ACL_LOG_INFO("file constant name[%s], device memory address[%p], device memory size[%zu]",
+                     file_constant_mem.file_name.c_str(), file_constant_mem.device_mem, file_constant_mem.mem_size);
+    }
+    switch (static_cast<int32_t>(handle->mdlLoadType)) {
+    case ACL_MDL_LOAD_FROM_FILE:
+        return acl::LoadFromFile(handle, file_constant_mems, modelId);
+    case ACL_MDL_LOAD_FROM_FILE_WITH_MEM:
+        return acl::LoadFromFileWithMem(handle, file_constant_mems, modelId);
+    case ACL_MDL_LOAD_FROM_MEM:
+        return acl::LoadFromMem(handle, file_constant_mems, modelId);
+    case ACL_MDL_LOAD_FROM_MEM_WITH_MEM:
+        return acl::LoadFromMemWithMem(handle, file_constant_mems, modelId);
+    case ACL_MDL_LOAD_FROM_FILE_WITH_Q:
+        return acl::LoadFromFileWithQ(handle, file_constant_mems, modelId);
+    case ACL_MDL_LOAD_FROM_MEM_WITH_Q:
+        return acl::LoadFromMemWithQ(handle, file_constant_mems, modelId);
+    default:
+        ACL_LOG_INNER_ERROR("[Load][Model]model load type[%zu] is invalid, it should be in [%d, %d]",
+                            handle->mdlLoadType, ACL_MDL_LOAD_FROM_FILE, ACL_MDL_LOAD_FROM_MEM_WITH_Q);
+        return ACL_ERROR_INVALID_PARAM;
+    }
 }
 
-const char *aclmdlGetTensorRealNameImplOm2(const aclmdlDesc *modelDesc, const char *name)
-{
+const char* aclmdlGetTensorRealNameImplOm2(const aclmdlDesc* modelDesc, const char* name) {
     ACL_LOG_INFO("start to execute aclmdlGetTensorName");
     ACL_REQUIRES_NOT_NULL_RET_NULL_INPUT_REPORT(modelDesc);
     ACL_REQUIRES_NOT_NULL_RET_NULL_INPUT_REPORT(name);
-    const char_t *realTensorName = acl::GetRealTensorName(modelDesc, name);
+    const char_t* realTensorName = acl::GetRealTensorName(modelDesc, name);
     if (realTensorName != nullptr) {
         ACL_LOG_INFO("successfully execute aclmdlGetTensorName, realTensorName = %s", realTensorName);
         return realTensorName;
@@ -1725,9 +1771,7 @@ const char *aclmdlGetTensorRealNameImplOm2(const aclmdlDesc *modelDesc, const ch
     return nullptr;
 }
 
-aclError aclRecoverAllHcclTasksImplOm2(int32_t deviceId)
-{
+aclError aclRecoverAllHcclTasksImplOm2(int32_t deviceId) {
     (void)deviceId;
     return ACL_SUCCESS;
 }
-
