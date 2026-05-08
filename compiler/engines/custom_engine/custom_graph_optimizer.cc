@@ -56,7 +56,8 @@ std::vector<void *> GetHoldersRawPtr(const std::vector<std::unique_ptr<uint8_t[]
 
 ge::Status ConstructCustomCompileContextInputs(const ge::OpDescPtr &op_desc,
                                                std::vector<std::unique_ptr<uint8_t[]>> &inputs) {
-  // Compile context inputs layout is input shapes.
+  // Compile context inputs layout is input tensors. Tensor 中同时携带 shape、data type、format
+  // 等元信息，供编译期自定义算子直接读取。
   for (size_t i = 0UL; i < op_desc->GetAllInputsSize(); ++i) {
     if (op_desc->GetInputDesc(static_cast<uint32_t>(i)).IsValid() != ge::GRAPH_SUCCESS) {
       GELOGD("input desc is not valid, skip add input[%zu] into compile context inputs.", i);
@@ -64,12 +65,14 @@ ge::Status ConstructCustomCompileContextInputs(const ge::OpDescPtr &op_desc,
     }
     auto input_desc = op_desc->MutableInputDesc(i);
     GE_ASSERT_NOTNULL(input_desc);
-    std::unique_ptr<uint8_t[]> shape_holder = ge::ComGraphMakeUnique<uint8_t[]>(sizeof(gert::StorageShape));
-    GE_ASSERT_NOTNULL(shape_holder, "Create compile context input shape holder failed.");
-    auto *storage_shape = reinterpret_cast<gert::StorageShape *>(shape_holder.get());
-    new (storage_shape) gert::StorageShape();
-    GetStorageShape(*input_desc, *storage_shape);
-    (void)inputs.emplace_back(std::move(shape_holder));
+    gert::StorageShape storage_shape;
+    GetStorageShape(*input_desc, storage_shape);
+    std::unique_ptr<uint8_t[]> tensor_holder = ge::ComGraphMakeUnique<uint8_t[]>(sizeof(gert::Tensor));
+    GE_ASSERT_NOTNULL(tensor_holder, "Create compile context input tensor holder failed.");
+    new (tensor_holder.get())
+        gert::Tensor(storage_shape, {input_desc->GetOriginFormat(), input_desc->GetFormat(), {}},
+                     input_desc->GetDataType());
+    (void)inputs.emplace_back(std::move(tensor_holder));
   }
   return ge::SUCCESS;
 }

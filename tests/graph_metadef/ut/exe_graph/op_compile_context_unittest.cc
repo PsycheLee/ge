@@ -167,11 +167,15 @@ TEST_F(OpCompileContextUT, OpCompileContextMultipleCalls) {
 
 TEST_F(OpCompileContextUT, GetInputShapeSuccess) {
   ge::OpDescPtr op_desc = std::make_shared<ge::OpDesc>("test0", "test1");
-  op_desc->AddInputDesc("x", ge::GeTensorDesc());
+  ge::GeTensorDesc input_desc(ge::Shape({8, 32}), ge::FORMAT_ND, ge::DT_FLOAT16);
+  input_desc.SetOriginFormat(ge::FORMAT_NCHW);
+  op_desc->AddInputDesc("x", input_desc);
   op_desc->AddOutputDesc("y", ge::GeTensorDesc());
 
-  gert::StorageShape input_shape({8, 32}, {8, 32});
-  std::vector<void *> inputs = {&input_shape};
+  gert::Tensor input_tensor(gert::StorageShape({8, 32}, {8, 32}),
+                            {ge::FORMAT_NCHW, ge::FORMAT_ND, gert::ExpandDimsType()},
+                            ge::DT_FLOAT16);
+  std::vector<void *> inputs = {&input_tensor};
   ge::graphStatus ret = ge::GRAPH_FAILED;
   auto holder = KernelRunContextBuilder().Inputs(inputs).Build(op_desc, ret);
   ASSERT_EQ(ret, ge::GRAPH_SUCCESS);
@@ -180,7 +184,7 @@ TEST_F(OpCompileContextUT, GetInputShapeSuccess) {
   ASSERT_NE(context, nullptr);
   const auto *shape = context->GetInputShape(0U);
   ASSERT_NE(shape, nullptr);
-  EXPECT_EQ(shape, &input_shape);
+  EXPECT_EQ(shape, &input_tensor.GetShape());
   EXPECT_EQ(shape->GetStorageShape(), gert::Shape({8, 32}));
   EXPECT_EQ(shape->GetOriginShape(), gert::Shape({8, 32}));
 }
@@ -190,8 +194,10 @@ TEST_F(OpCompileContextUT, GetInputShapeOutOfRange) {
   op_desc->AddInputDesc("x", ge::GeTensorDesc());
   op_desc->AddOutputDesc("y", ge::GeTensorDesc());
 
-  gert::StorageShape input_shape({8, 32}, {8, 32});
-  std::vector<void *> inputs = {&input_shape};
+  gert::Tensor input_tensor(gert::StorageShape({8, 32}, {8, 32}),
+                            {ge::FORMAT_NCHW, ge::FORMAT_ND, gert::ExpandDimsType()},
+                            ge::DT_FLOAT16);
+  std::vector<void *> inputs = {&input_tensor};
   ge::graphStatus ret = ge::GRAPH_FAILED;
   auto holder = KernelRunContextBuilder().Inputs(inputs).Build(op_desc, ret);
   ASSERT_EQ(ret, ge::GRAPH_SUCCESS);
@@ -199,6 +205,51 @@ TEST_F(OpCompileContextUT, GetInputShapeOutOfRange) {
   auto *context = reinterpret_cast<OpCompileContext *>(holder.GetKernelContext());
   ASSERT_NE(context, nullptr);
   EXPECT_EQ(context->GetInputShape(1U), nullptr);
+}
+
+TEST_F(OpCompileContextUT, GetInputTensorSuccess) {
+  ge::OpDescPtr op_desc = std::make_shared<ge::OpDesc>("test0", "test1");
+  ge::GeTensorDesc input_desc(ge::Shape({8, 32}), ge::FORMAT_ND, ge::DT_FLOAT16);
+  input_desc.SetOriginFormat(ge::FORMAT_NCHW);
+  op_desc->AddInputDesc("x", input_desc);
+  op_desc->AddOutputDesc("y", ge::GeTensorDesc());
+
+  gert::Tensor input_tensor(gert::StorageShape({8, 32}, {8, 32}),
+                            {ge::FORMAT_NCHW, ge::FORMAT_ND, gert::ExpandDimsType()},
+                            ge::DT_FLOAT16);
+  std::vector<void *> inputs = {&input_tensor};
+  ge::graphStatus ret = ge::GRAPH_FAILED;
+  auto holder = KernelRunContextBuilder().Inputs(inputs).Build(op_desc, ret);
+  ASSERT_EQ(ret, ge::GRAPH_SUCCESS);
+
+  auto *context = reinterpret_cast<OpCompileContext *>(holder.GetKernelContext());
+  ASSERT_NE(context, nullptr);
+  const auto *tensor = context->GetInputTensor(0U);
+  ASSERT_NE(tensor, nullptr);
+  EXPECT_EQ(tensor, &input_tensor);
+  EXPECT_EQ(tensor->GetShape().GetStorageShape(), gert::Shape({8, 32}));
+  EXPECT_EQ(tensor->GetShape().GetOriginShape(), gert::Shape({8, 32}));
+  EXPECT_EQ(tensor->GetOriginFormat(), ge::FORMAT_NCHW);
+  EXPECT_EQ(tensor->GetStorageFormat(), ge::FORMAT_ND);
+  EXPECT_EQ(tensor->GetDataType(), ge::DT_FLOAT16);
+}
+
+TEST_F(OpCompileContextUT, GetInputTensorOutOfRange) {
+  ge::OpDescPtr op_desc = std::make_shared<ge::OpDesc>("test0", "test1");
+  op_desc->AddInputDesc("x", ge::GeTensorDesc());
+  op_desc->AddOutputDesc("y", ge::GeTensorDesc());
+
+  gert::Tensor input_tensor(gert::StorageShape({8, 32}, {8, 32}),
+                            {ge::FORMAT_NCHW, ge::FORMAT_ND, gert::ExpandDimsType()},
+                            ge::DT_FLOAT16);
+  std::vector<void *> inputs = {&input_tensor};
+  ge::graphStatus ret = ge::GRAPH_FAILED;
+  auto holder = KernelRunContextBuilder().Inputs(inputs).Build(op_desc, ret);
+  ASSERT_EQ(ret, ge::GRAPH_SUCCESS);
+
+  auto *context = reinterpret_cast<OpCompileContext *>(holder.GetKernelContext());
+  ASSERT_NE(context, nullptr);
+  EXPECT_EQ(context->GetInputTensor(1U), nullptr);
 }
 
 TEST_F(OpCompileContextUT, GetPlatformInfosSuccess) {
