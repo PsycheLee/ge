@@ -395,15 +395,20 @@ graphStatus CustomTaskInfo::UpdateHostArgs(const std::vector<uint64_t> &active_m
     uint64_t new_addr = active_mem_base_addr[allocation_id] + offset;
     
     // Update Context I/O addresses
-    // Note: Need to distinguish input vs output based on input_count_
+    // Context stores Tensor objects, need to update Tensor's internal address
     if (io_index < input_count_) {
       // Update input address
       auto* chain = eager_context_holder_.context_->MutableInput(io_index);
       if (chain != nullptr) {
-        uint64_t& addr_ref = chain->GetValue<uint64_t&>();
-        addr_ref = new_addr;
-        GELOGD("UpdateHostArgs: input io_index=%zu, allocation_id=%lu, offset=%lu, new_addr=0x%lx",
-               io_index, allocation_id, offset, new_addr);
+        auto* tensor = chain->GetPointer<gert::Tensor>();
+        if (tensor != nullptr) {
+          gert::TensorData new_tensor_data(reinterpret_cast<void*>(new_addr));
+          tensor->SetData(std::move(new_tensor_data));
+          GELOGD("UpdateHostArgs: input io_index=%zu, allocation_id=%lu, offset=%lu, new_addr=0x%lx",
+                 io_index, allocation_id, offset, new_addr);
+        } else {
+          GELOGW("UpdateHostArgs: input tensor nullptr, io_index=%zu, skip update", io_index);
+        }
       } else {
         GELOGW("UpdateHostArgs: input chain nullptr, io_index=%zu, skip update", io_index);
       }
@@ -412,10 +417,15 @@ graphStatus CustomTaskInfo::UpdateHostArgs(const std::vector<uint64_t> &active_m
       size_t output_index = io_index - input_count_;
       auto* chain = eager_context_holder_.context_->GetOutput(output_index);
       if (chain != nullptr) {
-        uint64_t& addr_ref = chain->GetValue<uint64_t&>();
-        addr_ref = new_addr;
-        GELOGD("UpdateHostArgs: output io_index=%zu (output_index=%zu), allocation_id=%lu, offset=%lu, new_addr=0x%lx",
-               io_index, output_index, allocation_id, offset, new_addr);
+        auto* tensor = chain->GetPointer<gert::Tensor>();
+        if (tensor != nullptr) {
+          gert::TensorData new_tensor_data(reinterpret_cast<void*>(new_addr));
+          tensor->SetData(std::move(new_tensor_data));
+          GELOGD("UpdateHostArgs: output io_index=%zu (output_index=%zu), allocation_id=%lu, offset=%lu, new_addr=0x%lx",
+                 io_index, output_index, allocation_id, offset, new_addr);
+        } else {
+          GELOGW("UpdateHostArgs: output tensor nullptr, output_index=%zu, skip update", output_index);
+        }
       } else {
         GELOGW("UpdateHostArgs: output chain nullptr, output_index=%zu, skip update", output_index);
       }
