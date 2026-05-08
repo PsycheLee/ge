@@ -61,7 +61,7 @@ inline __aicore__ void CompareNormalNoLoop(const AscendC::LocalTensor<uint8_t> &
               mask, 1, {1, 1, 1, 8, src_repeat_stride, src_repeat_stride});
       // Step 2: Not → is_nan0 (NaN=1, 非NaN=0)
       AscendC::PipeBarrier<PIPE_V>();
-      Not(nan_buf_int16, nan_buf_int16, mask_int16_count);
+      AscendC::Not(nan_buf_int16, nan_buf_int16, mask_int16_count);
 
       // Step 3: Compare(src1, src1, EQ) → compare_out (NaN=0, 非NaN=1)
       AscendC::PipeBarrier<PIPE_V>();
@@ -69,11 +69,11 @@ inline __aicore__ void CompareNormalNoLoop(const AscendC::LocalTensor<uint8_t> &
               mask, 1, src1_repeat_params);
       // Step 4: Not → is_nan1 (NaN=1, 非NaN=0)
       AscendC::PipeBarrier<PIPE_V>();
-      Not(compare_out_int16, compare_out_int16, mask_int16_count);
+      AscendC::Not(compare_out_int16, compare_out_int16, mask_int16_count);
 
       // Step 5: Or → is_nan = is_nan0 | is_nan1
       AscendC::PipeBarrier<PIPE_V>();
-      Or(compare_out_int16, compare_out_int16, nan_buf_int16, mask_int16_count);
+      AscendC::Or(compare_out_int16, compare_out_int16, nan_buf_int16, mask_int16_count);
 
       // Step 6: Compare(src0, src1, NE) → nan_buf (原始NE结果)
       AscendC::PipeBarrier<PIPE_V>();
@@ -82,7 +82,7 @@ inline __aicore__ void CompareNormalNoLoop(const AscendC::LocalTensor<uint8_t> &
 
       // Step 7: Or → 修正后的NE结果 (NE | is_nan)，写入compare_out
       AscendC::PipeBarrier<PIPE_V>();
-      Or(compare_out_int16, nan_buf_int16, compare_out_int16, mask_int16_count);
+      AscendC::Or(compare_out_int16, nan_buf_int16, compare_out_int16, mask_int16_count);
 
       // Step 8: Select+Cast → dst（与非NE路径相同）
       AscendC::PipeBarrier<PIPE_V>();
@@ -165,7 +165,7 @@ inline __aicore__ void CompareNormal(const AscendC::LocalTensor<uint8_t> &dst,  
                     CMPMODE::EQ, mask, 1, {1, 1, 1, 8, src_repeat_stride, src_repeat_stride});
             // Step 2: Not → is_nan0
             AscendC::PipeBarrier<PIPE_V>();
-            Not(nan_buf_int16, nan_buf_int16, mask_int16_count);
+            AscendC::Not(nan_buf_int16, nan_buf_int16, mask_int16_count);
 
             // Step 3: Compare(src1, src1, EQ) → compare_out
             AscendC::PipeBarrier<PIPE_V>();
@@ -178,11 +178,11 @@ inline __aicore__ void CompareNormal(const AscendC::LocalTensor<uint8_t> &dst,  
             }
             // Step 4: Not → is_nan1
             AscendC::PipeBarrier<PIPE_V>();
-            Not(compare_out_int16, compare_out_int16, mask_int16_count);
+            AscendC::Not(compare_out_int16, compare_out_int16, mask_int16_count);
 
             // Step 5: Or → is_nan = is_nan0 | is_nan1
             AscendC::PipeBarrier<PIPE_V>();
-            Or(compare_out_int16, compare_out_int16, nan_buf_int16, mask_int16_count);
+            AscendC::Or(compare_out_int16, compare_out_int16, nan_buf_int16, mask_int16_count);
 
             // Step 6: Compare(src0, src1, NE) → nan_buf
             AscendC::PipeBarrier<PIPE_V>();
@@ -197,7 +197,7 @@ inline __aicore__ void CompareNormal(const AscendC::LocalTensor<uint8_t> &dst,  
 
             // Step 7: Or → 修正后的NE结果
             AscendC::PipeBarrier<PIPE_V>();
-            Or(compare_out_int16, nan_buf_int16, compare_out_int16, mask_int16_count);
+            AscendC::Or(compare_out_int16, nan_buf_int16, compare_out_int16, mask_int16_count);
 
             // Step 8: Select+Cast → dst
             AscendC::PipeBarrier<PIPE_V>();
@@ -253,7 +253,7 @@ inline __aicore__ void CompareNormal(const AscendC::LocalTensor<uint8_t> &dst,  
                     CMPMODE::EQ, mask, 1, {1, 1, 1, 8, src_repeat_stride, src_repeat_stride});
             // Step 2: Not → is_nan0
             AscendC::PipeBarrier<PIPE_V>();
-            Not(nan_buf_int16, nan_buf_int16, mask_int16_count);
+            AscendC::Not(nan_buf_int16, nan_buf_int16, mask_int16_count);
 
             // Step 3: Compare(src1, src1, EQ) → compare_out
             AscendC::PipeBarrier<PIPE_V>();
@@ -266,11 +266,11 @@ inline __aicore__ void CompareNormal(const AscendC::LocalTensor<uint8_t> &dst,  
             }
             // Step 4: Not → is_nan1
             AscendC::PipeBarrier<PIPE_V>();
-            Not(compare_out_int16, compare_out_int16, mask_int16_count);
+            AscendC::Not(compare_out_int16, compare_out_int16, mask_int16_count);
 
             // Step 5: Or → is_nan
             AscendC::PipeBarrier<PIPE_V>();
-            Or(compare_out_int16, compare_out_int16, nan_buf_int16, mask_int16_count);
+            AscendC::Or(compare_out_int16, compare_out_int16, nan_buf_int16, mask_int16_count);
 
             // Step 6: Compare(src0, src1, NE) → nan_buf
             AscendC::PipeBarrier<PIPE_V>();
@@ -285,7 +285,7 @@ inline __aicore__ void CompareNormal(const AscendC::LocalTensor<uint8_t> &dst,  
 
             // Step 7: Or → 修正后的NE结果
             AscendC::PipeBarrier<PIPE_V>();
-            Or(compare_out_int16, nan_buf_int16, compare_out_int16, mask_int16_count);
+            AscendC::Or(compare_out_int16, nan_buf_int16, compare_out_int16, mask_int16_count);
 
             // Step 8: Select+Cast → dst
             AscendC::PipeBarrier<PIPE_V>();
@@ -343,7 +343,7 @@ inline __aicore__ void CompareNormal(const AscendC::LocalTensor<uint8_t> &dst,  
                   src0[outer_for * input_last_dim_stride], CMPMODE::EQ, last_axis);
           // Step 2: Not → is_nan0
           AscendC::PipeBarrier<PIPE_V>();
-          Not(nan_buf_int16, nan_buf_int16, mask_int16_count);
+          AscendC::Not(nan_buf_int16, nan_buf_int16, mask_int16_count);
 
           // Step 3: Compare(src1, src1, EQ) → compare_out
           AscendC::PipeBarrier<PIPE_V>();
@@ -355,11 +355,11 @@ inline __aicore__ void CompareNormal(const AscendC::LocalTensor<uint8_t> &dst,  
           }
           // Step 4: Not → is_nan1
           AscendC::PipeBarrier<PIPE_V>();
-          Not(compare_out_int16, compare_out_int16, mask_int16_count);
+          AscendC::Not(compare_out_int16, compare_out_int16, mask_int16_count);
 
           // Step 5: Or → is_nan
           AscendC::PipeBarrier<PIPE_V>();
-          Or(compare_out_int16, compare_out_int16, nan_buf_int16, mask_int16_count);
+          AscendC::Or(compare_out_int16, compare_out_int16, nan_buf_int16, mask_int16_count);
 
           // Step 6: Compare(src0, src1, NE) → nan_buf
           AscendC::PipeBarrier<PIPE_V>();
@@ -374,7 +374,7 @@ inline __aicore__ void CompareNormal(const AscendC::LocalTensor<uint8_t> &dst,  
 
           // Step 7: Or → 修正后的NE结果
           AscendC::PipeBarrier<PIPE_V>();
-          Or(compare_out_int16, nan_buf_int16, compare_out_int16, mask_int16_count);
+          AscendC::Or(compare_out_int16, nan_buf_int16, compare_out_int16, mask_int16_count);
         } else {
           PipeBarrier<PIPE_V>();
           if (src1.GetSize() * sizeof(T) == 32) {
