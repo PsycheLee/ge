@@ -207,6 +207,13 @@ class OpDescChecker {
 
   OpDescPtr op_desc_;
 };
+
+void ExpectGraphNotPolluted(const Graph &graph) {
+  const auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  if (compute_graph != nullptr) {
+    EXPECT_EQ(compute_graph->GetDirectNodesSize(), 0U);
+  }
+}
 }  // namespace
 
 // ===== 测试类 =====
@@ -439,6 +446,31 @@ TEST_F(IrRecoverableNodeBuilderTest, BuildWithOptionalInput_InvalidTensorDescPre
       .CheckInputDesc(2U, DT_UNDEFINED, FORMAT_RESERVED, {1});
 }
 
+// 带可选输入的算子：用户用实例名添加可选输入，不需要区分 optional 类型
+TEST_F(IrRecoverableNodeBuilderTest, BuildWithOptionalInput_DefaultTensorDescConnected) {
+  Graph graph("test_graph");
+  AscendString error_msg;
+
+  auto node = IrRecoverableNodeBuilder(graph)
+      .Type("TestConvForIRBuilder")
+      .Name("conv_node")
+      .AddInput("x")
+      .AddInput("w")
+      .AddInput("bias")
+      .AddOutput("y")
+      .Build(error_msg);
+
+  ASSERT_NE(node, nullptr) << "Build failed: " << (error_msg.GetString() != nullptr ? error_msg.GetString() : "");
+
+  OpDescChecker(*node)
+      .CheckInputSize(3U, 3U)
+      .CheckOutputSize(1U)
+      .CheckInputNames({"x", "w", "bias"})
+      .CheckIrInputs({{"x", kIrInputRequired}, {"w", kIrInputRequired}, {"bias", kIrInputOptional}})
+      .CheckInputRawIrInfo({{0U, {0U, 1U}}, {1U, {1U, 1U}}, {2U, {2U, 1U}}})
+      .CheckInputInstanceIrInfo({{0U, {0U, 1U}}, {1U, {1U, 1U}}, {2U, {2U, 1U}}});
+}
+
 // 动态输入/输出
 TEST_F(IrRecoverableNodeBuilderTest, BuildDynamicInputOutput) {
   Graph graph("test_graph");
@@ -447,8 +479,11 @@ TEST_F(IrRecoverableNodeBuilderTest, BuildDynamicInputOutput) {
   auto node = IrRecoverableNodeBuilder(graph)
       .Type("TestDynamicForIRBuilder")
       .Name("dynamic_node")
-      .AddDynamicInput("x", 3)
-      .AddDynamicOutput("y", 2)
+      .AddInput("x0")
+      .AddInput("x1")
+      .AddInput("x2")
+      .AddOutput("y0")
+      .AddOutput("y1")
       .Build(error_msg);
 
   ASSERT_NE(node, nullptr) << "Build failed: " << (error_msg.GetString() != nullptr ? error_msg.GetString() : "");
@@ -525,6 +560,157 @@ TEST_F(IrRecoverableNodeBuilderTest, BuildWithUnregisteredType_ReturnsNullptr) {
   EXPECT_EQ(node, nullptr);
   EXPECT_NE(error_msg.GetString(), nullptr);
   EXPECT_NE(std::string(error_msg.GetString()).find("not registered"), std::string::npos);
+}
+
+// 输入名称不在 IR 定义中：Build 返回 nullptr，且不向 Graph 添加节点
+TEST_F(IrRecoverableNodeBuilderTest, BuildWithUnknownInputName_ReturnsNullptr) {
+  Graph graph("test_graph");
+  AscendString error_msg;
+
+  auto node = IrRecoverableNodeBuilder(graph)
+      .Type("TestAddForIRBuilder")
+      .Name("bad_input_node")
+      .AddInput("x1")
+      .AddInput("not_in_ir")
+      .AddOutput("y")
+      .Build(error_msg);
+
+  EXPECT_EQ(node, nullptr);
+  EXPECT_NE(error_msg.GetString(), nullptr);
+  EXPECT_NE(std::string(error_msg.GetString()).find("not compatible"), std::string::npos);
+  ExpectGraphNotPolluted(graph);
+}
+
+// 缺少必选输入实例：Build 返回 nullptr，且不向 Graph 添加节点
+TEST_F(IrRecoverableNodeBuilderTest, BuildWithMissingRequiredInput_ReturnsNullptr) {
+  Graph graph("test_graph");
+  AscendString error_msg;
+
+  auto node = IrRecoverableNodeBuilder(graph)
+      .Type("TestAddForIRBuilder")
+      .Name("missing_input_node")
+      .AddInput("x1")
+      .AddOutput("y")
+      .Build(error_msg);
+
+  EXPECT_EQ(node, nullptr);
+  EXPECT_NE(error_msg.GetString(), nullptr);
+  EXPECT_NE(std::string(error_msg.GetString()).find("Missing required input"), std::string::npos);
+  ExpectGraphNotPolluted(graph);
+}
+
+// 输入实例顺序需与 IR 定义一致
+TEST_F(IrRecoverableNodeBuilderTest, BuildWithInputOutOfOrder_ReturnsNullptr) {
+  Graph graph("test_graph");
+  AscendString error_msg;
+
+  auto node = IrRecoverableNodeBuilder(graph)
+      .Type("TestConvForIRBuilder")
+      .Name("out_of_order_node")
+      .AddInput("w")
+      .AddInput("x")
+      .AddOutput("y")
+      .Build(error_msg);
+
+  EXPECT_EQ(node, nullptr);
+  EXPECT_NE(error_msg.GetString(), nullptr);
+  EXPECT_NE(std::string(error_msg.GetString()).find("not compatible"), std::string::npos);
+  ExpectGraphNotPolluted(graph);
+}
+
+// 可选输入最多添加一个实例，重复添加会破坏 IR 实例序列
+TEST_F(IrRecoverableNodeBuilderTest, BuildWithOptionalInputRepeated_ReturnsNullptr) {
+  Graph graph("test_graph");
+  AscendString error_msg;
+
+  auto node = IrRecoverableNodeBuilder(graph)
+      .Type("TestConvForIRBuilder")
+      .Name("repeated_optional_node")
+      .AddInput("x")
+      .AddInput("w")
+      .AddInput("bias")
+      .AddInput("bias")
+      .AddOutput("y")
+      .Build(error_msg);
+
+  EXPECT_EQ(node, nullptr);
+  EXPECT_NE(error_msg.GetString(), nullptr);
+  EXPECT_NE(std::string(error_msg.GetString()).find("not defined"), std::string::npos);
+  ExpectGraphNotPolluted(graph);
+}
+
+// 动态输入实例名需从 ir_name0 开始连续
+TEST_F(IrRecoverableNodeBuilderTest, BuildWithDynamicInputNotStartFromZero_ReturnsNullptr) {
+  Graph graph("test_graph");
+  AscendString error_msg;
+
+  auto node = IrRecoverableNodeBuilder(graph)
+      .Type("TestDynamicForIRBuilder")
+      .Name("bad_dynamic_input_node")
+      .AddInput("x1")
+      .AddOutput("y0")
+      .Build(error_msg);
+
+  EXPECT_EQ(node, nullptr);
+  EXPECT_NE(error_msg.GetString(), nullptr);
+  EXPECT_NE(std::string(error_msg.GetString()).find("not defined"), std::string::npos);
+  ExpectGraphNotPolluted(graph);
+}
+
+// 动态输入实例名需连续，不能跳过中间序号
+TEST_F(IrRecoverableNodeBuilderTest, BuildWithDynamicInputIndexGap_ReturnsNullptr) {
+  Graph graph("test_graph");
+  AscendString error_msg;
+
+  auto node = IrRecoverableNodeBuilder(graph)
+      .Type("TestDynamicForIRBuilder")
+      .Name("bad_dynamic_input_node")
+      .AddInput("x0")
+      .AddInput("x2")
+      .AddOutput("y0")
+      .Build(error_msg);
+
+  EXPECT_EQ(node, nullptr);
+  EXPECT_NE(error_msg.GetString(), nullptr);
+  EXPECT_NE(std::string(error_msg.GetString()).find("not defined"), std::string::npos);
+  ExpectGraphNotPolluted(graph);
+}
+
+// 动态输出实例名同样需从 ir_name0 开始连续
+TEST_F(IrRecoverableNodeBuilderTest, BuildWithDynamicOutputNotStartFromZero_ReturnsNullptr) {
+  Graph graph("test_graph");
+  AscendString error_msg;
+
+  auto node = IrRecoverableNodeBuilder(graph)
+      .Type("TestDynamicForIRBuilder")
+      .Name("bad_dynamic_output_node")
+      .AddInput("x0")
+      .AddOutput("y1")
+      .Build(error_msg);
+
+  EXPECT_EQ(node, nullptr);
+  EXPECT_NE(error_msg.GetString(), nullptr);
+  EXPECT_NE(std::string(error_msg.GetString()).find("not defined"), std::string::npos);
+  ExpectGraphNotPolluted(graph);
+}
+
+// 输出名称不在 IR 定义中：Build 返回 nullptr，且不向 Graph 添加节点
+TEST_F(IrRecoverableNodeBuilderTest, BuildWithUnknownOutputName_ReturnsNullptr) {
+  Graph graph("test_graph");
+  AscendString error_msg;
+
+  auto node = IrRecoverableNodeBuilder(graph)
+      .Type("TestAddForIRBuilder")
+      .Name("bad_output_node")
+      .AddInput("x1")
+      .AddInput("x2")
+      .AddOutput("not_in_ir")
+      .Build(error_msg);
+
+  EXPECT_EQ(node, nullptr);
+  EXPECT_NE(error_msg.GetString(), nullptr);
+  EXPECT_NE(std::string(error_msg.GetString()).find("not compatible"), std::string::npos);
+  ExpectGraphNotPolluted(graph);
 }
 
 // Build 后再次调用 Build 应返回 nullptr

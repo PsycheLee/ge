@@ -37,28 +37,42 @@ class IrRecoverableNodeBuilder::Impl {
   void Name(const char_t *name);
   void AddInput(const char_t *name);
   void AddInput(const char_t *name, const TensorDesc &desc);
-  void AddDynamicInput(const char_t *name, uint32_t num);
-  void AddDynamicInput(const char_t *name, uint32_t num, const TensorDesc &desc);
   void AddOutput(const char_t *name);
   void AddOutput(const char_t *name, const TensorDesc &desc);
-  void AddDynamicOutput(const char_t *name, uint32_t num);
-  void AddDynamicOutput(const char_t *name, uint32_t num, const TensorDesc &desc);
   void Attr(const char_t *name, const AttrValue &value);
   std::unique_ptr<GNode> Build(AscendString &error_message);
 
  private:
+  struct InputRecord {
+    std::string name;
+    TensorDesc desc;
+  };
+
+  struct OutputRecord {
+    std::string name;
+    TensorDesc desc;
+  };
+
+  static std::string DynamicInstanceName(const std::string &ir_name, size_t index);
+
   graphStatus ValidateBuildParam(AscendString &error_message) const;
   OpDescPtr CreateOpDesc(AscendString &error_message) const;
   graphStatus SetAttrs(const OpDescPtr &op_desc, AscendString &error_message) const;
   graphStatus RecoverIrDefinition(const OpDescPtr &op_desc, AscendString &error_message) const;
+  graphStatus ValidateIrInstance(const OpDescPtr &op_desc, AscendString &error_message) const;
+  graphStatus ValidateIrInputInstances(const std::vector<std::pair<std::string, IrInputType>> &ir_inputs,
+                                       AscendString &error_message) const;
+  graphStatus ValidateIrOutputInstances(const std::vector<std::pair<std::string, IrOutputType>> &ir_outputs,
+                                        AscendString &error_message) const;
+  graphStatus SetError(AscendString &error_message, const std::string &message) const;
   ComputeGraphPtr GetComputeGraph(AscendString &error_message) const;
   NodePtr AddNode(const ComputeGraphPtr &compute_graph, const OpDescPtr &op_desc, AscendString &error_message) const;
 
   Graph &graph_;
   std::string name_;
   std::string type_;
-  std::vector<std::pair<std::string, TensorDesc>> inputs_;
-  std::vector<std::pair<std::string, TensorDesc>> outputs_;
+  std::vector<InputRecord> inputs_;
+  std::vector<OutputRecord> outputs_;
   std::vector<std::pair<std::string, AttrValue>> attrs_;
   bool built_ = false;
 };
@@ -66,6 +80,10 @@ class IrRecoverableNodeBuilder::Impl {
 IrRecoverableNodeBuilder::IrRecoverableNodeBuilder(Graph &graph) : impl_(new (std::nothrow) Impl(graph)) {}
 
 IrRecoverableNodeBuilder::~IrRecoverableNodeBuilder() = default;
+
+std::string IrRecoverableNodeBuilder::Impl::DynamicInstanceName(const std::string &ir_name, const size_t index) {
+  return ir_name + std::to_string(index);
+}
 
 IrRecoverableNodeBuilder &IrRecoverableNodeBuilder::Type(const char_t *type) {
   if (impl_ != nullptr) {
@@ -102,7 +120,7 @@ IrRecoverableNodeBuilder &IrRecoverableNodeBuilder::AddInput(const char_t *name)
 
 void IrRecoverableNodeBuilder::Impl::AddInput(const char_t *name) {
   if (name != nullptr) {
-    inputs_.emplace_back(name, TensorDesc());
+    inputs_.push_back({name, TensorDesc()});
   }
 }
 
@@ -115,38 +133,7 @@ IrRecoverableNodeBuilder &IrRecoverableNodeBuilder::AddInput(const char_t *name,
 
 void IrRecoverableNodeBuilder::Impl::AddInput(const char_t *name, const TensorDesc &desc) {
   if (name != nullptr) {
-    inputs_.emplace_back(name, desc);
-  }
-}
-
-IrRecoverableNodeBuilder &IrRecoverableNodeBuilder::AddDynamicInput(const char_t *name, const uint32_t num) {
-  if (impl_ != nullptr) {
-    impl_->AddDynamicInput(name, num);
-  }
-  return *this;
-}
-
-void IrRecoverableNodeBuilder::Impl::AddDynamicInput(const char_t *name, const uint32_t num) {
-  if (name != nullptr) {
-    for (uint32_t i = 0U; i < num; ++i) {
-      inputs_.emplace_back(std::string(name) + std::to_string(i), TensorDesc());
-    }
-  }
-}
-
-IrRecoverableNodeBuilder &IrRecoverableNodeBuilder::AddDynamicInput(const char_t *name, const uint32_t num,
-                                                                      const TensorDesc &desc) {
-  if (impl_ != nullptr) {
-    impl_->AddDynamicInput(name, num, desc);
-  }
-  return *this;
-}
-
-void IrRecoverableNodeBuilder::Impl::AddDynamicInput(const char_t *name, const uint32_t num, const TensorDesc &desc) {
-  if (name != nullptr) {
-    for (uint32_t i = 0U; i < num; ++i) {
-      inputs_.emplace_back(std::string(name) + std::to_string(i), desc);
-    }
+    inputs_.push_back({name, desc});
   }
 }
 
@@ -159,7 +146,7 @@ IrRecoverableNodeBuilder &IrRecoverableNodeBuilder::AddOutput(const char_t *name
 
 void IrRecoverableNodeBuilder::Impl::AddOutput(const char_t *name) {
   if (name != nullptr) {
-    outputs_.emplace_back(name, TensorDesc());
+    outputs_.push_back({name, TensorDesc()});
   }
 }
 
@@ -172,38 +159,7 @@ IrRecoverableNodeBuilder &IrRecoverableNodeBuilder::AddOutput(const char_t *name
 
 void IrRecoverableNodeBuilder::Impl::AddOutput(const char_t *name, const TensorDesc &desc) {
   if (name != nullptr) {
-    outputs_.emplace_back(name, desc);
-  }
-}
-
-IrRecoverableNodeBuilder &IrRecoverableNodeBuilder::AddDynamicOutput(const char_t *name, const uint32_t num) {
-  if (impl_ != nullptr) {
-    impl_->AddDynamicOutput(name, num);
-  }
-  return *this;
-}
-
-void IrRecoverableNodeBuilder::Impl::AddDynamicOutput(const char_t *name, const uint32_t num) {
-  if (name != nullptr) {
-    for (uint32_t i = 0U; i < num; ++i) {
-      outputs_.emplace_back(std::string(name) + std::to_string(i), TensorDesc());
-    }
-  }
-}
-
-IrRecoverableNodeBuilder &IrRecoverableNodeBuilder::AddDynamicOutput(const char_t *name, const uint32_t num,
-                                                                       const TensorDesc &desc) {
-  if (impl_ != nullptr) {
-    impl_->AddDynamicOutput(name, num, desc);
-  }
-  return *this;
-}
-
-void IrRecoverableNodeBuilder::Impl::AddDynamicOutput(const char_t *name, const uint32_t num, const TensorDesc &desc) {
-  if (name != nullptr) {
-    for (uint32_t i = 0U; i < num; ++i) {
-      outputs_.emplace_back(std::string(name) + std::to_string(i), desc);
-    }
+    outputs_.push_back({name, desc});
   }
 }
 
@@ -244,6 +200,10 @@ std::unique_ptr<GNode> IrRecoverableNodeBuilder::Impl::Build(AscendString &error
   }
 
   if (RecoverIrDefinition(op_desc, error_message) != GRAPH_SUCCESS) {
+    return nullptr;
+  }
+
+  if (ValidateIrInstance(op_desc, error_message) != GRAPH_SUCCESS) {
     return nullptr;
   }
 
@@ -296,12 +256,12 @@ graphStatus IrRecoverableNodeBuilder::Impl::ValidateBuildParam(AscendString &err
 OpDescPtr IrRecoverableNodeBuilder::Impl::CreateOpDesc(AscendString &error_message) const {
   OpDescBuilder builder(name_, type_);
   for (const auto &input : inputs_) {
-    const auto ge_desc = TensorAdapter::TensorDesc2GeTensorDesc(input.second);
-    builder.AddInput(input.first, ge_desc);
+    const auto ge_desc = TensorAdapter::TensorDesc2GeTensorDesc(input.desc);
+    builder.AddInput(input.name, ge_desc);
   }
   for (const auto &output : outputs_) {
-    const auto ge_desc = TensorAdapter::TensorDesc2GeTensorDesc(output.second);
-    builder.AddOutput(output.first, ge_desc);
+    const auto ge_desc = TensorAdapter::TensorDesc2GeTensorDesc(output.desc);
+    builder.AddOutput(output.name, ge_desc);
   }
   const OpDescPtr op_desc = builder.Build();
   if (op_desc == nullptr) {
@@ -332,6 +292,92 @@ graphStatus IrRecoverableNodeBuilder::Impl::RecoverIrDefinition(const OpDescPtr 
     return ret;
   }
   return GRAPH_SUCCESS;
+}
+
+graphStatus IrRecoverableNodeBuilder::Impl::ValidateIrInstance(const OpDescPtr &op_desc,
+                                                               AscendString &error_message) const {
+  if (ValidateIrInputInstances(op_desc->GetIrInputs(), error_message) != GRAPH_SUCCESS) {
+    return GRAPH_FAILED;
+  }
+  return ValidateIrOutputInstances(op_desc->GetIrOutputs(), error_message);
+}
+
+graphStatus IrRecoverableNodeBuilder::Impl::ValidateIrInputInstances(
+    const std::vector<std::pair<std::string, IrInputType>> &ir_inputs, AscendString &error_message) const {
+  size_t input_index = 0U;
+  for (const auto &ir_input : ir_inputs) {
+    const std::string &ir_name = ir_input.first;
+    const IrInputType ir_type = ir_input.second;
+    if (ir_type == kIrInputRequired) {
+      if (input_index >= inputs_.size()) {
+        return SetError(error_message, "Missing required input \"" + ir_name + "\" for op \"" + type_ + "\"");
+      }
+      const auto &input = inputs_[input_index];
+      if (input.name != ir_name) {
+        return SetError(error_message, "Input \"" + input.name + "\" is not compatible with IR input \"" +
+                                           ir_name + "\" for op \"" + type_ + "\"; check input name and order");
+      }
+      ++input_index;
+    } else if (ir_type == kIrInputOptional) {
+      if ((input_index < inputs_.size()) && (inputs_[input_index].name == ir_name)) {
+        ++input_index;
+      }
+    } else if (ir_type == kIrInputDynamic) {
+      size_t dynamic_index = 0U;
+      while ((input_index < inputs_.size()) &&
+             (inputs_[input_index].name == DynamicInstanceName(ir_name, dynamic_index))) {
+        ++input_index;
+        ++dynamic_index;
+      }
+    } else {
+      return SetError(error_message, "Recovered unknown IR input type for input \"" + ir_name + "\"");
+    }
+  }
+  if (input_index < inputs_.size()) {
+    return SetError(error_message, "Input \"" + inputs_[input_index].name +
+                                      "\" is not defined in IR or is out of order for op \"" + type_ + "\"");
+  }
+  return GRAPH_SUCCESS;
+}
+
+graphStatus IrRecoverableNodeBuilder::Impl::ValidateIrOutputInstances(
+    const std::vector<std::pair<std::string, IrOutputType>> &ir_outputs, AscendString &error_message) const {
+  size_t output_index = 0U;
+  for (const auto &ir_output : ir_outputs) {
+    const std::string &ir_name = ir_output.first;
+    const IrOutputType ir_type = ir_output.second;
+    if (ir_type == kIrOutputRequired) {
+      if (output_index >= outputs_.size()) {
+        return SetError(error_message, "Missing required output \"" + ir_name + "\" for op \"" + type_ + "\"");
+      }
+      const auto &output = outputs_[output_index];
+      if (output.name != ir_name) {
+        return SetError(error_message, "Output \"" + output.name + "\" is not compatible with IR output \"" +
+                                           ir_name + "\" for op \"" + type_ + "\"; check output name and order");
+      }
+      ++output_index;
+    } else if (ir_type == kIrOutputDynamic) {
+      size_t dynamic_index = 0U;
+      while ((output_index < outputs_.size()) &&
+             (outputs_[output_index].name == DynamicInstanceName(ir_name, dynamic_index))) {
+        ++output_index;
+        ++dynamic_index;
+      }
+    } else {
+      return SetError(error_message, "Recovered unknown IR output type for output \"" + ir_name + "\"");
+    }
+  }
+  if (output_index < outputs_.size()) {
+    return SetError(error_message, "Output \"" + outputs_[output_index].name +
+                                      "\" is not defined in IR or is out of order for op \"" + type_ + "\"");
+  }
+  return GRAPH_SUCCESS;
+}
+
+graphStatus IrRecoverableNodeBuilder::Impl::SetError(AscendString &error_message, const std::string &message) const {
+  error_message = AscendString(message.c_str());
+  GELOGE(GRAPH_FAILED, "%s", error_message.GetString());
+  return GRAPH_FAILED;
 }
 
 ComputeGraphPtr IrRecoverableNodeBuilder::Impl::GetComputeGraph(AscendString &error_message) const {
