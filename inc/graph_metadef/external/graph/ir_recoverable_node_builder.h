@@ -11,7 +11,6 @@
 #ifndef INC_EXTERNAL_GRAPH_IR_RECOVERABLE_NODE_BUILDER_H_
 #define INC_EXTERNAL_GRAPH_IR_RECOVERABLE_NODE_BUILDER_H_
 
-#include <cstdint>
 #include <memory>
 #include "graph/attr_value.h"
 #include "graph/gnode.h"
@@ -21,24 +20,26 @@ namespace ge {
 /**
  * @brief 基于 IR 恢复的节点构建器
  *
- * 用户只需提供节点类型、名称、输入/输出端口名称和属性，
- * 构建器从算子注册表中恢复完整的 IR 定义（ir_inputs, ir_outputs,
- * ir_attr_names 等），保证返回的 GNode IR 信息完整且合法。
+ * 用户按其感知的算子 IR 版本，依次提供输入/输出实例名称、描述和属性；
+ * 构建器基于运行环境中已注册的算子 IR 版本恢复完整 IR 定义（ir_inputs, ir_outputs,
+ * ir_attr_names 等），并校验用户提供的输入/输出实例名称、顺序与恢复后的 IR 兼容。
  *
  * 执行流程：
    *   1. 参数校验
    *   2. 创建节点（有输入输出描述，无 IR 定义）
    *   3. 写入属性
    *   4. 恢复 IR 定义
-   *   5. 添加到 Graph
-   *   6. 恢复成功返回 unique_ptr<GNode>；恢复失败返回 nullptr
+   *   5. 校验输入/输出实例与恢复后的 IR 兼容
+   *   6. 添加到 Graph
+   *   7. 恢复成功返回 unique_ptr<GNode>；恢复失败返回 nullptr
  *
  * 约束：
  *   - 节点类型必须在 OperatorFactory 中有注册，否则 Build 返回 nullptr
- *   - 输入/输出名称需与算子 IR 定义中的名称一致
+ *   - 输入/输出实例需按 IR 定义顺序添加；普通/可选端口使用 IR 名，动态端口使用
+ *     ir_name0, ir_name1, ... 形式的连续实例名
  *   - Builder 对象调用 Build 后不应再次使用
- *   - 本 Builder 仅依赖 RecoverOpDescIrDefinition 恢复 IR 元信息并做 IR 兼容性检查，
- *     不覆盖必选输入是否齐全、动态输入实例是否完整、属性是否完备等实例级完整校验；
+ *   - 本 Builder 保证返回的 GNode 携带与运行环境 IR 兼容的输入/输出 IR 元信息；
+ *     不覆盖属性完备性、TensorDesc 语义合法性、shape/format 推导等完备校验；
  *     如需完备校验，建议使用 ES 构图接口
  */
 class GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY IrRecoverableNodeBuilder {
@@ -64,70 +65,36 @@ class GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY IrRecoverableNodeBuilder {
   IrRecoverableNodeBuilder &Name(const char_t *name);
 
   /**
-   * @brief 添加输入端口
-   * @param name 输入名称，需与算子 IR 定义中的输入名称一致
+   * @brief 添加输入实例端口
+   * @param name 输入实例名称；普通/可选输入使用 IR 名，动态输入使用 ir_name0, ir_name1, ...
    * 默认 TensorDesc 为 DT_FLOAT + FORMAT_ND，若需指定数据类型或格式请使用带 desc 参数的重载
    * @return 构建器引用，支持链式调用
    */
   IrRecoverableNodeBuilder &AddInput(const char_t *name);
 
   /**
-   * @brief 添加带描述的输入端口
-   * @param name 输入名称
+   * @brief 添加带描述的输入实例端口
+   * @param name 输入实例名称；普通/可选输入使用 IR 名，动态输入使用 ir_name0, ir_name1, ...
    * @param desc 输入张量描述
    * @return 构建器引用，支持链式调用
    */
   IrRecoverableNodeBuilder &AddInput(const char_t *name, const TensorDesc &desc);
 
   /**
-   * @brief 添加动态输入端口，展开为 name0, name1, ..., nameN-1
-   * @param name 动态输入基名称
-   * @param num 实例数量
-   * @return 构建器引用，支持链式调用
-   */
-  IrRecoverableNodeBuilder &AddDynamicInput(const char_t *name, uint32_t num);
-
-  /**
-   * @brief 添加带描述的动态输入端口
-   * @param name 动态输入基名称
-   * @param num 实例数量
-   * @param desc 输入张量描述
-   * @return 构建器引用，支持链式调用
-   */
-  IrRecoverableNodeBuilder &AddDynamicInput(const char_t *name, uint32_t num, const TensorDesc &desc);
-
-  /**
-   * @brief 添加输出端口
-   * @param name 输出名称，需与算子 IR 定义中的输出名称一致
+   * @brief 添加输出实例端口
+   * @param name 输出实例名称；普通输出使用 IR 名，动态输出使用 ir_name0, ir_name1, ...
    * 默认 TensorDesc 为 DT_FLOAT + FORMAT_ND，若需指定数据类型或格式请使用带 desc 参数的重载
    * @return 构建器引用，支持链式调用
    */
   IrRecoverableNodeBuilder &AddOutput(const char_t *name);
 
   /**
-   * @brief 添加带描述的输出端口
-   * @param name 输出名称
+   * @brief 添加带描述的输出实例端口
+   * @param name 输出实例名称；普通输出使用 IR 名，动态输出使用 ir_name0, ir_name1, ...
    * @param desc 输出张量描述
    * @return 构建器引用，支持链式调用
    */
   IrRecoverableNodeBuilder &AddOutput(const char_t *name, const TensorDesc &desc);
-
-  /**
-   * @brief 添加动态输出端口，展开为 name0, name1, ..., nameN-1
-   * @param name 动态输出基名称
-   * @param num 实例数量
-   * @return 构建器引用，支持链式调用
-   */
-  IrRecoverableNodeBuilder &AddDynamicOutput(const char_t *name, uint32_t num);
-
-  /**
-   * @brief 添加带描述的动态输出端口
-   * @param name 动态输出基名称
-   * @param num 实例数量
-   * @param desc 输出张量描述
-   * @return 构建器引用，支持链式调用
-   */
-  IrRecoverableNodeBuilder &AddDynamicOutput(const char_t *name, uint32_t num, const TensorDesc &desc);
 
   /**
    * @brief 设置节点属性
