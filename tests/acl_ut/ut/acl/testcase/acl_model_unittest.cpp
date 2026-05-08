@@ -1004,14 +1004,15 @@ TEST_F(UTEST_ACL_Model, aclmdlLoadWithConfig_Ok_LoadOm2ModelAllLoadTypes)
                               0, expected_file_constants);
         if (from_file) {
             EXPECT_CALL(MockFunctionTest::aclStubInstance(), LoadOm2DataFromFile(_, _))
-                .Times(0);  // OM2 config load not supported, should not call this
+                .WillOnce(Invoke(LoadOm2DataFromFileSuccess));
         }
         EXPECT_CALL(MockFunctionTest::aclStubInstance(), LoadOm2ExecutorFromData(_, _, _))
-            .Times(0);  // OM2 config load not supported, should not call this
+            .WillOnce(Invoke(LoadOm2ExecutorFromDataCheckLoadArg));
 
         uint32_t modelId = 0U;
-        // aclmdlLoadWithConfig with OM2 model is not supported yet
-        EXPECT_NE(aclmdlLoadWithConfig(handle, &modelId), ACL_SUCCESS);
+        // OM2 config load is now supported
+        EXPECT_EQ(aclmdlLoadWithConfig(handle, &modelId), ACL_SUCCESS);
+        EXPECT_EQ(aclmdlUnload(modelId), ACL_SUCCESS);
         EXPECT_EQ(aclmdlDestroyConfigHandle(handle), ACL_SUCCESS);
     };
 
