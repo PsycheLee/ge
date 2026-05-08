@@ -244,22 +244,16 @@ TEST_F(ControlTaskCodeGeneratorUt, GenerateControlTaskFiles_Ok) {
   std::string header_file;
   ASSERT_EQ(ReadGeneratedFile(work_dir, GeneratedFileIndex::kInterfaceHeaderFile, header_file), SUCCESS);
   ASSERT_FALSE(header_file.empty());
-  std::cout << "=== CONTROL_INTERFACE_BEGIN ===\n" << header_file
-            << "=== CONTROL_INTERFACE_END ===\n";
 
   std::cout << "=== CONTROL_STAGE: emit_resources ===" << std::endl;
   std::string resources_file;
   ASSERT_EQ(ReadGeneratedFile(work_dir, GeneratedFileIndex::kResourcesFile, resources_file), SUCCESS);
   ASSERT_FALSE(resources_file.empty());
-  std::cout << "=== CONTROL_RESOURCES_BEGIN ===\n" << resources_file
-            << "=== CONTROL_RESOURCES_END ===\n";
 
   std::cout << "=== CONTROL_STAGE: emit_load_and_run ===" << std::endl;
   std::string load_file;
   ASSERT_EQ(ReadGeneratedFile(work_dir, GeneratedFileIndex::kLoadingAndRunningFile, load_file), SUCCESS);
   ASSERT_FALSE(load_file.empty());
-  std::cout << "=== CONTROL_LOAD_AND_RUN_BEGIN ===\n" << load_file
-            << "=== CONTROL_LOAD_AND_RUN_END ===\n";
 
   EXPECT_NE(load_file.find("KernelLabelSwitchByIndexDistribute"), std::string::npos);
   EXPECT_NE(load_file.find("OM2_CHK_STATUS(KernelLabelSwitchByIndexDistribute("),
@@ -472,6 +466,7 @@ class Om2Model {
     std::map<uint32_t, void *> mem_event_id_mem_map_;
     void *overflow_addr_;
     std::vector<void *> dev_dynamic_mem_ptrs_;
+    void *session_scope_mem_ptr_;
 };
 } // namespace om2
 #ifdef __cplusplus
@@ -494,7 +489,7 @@ aclError Om2ModelDestroy(om2::Om2ModelHandle *model_handle);
 
 namespace om2 {
 Om2Model::Om2Model(const char **bin_files, const void **bin_data, size_t *bin_size, size_t bin_num, void **constants, void *work_ptr, uint64_t *session_id)
-  : constants_(constants), total_dev_mem_ptr_(work_ptr), session_id_(session_id), kernel_id_(0) {
+  : constants_(constants), total_dev_mem_ptr_(work_ptr), session_id_(session_id), kernel_id_(0), session_scope_mem_ptr_(nullptr) {
   for (size_t i = 0; (i < bin_num); ++i) {
     bin_info_map_[std::string(bin_files[i])] = {bin_data[i], bin_size[i]};
   }
@@ -584,6 +579,9 @@ aclError Om2Model::ReleaseResources() {
   }
   label_goto_args_.clear();
   OM2_CHK_STATUS(aclmdlRIDestroy(model_handle_));
+  if ((session_scope_mem_ptr_ != nullptr)) {
+    OM2_CHK_STATUS(aclrtFree(session_scope_mem_ptr_));
+  }
   for (int i = 0; (i < dev_ext_info_mem_ptrs_.size()); i++) {
     if ((dev_ext_info_mem_ptrs_[i] != nullptr)) {
       OM2_CHK_STATUS(aclrtFree(dev_ext_info_mem_ptrs_[i]));

@@ -227,6 +227,7 @@ struct AddrSemantic {
   bool is_reused_from_upstream{false};
   std::optional<std::vector<int64_t>> shape_info;
   std::optional<uint64_t> level1_target_offset;
+  uint64_t memory_type{RT_MEMORY_HBM};
 };
 
 struct ArgsTableEntrySemantic {

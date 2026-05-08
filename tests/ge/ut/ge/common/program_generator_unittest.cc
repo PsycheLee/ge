@@ -682,7 +682,7 @@ TEST_F(ProgramGeneratorUt, GenerateResourcesSource_Ok) {
 
 namespace om2 {
 Om2Model::Om2Model(const char **bin_files, const void **bin_data, size_t *bin_size, size_t bin_num, void **constants, void *work_ptr, uint64_t *session_id)
-  : constants_(constants), total_dev_mem_ptr_(work_ptr), session_id_(session_id), kernel_id_(0) {
+  : constants_(constants), total_dev_mem_ptr_(work_ptr), session_id_(session_id), kernel_id_(0), session_scope_mem_ptr_(nullptr) {
   for (size_t i = 0; (i < bin_num); ++i) {
     bin_info_map_[std::string(bin_files[i])] = {bin_data[i], bin_size[i]};
   }
@@ -726,6 +726,9 @@ aclError Om2Model::ReleaseResources() {
     OM2_CHK_STATUS(aclrtBinaryUnLoad(bin_handle));
   }
   OM2_CHK_STATUS(aclmdlRIDestroy(model_handle_));
+  if ((session_scope_mem_ptr_ != nullptr)) {
+    OM2_CHK_STATUS(aclrtFree(session_scope_mem_ptr_));
+  }
   for (int i = 0; (i < dev_ext_info_mem_ptrs_.size()); i++) {
     if ((dev_ext_info_mem_ptrs_[i] != nullptr)) {
       OM2_CHK_STATUS(aclrtFree(dev_ext_info_mem_ptrs_[i]));
@@ -945,6 +948,7 @@ class Om2Model {
     std::map<uint32_t, void *> mem_event_id_mem_map_;
     void *overflow_addr_;
     std::vector<void *> dev_dynamic_mem_ptrs_;
+    void *session_scope_mem_ptr_;
 };
 } // namespace om2
 #ifdef __cplusplus
@@ -2095,6 +2099,155 @@ TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSourceForMemcpyAsync_Ok) {
   EXPECT_NE(outputs[GeneratedFileIndex::kLoadingAndRunningFile].find("rtGeneralCtrl"), std::string::npos);
   // memcpy_async should generate KernelMemcpyAsyncDistribute call in Load()
   EXPECT_NE(outputs[GeneratedFileIndex::kLoadingAndRunningFile].find("OM2_CHK_STATUS(KernelMemcpyAsyncDistribute("), std::string::npos);
+}
+
+GeRootModelPtr CreateGeRootModelWithDsaOp() {
+  auto graph = gert::ShareGraph::BuildDsaRandomNormalKnownGraph();
+  graph->TopologicalSorting();
+  gert::GeModelBuilder builder(graph);
+  builder.AddDefaultWeights();
+  auto ge_root_model = builder.BuildGeRootModel();
+  auto &compute_graph = ge_root_model->GetRootGraph();
+  compute_graph->SetGraphUnknownFlag(false);
+
+  for (const auto &node : compute_graph->GetDirectNode()) {
+    auto op_desc = node->GetOpDesc();
+    if (op_desc == nullptr) {
+      return nullptr;
+    }
+    if (op_desc->GetType() == DATA) {
+      op_desc->SetOutputOffset({1024});
+    } else if (op_desc->GetType() == NETOUTPUT) {
+      op_desc->SetInputOffset({2048});
+    } else {
+      // DSA op: 4 inputs, 1 output, 2 workspaces (session scope)
+      op_desc->SetInputOffset(std::vector<int64_t>(op_desc->GetInputsSize(), 1024));
+      op_desc->SetOutputOffset(std::vector<int64_t>(op_desc->GetOutputsSize(), 2048));
+      op_desc->SetWorkspaceBytes({64, 128});
+      op_desc->SetWorkspace({0, 64});
+      // Mark second workspace as session scope (kSessionNoReuse = 1)
+      (void)AttrUtils::SetListInt(op_desc, ATTR_NAME_WORKSPACE_MEMORY_NO_REUSE_SCOPE,
+                                  std::vector<int32_t>{0, 1});
+    }
+  }
+
+  const auto ge_model = ge_root_model->GetSubgraphInstanceNameToModel().begin()->second;
+  auto *model_task_def = ge_model->GetModelTaskDefPtr().get();
+
+  // Add DSA task
+  auto *dsa_task = model_task_def->add_task();
+  dsa_task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_DSA));
+  dsa_task->set_stream_id(0U);
+  auto *dsa_def = dsa_task->mutable_dsa_task();
+  // Find the DSA op's index in the graph
+  int64_t dsa_op_index = 0;
+  for (const auto &node : compute_graph->GetDirectNode()) {
+    auto op_desc = node->GetOpDesc();
+    if ((op_desc != nullptr) && (op_desc->GetType() != DATA) && (op_desc->GetType() != NETOUTPUT)) {
+      dsa_op_index = op_desc->GetId();
+      break;
+    }
+  }
+  dsa_def->set_op_index(static_cast<uint32_t>(dsa_op_index));
+  dsa_def->set_start(1);
+  dsa_def->set_sqe_type(0);
+  dsa_def->set_distribution_type(0);
+  dsa_def->set_data_type(0);
+  dsa_def->set_alg_type(0);
+  dsa_def->set_input_vld(0);
+  dsa_def->set_input_value_addr_flag(0);
+  dsa_def->set_seed_value_or_ptr(1);
+  dsa_def->set_random_count_value_or_ptr(1);
+  dsa_def->set_input1_value_or_ptr(1);
+  dsa_def->set_input2_value_or_ptr(1);
+  auto *args = dsa_def->mutable_args();
+  uint64_t seed_val = 0;
+  args->set_seed_value_or_addr(reinterpret_cast<const char *>(&seed_val), sizeof(uint64_t));
+  uint64_t count_val = 100;
+  args->set_random_count_value_or_addr(reinterpret_cast<const char *>(&count_val), sizeof(uint64_t));
+  uint64_t input1_val = 0;
+  args->set_input1_value_or_addr(reinterpret_cast<const char *>(&input1_val), sizeof(uint64_t));
+  uint64_t input2_val = 0;
+  args->set_input2_value_or_addr(reinterpret_cast<const char *>(&input2_val), sizeof(uint64_t));
+
+  std::vector<uint64_t> weights_value(64, 1024);
+  const size_t weight_size = weights_value.size() * sizeof(uint64_t);
+  ge_model->SetWeight(Buffer::CopyFrom(reinterpret_cast<uint8_t *>(weights_value.data()), weight_size));
+  (void)AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 4096);
+  (void)AttrUtils::SetInt(ge_model, ATTR_MODEL_WEIGHT_SIZE, weight_size);
+  (void)AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 1);
+  (void)AttrUtils::SetInt(ge_model, ATTR_MODEL_SESSION_SCOPE_MEMORY_SIZE, 192);
+  return ge_root_model;
+}
+
+TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSourceForDsa_Ok) {
+  GeRootModelPtr ge_root_model = CreateGeRootModelWithDsaOp();
+  auto generator = CreateProgramGenerator(ge_root_model);
+  std::map<GeneratedFileIndex, std::string> outputs;
+  ASSERT_EQ(GenerateProgramFiles(generator, outputs), SUCCESS);
+
+  const auto &load_run = outputs[GeneratedFileIndex::kLoadingAndRunningFile];
+  // DSA op comment header
+  EXPECT_NE(load_run.find("// ============================= random_normal ==============================="), std::string::npos);
+  // Input address declarations (4 inputs)
+  EXPECT_NE(load_run.find("auto op4_input0 = GET_ADDR(total_dev_mem_ptr_, 1024);"), std::string::npos);
+  EXPECT_NE(load_run.find("auto op4_input1 = GET_ADDR(total_dev_mem_ptr_, 1024);"), std::string::npos);
+  EXPECT_NE(load_run.find("auto op4_input2 = GET_ADDR(total_dev_mem_ptr_, 1024);"), std::string::npos);
+  EXPECT_NE(load_run.find("auto op4_input3 = GET_ADDR(total_dev_mem_ptr_, 1024);"), std::string::npos);
+  // Output address declaration
+  EXPECT_NE(load_run.find("auto op4_output0 = GET_ADDR(total_dev_mem_ptr_, 2048);"), std::string::npos);
+  // Workspace address declarations (ws0 normal, ws1 session scope)
+  EXPECT_NE(load_run.find("auto op4_ws0 = GET_ADDR(total_dev_mem_ptr_, 0);"), std::string::npos);
+  EXPECT_NE(load_run.find("auto op4_ws1 = GET_ADDR(session_scope_mem_ptr_, 64);"), std::string::npos);
+  // SQE struct declaration
+  EXPECT_NE(load_run.find("rtStarsDsaSqe_t op4_dsa_sqe = {};"), std::string::npos);
+  // SQE scalar fields
+  EXPECT_NE(load_run.find("op4_dsa_sqe.sqeHeader.type = 0U;"), std::string::npos);
+  EXPECT_NE(load_run.find("op4_dsa_sqe.start = 1U;"), std::string::npos);
+  EXPECT_NE(load_run.find("op4_dsa_sqe.functionType = 0U;"), std::string::npos);
+  EXPECT_NE(load_run.find("op4_dsa_sqe.dataType = 0U;"), std::string::npos);
+  EXPECT_NE(load_run.find("op4_dsa_sqe.algoType = 0U;"), std::string::npos);
+  EXPECT_NE(load_run.find("op4_dsa_sqe.paramVldBitmap = 0U;"), std::string::npos);
+  EXPECT_NE(load_run.find("op4_dsa_sqe.paramAddrValBitmap = 0U;"), std::string::npos);
+  EXPECT_NE(load_run.find("op4_dsa_sqe.kernelCredit = 100;"), std::string::npos);
+  // dsaCfgResultAddr (output_addrs_[0])
+  EXPECT_NE(load_run.find("op4_dsa_sqe.dsaCfgResultAddrLow"), std::string::npos);
+  EXPECT_NE(load_run.find("op4_dsa_sqe.dsaCfgResultAddrHigh"), std::string::npos);
+  // dsaCfgStateAddr (workspace_addrs_[0])
+  EXPECT_NE(load_run.find("op4_dsa_sqe.dsaCfgStateAddrLow"), std::string::npos);
+  EXPECT_NE(load_run.find("op4_dsa_sqe.dsaCfgStateAddrHigh"), std::string::npos);
+  // dsaCfgParamAddr (hbm entry dev_addr)
+  EXPECT_NE(load_run.find("uint64_t op4_dsa_param_addr ="), std::string::npos);
+  EXPECT_NE(load_run.find("op4_dsa_sqe.dsaCfgParamAddrLow"), std::string::npos);
+  EXPECT_NE(load_run.find("op4_dsa_sqe.dsaCfgParamAddrHigh"), std::string::npos);
+  // dsaCfgSeed (immediate value)
+  EXPECT_NE(load_run.find("uint64_t op4_dsa_seed = 0U;"), std::string::npos);
+  EXPECT_NE(load_run.find("op4_dsa_sqe.dsaCfgSeedLow"), std::string::npos);
+  EXPECT_NE(load_run.find("op4_dsa_sqe.dsaCfgSeedHigh"), std::string::npos);
+  // dsaCfgNumber (immediate value)
+  EXPECT_NE(load_run.find("uint64_t op4_dsa_count = 100U;"), std::string::npos);
+  EXPECT_NE(load_run.find("op4_dsa_sqe.dsaCfgNumberLow"), std::string::npos);
+  EXPECT_NE(load_run.find("op4_dsa_sqe.dsaCfgNumberHigh"), std::string::npos);
+  // input1/input2 (immediate values, not addr mode)
+  EXPECT_NE(load_run.find("uint64_t op4_dsa_input1 = 0U;"), std::string::npos);
+  EXPECT_NE(load_run.find("uint64_t op4_dsa_input2 = 0U;"), std::string::npos);
+  // IO address vector and memcpy
+  EXPECT_NE(load_run.find("std::vector<uint64_t> op4_dsa_iow_addr = FlattenHostArgs("), std::string::npos);
+  EXPECT_NE(load_run.find("memcpy_s(args_table_.GetArgsInfo(0)->host_addr"), std::string::npos);
+  EXPECT_NE(load_run.find("aclrtMemcpy(args_table_.GetArgsInfo(0)->dev_addr, 168,"), std::string::npos);
+  // Task tag
+  EXPECT_NE(load_run.find("rtSetTaskTag(\"random_normal\")"), std::string::npos);
+  // KernelDsaTaskDistribute call
+  EXPECT_NE(load_run.find("KernelDsaTaskDistribute(&op4_dsa_sqe"), std::string::npos);
+  // KernelDsaTaskDistribute helper function
+  EXPECT_NE(load_run.find("aclError KernelDsaTaskDistribute(const void *const sqe"), std::string::npos);
+
+  // Session scope memory should be allocated in InitResources
+  EXPECT_NE(outputs[GeneratedFileIndex::kResourcesFile].find("aclrtMalloc"), std::string::npos);
+  // Session scope memory should be freed in ReleaseResources
+  EXPECT_NE(outputs[GeneratedFileIndex::kResourcesFile].find("aclrtFree"), std::string::npos);
+  // Session scope memory base pointer should be in Om2Model class
+  EXPECT_NE(outputs[GeneratedFileIndex::kInterfaceHeaderFile].find("session_scope_mem_ptr_"), std::string::npos);
 }
 
 } // namespace

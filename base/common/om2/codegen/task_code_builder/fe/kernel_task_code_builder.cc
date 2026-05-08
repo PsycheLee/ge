@@ -726,8 +726,12 @@ Status KernelTaskCodeBuilder::BuildAddrGenInfoFromSemantic(const AddrSemantic &s
       if (semantic.is_reused_from_upstream) {
         return SUCCESS;
       }
-      addr_gen_info.nodes.emplace_back(
-          ast_.VarDecl("auto", semantic.symbol_hint, GetAddr(total_dev_mem_ptr_, semantic.mem_offset)));
+      {
+        auto &base_ptr = (semantic.memory_type == (kSessionScopeMemoryMask | RT_MEMORY_HBM))
+                             ? session_scope_mem_ptr_ : total_dev_mem_ptr_;
+        addr_gen_info.nodes.emplace_back(
+            ast_.VarDecl("auto", semantic.symbol_hint, GetAddr(base_ptr, semantic.mem_offset)));
+      }
       return SUCCESS;
     case AddrValueKind::kOptionalEmpty:
       GE_ASSERT_TRUE(!semantic.symbol_hint.empty(), "[OM2] Optional addr symbol hint is empty.");
