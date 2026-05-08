@@ -917,7 +917,7 @@ Status DevideOpToDifferentStreamPass::Run(const ComputeGraphPtr &graph, LogicalS
     }
   }
   int32_t flow_num = hk.min_stream();
-  GELOGE("stream num:%d", flow_num);
+  GELOGE(INTERNAL_ERROR, "stream num:%d", flow_num);
   auto streams = hk.get_route();
   int stream_id = 0;
   for (auto stream : streams) {
@@ -925,7 +925,7 @@ Status DevideOpToDifferentStreamPass::Run(const ComputeGraphPtr &graph, LogicalS
     for (auto node : stream) {
       str += (std::to_string(node) + " ");
     }
-    GELOGE("stream %d: %s", stream_id++, str.c_str());
+    GELOGE(INTERNAL_ERROR, "stream %d: %s", stream_id++, str.c_str());
   }
   std::vector<std::vector<NodePtr>> routes;
   for (auto stream : streams) {
