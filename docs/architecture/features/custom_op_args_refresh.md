@@ -426,6 +426,8 @@ ModelExecutor::Execute
 | AnnotatedKernelArgs | inc/graph_metadef/external/exe_graph/runtime/annotated_kernel_args.h<br/>graph_metadef/exe_graph/runtime/annotated_kernel_args_impl.h<br/>graph_metadef/exe_graph/runtime/annotated_kernel_args.cc |
 | EagerOpExecutionContext | inc/graph_metadef/external/exe_graph/runtime/eager_op_execution_context.h<br/>graph_metadef/exe_graph/runtime/eager_op_execution_context.cc |
 | CustomTaskInfo扩展 | runtime/v1/graph/load/model_manager/task_info/ge/custom_task_info.h<br/>runtime/v1/graph/load/model_manager/task_info/ge/custom_task_info.cc<br/>runtime/v1/graph/load/model_manager/task_info/task_info.h |
+| ArgsUpdateSinkableOp（Mode B） | inc/graph_metadef/external/exe_graph/runtime/args_update_sinkable_op.h |
+| UpdateHostArgsContext（Mode B） | inc/graph_metadef/external/exe_graph/runtime/update_host_args_context.h |
 | ModelArgsManager集成 | runtime/v1/graph/load/model_manager/model_args_manager.h<br/>runtime/v1/graph/load/model_manager/model_args_manager.cc<br/>runtime/v1/graph/load/model_manager/model_args_layout_planner.h |
 | DavinciModel集成 | runtime/v1/graph/load/model_manager/davinci_model.h<br/>runtime/v1/graph/load/model_manager/davinci_model.cc |
 
@@ -442,5 +444,8 @@ ModelExecutor::Execute
 ## 变更历史
 
 | 版本 | 时间 | 变更内容 |
+|------|------|----------|
+| v1.1 | 2026-05-08 | 新增Mode B Operator-Controlled Refresh实现：ArgsUpdateSinkableOp接口、UpdateHostArgsContext（6个inline接口）、CustomTaskInfo::UpdateHostArgs override、ModelArgsManager触发流程 |
+| v1.0 | 2026-05-07 | 初版：Mode A AnnotatedKernelArgs自动刷新实现 |
 |------|------|---------|
 | v1.0 | 2026-05-07 | Initial design - Mode A implementation |
