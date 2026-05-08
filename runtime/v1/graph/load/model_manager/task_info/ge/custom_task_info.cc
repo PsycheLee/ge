@@ -230,6 +230,18 @@ Status CustomTaskInfo::Distribute() {
     return ge::GRAPH_FAILED;
   }
   GE_ASSERT_SUCCESS(eager_execute_op_ptr->Execute(eager_context));
+  
+  // Mode B detection: Check if operator implements ArgsUpdateSinkableOp
+  auto* args_update_op = dynamic_cast<ArgsUpdateSinkableOp*>(custom_op_ptr);
+  if (args_update_op != nullptr) {
+    args_update_op_ = args_update_op;
+    GELOGI("Mode B operator detected: %s, args_update_op stored", op_desc_->GetName().c_str());
+  }
+  
+  // Store input/output counts for UpdateHostArgs address update
+  input_count_ = input_data_addrs_.size();
+  output_count_ = output_data_addrs_.size();
+  
   GELOGI(
       "CustomTaskInfo Distribute Success, node: %s, stream_id: %u, stream: %p, task_id: %u",
       op_desc_->GetName().c_str(), stream_id_, stream_, task_id_);
