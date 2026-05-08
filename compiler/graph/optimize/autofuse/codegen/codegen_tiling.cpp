@@ -3536,7 +3536,7 @@ void TilingLib::GenTopnSearchTilingKeyCall(std::stringstream &ss,
   if (is_single_group) {
     ss << "nullptr, 0, best_perf, workspace_map, {}, &cfg);" << std::endl;
   } else {
-    ss << "nullptr, 0, best_perf);" << std::endl;
+    ss << "nullptr, 0, best_perf, &cfg);" << std::endl;
   }
 }
 
