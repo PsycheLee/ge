@@ -7,6 +7,7 @@
 3. 流水线触发命令
 4. 代码检视
 5. 其他注意事项
+
    详情可以参考[cann-community](https://gitcode.com/cann/community)。
 
 除此之外，开发者准备本地代码与提交PR时需要重点关注如下几点：
