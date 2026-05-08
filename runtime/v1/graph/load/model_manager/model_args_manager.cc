@@ -29,6 +29,7 @@
 #include "graph/utils/tensor_utils_ex.h"
 #include "memory_app_type_classifier.h"
 #include "model_args_layout_planner.h"
+#include "graph/load/model_manager/task_info/ge/custom_task_info.h"  // Mode B: CustomTaskInfo for UpdateHostArgs
 #include "runtime/mem.h"
 #include "task_args_refresh_type_classifier.h"
 #include "task_node_map.h"
@@ -913,6 +914,31 @@ Status ModelArgsManager::ReportKernelLaunchOpProfilingData(const uint64_t begin_
       UpdateHostArgs(active_mem_base_addr);
     }
     up_ = ((model_io_hit_count_ == 0U) && (up_ == kUpdateModelIo)) ? kNoNeedUpdate : up_;
+    
+    // Mode B: Trigger UpdateHostArgs for custom operators when I/O addresses change
+    if ((up_ >= kUpdateModelIo) && (model_io_hit_count_ != 0U)) {
+      // Get active_mem_base_addr as vector
+      std::vector<uint64_t> active_mem_base_addr_vec;
+      for (size_t i = 0; i < davinci_model_->GetLogicalMemAllocation().size(); i++) {
+        active_mem_base_addr_vec.emplace_back(active_mem_base_addr[i]);
+      }
+      
+      // Iterate through custom_op_policies_to_task_infos_ and call UpdateHostArgs
+      for (auto& [policy, task_infos] : custom_op_policies_to_task_infos_) {
+        if (policy <= up_) {
+          for (TaskInfo* task_info : task_infos) {
+            auto* custom_task_info = static_cast<CustomTaskInfo*>(task_info);
+            graphStatus ret = custom_task_info->UpdateHostArgs(active_mem_base_addr_vec);
+            if (ret != GRAPH_SUCCESS) {
+              GELOGE(ret, "CustomTaskInfo::UpdateHostArgs failed, task_index=%zu", task_info->GetTaskIndex());
+              return static_cast<Status>(ret);
+            }
+            GELOGD("Mode B UpdateHostArgs succeeded, task_index=%zu", task_info->GetTaskIndex());
+          }
+        }
+      }
+    }
+    
     if (logLevel_ <= DLOG_INFO) {
       GELOGI("Begin to update model args, policy %s, fm_hit_count 0x%" PRIx64 ", model_io_hit_count:0x%" PRIx64
         ", update_addr_num:%" PRIu64 ", va_2_pa:%d.", GetUpdatePolicyStr(up_), fm_hit_count_, model_io_hit_count_,
