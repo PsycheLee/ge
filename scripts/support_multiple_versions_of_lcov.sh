@@ -58,7 +58,14 @@ get_lcov_parallel_params() {
     fi
     
     if check_lcov_version_ge 2 3; then
-        echo "--parallel --thread-count ${thread_count}"
+        # lcov 2.3 使用 --parallel N 格式
+        # lcov 2.4+ 使用 --parallel --thread-count N 格式
+        local minor=$(get_lcov_minor_version)
+        if [ "$minor" -ge 4 ] 2>/dev/null; then
+            echo "--parallel --thread-count ${thread_count}"
+        else
+            echo "--parallel ${thread_count}"
+        fi
     fi
 }
 
