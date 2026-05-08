@@ -239,11 +239,11 @@ Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items)
     tf_ai_cpu_ex_info_var.Addr()}));
 
   items.emplace_back(ast_.Call("AssembleTfAicpuExInputOutputAddrInfo", {
-    ast_.ReinterpretCast("uint8_t *", ast_.ConstCast("char *", kernel_ex_ext_info_str_var)),
-    static_cast<int64_t>(task_def_kernel_ex_ext_info_size_),
     tf_ai_cpu_ex_info_var.Addr()}));
 
   items.emplace_back(ast_.Call("AssembleTfAicpuExExtInfo", {
+    ast_.ReinterpretCast("uint8_t *", ast_.ConstCast("char *", kernel_ex_ext_info_str_var)),
+    static_cast<int64_t>(task_def_kernel_ex_ext_info_size_),
     tf_ai_cpu_ex_info_var.Addr()}));
 
   items.emplace_back(ast_.Call("AssembleTfAicpuArgs", {
