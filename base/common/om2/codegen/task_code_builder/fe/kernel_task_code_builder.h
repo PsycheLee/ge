@@ -82,6 +82,7 @@ class KernelTaskCodeBuilder : public TaskCodeBuilder {
   void AppendShapeInfo(const ge::GeShape &shape, std::vector<int64_t> &shape_info_vec) const;
   Status GetMemCheckStartSize(const ge::OpDescPtr &op_desc, const int64_t origin_tiling_data_size,
                               int64_t &memcheck_start_size) const;
+  void LogDumpTaskInfoSemantic() const;
   void AppendOrderedArgValue(const AddrSemantic &semantic);
   void AppendOrderedArg(const AddrSemantic &semantic);
   Status UpdateShapeAndType(const std::vector<int64_t> &dims, const DataType data_type,
