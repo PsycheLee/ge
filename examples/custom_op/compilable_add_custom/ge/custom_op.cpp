@@ -80,6 +80,8 @@ class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp 
     DataType data_type = input_x->GetDataType();
     const gert::StorageFormat &format = input_x->GetFormat();
     gert::Tensor *output_z = ctx->MallocOutputTensor(0, output_shape, format, data_type);
+    // 这里按输入 shape 生成 key 选择已下沉的 binary，展示的是多 shape / 多 key / 多 binary
+    // 的管理方式；但当前 sample 的编译流程本身并没有体现 kernel 会随着 key 不同而不同。
     const auto key = compile_utils::BuildBinaryKey(input_x->GetShape().GetStorageShape());
     if (key.empty()) {
       std::cerr << __FILE__ << ":" << __LINE__ << " failed to build runtime binary key" << std::endl;
@@ -161,6 +163,9 @@ class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp 
       std::cerr << __FILE__ << ":" << __LINE__ << " input_x shape is null when building compile key" << std::endl;
       return GRAPH_FAILED;
     }
+    // 当前 sample 用第一输入 shape 生成 binary key，并按 key 缓存编译产物。
+    // 这体现的是多 shape 场景下如何管理多份 binary，但当前 sample 的编译流程本身
+    // 并没有体现 kernel 会随着 key 不同而不同。
     const auto key = compile_utils::BuildBinaryKey(input_x_shape->GetStorageShape());
     if (key.empty()) {
       std::cerr << __FILE__ << ":" << __LINE__ << " failed to build compile binary key" << std::endl;
@@ -208,7 +213,7 @@ class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp 
                 << ", keep existing kernel binary" << std::endl;
     } else {
       std::cerr << __FILE__ << ":" << __LINE__ << " compile binary key collision, key: " << key
-                << ". Current sample only uses the first input shape as key."
+                << ". Current sample only uses the first input shape as key to demonstrate multi-binary management."
                 << std::endl;
       aclrtcDestroyProg(&prog);
       return GRAPH_FAILED;
@@ -241,6 +246,9 @@ class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp 
   }
 
  private:
+  // 按 shape-derived key 保存多份 binary，供序列化下沉和执行期查找使用。
+  // 这里体现的是多 shape / 多 kernel 的处理方式，但当前 sample 的编译流程本身
+  // 并没有体现 kernel 会随着 key 不同而不同。
   KernelBinaryMap device_elves_;
 };
 

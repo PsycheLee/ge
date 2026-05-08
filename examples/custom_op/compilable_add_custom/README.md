@@ -8,6 +8,7 @@
 - 模型下沉能力：`支持下沉om离线模型`
 - 核心链路：`Ascend C kernel 源码 RTC算子运行时编译 -> GE 交付件 -> AIR -> ATC离线编译 -> om离线模型 -> ACL 执行`
 - 与其他 sample 的区别：本样例在 `Compile` 回调中完成 Ascend C kernel 的算子运行时编译，并把编译产物序列化进 om离线模型，后续可在模型执行阶段反序列化使用。
+- 多 shape 说明：本样例展示了按 shape key 管理和下沉多份 kernel binary 的处理方式，但当前 sample 的编译流程本身并没有体现 kernel 会随着 key 不同而不同。
 
 本样例展示一条最小可运行的 GE 自定义算子下沉链路：先构图生成 `AIR`，再通过 `ATC离线编译` 生成 `om离线模型`，最后由 `ACL` 程序加载并执行。样例中的 AddCustom 同时继承 `CompilableOp` 和 `PortableOp`，因此既能在 `Compile` 回调中通过 RTC 完成 Ascend C kernel 的算子运行时编译，也能把编译结果序列化到最终模型中。
 
@@ -112,9 +113,9 @@ compilable_add_custom
 - `ge/add_custom_kernel.asc`
   算子运行时编译阶段读取的 Ascend C kernel 源码。
 - `ge/utils/compile_utils.cpp`
-  封装编译期平台信息读取、kernel 源码路径定位，以及基于 shape 的 binary key 生成逻辑。
+  封装编译期平台信息读取、kernel 源码路径定位，以及基于 shape 的 binary key 生成逻辑，用于演示多 shape 场景下的 binary 管理方式。
 - `ge/utils/kernel_binary_map_utils.cpp`
-  负责多份 kernel 二进制的序列化与反序列化。
+  负责多份 kernel 二进制的序列化与反序列化，重点体现多 key / 多 binary 的落盘与恢复。
 - `graph_build/main.cc`
   构建最小 Add 图并导出 `single_add.air`。
 - `model_exec/main.cc`
@@ -128,6 +129,8 @@ compilable_add_custom
 2. `graph_build/main.cc` 构造最小 Add 图并导出 `single_add.air`。
 3. `atc` 将 `single_add.air` 离线编译为 `single_add.om`。
 4. `model_exec/main.cc` 通过 ACL 加载 `single_add.om` 并执行，输出第一项结果用于校验。
+
+说明：样例中用输入 shape 生成 key，并据此缓存、序列化和反序列化 kernel binary，目的是演示多 shape 时的管理方式；但当前 sample 的编译流程本身并没有体现 kernel 会随着 key 不同而不同。
 
 ## 构建产物
 
@@ -168,6 +171,7 @@ compilable_add_custom
 - `run.sh` 当前固定 `soc_version=Ascend910B1`，如需适配其他产品请按实际环境调整。
 - `build/compilable_add_model_exec` 需要以位置参数传入模型路径。
 - `run.sh` 会自动将 `ASCEND_CUSTOM_OPP_PATH` 追加为 `output/`，以便 `ATC离线编译` 按 `op_graph/lib/<os>/<arch>/` 目录规范加载 `libcust_opapi.so`。
+- 当前样例按 shape key 组织多份 kernel binary，但当前 sample 的编译流程本身并没有体现 kernel 会随着 key 不同而不同。
 
 ## 附录
 
@@ -180,7 +184,7 @@ compilable_add_custom
 
 - `CompilableOp` 负责在 `Compile` 回调中读取 kernel 源码并调用 `aclrtc` 完成算子运行时编译。
 - `PortableOp` 负责把编译产物序列化进最终模型，并在执行阶段反序列化恢复。
-- 这两部分配合后，ATC离线编译生成的 om离线模型中会包含样例自定义算子运行所需的设备侧二进制。
+- 这两部分配合后，ATC离线编译生成的 om离线模型中会包含样例自定义算子运行所需的设备侧二进制；若后续扩展为 key 对应不同 kernel 的场景，本样例已给出多份 binary 的管理与下沉方式。
 
 ### 关键实现职责
 
