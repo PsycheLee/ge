@@ -13,12 +13,20 @@
 
 #include "exe_graph/runtime/extended_kernel_context.h"
 #include "exe_graph/runtime/storage_shape.h"
+#include "tensor.h"
 #include "platform/platform_infos_def.h"
 
 namespace gert {
 
 class OpCompileContext : public ExtendedKernelContext {
  public:
+  /**
+   * 根据输入 index，获取输入 tensor 指针。tensor 中包含 shape、data type、format 等编译期元信息。
+   * @param index 输入 index
+   * @return 输入 tensor 指针，index 非法时返回空指针
+   */
+  const Tensor *GetInputTensor(size_t index) const;
+
   /**
    * 根据输入index，获取输入shape指针，shape中包含原始shape与运行时shape
    * @param index 输入index

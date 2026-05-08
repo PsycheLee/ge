@@ -473,6 +473,8 @@ nn_engine/
 - 优先级最高（`COST_0`），确保用户自定义算子优先被选中
 - 直接在 `OpsKernelManager::Initialize()` 中创建，不从 SO 文件加载
 - `CustomOpsKernelInfoStore` 维护自定义算子的 OpInfo 映射
+- `CompilableOp` 在 `OptimizeSubgraphPostProc()` 阶段触发编译期回调；上下文输入按 `Tensor` 组织，编译期可直接读取输入的 `Shape`、`DataType`、`Format` 等元信息
+- `OpCompileContext::GetInputShape()` 仍保留兼容接口，但底层输入来源已经统一为 `Tensor`
 
 #### 4.5.9 HostCpuEngine（base 层基础实现）
 

@@ -258,6 +258,18 @@ classDiagram
     PatternMatcher --> Pattern
     PatternMatcher --> PatternMatcherImpl
     PatternMatcherImpl --> NodeMatcher
+
+### 3.3 自定义算子编译期上下文
+
+`compiler/engines/custom_engine/custom_graph_optimizer.cc` 会在 `OptimizeSubgraphPostProc()` 阶段收集实现了 `CompilableOp` 的自定义算子，并为每个节点构造编译期上下文后调用 `Compile()`。
+
+这里的输入布局不是单独的 `StorageShape` 数组，而是输入 `Tensor` 数组。每个 `Tensor` 在编译期上下文中同时携带：
+
+- `Shape`
+- `DataType`
+- `Format`
+
+因此，自定义算子在 `OpCompileContext` 中不仅可以继续通过兼容接口读取输入 shape，也可以直接基于输入 `Tensor` 获取完整元信息，编译期与执行期的输入组织方式保持一致。
     PatternMatcherImpl --> MatchResult
     NodeMatcher <|-- DataMatcher
     NodeMatcher <|-- ConstantMatcher
