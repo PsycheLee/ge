@@ -369,10 +369,12 @@ void InitForUpdate();
   std::vector<std::vector<ModelArgsRefreshInfo>> allocation_ids_to_model_args_refresh_infos_addr_low_32bit;
   std::vector<std::vector<ModelArgsRefreshInfo>> allocation_ids_to_model_args_refresh_infos_addr_high_32bit;
 
-  std::vector<std::multiset<IowPaRemapInfo>> allocation_ids_to_iow_pa_remap_infos_;
-  uint64_t pa_remap_match_support_num_{0UL};
-  uint64_t pa_remap_match_nosupport_num_{0UL};
-  //  要刷新地址的device addr的host表
+std::vector<std::multiset<IowPaRemapInfo>> allocation_ids_to_iow_pa_remap_infos_;
+uint64_t pa_remap_match_support_num_{0UL};
+uint64_t pa_remap_match_nosupport_num_{0UL};
+// Mode B support: Map from UpdatePolicy to task_info pointers for Mode B operators
+std::unordered_map<UpdatePolicy, std::vector<TaskInfo*>> custom_op_policies_to_task_infos_;
+//  要刷新地址的device addr的host表
   void *model_args_device_offset_;
   void *model_args_device_index_;
   //  要刷新地址的device addr的device表
