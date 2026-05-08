@@ -150,6 +150,7 @@ target_include_directories(acl_mdl_impl_om2 PRIVATE
     ${ASCEND_INSTALL_PATH}/pkg_inc/runtime/runtime
 
     ${TOP_DIR}/air/inc/external
+    ${TOP_DIR}/air/inc/external/acl
     ${TOP_DIR}/runtime/include/external
     ${TOP_DIR}/runtime/include/external/acl
     ${TOP_DIR}/abl/libc_sec/include
