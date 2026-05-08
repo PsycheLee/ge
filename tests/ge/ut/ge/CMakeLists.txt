@@ -282,6 +282,7 @@ set(PASS_TEST_FILES
     "fusion/fusion_component_test.cc"
     "fusion/pass/pattern_fusion_pass_unittest.cc"
     "fusion/pass/decompose_pass_unittest.cc"
+    "fusion/pass/decompose_pass_v2_unittest.cc"
     "fusion/pass/reg_pass_unittest.cc"
 )
 

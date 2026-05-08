@@ -158,6 +158,8 @@ set(COMPILER_SRC_LIST
     "graph/fusion/graph_rewriter.cc"
     "graph/fusion/fusion_utils.cc"
     "graph/fusion/pass/decompose_pass.cc"
+    "graph/fusion/pass/decompose_pass_v2.cc"
+    "graph/fusion/pass/decompose_pass_run.cc"
     "graph/fusion/pass/pattern_fusion_pass.cc"
     "graph/fusion/pass/pattern_fusion_pass_v2.cc"
     "graph/fusion/pass/pattern_fusion_run.cc"
