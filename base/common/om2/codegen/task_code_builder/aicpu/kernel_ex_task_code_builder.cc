@@ -177,7 +177,7 @@ Status KernelExTaskCodeBuilder::Contribute(TaskSemanticContributeContext &contex
 }
 
 Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items) {
-  GELOGD("[OM2] start to generate ex task distribute code.");
+  GELOGD("[OM2] start to generate kernel ex task distribute code.");
   const auto op_index = header_.op_index;
 
   items.emplace_back(ast_.Comment("============================= " + header_.op_name + " ==============================="));
