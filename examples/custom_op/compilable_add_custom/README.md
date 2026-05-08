@@ -8,7 +8,7 @@
 - 模型下沉能力：`支持下沉om离线模型`
 - 核心链路：`Ascend C kernel 源码 RTC算子运行时编译 -> GE 交付件 -> AIR -> ATC离线编译 -> om离线模型 -> ACL 执行`
 - 与其他 sample 的区别：本样例在 `Compile` 回调中完成 Ascend C kernel 的算子运行时编译，并把编译产物序列化进 om离线模型，后续可在模型执行阶段反序列化使用。
-- 多 shape 说明：本样例展示了按 shape key 管理和下沉多份 kernel binary 的处理方式，但当前 sample 的编译流程本身并没有体现 kernel 会随着 key 不同而不同。
+- 多 shape 说明：本样例主要提供按 shape key 管理和下沉多份 kernel binary 的多 shape / 多 kernel 处理框架。
 - 编译期输入说明：样例在 `Compile` 阶段按 `Tensor` 布局读取输入，因此可以同时拿到 `Shape`、`DataType`、`Format` 等元信息；当前 key 仍然只按 shape 生成。
 
 本样例展示一条最小可运行的 GE 自定义算子下沉链路：先构图生成 `AIR`，再通过 `ATC离线编译` 生成 `om离线模型`，最后由 `ACL` 程序加载并执行。样例中的 AddCustom 同时继承 `CompilableOp` 和 `PortableOp`，因此既能在 `Compile` 回调中通过 RTC 完成 Ascend C kernel 的算子运行时编译，也能把编译结果序列化到最终模型中。
@@ -131,7 +131,7 @@ compilable_add_custom
 3. `atc` 将 `single_add.air` 离线编译为 `single_add.om`。
 4. `model_exec/main.cc` 通过 ACL 加载 `single_add.om` 并执行，输出第一项结果用于校验。
 
-说明：样例中编译期输入已经按 Tensor 方式组织，因此可以直接拿到 shape、data type、format；当前仍然只用输入 shape 生成 key，并据此缓存、序列化和反序列化 kernel binary，目的是演示多 shape 时的管理方式；但当前 sample 的编译流程本身并没有体现 kernel 会随着 key 不同而不同。
+说明：样例中编译期输入已经按 Tensor 方式组织，因此可以直接拿到 shape、data type、format；当前仍然只用输入 shape 生成 key，并据此缓存、序列化和反序列化 kernel binary，整体上提供的是多 shape / 多 kernel 的处理框架。
 
 ## 构建产物
 
@@ -172,8 +172,8 @@ compilable_add_custom
 - `run.sh` 当前固定 `soc_version=Ascend910B1`，如需适配其他产品请按实际环境调整。
 - `build/compilable_add_model_exec` 需要以位置参数传入模型路径。
 - `run.sh` 会自动将 `ASCEND_CUSTOM_OPP_PATH` 追加为 `output/`，以便 `ATC离线编译` 按 `op_graph/lib/<os>/<arch>/` 目录规范加载 `libcust_opapi.so`。
-- 当前样例按 shape key 组织多份 kernel binary，但当前 sample 的编译流程本身并没有体现 kernel 会随着 key 不同而不同。
-- 当前 sample 依赖已安装的 CANN toolkit 头文件；若本地 `OpCompileContext` 头文件尚未直接暴露 `GetInputTensor`，样例内部会按 `KernelContext` 中的 `Tensor` 布局兼容读取编译期输入。
+- 当前样例按 shape key 组织多份 kernel binary，主要提供多 shape / 多 kernel 的处理框架。
+- 当前 sample 依赖已安装的 CANN toolkit 头文件，并直接通过 `OpCompileContext::GetInputTensor` 读取编译期输入。
 
 ## 附录
 

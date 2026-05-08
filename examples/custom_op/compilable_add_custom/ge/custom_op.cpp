@@ -82,8 +82,7 @@ class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp 
     DataType data_type = input_x->GetDataType();
     const gert::StorageFormat &format = input_x->GetFormat();
     gert::Tensor *output_z = ctx->MallocOutputTensor(0, output_shape, format, data_type);
-    // 这里按输入 shape 生成 key 选择已下沉的 binary，展示的是多 shape / 多 key / 多 binary
-    // 的管理方式；但当前 sample 的编译流程本身并没有体现 kernel 会随着 key 不同而不同。
+    // 这里按输入 shape 生成 key 选择已下沉的 binary，用来展示多 shape / 多 kernel 的处理框架；
     const auto key = compile_utils::BuildBinaryKey(input_x->GetShape().GetStorageShape());
     if (key.empty()) {
       std::cerr << __FILE__ << ":" << __LINE__ << " failed to build runtime binary key" << std::endl;
@@ -160,8 +159,7 @@ class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp 
     compile_utils::DumpCompileInputTensor(ctx, 0U);
     // 当前 sample 用第一输入 shape 生成 binary key，并按 key 缓存编译产物。
     // 这里已经可以直接拿到输入 tensor 的 shape、data type、format 等元信息。
-    // 但当前 sample 仍只使用 shape 参与 key 生成，用来展示多份 binary 的管理方式；
-    // 编译流程本身并没有体现 kernel 会随着 key 不同而不同。
+    // 当前 sample 只提供多 shape / 多 kernel 的处理框架，因此这里仅用 shape 参与 key 生成；
     const auto key = compile_utils::BuildBinaryKey(input_x->GetShape().GetStorageShape());
     if (key.empty()) {
       std::cerr << __FILE__ << ":" << __LINE__ << " failed to build compile binary key" << std::endl;
@@ -242,9 +240,8 @@ class AddCustom : public EagerExecuteOp, public CompilableOp, public PortableOp 
   }
 
  private:
-  // 按 shape-derived key 保存多份 binary，供序列化下沉和执行期查找使用。
-  // 这里体现的是多 shape / 多 kernel 的处理方式，但当前 sample 的编译流程本身
-  // 并没有体现 kernel 会随着 key 不同而不同。
+  // 按 shape-derived key 保存多份 binary，供序列化下沉和执行期查找使用
+  // 当前 sample 主要提供多 shape / 多 kernel 的处理框架
   KernelBinaryMap device_elves_;
 };
 
