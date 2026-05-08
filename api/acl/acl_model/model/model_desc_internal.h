@@ -20,7 +20,6 @@
 #include "common/dynamic_aipp.h"
 #include "mmpa/mmpa_api.h"
 #include "common/ge_common/ge_types.h"
-#include "framework/runtime/om2_context.h"
 #include "model_common.h"
 
 struct aclmdlTensorDesc {

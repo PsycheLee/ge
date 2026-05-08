@@ -10,11 +10,9 @@
 
 #include <map>
 #include "runtime/base.h"
-#include "securec.h"
 #include "acl/acl_mdl.h"
 #include "common/dynamic_aipp.h"
 #include "model_desc_internal.h"
-#include "error_codes_inner.h"
 #include "common/log_inner.h"
 #include "utils/math_utils.h"
 #include "model/acl_model_impl_om2.h"

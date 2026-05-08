@@ -11,19 +11,11 @@
 #include "model_common.h"
 
 #include <cstdio>
-#include <cstring>
+#include <unordered_set>
 #include <vector>
 #include "common/log_inner.h"
-#include "error_codes_inner.h"
-#include "acl_resource_manager.h"
 #include "model_desc_internal.h"
-#include "types/data_buffer_internal.h"
 #include "framework/common/types.h"
-#include "framework/runtime/om2_model_executor.h"
-#include "framework/runtime/gert_api.h"
-#include "types/tensor_desc_internal.h"
-#include "acl/acl_rt.h"
-#include "securec.h"
 
 namespace {
 constexpr size_t DYNAMIC_BATCH_SIZE = 1U;

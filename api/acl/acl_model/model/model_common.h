@@ -11,14 +11,11 @@
 #ifndef ACL_MODEL_SRC_MODEL_MODEL_COMMON_H_
 #define ACL_MODEL_SRC_MODEL_MODEL_COMMON_H_
 
-#include <cstddef>
-#include <cstdint>
 #include <vector>
 #include <memory>
 #include <string>
 #include <set>
 #include "acl/acl_base.h"
-#include "graph/tensor.h"
 
 // Forward declarations
 struct aclmdlDesc;
