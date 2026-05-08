@@ -10,6 +10,7 @@
 
 #include "kernel_task_code_builder.h"
 #include <cinttypes>
+#include <sstream>
 #include "common/om2/codegen/task_code_builder_factory.h"
 #include "common/om2/codegen/om2_model_utils.h"
 #include "common/checker.h"
@@ -46,6 +47,29 @@ std::vector<Arg> ConvertToArgs(const std::vector<int64_t> &values) {
     args.emplace_back(value);
   }
   return args;
+}
+
+std::string FormatDims(const std::vector<int64_t> &dims) {
+  std::ostringstream stream;
+  stream << "[";
+  for (size_t i = 0U; i < dims.size(); ++i) {
+    if (i != 0U) {
+      stream << ",";
+    }
+    stream << dims[i];
+  }
+  stream << "]";
+  return stream.str();
+}
+
+size_t CountTensorInfos(const std::vector<AddrSemantic> &addrs) {
+  size_t tensor_num = 0U;
+  for (const auto &addr : addrs) {
+    if (addr.tensor_info.has_value()) {
+      ++tensor_num;
+    }
+  }
+  return tensor_num;
 }
 
 void AppendShapeDesc(const ge::GeTensorDesc &tensor_desc, std::vector<int64_t> &shape_infos) {
@@ -153,6 +177,52 @@ Status KernelTaskCodeBuilder::ValidateLevel1DescTargetOffsets() const {
   return SUCCESS;
 }
 
+void KernelTaskCodeBuilder::LogDumpTaskInfoSemantic() const {
+  const uint64_t args_size = semantic_.args_table_entry.has_value() ? semantic_.args_table_entry->args_size : 0U;
+  GELOGI("[OM2][DumpTaskInfo] op_name=%s, op_type=%s, task_id=pending, stream_id=%u, context_id=pending, "
+         "thread_id=pending, op_desc_id=%" PRId64 ", args_base=pending, args_size=%" PRIu64 ", input_num=%zu, "
+         "output_num=%zu, workspace_num=%zu, task_type=%u, stream=pending, is_raw_address=pending.",
+         header_.op_name.c_str(), header_.op_type.c_str(), header_.stream_id, header_.op_desc_id, args_size,
+         CountTensorInfos(semantic_.input_addrs), CountTensorInfos(semantic_.output_addrs),
+         semantic_.workspace_addrs.size(), static_cast<uint32_t>(semantic_.task_type));
+
+  for (size_t i = 0U; i < semantic_.input_addrs.size(); ++i) {
+    const auto &input_addr = semantic_.input_addrs[i];
+    if (!input_addr.tensor_info.has_value()) {
+      GELOGI("[OM2][DumpTensorInfo][input][%zu] tensor_info=missing, kind=%d, symbol=%s.", i,
+             static_cast<int32_t>(input_addr.kind), input_addr.symbol_hint.c_str());
+      continue;
+    }
+    const auto &tensor_info = *input_addr.tensor_info;
+    const std::string shape_dims = FormatDims(tensor_info.shape_dims);
+    GELOGI("[OM2][DumpTensorInfo][input][%zu] args_offset=%" PRIu64 ", device_address=0, size=%" PRIu64
+           ", data_type=%d, format=%d, shape_dims_num=%zu, shape_dims=%s.",
+           i, tensor_info.args_offset, tensor_info.size, tensor_info.data_type, tensor_info.format,
+           tensor_info.shape_dims.size(), shape_dims.c_str());
+  }
+
+  for (size_t i = 0U; i < semantic_.output_addrs.size(); ++i) {
+    const auto &output_addr = semantic_.output_addrs[i];
+    if (!output_addr.tensor_info.has_value()) {
+      GELOGI("[OM2][DumpTensorInfo][output][%zu] tensor_info=missing, kind=%d, symbol=%s.", i,
+             static_cast<int32_t>(output_addr.kind), output_addr.symbol_hint.c_str());
+      continue;
+    }
+    const auto &tensor_info = *output_addr.tensor_info;
+    const std::string shape_dims = FormatDims(tensor_info.shape_dims);
+    GELOGI("[OM2][DumpTensorInfo][output][%zu] args_offset=%" PRIu64 ", device_address=0, size=%" PRIu64
+           ", data_type=%d, format=%d, shape_dims_num=%zu, shape_dims=%s.",
+           i, tensor_info.args_offset, tensor_info.size, tensor_info.data_type, tensor_info.format,
+           tensor_info.shape_dims.size(), shape_dims.c_str());
+  }
+
+  for (size_t i = 0U; i < semantic_.workspace_addrs.size(); ++i) {
+    const auto &workspace_addr = semantic_.workspace_addrs[i];
+    GELOGI("[OM2][DumpTaskInfo][workspace][%zu] workspace_addr_mem_offset=%" PRId64 ", workspace_size=%" PRIu64 ".",
+           i, workspace_addr.mem_offset, workspace_addr.byte_size);
+  }
+}
+
 Status KernelTaskCodeBuilder::Contribute(TaskSemanticContributeContext &context) {
   GE_ASSERT_SUCCESS(TaskCodeBuilder::Contribute(context));
   GE_ASSERT_NOTNULL(context.next_args_table_index);
@@ -197,6 +267,7 @@ Status KernelTaskCodeBuilder::Contribute(TaskSemanticContributeContext &context)
     ++(*context.next_args_table_index);
     *context.next_host_args_offset += Om2ModelUtils::ArgsSizeAlign8(semantic_.args_table_entry->args_size);
   }
+  LogDumpTaskInfoSemantic();
   return SUCCESS;
 }
 
