@@ -25,6 +25,7 @@
 namespace ge {
 namespace {
 constexpr uint32_t kTrueBranchStreamCount = 1U;
+const std::string kTfSessionTask = "TfSessionTask";
 
 bool CompareInputModelIoItem(const InputModelIoItem &lhs, const InputModelIoItem &rhs) {
   if (lhs.index != rhs.index) {
@@ -511,6 +512,11 @@ Status Om2CodegenModelBuilder::BuildKernelRegistry(const GeModelPtr &model,
         continue;
       }
       GE_ASSERT_SUCCESS(BuildKernelRegistryForTFAicpu(codegen_model, op_type, tf_aicpu_kernel_sign));
+
+      if (codegen_model.kernel_registry.func_handle_indices.find(kTfSessionTask) ==
+          codegen_model.kernel_registry.func_handle_indices.end()) {
+          GE_ASSERT_SUCCESS(BuildKernelRegistryForTFAicpuSession(codegen_model, kTfSessionTask, kTfSessionTask));
+    }
       continue;
     }
 
@@ -588,6 +594,23 @@ Status Om2CodegenModelBuilder::BuildKernelRegistryForAicpu(Om2CodegenModel &code
 }
 
 Status Om2CodegenModelBuilder::BuildKernelRegistryForTFAicpu(Om2CodegenModel &codegen_model,
+                                                             const std::string op_type,
+                                                             const std::string &tf_aicpu_kernel_sign) {
+  const uint32_t func_handle_index =
+      static_cast<uint32_t>(codegen_model.kernel_registry.func_handle_indices.size());
+  codegen_model.kernel_registry.binaries.push_back(KernelBinaryRecord{KernelBinaryKind::kAicpu,
+                                                                      "TFOperateAPI",
+                                                                      "",
+                                                                      op_type,
+                                                                      "libtf_kernels.so",
+                                                                      "TFKernel",
+                                                                      "",
+                                                                      func_handle_index});
+  codegen_model.kernel_registry.func_handle_indices.emplace(tf_aicpu_kernel_sign, func_handle_index);
+  return SUCCESS;
+}
+
+Status Om2CodegenModelBuilder::BuildKernelRegistryForTFAicpuSession(Om2CodegenModel &codegen_model,
                                                              const std::string op_type,
                                                              const std::string &tf_aicpu_kernel_sign) {
   const uint32_t func_handle_index =
