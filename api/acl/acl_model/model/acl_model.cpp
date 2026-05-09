@@ -345,8 +345,8 @@ aclError aclmdlLoadFromMem(const void *model,  size_t modelSize, uint32_t *model
 }
 
 aclError aclmdlLoadFromFileWithMem(const char *modelPath,
-                                                       uint32_t *modelId, void *workPtr, size_t workSize,
-                                                       void *weightPtr, size_t weightSize)
+                                   uint32_t *modelId, void *workPtr, size_t workSize,
+                                   void *weightPtr, size_t weightSize)
 {
     // Route based on model type
     bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByPath(modelPath);
@@ -359,8 +359,8 @@ aclError aclmdlLoadFromFileWithMem(const char *modelPath,
 }
 
 aclError aclmdlLoadFromMemWithMem(const void *model, size_t modelSize,
-                                                      uint32_t *modelId, void *workPtr, size_t workSize,
-                                                      void *weightPtr, size_t weightSize)
+                                  uint32_t *modelId, void *workPtr, size_t workSize,
+                                  void *weightPtr, size_t weightSize)
 {
     // Route based on model type
     bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByData(model, modelSize);
@@ -373,7 +373,7 @@ aclError aclmdlLoadFromMemWithMem(const void *model, size_t modelSize,
 }
 
 aclError aclmdlLoadFromFileWithQ(const char *modelPath, uint32_t *modelId, const uint32_t *inputQ,
-                                                     size_t inputQNum, const uint32_t *outputQ, size_t outputQNum)
+                                 size_t inputQNum, const uint32_t *outputQ, size_t outputQNum)
 {
     // Route based on model type
     bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByPath(modelPath);
@@ -386,8 +386,8 @@ aclError aclmdlLoadFromFileWithQ(const char *modelPath, uint32_t *modelId, const
 }
 
 aclError aclmdlLoadFromMemWithQ(const void *model, size_t modelSize, uint32_t *modelId,
-                                                    const uint32_t *inputQ, size_t inputQNum,
-                                                    const uint32_t *outputQ, size_t outputQNum)
+                                const uint32_t *inputQ, size_t inputQNum,
+                                const uint32_t *outputQ, size_t outputQNum)
 {
     // Route based on model type
     bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByData(model, modelSize);
@@ -412,13 +412,13 @@ aclError aclmdlExecute(uint32_t modelId, const aclmdlDataset *input, aclmdlDatas
 }
 
 aclError aclmdlExecuteV2(uint32_t modelId, const aclmdlDataset *input, aclmdlDataset *output,
-                                             aclrtStream stream, const aclmdlExecConfigHandle *handle)
+                         aclrtStream stream, const aclmdlExecConfigHandle *handle)
 {
     return aclmdlExecuteV2Impl(modelId, input, output, stream, handle);
 }
 
 aclError aclmdlExecuteAsync(uint32_t modelId, const aclmdlDataset *input,
-                                                aclmdlDataset *output, aclrtStream stream)
+                            aclmdlDataset *output, aclrtStream stream)
 {
     // Route based on model ID
     bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelById(modelId);
@@ -455,7 +455,7 @@ aclError aclmdlQuerySize(const char *fileName, size_t *workSize, size_t *weightS
 }
 
 aclError aclmdlQuerySizeFromMem(const void *model, size_t modelSize, size_t *workSize,
-                                                    size_t *weightSize)
+                                size_t *weightSize)
 {
     // Route based on model type
     bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByData(model, modelSize);
@@ -468,7 +468,7 @@ aclError aclmdlQuerySizeFromMem(const void *model, size_t modelSize, size_t *wor
 }
 
 aclError aclmdlSetDynamicBatchSize(uint32_t modelId, aclmdlDataset *dataset, size_t index,
-                                                       uint64_t batchSize)
+                                   uint64_t batchSize)
 {
     // Route based on model ID
     bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelById(modelId);
@@ -481,7 +481,7 @@ aclError aclmdlSetDynamicBatchSize(uint32_t modelId, aclmdlDataset *dataset, siz
 }
 
 aclError aclmdlSetDynamicHWSize(uint32_t modelId, aclmdlDataset *dataset, size_t index,
-                                                    uint64_t height, uint64_t width)
+                                uint64_t height, uint64_t width)
 {
     // Route based on model ID
     bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelById(modelId);
@@ -494,7 +494,7 @@ aclError aclmdlSetDynamicHWSize(uint32_t modelId, aclmdlDataset *dataset, size_t
 }
 
 aclError aclmdlSetInputDynamicDims(uint32_t modelId, aclmdlDataset *dataset, size_t index,
-                                                       const aclmdlIODims *dims)
+                                   const aclmdlIODims *dims)
 {
     // Route based on model ID
     bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelById(modelId);
@@ -517,7 +517,7 @@ aclError aclmdlGetInputDimsV2(const aclmdlDesc *modelDesc, size_t index, aclmdlI
 }
 
 aclError aclmdlGetInputDimsRange(const aclmdlDesc *modelDesc, size_t index,
-                                                     aclmdlIODimsRange *dimsRange)
+                                 aclmdlIODimsRange *dimsRange)
 {
     return aclmdlGetInputDimsRangeImplOm2(modelDesc, index, dimsRange);
 }
@@ -588,13 +588,13 @@ aclError aclmdlGetDynamicHW(const aclmdlDesc *modelDesc, size_t index, aclmdlHW 
 }
 
 aclError aclmdlGetInputDynamicGearCount(const aclmdlDesc *modelDesc, size_t index,
-                                                            size_t *gearCount)
+                                        size_t *gearCount)
 {
     return aclmdlGetInputDynamicGearCountImplOm2(modelDesc, index, gearCount);
 }
 
 aclError aclmdlGetInputDynamicDims(const aclmdlDesc *modelDesc, size_t index, aclmdlIODims *dims,
-                                                       size_t gearCount)
+                                   size_t gearCount)
 {
     return aclmdlGetInputDynamicDimsImplOm2(modelDesc, index, dims, gearCount);
 }
@@ -620,12 +620,12 @@ aclError aclmdlSetAIPPInputFormat(aclmdlAIPP *aippParmsSet, aclAippInputFormat i
 }
 
 aclError aclmdlSetAIPPCscParams(aclmdlAIPP *aippParmsSet, int8_t cscSwitch,
-                                                    int16_t cscMatrixR0C0, int16_t cscMatrixR0C1, int16_t cscMatrixR0C2,
-                                                    int16_t cscMatrixR1C0, int16_t cscMatrixR1C1, int16_t cscMatrixR1C2,
-                                                    int16_t cscMatrixR2C0, int16_t cscMatrixR2C1, int16_t cscMatrixR2C2,
-                                                    uint8_t cscOutputBiasR0, uint8_t cscOutputBiasR1,
-                                                    uint8_t cscOutputBiasR2, uint8_t cscInputBiasR0,
-                                                    uint8_t cscInputBiasR1, uint8_t cscInputBiasR2)
+                                int16_t cscMatrixR0C0, int16_t cscMatrixR0C1, int16_t cscMatrixR0C2,
+                                int16_t cscMatrixR1C0, int16_t cscMatrixR1C1, int16_t cscMatrixR1C2,
+                                int16_t cscMatrixR2C0, int16_t cscMatrixR2C1, int16_t cscMatrixR2C2,
+                                uint8_t cscOutputBiasR0, uint8_t cscOutputBiasR1,
+                                uint8_t cscOutputBiasR2, uint8_t cscInputBiasR0,
+                                uint8_t cscInputBiasR1, uint8_t cscInputBiasR2)
 {
     return aclmdlSetAIPPCscParamsImplOm2(aippParmsSet, cscSwitch, cscMatrixR0C0, cscMatrixR0C1, cscMatrixR0C2, cscMatrixR1C0, cscMatrixR1C1, cscMatrixR1C2, cscMatrixR2C0, cscMatrixR2C1, cscMatrixR2C2, cscOutputBiasR0, cscOutputBiasR1, cscOutputBiasR2, cscInputBiasR0, cscInputBiasR1, cscInputBiasR2);
 }
@@ -641,75 +641,75 @@ aclError aclmdlSetAIPPAxSwapSwitch(aclmdlAIPP *aippParmsSet, int8_t axSwapSwitch
 }
 
 aclError aclmdlSetAIPPSrcImageSize(aclmdlAIPP *aippParmsSet, int32_t srcImageSizeW,
-                                                       int32_t srcImageSizeH)
+                                   int32_t srcImageSizeH)
 {
     return aclmdlSetAIPPSrcImageSizeImplOm2(aippParmsSet, srcImageSizeW, srcImageSizeH);
 }
 
 aclError aclmdlSetAIPPScfParams(aclmdlAIPP *aippParmsSet,
-                                                    int8_t scfSwitch,
-                                                    int32_t scfInputSizeW,
-                                                    int32_t scfInputSizeH,
-                                                    int32_t scfOutputSizeW,
-                                                    int32_t scfOutputSizeH,
-                                                    uint64_t batchIndex)
+                                int8_t scfSwitch,
+                                int32_t scfInputSizeW,
+                                int32_t scfInputSizeH,
+                                int32_t scfOutputSizeW,
+                                int32_t scfOutputSizeH,
+                                uint64_t batchIndex)
 {
     return aclmdlSetAIPPScfParamsImplOm2(aippParmsSet, scfSwitch, scfInputSizeW, scfInputSizeH, scfOutputSizeW, scfOutputSizeH, batchIndex);
 }
 
 aclError aclmdlSetAIPPCropParams(aclmdlAIPP *aippParmsSet,
-                                                     int8_t cropSwitch,
-                                                     int32_t cropStartPosW,
-                                                     int32_t cropStartPosH,
-                                                     int32_t cropSizeW,
-                                                     int32_t cropSizeH,
-                                                     uint64_t batchIndex)
+                                 int8_t cropSwitch,
+                                 int32_t cropStartPosW,
+                                 int32_t cropStartPosH,
+                                 int32_t cropSizeW,
+                                 int32_t cropSizeH,
+                                 uint64_t batchIndex)
 {
     return aclmdlSetAIPPCropParamsImplOm2(aippParmsSet, cropSwitch, cropStartPosW, cropStartPosH, cropSizeW, cropSizeH, batchIndex);
 }
 
 aclError aclmdlSetAIPPPaddingParams(aclmdlAIPP *aippParmsSet, int8_t paddingSwitch,
-                                                        int32_t paddingSizeTop, int32_t paddingSizeBottom,
-                                                        int32_t paddingSizeLeft, int32_t paddingSizeRight,
-                                                        uint64_t batchIndex)
+                                    int32_t paddingSizeTop, int32_t paddingSizeBottom,
+                                    int32_t paddingSizeLeft, int32_t paddingSizeRight,
+                                    uint64_t batchIndex)
 {
     return aclmdlSetAIPPPaddingParamsImplOm2(aippParmsSet, paddingSwitch, paddingSizeTop, paddingSizeBottom, paddingSizeLeft, paddingSizeRight, batchIndex);
 }
 
 aclError aclmdlSetAIPPDtcPixelMean(aclmdlAIPP *aippParmsSet,
-                                                       int16_t dtcPixelMeanChn0,
-                                                       int16_t dtcPixelMeanChn1,
-                                                       int16_t dtcPixelMeanChn2,
-                                                       int16_t dtcPixelMeanChn3,
-                                                       uint64_t batchIndex)
+                                   int16_t dtcPixelMeanChn0,
+                                   int16_t dtcPixelMeanChn1,
+                                   int16_t dtcPixelMeanChn2,
+                                   int16_t dtcPixelMeanChn3,
+                                   uint64_t batchIndex)
 {
     return aclmdlSetAIPPDtcPixelMeanImplOm2(aippParmsSet, dtcPixelMeanChn0, dtcPixelMeanChn1, dtcPixelMeanChn2, dtcPixelMeanChn3, batchIndex);
 }
 
 aclError aclmdlSetAIPPDtcPixelMin(aclmdlAIPP *aippParmsSet,
-                                                      float dtcPixelMinChn0,
-                                                      float dtcPixelMinChn1,
-                                                      float dtcPixelMinChn2,
-                                                      float dtcPixelMinChn3,
-                                                      uint64_t batchIndex)
+                                  float dtcPixelMinChn0,
+                                  float dtcPixelMinChn1,
+                                  float dtcPixelMinChn2,
+                                  float dtcPixelMinChn3,
+                                  uint64_t batchIndex)
 {
     return aclmdlSetAIPPDtcPixelMinImplOm2(aippParmsSet, dtcPixelMinChn0, dtcPixelMinChn1, dtcPixelMinChn2, dtcPixelMinChn3, batchIndex);
 }
 
 aclError aclmdlSetAIPPPixelVarReci(aclmdlAIPP *aippParmsSet,
-                                                       float dtcPixelVarReciChn0,
-                                                       float dtcPixelVarReciChn1,
-                                                       float dtcPixelVarReciChn2,
-                                                       float dtcPixelVarReciChn3,
-                                                       uint64_t batchIndex)
+                                   float dtcPixelVarReciChn0,
+                                   float dtcPixelVarReciChn1,
+                                   float dtcPixelVarReciChn2,
+                                   float dtcPixelVarReciChn3,
+                                   uint64_t batchIndex)
 {
     return aclmdlSetAIPPPixelVarReciImplOm2(aippParmsSet, dtcPixelVarReciChn0, dtcPixelVarReciChn1, dtcPixelVarReciChn2, dtcPixelVarReciChn3, batchIndex);
 }
 
 aclError aclmdlSetInputAIPP(uint32_t modelId,
-                                                aclmdlDataset *dataset,
-                                                size_t index,
-                                                const aclmdlAIPP *aippParmsSet)
+                            aclmdlDataset *dataset,
+                            size_t index,
+                            const aclmdlAIPP *aippParmsSet)
 {
     // Route based on model ID
     bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelById(modelId);
@@ -722,9 +722,9 @@ aclError aclmdlSetInputAIPP(uint32_t modelId,
 }
 
 aclError aclmdlSetAIPPByInputIndex(uint32_t modelId,
-                                                       aclmdlDataset *dataset,
-                                                       size_t index,
-                                                       const aclmdlAIPP *aippParmsSet)
+                                   aclmdlDataset *dataset,
+                                   size_t index,
+                                   const aclmdlAIPP *aippParmsSet)
 {
     // Route based on model ID
     bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelById(modelId);
@@ -737,9 +737,9 @@ aclError aclmdlSetAIPPByInputIndex(uint32_t modelId,
 }
 
 aclError aclmdlGetAippType(uint32_t modelId,
-                                               size_t index,
-                                               aclmdlInputAippType *type,
-                                               size_t *dynamicAttachedDataIndex)
+                           size_t index,
+                           aclmdlInputAippType *type,
+                           size_t *dynamicAttachedDataIndex)
 {
     // Route based on model ID
     bool isOm2Model = acl::AclResourceManagerOm2::GetInstance().IsOm2ModelById(modelId);
@@ -805,7 +805,7 @@ aclError aclmdlSetConfigOpt(aclmdlConfigHandle *handle, aclmdlConfigAttr attr,
 }
 
 aclError aclmdlSetExecConfigOpt(aclmdlExecConfigHandle *handle, aclmdlExecConfigAttr attr,
-                                                    const void *attrValue, size_t valueSize)
+                                const void *attrValue, size_t valueSize)
 {
     return aclmdlSetExecConfigOptImplOm2(handle, attr, attrValue, valueSize);
 }
@@ -842,15 +842,15 @@ void aclDestroyTensorDesc(const aclTensorDesc *desc)
 }
 
 aclError aclSetTensorShapeRange(aclTensorDesc* desc,
-                                                    size_t dimsCount,
-                                                    int64_t dimsRange[][ACL_TENSOR_SHAPE_RANGE_NUM])
+                                size_t dimsCount,
+                                int64_t dimsRange[][ACL_TENSOR_SHAPE_RANGE_NUM])
 {
     return aclSetTensorShapeRangeImplOm2(desc, dimsCount, dimsRange);
 }
 
 aclError aclSetTensorValueRange(aclTensorDesc* desc,
-                                                    size_t valueCount,
-                                                    int64_t valueRange[][ACL_TENSOR_VALUE_RANGE_NUM])
+                                size_t valueCount,
+                                int64_t valueRange[][ACL_TENSOR_VALUE_RANGE_NUM])
 {
     return aclSetTensorValueRangeImplOm2(desc, valueCount, valueRange);
 }
@@ -909,7 +909,7 @@ const char *aclGetTensorDescName(aclTensorDesc *desc)
 }
 
 aclError aclTransTensorDescFormat(const aclTensorDesc *srcDesc, aclFormat dstFormat,
-                                                      aclTensorDesc **dstDesc)
+                                  aclTensorDesc **dstDesc)
 {
     return aclTransTensorDescFormatImpl(srcDesc, dstFormat, dstDesc);
 }

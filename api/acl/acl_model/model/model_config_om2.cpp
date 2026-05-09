@@ -647,7 +647,7 @@ aclError aclmdlDestroyConfigHandleImplOm2(aclmdlConfigHandle *handle)
 }
 
 aclError aclmdlSetExecConfigOptImplOm2(aclmdlExecConfigHandle *handle, aclmdlExecConfigAttr attr,
-                                const void *attrValue, size_t valueSize)
+                                       const void *attrValue, size_t valueSize)
 {
     ACL_LOG_INFO("start to execute aclmdlSetExecConfigOpt, attr[%d]", static_cast<int32_t>(attr));
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(handle);

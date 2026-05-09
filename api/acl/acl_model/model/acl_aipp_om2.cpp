@@ -251,11 +251,11 @@ aclError aclmdlSetAIPPInputFormatImplOm2(aclmdlAIPP *aippParmsSet, aclAippInputF
 }
 
 aclError aclmdlSetAIPPCscParamsImplOm2(aclmdlAIPP *aippParmsSet, int8_t cscSwitch,
-                                int16_t cscMatrixR0C0, int16_t cscMatrixR0C1, int16_t cscMatrixR0C2,
-                                int16_t cscMatrixR1C0, int16_t cscMatrixR1C1, int16_t cscMatrixR1C2,
-                                int16_t cscMatrixR2C0, int16_t cscMatrixR2C1, int16_t cscMatrixR2C2,
-                                uint8_t cscOutputBiasR0, uint8_t cscOutputBiasR1, uint8_t cscOutputBiasR2,
-                                uint8_t cscInputBiasR0, uint8_t cscInputBiasR1, uint8_t cscInputBiasR2)
+                                       int16_t cscMatrixR0C0, int16_t cscMatrixR0C1, int16_t cscMatrixR0C2,
+                                       int16_t cscMatrixR1C0, int16_t cscMatrixR1C1, int16_t cscMatrixR1C2,
+                                       int16_t cscMatrixR2C0, int16_t cscMatrixR2C1, int16_t cscMatrixR2C2,
+                                       uint8_t cscOutputBiasR0, uint8_t cscOutputBiasR1, uint8_t cscOutputBiasR2,
+                                       uint8_t cscInputBiasR0, uint8_t cscInputBiasR1, uint8_t cscInputBiasR2)
 {
     ACL_LOG_INFO("start to execute aclmdlSetAIPPCscParams");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(aippParmsSet);
@@ -327,9 +327,9 @@ aclError aclmdlSetAIPPSrcImageSizeImplOm2(aclmdlAIPP *aippParmsSet, int32_t srcI
 }
 
 aclError aclmdlSetAIPPScfParamsImplOm2(aclmdlAIPP *aippParmsSet, int8_t scfSwitch,
-                                int32_t scfInputSizeW, int32_t scfInputSizeH,
-                                int32_t scfOutputSizeW, int32_t scfOutputSizeH,
-                                uint64_t batchIndex)
+                                       int32_t scfInputSizeW, int32_t scfInputSizeH,
+                                       int32_t scfOutputSizeW, int32_t scfOutputSizeH,
+                                       uint64_t batchIndex)
 {
     ACL_LOG_INFO("start to execute aclmdlSetAIPPScfParams");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(aippParmsSet);
@@ -363,9 +363,9 @@ aclError aclmdlSetAIPPScfParamsImplOm2(aclmdlAIPP *aippParmsSet, int8_t scfSwitc
 }
 
 aclError aclmdlSetAIPPCropParamsImplOm2(aclmdlAIPP *aippParmsSet, int8_t cropSwitch,
-                                 int32_t cropStartPosW, int32_t cropStartPosH,
-                                 int32_t cropSizeW, int32_t cropSizeH,
-                                 uint64_t batchIndex)
+                                        int32_t cropStartPosW, int32_t cropStartPosH,
+                                        int32_t cropSizeW, int32_t cropSizeH,
+                                        uint64_t batchIndex)
 {
     ACL_LOG_INFO("start to execute aclmdlSetAIPPCropParams");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(aippParmsSet);
@@ -399,9 +399,9 @@ aclError aclmdlSetAIPPCropParamsImplOm2(aclmdlAIPP *aippParmsSet, int8_t cropSwi
 }
 
 aclError aclmdlSetAIPPPaddingParamsImplOm2(aclmdlAIPP *aippParmsSet, int8_t paddingSwitch,
-                                    int32_t paddingSizeTop, int32_t paddingSizeBottom,
-                                    int32_t paddingSizeLeft, int32_t paddingSizeRight,
-                                    uint64_t batchIndex)
+                                           int32_t paddingSizeTop, int32_t paddingSizeBottom,
+                                           int32_t paddingSizeLeft, int32_t paddingSizeRight,
+                                           uint64_t batchIndex)
 {
     ACL_LOG_INFO("start to execute aclmdlSetAIPPPaddingParams");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(aippParmsSet);
@@ -435,11 +435,11 @@ aclError aclmdlSetAIPPPaddingParamsImplOm2(aclmdlAIPP *aippParmsSet, int8_t padd
 }
 
 aclError aclmdlSetAIPPDtcPixelMeanImplOm2(aclmdlAIPP *aippParmsSet,
-                                   int16_t dtcPixelMeanChn0,
-                                   int16_t dtcPixelMeanChn1,
-                                   int16_t dtcPixelMeanChn2,
-                                   int16_t dtcPixelMeanChn3,
-                                   uint64_t batchIndex)
+                                          int16_t dtcPixelMeanChn0,
+                                          int16_t dtcPixelMeanChn1,
+                                          int16_t dtcPixelMeanChn2,
+                                          int16_t dtcPixelMeanChn3,
+                                          uint64_t batchIndex)
 {
     ACL_LOG_INFO("start to execute aclmdlSetAIPPDtcPixelMean");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(aippParmsSet);
@@ -465,11 +465,11 @@ aclError aclmdlSetAIPPDtcPixelMeanImplOm2(aclmdlAIPP *aippParmsSet,
 }
 
 aclError aclmdlSetAIPPDtcPixelMinImplOm2(aclmdlAIPP *aippParmsSet,
-                                  float dtcPixelMinChn0,
-                                  float dtcPixelMinChn1,
-                                  float dtcPixelMinChn2,
-                                  float dtcPixelMinChn3,
-                                  uint64_t batchIndex)
+                                         float dtcPixelMinChn0,
+                                         float dtcPixelMinChn1,
+                                         float dtcPixelMinChn2,
+                                         float dtcPixelMinChn3,
+                                         uint64_t batchIndex)
 {
     ACL_LOG_INFO("start to execute aclmdlSetAIPPDtcPixelMin");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(aippParmsSet);
@@ -500,11 +500,11 @@ aclError aclmdlSetAIPPDtcPixelMinImplOm2(aclmdlAIPP *aippParmsSet,
 }
 
 aclError aclmdlSetAIPPPixelVarReciImplOm2(aclmdlAIPP *aippParmsSet,
-                                   float dtcPixelVarReciChn0,
-                                   float dtcPixelVarReciChn1,
-                                   float dtcPixelVarReciChn2,
-                                   float dtcPixelVarReciChn3,
-                                   uint64_t batchIndex)
+                                          float dtcPixelVarReciChn0,
+                                          float dtcPixelVarReciChn1,
+                                          float dtcPixelVarReciChn2,
+                                          float dtcPixelVarReciChn3,
+                                          uint64_t batchIndex)
 {
     ACL_LOG_INFO("start to execute aclmdlSetAIPPPixelVarReci");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(aippParmsSet);
@@ -534,9 +534,9 @@ aclError aclmdlSetAIPPPixelVarReciImplOm2(aclmdlAIPP *aippParmsSet,
 
 // These 4 functions involve model operations, keep as stubs for now
 aclError aclmdlSetInputAIPPImplOm2(uint32_t modelId,
-                                                        aclmdlDataset *dataset,
-                                                        size_t index,
-                                                        const aclmdlAIPP *aippParmsSet)
+                                   aclmdlDataset *dataset,
+                                   size_t index,
+                                   const aclmdlAIPP *aippParmsSet)
 {
     (void)modelId;
     (void)dataset;
@@ -546,9 +546,9 @@ aclError aclmdlSetInputAIPPImplOm2(uint32_t modelId,
 }
 
 aclError aclmdlSetAIPPByInputIndexImplOm2(uint32_t modelId,
-                                                               aclmdlDataset *dataset,
-                                                               size_t index,
-                                                               const aclmdlAIPP *aippParmsSet)
+                                          aclmdlDataset *dataset,
+                                          size_t index,
+                                          const aclmdlAIPP *aippParmsSet)
 {
     (void)modelId;
     (void)dataset;
@@ -558,9 +558,9 @@ aclError aclmdlSetAIPPByInputIndexImplOm2(uint32_t modelId,
 }
 
 aclError aclmdlGetAippTypeImplOm2(uint32_t modelId,
-                                                       size_t index,
-                                                       aclmdlInputAippType *type,
-                                                       size_t *dynamicAttachedDataIndex)
+                                  size_t index,
+                                  aclmdlInputAippType *type,
+                                  size_t *dynamicAttachedDataIndex)
 {
     (void)modelId;
     (void)index;
@@ -570,8 +570,8 @@ aclError aclmdlGetAippTypeImplOm2(uint32_t modelId,
 }
 
 aclError aclmdlGetFirstAippInfoImplOm2(uint32_t modelId,
-                                                            size_t index,
-                                                            aclAippInfo *aippInfo)
+                                       size_t index,
+                                       aclAippInfo *aippInfo)
 {
     (void)modelId;
     (void)index;
