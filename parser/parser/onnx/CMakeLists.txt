@@ -120,5 +120,5 @@ set_target_properties(fmk_onnx_parser_stub PROPERTIES
 
 ############ install ############
 install(TARGETS fmk_onnx_parser_stub ${INSTALL_OPTIONAL}
-    LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}/stub
+    LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}/stub COMPONENT ge-compiler
 )

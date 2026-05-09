@@ -65,6 +65,6 @@ target_link_libraries(eager_style_graph_builder_base_static
         eager_style_graph_builder_base_inner_headers
         )
 install(TARGETS eager_style_graph_builder_base_static ${INSTALL_OPTIONAL}
-        ARCHIVE DESTINATION ${INSTALL_LIBRARY_DIR})
+        ARCHIVE DESTINATION ${INSTALL_LIBRARY_DIR} COMPONENT ge-compiler)
 install(TARGETS eager_style_graph_builder_base ${INSTALL_OPTIONAL}
-        LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR})
+        LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR} COMPONENT ge-compiler)

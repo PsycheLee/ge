@@ -30,12 +30,17 @@ if (ENABLE_METADEF_UT OR ENABLE_METADEF_ST OR ENABLE_BENCHMARK)
     add_subdirectory(tests)
 endif()
 
-install(TARGETS lowering graph graph_base register metadef_headers
-        aihac_ir aihac_ir_register aihac_symbolizer
+install(TARGETS lowering graph graph_base register
     EXPORT graph_metadef-targets
-    LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR} ${INSTALL_OPTIONAL} COMPONENT opensdk
-    ARCHIVE DESTINATION ${INSTALL_LIBRARY_DIR} ${INSTALL_OPTIONAL} COMPONENT opensdk
-    RUNTIME DESTINATION ${INSTALL_RUNTIME_DIR} ${INSTALL_OPTIONAL} COMPONENT opensdk
+    LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR} ${INSTALL_OPTIONAL} COMPONENT ge-executor
+    ARCHIVE DESTINATION ${INSTALL_LIBRARY_DIR} ${INSTALL_OPTIONAL} COMPONENT ge-executor
+    RUNTIME DESTINATION ${INSTALL_RUNTIME_DIR} ${INSTALL_OPTIONAL} COMPONENT ge-executor
+)
+install(TARGETS metadef_headers aihac_ir aihac_ir_register aihac_symbolizer
+    EXPORT graph_metadef-targets
+    LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR} ${INSTALL_OPTIONAL} COMPONENT ge-compiler
+    ARCHIVE DESTINATION ${INSTALL_LIBRARY_DIR} ${INSTALL_OPTIONAL} COMPONENT ge-compiler
+    RUNTIME DESTINATION ${INSTALL_RUNTIME_DIR} ${INSTALL_OPTIONAL} COMPONENT ge-compiler
 )
 
 if (NOT ENABLE_OPEN_SRC)
@@ -94,22 +99,5 @@ if (PACKAGE STREQUAL "opensdk")
     unset(PKG_NAME)
     install(FILES ${CMAKE_CURRENT_BINARY_DIR}/graph_metadef-config.cmake
         DESTINATION ${INSTALL_CONFIG_DIR} COMPONENT opensdk EXCLUDE_FROM_ALL
-    )
-endif()
-
-if (ENABLE_OPEN_SRC)
-    set(ARCH_LINX_PATH "${CMAKE_SYSTEM_PROCESSOR}-linux")
-
-    install(TARGETS
-                    lowering
-                    graph
-                    graph_base
-                    register
-                    aihac_ir
-                    aihac_ir_register
-                    aihac_symbolizer
-        LIBRARY DESTINATION ${ARCH_LINX_PATH}/lib64 ${INSTALL_OPTIONAL} COMPONENT packages EXCLUDE_FROM_ALL
-        ARCHIVE DESTINATION ${ARCH_LINX_PATH}/lib64 ${INSTALL_OPTIONAL} COMPONENT packages EXCLUDE_FROM_ALL
-        RUNTIME DESTINATION ${ARCH_LINX_PATH}/bin ${INSTALL_OPTIONAL} COMPONENT packages EXCLUDE_FROM_ALL
     )
 endif()

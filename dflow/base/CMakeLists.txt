@@ -85,5 +85,5 @@ target_link_libraries(data_flow_base PRIVATE
 )
 
 install(TARGETS data_flow_base ${INSTALL_OPTIONAL}
-    LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}
+    LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR} COMPONENT ge-executor
 )

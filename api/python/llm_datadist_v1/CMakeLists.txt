@@ -24,5 +24,5 @@ add_custom_command(
         DEPENDS llm_wrapper
 )
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/llm_datadist_v1-0.0.1-py3-none-any.whl ${INSTALL_OPTIONAL}
-        DESTINATION ${INSTALL_LIBRARY_DIR}
+        DESTINATION ${INSTALL_LIBRARY_DIR} COMPONENT ge-compiler
 )

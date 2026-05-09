@@ -553,6 +553,6 @@ add_custom_command(
 install(FILES
     ${CMAKE_CURRENT_BINARY_DIR}/engine_conf.json
     ${CMAKE_CURRENT_BINARY_DIR}/optimizer_priority.pbtxt ${INSTALL_OPTIONAL}
-    DESTINATION ${INSTALL_LIBRARY_DIR}
+    DESTINATION ${INSTALL_LIBRARY_DIR} COMPONENT ge-compiler
 )
 endif()

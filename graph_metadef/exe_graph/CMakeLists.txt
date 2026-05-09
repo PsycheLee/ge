@@ -167,5 +167,5 @@ endif ()
 
 ############ install ############
 install(TARGETS stub_lowering ${INSTALL_OPTIONAL}
-    LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}/${CMAKE_SYSTEM_PROCESSOR}/stub
+    LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}/${CMAKE_SYSTEM_PROCESSOR}/stub COMPONENT ge-executor
 )

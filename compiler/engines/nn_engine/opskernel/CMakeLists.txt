@@ -51,5 +51,5 @@ target_link_libraries(opskernel PRIVATE
 
 install(TARGETS opskernel ${INSTALL_OPTIONAL}
         EXPORT opskernel-targets
-        LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}
+        LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR} COMPONENT ge-compiler
         )

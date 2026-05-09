@@ -260,20 +260,20 @@ endif ()
 
 install(TARGETS aicpu_ascend_engine ${INSTALL_OPTIONAL}
     EXPORT aicpu_ascend_engine-targets
-    LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}
+    LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR} COMPONENT ge-compiler
 )
 
 install(TARGETS host_cpu_engine ${INSTALL_OPTIONAL}
     EXPORT host_cpu_engine-targets
-    LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}
+    LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR} COMPONENT ge-compiler
 )
 
 install(TARGETS host_cpu_opskernel_builder ${INSTALL_OPTIONAL}
     EXPORT host_cpu_opskernel_builder-targets
-    LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}
+    LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR} COMPONENT ge-compiler
 )
 
 install(TARGETS aicpu_const_folding ${INSTALL_OPTIONAL}
     EXPORT aicpu_const_folding-targets
-    LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}
+    LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR} COMPONENT ge-compiler
 )
