@@ -483,6 +483,7 @@ Status Om2CodegenModelBuilder::BuildKernelRegistry(const GeModelPtr &model,
   GE_ASSERT_NOTNULL(model_task_def);
 
   const size_t task_size = static_cast<size_t>(model_task_def->task_size());
+  bool need_registry_tf_session_task = false;
   for (size_t i = 0U; i < task_size; ++i) {
     const auto &task_def = model_task_def->task(static_cast<int32_t>(i));
     const auto task_type = static_cast<ModelTaskType>(task_def.type());
@@ -512,11 +513,7 @@ Status Om2CodegenModelBuilder::BuildKernelRegistry(const GeModelPtr &model,
         continue;
       }
       GE_ASSERT_SUCCESS(BuildKernelRegistryForTFAicpu(codegen_model, op_type, tf_aicpu_kernel_sign));
-
-      if (codegen_model.kernel_registry.func_handle_indices.find(kTfSessionTask) ==
-          codegen_model.kernel_registry.func_handle_indices.end()) {
-          GE_ASSERT_SUCCESS(BuildKernelRegistryForTFAicpuSession(codegen_model, kTfSessionTask, kTfSessionTask));
-    }
+      need_registry_tf_session_task = true;
       continue;
     }
 
@@ -549,6 +546,10 @@ Status Om2CodegenModelBuilder::BuildKernelRegistry(const GeModelPtr &model,
            task_def.ShortDebugString().c_str());
     return FAILED;
   }
+  if (need_registry_tf_session_task) {
+    GE_ASSERT_SUCCESS(BuildKernelRegistryForTFAicpuSession(codegen_model, kTfSessionTask, kTfSessionTask));
+  }
+
   codegen_model.runtime.kernel_bin_num = static_cast<uint32_t>(codegen_model.kernel_registry.binaries.size());
   return SUCCESS;
 }
