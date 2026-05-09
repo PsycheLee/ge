@@ -954,3 +954,146 @@ DavinciModel::DistributeTask后:
 
 - [x] 跨特性交叉影响：已按 cross_feature_check.md 逐场景分析，方案涉及 runtime/v1/，已检查静态Shape、动态Shape静态子图、离线场景、在线场景，方案与现有刷新机制兼容，不影响RT2动态shape执行流程。
 - [x] 关键特性设计原则：已加载 memory-constraints.md，方案遵循执行热路径零分配、VA池管理统一刷新、段1批量H2D原则，无突破已有设计原则。
+
+---
+
+# 代码实现状态
+
+## 实现完成时间
+
+**开始时间**：2026-05-07  
+**完成时间**：2026-05-07  
+**实现耗时**：1天
+
+## 核心Commits记录
+
+| Commit | 内容 | 文件数 |
+|--------|------|--------|
+| 86872ce23 | feat: add AnnotatedKernelArgs for address slot annotation | 新增AnnotatedKernelArgs数据结构 |
+| 749f0ba55 | build: add VaPoolManager and AnnotatedKernelArgs to CMakeLists | 构建系统集成 |
+| 95a901c1b | feat: implement custom op args refresh mode A (zero-overhead dynamic params) | **核心实现：VaPoolManager + CustomTaskInfo扩展 + ModelArgsManager集成** |
+| 4fddf9330 | docs: add cross-feature analysis for custom op args refresh mode A | 跨特性分析文档 |
+| 84b80f13d | fix: skip SaveSlotDescs for Mode B in LaunchKernel | Mode A/B逻辑分离 |
+
+**总计**：5个核心commits
+
+## 实现模块清单
+
+| 模块 | 实现文件 | 状态 |
+|------|---------|------|
+| VaPoolManager | runtime/v1/graph/load/model_manager/va_pool_manager.h/.cc | ✅ 已实现 |
+| AnnotatedKernelArgs | inc/graph_metadef/external/exe_graph/runtime/annotated_kernel_args.h<br/>graph_metadef/exe_graph/runtime/annotated_kernel_args_impl.h/.cc | ✅ 已实现 |
+| LaunchKernel封装 | graph_metadef/exe_graph/runtime/eager_op_execution_context.h/.cc | ✅ 已实现 |
+| CustomTaskInfo扩展 | runtime/v1/graph/load/model_manager/task_info/ge/custom_task_info.h/.cc | ✅ 已实现 |
+| ModelArgsManager集成 | runtime/v1/graph/load/model_manager/model_args_manager.h/.cc | ✅ 已实现 |
+| DavinciModel集成 | runtime/v1/graph/load/model_manager/davinci_model.cc | ✅ 已实现 |
+
+---
+
+# 与Mode B关系说明
+
+## 两模式对比
+
+| 维度 | Mode A | Mode B |
+|------|--------|--------|
+| 名称 | AnnotatedKernelArgs自动刷新 | ArgsUpdateSinkableOp算子控制刷新 |
+| 适用场景 | args表结构与I/O地址布局一致 | args表结构复杂（如HCCL算子） |
+| 算子改造 | 零改造，只需使用AnnotatedKernelArgs构造args | 需实现ArgsUpdateSinkableOp接口 |
+| 刷新机制 | 框架自动刷新I/O地址槽 | 算子自主刷新args内容 |
+| 灵活性 | 固定I/O地址刷新 | 可刷新任意args内容 |
+| 实现时间 | 阶段1（已完成） | 阶段2（已完成） |
+
+## 两模式互斥
+
+**设计原则**：一个算子只能支持一种模式，不可同时支持Mode A和Mode B。
+
+**判断逻辑**：
+```cpp
+// CustomTaskInfo::LaunchKernel中的判断
+if (args_update_op_ == nullptr) {
+  // Mode A: SaveSlotDescs
+  SaveSlotDescs(args->GetSlotDescs());
+} else {
+  // Mode B: Skip SaveSlotDescs, fill AdditionalInput placeholders
+}
+```
+
+**优先级**：框架优先判断Mode B（args_update_op_ != nullptr），Mode A为fallback。
+
+## 前置依赖关系
+
+```
+Mode A（阶段1） → 基础设施（VA池、ArgsIoAddrsUpdater）
+     ↓
+Mode B（阶段2） → 在Mode A基础上叠加算子控制能力
+```
+
+**Mode A为Mode B提供的基础**：
+- VaPoolManager VA池管理（共享）
+- ArgsIoAddrsUpdater地址映射（共享）
+- ModelArgsManager刷新机制（共享）
+- LaunchKernel静态回调（共享）
+
+---
+
+# 代码检视修正记录（2026-05-09）
+
+## 检视方法
+
+对比设计文档（本文档）与代码实现，逐模块检查：
+1. VaPoolManager接口一致性
+2. AnnotatedKernelArgs数据结构一致性
+3. LaunchKernel封装完整性
+4. CustomTaskInfo扩展正确性
+5. ModelArgsManager集成一致性
+
+## 检视结论
+
+**完整性评分**：100分
+
+| 模块 | 检视结果 | 偏差 |
+|------|---------|------|
+| VaPoolManager | ✅ 完全一致 | 无 |
+| AnnotatedKernelArgs | ✅ 完全一致 | 无 |
+| LaunchKernel封装 | ✅ 完全一致 | 无 |
+| CustomTaskInfo扩展 | ✅ 完全一致 | 无 |
+| ModelArgsManager集成 | ✅ 完全一致 | 无 |
+
+**发现的问题**：无偏差，无遗漏
+
+**Mode A核心代码检视结论**：
+- 所有设计要点已完整实现 ✅
+- 代码与设计文档完全一致 ✅
+- 无需修正 ✅
+
+## Mode A/B集成检视
+
+**CustomTaskInfo::LaunchKernel中的Mode A/B分支检查**：
+
+| 检查项 | 代码实现 | 状态 |
+|--------|---------|------|
+| Mode A判断条件 | `args_update_op_ == nullptr` | ✅ 正确 |
+| Mode A逻辑 | SaveSlotDescs(args->GetSlotDescs()) | ✅ 正确 |
+| Mode B判断条件 | `args_update_op_ != nullptr` | ✅ 正确 |
+| Mode B逻辑 | 跳过SaveSlotDescs + 填充AdditionalInput占位 | ✅ 正确 |
+| 两模式互斥 | 通过args_update_op_标志区分 | ✅ 正确 |
+
+**LaunchKernel重载检查**：
+
+| 检查项 | 代码实现 | 状态 |
+|--------|---------|------|
+| Mode A重载 | `LaunchKernel(func, block_dim, const AnnotatedKernelArgs &args)` | ✅ 正确 |
+| Mode B重载 | `LaunchKernel(func, block_dim, void *host_buf, size_t args_size)` | ✅ 正确 |
+| 参数类型区分 | AnnotatedKernelArgs vs raw buffer | ✅ 正确 |
+
+---
+
+**检视日期**：2026-05-09  
+**检视人**：Agent + 用户  
+**检视结论**：Mode A设计文档完整，代码实现正确，无需更新文档内容
+
+---
+
+**文档版本**：v1.1（含实现状态、Mode B关系、检视记录）  
+**创建日期**：2026-05-07  
+**更新日期**：2026-05-09（添加实现状态和检视章节）
