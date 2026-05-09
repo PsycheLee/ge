@@ -180,16 +180,37 @@ FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuArgs() const {
  	     });
  	 }
 
- 	 FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuExSessionIdInfo() const {
- 	   auto session_id = ast_.Var("uint64_t *", "session_id");
- 	   auto tf_ai_cpu_ex_info = ast_.Var("TfAiCpuExInfo *", "tf_ai_cpu_ex_info");
+FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuExSessionIdInfo() const {
+  auto session_id = ast_.Var("uint64_t *", "session_id");
+  auto op_kernel_size = ast_.Var("size_t", "op_kernel_size");
+  auto func_handle = ast_.Var("aclrtFuncHandle", "func_handle");
+  auto block_dim = ast_.Var("uint32_t", "block_dim");
+  auto stream = ast_.Var("aclrtStream", "stream");
+  auto config = ast_.Var("aclrtLaunchKernelCfg *", "config");
+  auto tf_ai_cpu_ex_info = ast_.Var("TfAiCpuExInfo *", "tf_ai_cpu_ex_info");
 
- 	   return ast_.DefineFunction("AssembleTfAicpuExSessionIdInfo",{session_id, tf_ai_cpu_ex_info },
- 	     "aclError", {
- 	       ast_.Assign(tf_ai_cpu_ex_info.Arrow("sessionID"), ast_.Deref(session_id)),
- 	       ast_.Return("ACL_SUCCESS")
- 	     });
- 	 }
+  auto session_id_to_device_ids = ast_.Var("static std::map<uint64_t, std::set<uint32_t>>", "session_id_to_device_ids");
+  auto device_id = ast_.Var("int32_t", "device_id");
+  auto device_base = ast_.Var("void *", "device_base");
+  auto params = ast_.Var("std::vector<int64_t>", "params");
+  params.Resize(op_kernel_size);
+  return ast_.DefineFunction("AssembleTfAicpuExSessionIdInfo",{session_id, op_kernel_size,
+    func_handle,block_dim,stream, config, tf_ai_cpu_ex_info },
+  "aclError", {
+    ast_.Assign(tf_ai_cpu_ex_info.Arrow("sessionID"), ast_.Deref(session_id)),
+    ast_.VarDecl(session_id_to_device_ids),
+    ast_.VarDecl(device_id, 0),
+    ChkStatus(ast_.Call("aclrtGetDevice", {device_id })),
+    ast_.VarDecl(device_base, nullptr),
+    ast_.VarDecl(params),
+    ChkStatus(AclrtMallocAlign32(device_base.Addr(), op_kernel_size, "ACL_MEM_MALLOC_HUGE_FIRST")),
+    ChkStatus(AclrtMemcpy(device_base, op_kernel_size, params.Data(), op_kernel_size, "ACL_MEMCPY_HOST_TO_DEVICE")),
+    ChkStatus(ast_.Call("TfAicpuKernelTaskDistribute", {
+      device_base, op_kernel_size, func_handle, block_dim, stream, config})),
+    ChkStatus(ast_.Call("aclrtSynchronizeStream", {stream })),
+    ast_.Return("ACL_SUCCESS")
+  });
+}
 
  	 FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuExKernelIdInfo() const {
  	   auto kernel_id = ast_.Var("uint64_t *", "kernel_id");
@@ -370,13 +391,13 @@ Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items)
 }
 
 Status KernelExTaskCodeBuilder::RenderDistHelper(std::vector<DeclNode *> &items) {
+  items.push_back(BuildTfAicpuKernelTaskDistribute());
   items.push_back(BuildAssembleTfAicpuExSessionIdInfo());
   items.push_back(BuildAssembleTfAicpuExKernelIdInfo());
   items.push_back(BuildAssembleTfAicpuExWorkSpaceAddrInfo());
   items.push_back(BuildAssembleTfAicpuExInputOutputAddrInfo());
   items.push_back(BuildAssembleTfAicpuExExtInfo());
   items.push_back(BuildAssembleTfAicpuArgs());
-  items.push_back(BuildTfAicpuKernelTaskDistribute());
   return SUCCESS;
 }
 
