@@ -9,6 +9,8 @@
  */
 
 #include "framework/runtime/dump/dump_config.h"
+#include "framework/common/debug/ge_log.h"
+#include "framework/common/debug/log.h"
 
 namespace ge {
 namespace dump {
@@ -164,7 +166,9 @@ bool DumpConfig::NeedDump() const {
 }
 
 Status DumpConfig::ParseAndValidate(const char* dumpData, int32_t size) {
+  GELOGI("Start to parse and validate dump config, size: %d", size);
   if (dumpData == nullptr || size <= 0) {
+    GELOGI("Dump data is null or empty, no dump config to parse");
     return SUCCESS;
   }
 
@@ -173,18 +177,30 @@ Status DumpConfig::ParseAndValidate(const char* dumpData, int32_t size) {
   try {
     js = nlohmann::json::parse(jsonStr);
   } catch (...) {
+    GELOGE(ACL_GE_INVALID_DUMP_CONFIG, "[Parse][DumpConfig]Failed to parse dump json string");
+    REPORT_INNER_ERR_MSG("E19999", "Failed to parse dump json string");
     return FAILED;
   }
 
   if (!IsValidDumpConfig(js)) {
+    GELOGE(ACL_GE_INVALID_DUMP_CONFIG, "[Check][DumpConfig]Dump config validation failed");
     return FAILED;
   }
 
-  return ParseDumpConfigFromJson(js);
+  Status ret = ParseDumpConfigFromJson(js);
+  if (ret != SUCCESS) {
+    GELOGE(ACL_GE_INVALID_DUMP_CONFIG, "[Parse][DumpConfig]Failed to parse dump config from json");
+    return ret;
+  }
+
+  GELOGI("Parse and validate dump config successfully");
+  return SUCCESS;
 }
 
 bool DumpConfig::IsValidDumpConfig(const nlohmann::json& js) const {
+  GELOGI("Start to execute IsValidDumpConfig.");
   if (!js.contains(GE_DUMP)) {
+    GELOGI("no dump item, no need to do dump!");
     return true;
   }
 
@@ -228,11 +244,15 @@ bool DumpConfig::ValidateNormalDumpConfig(const nlohmann::json& jsDumpConfig) {
 
 bool DumpConfig::ValidateDumpPath(const nlohmann::json& jsDumpConfig) {
   if (!jsDumpConfig.contains(GE_DUMP_PATH)) {
+    GELOGE(ACL_GE_INVALID_DUMP_CONFIG, "[Check][DumpConfig]dump_path field in dump config does not exist");
+    REPORT_INNER_ERR_MSG("E19999", "dump_path field in dump config does not exist");
     return false;
   }
 
   const std::string dumpPath = jsDumpConfig[GE_DUMP_PATH].get<std::string>();
   if (dumpPath.empty()) {
+    GELOGE(ACL_GE_INVALID_DUMP_CONFIG, "[Check][DumpConfig]dump_path field is null in config");
+    REPORT_INNER_ERR_MSG("E19999", "dump_path field is null in config");
     return false;
   }
 
@@ -249,7 +269,17 @@ bool DumpConfig::ValidateDumpMode(const nlohmann::json& jsDumpConfig) {
       GE_DUMP_MODE_INPUT, GE_DUMP_MODE_OUTPUT, GE_DUMP_MODE_ALL
   };
 
-  return std::find(validModes.begin(), validModes.end(), dumpMode) != validModes.end();
+  if (std::find(validModes.begin(), validModes.end(), dumpMode) == validModes.end()) {
+    GELOGE(ACL_GE_INVALID_DUMP_CONFIG,
+           "[Check][DumpConfig]dump_mode value[%s] error in config, only supports input/output/all",
+           dumpMode.c_str());
+    REPORT_INNER_ERR_MSG("E19999",
+                        "dump_mode value[%s] error in config, only supports input/output/all",
+                        dumpMode.c_str());
+    return false;
+  }
+  GELOGI("dump_mode value[%s] is valid", dumpMode.c_str());
+  return true;
 }
 
 bool DumpConfig::ValidateDumpLevel(const nlohmann::json& jsDumpConfig) {
@@ -262,7 +292,17 @@ bool DumpConfig::ValidateDumpLevel(const nlohmann::json& jsDumpConfig) {
       GE_DUMP_LEVEL_OP, GE_DUMP_LEVEL_KERNEL, GE_DUMP_LEVEL_ALL
   };
 
-  return std::find(validLevels.begin(), validLevels.end(), dumpLevel) != validLevels.end();
+  if (std::find(validLevels.begin(), validLevels.end(), dumpLevel) == validLevels.end()) {
+    GELOGE(ACL_GE_INVALID_DUMP_CONFIG,
+           "[Check][DumpConfig]dump_level value[%s] error in config, only supports op/kernel/all",
+           dumpLevel.c_str());
+    REPORT_INNER_ERR_MSG("E19999",
+                        "dump_level value[%s] error in config, only supports op/kernel/all",
+                        dumpLevel.c_str());
+    return false;
+  }
+  GELOGI("dump_level value[%s] is valid", dumpLevel.c_str());
+  return true;
 }
 
 bool DumpConfig::ValidateOtherDumpConfigs(const nlohmann::json& jsDumpConfig) {
@@ -280,6 +320,7 @@ std::string DumpConfig::GetDumpLevel(const nlohmann::json& jsDumpConfig) {
 
 bool DumpConfig::CheckDumpSceneSwitch(const nlohmann::json& jsDumpConfig, std::string& dumpScene) {
   if (!jsDumpConfig.contains(GE_DUMP_SCENE)) {
+    GELOGE(ACL_GE_INVALID_DUMP_CONFIG, "[Check][DumpConfig]dump_scene field does not exist");
     return false;
   }
 
@@ -290,7 +331,13 @@ bool DumpConfig::CheckDumpSceneSwitch(const nlohmann::json& jsDumpConfig, std::s
       GE_DUMP_SCENE_WATCHER
   };
 
-  return std::find(validScenes.begin(), validScenes.end(), dumpScene) != validScenes.end();
+  if (std::find(validScenes.begin(), validScenes.end(), dumpScene) == validScenes.end()) {
+    GELOGE(ACL_GE_INVALID_DUMP_CONFIG, "[Check][DumpConfig]dump_scene value[%s] is invalid",
+           dumpScene.c_str());
+    return false;
+  }
+  GELOGI("dump_scene value[%s] is valid", dumpScene.c_str());
+  return true;
 }
 
 bool DumpConfig::CheckDumpPath(const nlohmann::json& jsDumpConfig) {
@@ -342,6 +389,7 @@ Status DumpConfig::ParseDumpConfigFromJson(const nlohmann::json& dumpJson) {
   std::lock_guard<std::mutex> lock(mutex_);
 
   if (!dumpJson.contains(GE_DUMP)) {
+    GELOGI("no dump item, no need to parse dump config!");
     return SUCCESS;
   }
 
@@ -352,14 +400,20 @@ Status DumpConfig::ParseDumpConfigFromJson(const nlohmann::json& dumpJson) {
   // 根据配置设置开关
   if (!dump_path_.empty() || !model_dump_config_list_.empty()) {
     data_dump_enabled_ = true;
+    GELOGI("Data dump enabled, dump_path: %s, model config count: %zu",
+           dump_path_.c_str(), model_dump_config_list_.size());
   }
   if (!dump_scene_.empty()) {
     exception_dump_enabled_ = true;
+    GELOGI("Exception dump enabled, dump_scene: %s", dump_scene_.c_str());
   }
   if (dump_debug_ == GE_DUMP_STATUS_ON) {
     overflow_dump_enabled_ = true;
+    GELOGI("Overflow dump enabled");
   }
 
+  GELOGI("Parse dump config from json successfully, dump_mode: %s, dump_level: %s, dump_step: %s",
+         dump_mode_.c_str(), dump_level_.c_str(), dump_step_.c_str());
   return SUCCESS;
 }
 
