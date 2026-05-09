@@ -171,7 +171,7 @@ aclError Om2UpdateOutputTensorDesc(aclmdlDataset* const & output, std::vector<ge
 aclError ConstructOm2ModelLoadArg(void* workPtr, size_t workSize, void* weightPtr, size_t weightSize,
                                   gert::Om2ModelLoadArg& loadArgs, gert::RtSession* rtSession = nullptr,
                                   const std::vector<ge::FileConstantMem>& fileConstantMems = std::vector<
-                                      ge::FileConstantMem>()) {
+                                  ge::FileConstantMem>()) {
     loadArgs = {};
     loadArgs.work_ptr = workPtr;
     loadArgs.work_size = workSize;
