@@ -77,7 +77,7 @@ TEST_F(CustomNodeConverterUT, custom_op_convert_test) {
   auto exe_graph = frame->GetExecuteGraph().get();
   ASSERT_NE(exe_graph, nullptr);
   ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes({{"Data", 5},
-                                                                  {"Const", 8},
+                                                                  {"Const", 9},
                                                                   {"BuildRefTensor", 3},
                                                                   {"CalcTensorSizeFromStorage", 3},
                                                                   {"ExecuteCustomOp", 1},
@@ -134,6 +134,10 @@ TEST_F(CustomNodeConverterUT, custom_op_convert_with_inference_rule_test) {
 
   auto infer_shape_node = ge::ExecuteGraphUtils::FindFirstNodeMatchType(exe_graph, "InferShapeByRule");
   ASSERT_NE(infer_shape_node, nullptr);
+
+  auto execute_node = ge::ExecuteGraphUtils::FindFirstNodeMatchType(exe_graph, "ExecuteCustomOpWithInferShape");
+  ASSERT_NE(execute_node, nullptr);
+  EXPECT_EQ(execute_node->GetOpDescPtr()->GetInputsSize(), 8U);
 }
 
 /**
