@@ -121,6 +121,7 @@ Status KernelExTaskCodeBuilder::InitTaskExtInfo(const std::string &ext_info, con
   }
   ext_info_len_ = ext_handle.GetExtInfoLen();
   ext_info_ = ext_handle.GetExtInfo();
+  memcpy_s(ext_info_buffer_.data(),ext_info_buffer_.size(),  ext_info_, ext_info_len_);
   return SUCCESS;
 }
 
@@ -239,7 +240,6 @@ FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuArgs() const {
 
  	   auto tmp_ext_info = ast_.Var("std::unique_ptr<uint8_t[]>", "tmp_ext_info");
  	   auto ext_info_dev_ptr = ast_.Var("void *", "ext_info_dev_ptr");
-
  	   return ast_.DefineFunction("AssembleTfAicpuExExtInfo",{
  	     kernel_ex_ext_info,
  	     kernel_ex_ext_info_len,
@@ -318,8 +318,28 @@ Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items)
 
   const std::string kernel_ex_ext_info_str_var_name = "op" + std::to_string(op_index) + "_kernel_ex_ext_info_str";
   auto kernel_ex_ext_info_str_var = ast_.Var("const char *", kernel_ex_ext_info_str_var_name);
-  std::vector<uint8_t>  kernel_ex_ext_info_buffer(task_def_kernel_ex_ext_info_.begin(), task_def_kernel_ex_ext_info_.end());
-  items.emplace_back(ast_.VarDecl(kernel_ex_ext_info_str_var, Arg::StringLiteral(SerializeBytesToOctalString(kernel_ex_ext_info_buffer))));
+  items.emplace_back(ast_.VarDecl(kernel_ex_ext_info_str_var, Arg::StringLiteral(SerializeBytesToOctalString(ext_info_buffer_))));
+
+  items.emplace_back(ast_.Call("AssembleTfAicpuExSessionIdInfo", {
+    session_id_,
+    tf_ai_cpu_ex_info_var.Addr()}));
+
+  items.emplace_back(ast_.Call("AssembleTfAicpuExKernelIdInfo", {
+    kernel_id_.Addr(),
+    tf_ai_cpu_ex_info_var.Addr()}));
+
+  items.emplace_back(ast_.Call("AssembleTfAicpuExWorkSpaceAddrInfo", {
+    ast_.ReinterpretCast("uint8_t *", ast_.ConstCast("char *", kernel_ex_task_info_str_var)),
+    static_cast<int64_t>(task_def_kernel_ex_task_info_size_),
+    tf_ai_cpu_ex_info_var.Addr()}));
+
+  items.emplace_back(ast_.Call("AssembleTfAicpuExInputOutputAddrInfo", {
+    tf_ai_cpu_ex_info_var.Addr()}));
+
+  items.emplace_back(ast_.Call("AssembleTfAicpuExExtInfo", {
+    ast_.ReinterpretCast("uint8_t *", ast_.ConstCast("char *", kernel_ex_ext_info_str_var)),
+    static_cast<int64_t>(ext_info_len_),
+    tf_ai_cpu_ex_info_var.Addr()}));
 
   items.emplace_back(ast_.Call("AssembleTfAicpuArgs", {
         ast_.ReinterpretCast("uint8_t *", ast_.ConstCast("char *", kernel_ex_args_str_var)),
@@ -327,7 +347,6 @@ Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items)
         args_var.Data(),
         sizeof(STR_FWK_OP_KERNEL),
         tf_ai_cpu_ex_info_var.Addr()}));
-
 
   auto kernel_buf_var = ast_.Var("void *", "op" + std::to_string(op_index) + "_kernel_buf");
   items.emplace_back(ast_.VarDecl(kernel_buf_var, nullptr));

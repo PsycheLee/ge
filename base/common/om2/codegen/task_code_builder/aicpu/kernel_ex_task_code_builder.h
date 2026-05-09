@@ -51,6 +51,7 @@ private:
   size_t task_def_kernel_ex_ext_info_size_;
   size_t ext_info_len_;
   uint8_t *ext_info_;
+  std::vector<uint8_t> ext_info_buffer_;
 };
 }  // namespace ge
 
