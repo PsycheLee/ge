@@ -190,7 +190,7 @@ FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuExSessionIdInfo() cons
   auto tf_ai_cpu_ex_info = ast_.Var("TfAiCpuExInfo *", "tf_ai_cpu_ex_info");
 
   auto session_id_to_device_ids = ast_.Var("static std::map<uint64_t, std::set<uint32_t>>", "session_id_to_device_ids");
-  auto device_id = ast_.Var("int32_t", "device_id");
+  auto device_id = ast_.Var("int32_t *", "device_id");
   auto device_base = ast_.Var("void *", "device_base");
   auto params = ast_.Var("std::vector<int64_t>", "params");
   params.Resize(op_kernel_size);
@@ -344,9 +344,9 @@ Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items)
   auto kernel_ex_ext_info_str_var = ast_.Var("const char *", kernel_ex_ext_info_str_var_name);
   items.emplace_back(ast_.VarDecl(kernel_ex_ext_info_str_var, Arg::StringLiteral(SerializeBytesToOctalString(ext_info_buffer_))));
 
-  items.emplace_back(ast_.Call("AssembleTfAicpuExSessionIdInfo", {
+  /*items.emplace_back(ast_.Call("AssembleTfAicpuExSessionIdInfo", {
     session_id_,
-    tf_ai_cpu_ex_info_var.Addr()}));
+    tf_ai_cpu_ex_info_var.Addr()}));*/
 
   items.emplace_back(ast_.Call("AssembleTfAicpuExKernelIdInfo", {
     kernel_id_.Addr(),
