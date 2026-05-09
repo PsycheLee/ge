@@ -74,7 +74,7 @@ struct TaskDumpInfo {
 // ============ 弱符号接口 ============
 
 /**
- * @brief 设置模型 Dump 信息（弱符号，预留接口）
+ * @brief 设置模型 Dump 信息
  * @param model_id 模型 ID（预留，暂时不用）
  * @param instance_handle ModelDumpManager 实例指针
  * @param model_info 模型 Dump 信息
@@ -82,7 +82,6 @@ struct TaskDumpInfo {
  * @param extended_attrs_size 扩展属性大小（预留，暂时不用）
  * @return Status 状态码
  */
-__attribute__((weak))
 int32_t GeModelDumpManagerSetModelInfo(uint32_t model_id,
                                         void* instance_handle,
                                         const struct ModelDumpInfo* model_info,
@@ -90,7 +89,7 @@ int32_t GeModelDumpManagerSetModelInfo(uint32_t model_id,
                                         size_t extended_attrs_size);
 
 /**
- * @brief 添加 Task Dump 信息（弱符号，预留接口）
+ * @brief 添加 Task Dump 信息
  * @param model_id 模型 ID（预留，暂时不用）
  * @param instance_handle ModelDumpManager 实例指针
  * @param task_info Task Dump 信息
@@ -98,7 +97,6 @@ int32_t GeModelDumpManagerSetModelInfo(uint32_t model_id,
  * @param extended_attrs_size 扩展属性大小（预留，暂时不用）
  * @return Status 状态码
  */
-__attribute__((weak))
 int32_t GeModelDumpManagerAddTaskInfo(uint32_t model_id,
                                       void* instance_handle,
                                       const struct TaskDumpInfo* task_info,
@@ -106,21 +104,20 @@ int32_t GeModelDumpManagerAddTaskInfo(uint32_t model_id,
                                       size_t extended_attrs_size);
 
 /**
- * @brief 下发 Dump 信息（弱符号，预留接口）
+ * @brief 下发 Dump 信息
  * @param model_id 模型 ID（预留，暂时不用）
  * @param instance_handle ModelDumpManager 实例指针
  * @param extended_attrs 扩展属性（预留，暂时不用）
  * @param extended_attrs_size 扩展属性大小（预留，暂时不用）
  * @return Status 状态码
  */
-__attribute__((weak))
 int32_t GeModelDumpManagerDispatchDumpInfo(uint32_t model_id,
                                             void* instance_handle,
                                             const void* extended_attrs,
                                             size_t extended_attrs_size);
 
 /**
- * @brief 获取算子描述信息（弱符号，预留接口）
+ * @brief 获取算子描述信息
  * @param model_id 模型 ID（预留，暂时不用）
  * @param instance_handle ModelDumpManager 实例指针
  * @param task_id 任务 ID
@@ -130,7 +127,6 @@ int32_t GeModelDumpManagerDispatchDumpInfo(uint32_t model_id,
  * @param extended_attrs_size 扩展属性大小（预留，暂时不用）
  * @return Status 状态码
  */
-__attribute__((weak))
 int32_t GeModelDumpManagerGetOpDescInfo(uint32_t model_id,
                                          void* instance_handle,
                                          uint32_t task_id,
@@ -140,13 +136,12 @@ int32_t GeModelDumpManagerGetOpDescInfo(uint32_t model_id,
                                          size_t extended_attrs_size);
 
 /**
- * @brief 清理 Dump 资源（弱符号，预留接口）
+ * @brief 清理 Dump 资源
  * @param model_id 模型 ID（预留，暂时不用）
  * @param instance_handle ModelDumpManager 实例指针
  * @param extended_attrs 扩展属性（预留，暂时不用）
  * @param extended_attrs_size 扩展属性大小（预留，暂时不用）
  */
-__attribute__((weak))
 void GeModelDumpManagerClear(uint32_t model_id,
                               void* instance_handle,
                               const void* extended_attrs,
