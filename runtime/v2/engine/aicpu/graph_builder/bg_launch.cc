@@ -93,6 +93,27 @@ ValueHolderPtr UpdateAicpuIoAddr(const ValueHolderPtr &args_handler,
   return ValueHolder::CreateSingleDataOutput("UpdateAicpuIoAddr", inputs);
 }
 
+std::vector<DevMemValueHolderPtr> ExpandAicpuOptionalInputAddrs(
+    const ge::NodePtr &node, const std::vector<DevMemValueHolderPtr> &input_addrs) {
+  GE_ASSERT_NOTNULL(node);
+  GE_ASSERT_NOTNULL(node->GetOpDescBarePtr());
+  const auto input_num = node->GetOpDescBarePtr()->GetAllInputsSize();
+  GE_ASSERT_TRUE(input_addrs.size() <= input_num);
+  if (input_addrs.size() == input_num) {
+    return input_addrs;
+  }
+
+  std::vector<ValueHolderPtr> inputs(input_addrs.cbegin(), input_addrs.cend());
+  auto expanded_input_addrs =
+      DevMemValueHolder::CreateDataOutput("ExpandAicpuOptionalInputAddrs", inputs, input_num,
+                                          node->GetOpDescBarePtr()->GetStreamId());
+  for (auto &addr : expanded_input_addrs) {
+    GE_ASSERT_NOTNULL(addr);
+    addr->SetPlacement(kOnDeviceHbm);
+  }
+  return expanded_input_addrs;
+}
+
 ValueHolderPtr AicpuTfLaunchKernel(const ValueHolderPtr &args_handler,
                                    const ValueHolderPtr &stream,
                                    const ValueHolderPtr &bin_handler,
