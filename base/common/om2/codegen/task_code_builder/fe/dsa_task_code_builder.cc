@@ -58,7 +58,7 @@ Status DSATaskCodeBuilder::Contribute(TaskSemanticContributeContext &context) {
   if (!dsa_sqe_.seed_is_addr) {
     const std::string &seed_bytes = dsa_task.args().seed_value_or_addr();
     if (seed_bytes.size() == sizeof(uint64_t)) {
-      (void)memcpy(&dsa_sqe_.seed_value, seed_bytes.c_str(), sizeof(uint64_t));
+      GE_ASSERT_EOK(memcpy_s(&dsa_sqe_.seed_value, sizeof(uint64_t), seed_bytes.c_str(), sizeof(uint64_t)));
     }
   }
 
@@ -67,7 +67,7 @@ Status DSATaskCodeBuilder::Contribute(TaskSemanticContributeContext &context) {
   if (!dsa_sqe_.random_count_is_addr) {
     const std::string &count_bytes = dsa_task.args().random_count_value_or_addr();
     if (count_bytes.size() == sizeof(uint64_t)) {
-      (void)memcpy(&dsa_sqe_.random_count_value, count_bytes.c_str(), sizeof(uint64_t));
+      GE_ASSERT_EOK(memcpy_s(&dsa_sqe_.random_count_value, sizeof(uint64_t), count_bytes.c_str(), sizeof(uint64_t)));
     }
   }
 
@@ -76,7 +76,7 @@ Status DSATaskCodeBuilder::Contribute(TaskSemanticContributeContext &context) {
   if (!dsa_sqe_.input1_is_addr) {
     const std::string &input1_bytes = dsa_task.args().input1_value_or_addr();
     if (input1_bytes.size() == sizeof(uint64_t)) {
-      (void)memcpy(&dsa_sqe_.input1_value, input1_bytes.c_str(), sizeof(uint64_t));
+      GE_ASSERT_EOK(memcpy_s(&dsa_sqe_.input1_value, sizeof(uint64_t), input1_bytes.c_str(), sizeof(uint64_t)));
     }
   }
 
@@ -85,7 +85,7 @@ Status DSATaskCodeBuilder::Contribute(TaskSemanticContributeContext &context) {
   if (!dsa_sqe_.input2_is_addr) {
     const std::string &input2_bytes = dsa_task.args().input2_value_or_addr();
     if (input2_bytes.size() == sizeof(uint64_t)) {
-      (void)memcpy(&dsa_sqe_.input2_value, input2_bytes.c_str(), sizeof(uint64_t));
+      GE_ASSERT_EOK(memcpy_s(&dsa_sqe_.input2_value, sizeof(uint64_t), input2_bytes.c_str(), sizeof(uint64_t)));
     }
   }
 
@@ -159,7 +159,7 @@ Status DSATaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items) {
   }
 
   // Build DSA SQE struct
-  auto sqe_var = ast_.Var("rtStarsDsaSqe_t", "dsa_sqe_" + std::to_string(header_.op_index));
+  auto sqe_var = ast_.Var("rtStarsDsaSqe_t", "op" + std::to_string(header_.op_index) + "_dsa_sqe");
   items.push_back(ast_.VarDecl(sqe_var, ast_.InitList({})));
 
   // SQE scalar fields (from dsa_sqe_)
@@ -198,7 +198,7 @@ Status DSATaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items) {
   // 3. dsaCfgParamAddr (aligns with v1 InitSqe step 3)
   //    v1: cfg_param_addr = (hbm_workspace_args_ == 0UL) ? workspace_input_addr : hbm_workspace_args_
   //    OM2: hbm_entry_ dev_addr corresponds to hbm_workspace_args_, workspace_addrs_[last] is fallback
-  auto param_addr_var = ast_.Var("uint64_t", "param_addr_" + std::to_string(header_.op_index));
+  auto param_addr_var = ast_.Var("uint64_t", "op" + std::to_string(header_.op_index) + "_dsa_param_addr");
   items.push_back(ast_.VarDecl(param_addr_var,
       ast_.StaticCast("uint64_t",
           ast_.ReinterpretCast("uintptr_t",
@@ -209,7 +209,7 @@ Status DSATaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items) {
       ast_.StaticCast("uint32_t", param_addr_var >> k32Bits)));
 
   // 4. dsaCfgSeed (aligns with v1 InitSqe step 4)
-  auto seed_var = ast_.Var("uint64_t", "seed_" + std::to_string(header_.op_index));
+  auto seed_var = ast_.Var("uint64_t", "op" + std::to_string(header_.op_index) + "_dsa_seed");
   if (dsa_sqe_.seed_is_addr) {
     items.push_back(ast_.VarDecl(seed_var,
         ast_.ReinterpretCast("uint64_t", input_addrs_[1U].symbol_hint)));
@@ -222,7 +222,7 @@ Status DSATaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items) {
       ast_.StaticCast("uint32_t", seed_var >> 32)));
 
   // 5. dsaCfgNumber (aligns with v1 InitSqe step 5)
-  auto count_var = ast_.Var("uint64_t", "count_" + std::to_string(header_.op_index));
+  auto count_var = ast_.Var("uint64_t", "op" + std::to_string(header_.op_index) + "_dsa_count");
   if (dsa_sqe_.random_count_is_addr) {
     items.push_back(ast_.VarDecl(count_var,
         ast_.ReinterpretCast("uint64_t", input_addrs_[0U].symbol_hint)));
@@ -245,10 +245,10 @@ Status DSATaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items) {
       io_args_vars.emplace_back(input_addrs_[3U].symbol_hint);
     }
   } else {
-    auto input1_var = ast_.Var("uint64_t", "input1_" + std::to_string(header_.op_index));
+    auto input1_var = ast_.Var("uint64_t", "op" + std::to_string(header_.op_index) + "_dsa_input1");
     items.push_back(ast_.VarDecl(input1_var, ast_.UInt(dsa_sqe_.input1_value)));
     io_args_vars.emplace_back(input1_var);
-    auto input2_var = ast_.Var("uint64_t", "input2_" + std::to_string(header_.op_index));
+    auto input2_var = ast_.Var("uint64_t", "op" + std::to_string(header_.op_index) + "_dsa_input2");
     if ((input_addrs_.size() == kDSAStateInputAddrSize) ||
         ((input_addrs_.size() == kDSAArgsInputAddrSize) && (workspace_addrs_.size() == kDSAWorkspaceAddrSize))) {
       items.push_back(ast_.VarDecl(input2_var, ast_.UInt(dsa_sqe_.input2_value)));
