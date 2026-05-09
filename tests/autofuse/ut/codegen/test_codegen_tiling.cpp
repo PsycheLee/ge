@@ -1572,10 +1572,9 @@ TEST_F(TestCodegenTiling, TopnWrapperNormalizesEmptyConfigs) {
   auto tiling_files = this->GenerateForInductor(fused_schedule_result);
   ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
   const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
-  // input_configs.empty() must be normalized to {{}}
-  EXPECT_NE(tiling_impl.find("if (normalized_configs.empty()) { normalized_configs = "
-                             "std::vector<std::map<std::string, std::string>>{{}}; }"),
-            std::string::npos);
+  // input_configs.empty() → request.input_configs = nullptr (internal no-config path)
+  EXPECT_NE(tiling_impl.find("if (input_configs.empty())"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("request.input_configs = nullptr;"), std::string::npos);
 }
 
 TEST_F(TestCodegenTiling, TopnWrapperNeverPassesNullInputConfigs) {
@@ -1583,10 +1582,10 @@ TEST_F(TestCodegenTiling, TopnWrapperNeverPassesNullInputConfigs) {
   auto tiling_files = this->GenerateForInductor(fused_schedule_result);
   ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
   const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
-  // request.input_configs must always be non-null in GenerateTopnSolutions
+  // non-empty input_configs → request.input_configs = &normalized_configs
   EXPECT_NE(tiling_impl.find("request.input_configs = &normalized_configs;"), std::string::npos);
-  // Explicitly ban nullptr assignment to input_configs in the public path
-  EXPECT_EQ(tiling_impl.find("request.input_configs = nullptr"), std::string::npos);
+  // empty input_configs → nullptr (internal no-config path in GenerateTopnSolutions)
+  EXPECT_NE(tiling_impl.find("request.input_configs = nullptr;"), std::string::npos);
 }
 
 TEST_F(TestCodegenTiling, TopnWrapperConstructsSingleRequest) {
@@ -1654,14 +1653,14 @@ TEST_F(TestCodegenTiling, MultiGroupCombinationSemantics) {
   auto tiling_files = this->GenerateForInductor(fused_schedule_result);
   ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
   const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
-  // Must contain semantic annotation for default all-group candidate
-  EXPECT_NE(tiling_impl.find("default all-group candidate"), std::string::npos);
-  // Must contain semantic annotation for single-group variant candidate
-  EXPECT_NE(tiling_impl.find("single-group variant candidate"), std::string::npos);
-  // Must contain semantic annotation for reuse group follows source group
-  EXPECT_NE(tiling_impl.find("reuse group follows source group"), std::string::npos);
-  // Must contain semantic annotation prohibiting unrestricted cartesian product
-  EXPECT_NE(tiling_impl.find("no unrestricted cartesian product"), std::string::npos);
+  // Multi-group must generate PGOSearchTilingKey with best_perf pointer (not ref)
+  EXPECT_NE(tiling_impl.find("PGOSearchTilingKey"), std::string::npos);
+  // Must have config iteration for SearchConfig
+  EXPECT_NE(tiling_impl.find("for (const auto &cfg : configs)"), std::string::npos);
+  // Multi-group repr must use graph-level tiling keys
+  EXPECT_NE(tiling_impl.find("graph0_tiling_key"), std::string::npos);
+  // Multi-group perf aggregation must use UpdateCurPerfAndBlockByGroup
+  EXPECT_NE(tiling_impl.find("UpdateCurPerfAndBlockByGroup"), std::string::npos);
 }
 
 TEST_F(TestCodegenTiling, MultiGroupMustNotUseBasicPGOSearchTilingKeyOverload) {

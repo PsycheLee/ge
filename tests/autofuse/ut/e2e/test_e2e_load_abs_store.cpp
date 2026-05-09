@@ -1249,6 +1249,7 @@ extern "C" bool GetTiling(AutofuseTilingData& tiling_data, int32_t tilingCaseId=
 inline bool IsEqual(double a, double b) {
   return true;
 }
+struct SearchConfig;
 bool PGOSearchTilingKey(std::vector<AutofuseTilingDataPerf>& tiling_data_list, AutofuseTilingData &tiling_data, int32_t tilingCaseId, AutofuseTilingData* autofuseTilingData, void* stream, uint32_t workspaceSize, double& out_best_perf, std::unordered_map<int64_t, uint64_t> &workspace_map, std::vector<uint32_t*> block_dim_vec={}, const SearchConfig *search_cfg=nullptr) {
   return true;
 }

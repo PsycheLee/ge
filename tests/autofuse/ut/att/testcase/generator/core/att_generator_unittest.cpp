@@ -309,6 +309,7 @@ TEST(GeneratorUT, TilingCodeGenImplPGO) {
   virtual const char* GetScheduleName() { return ""; }
   virtual void TilingSummary(TilingData &tiling_data) = 0;
   virtual bool ExecutePGOSolver(TilingData &tiling_data, std::vector<AutofuseTilingDataPerf>& tiling_data_list, AutofuseTilingData* autofuse_tiling_data, void* stream, std::unordered_map<int64_t, uint64_t> &workspace_map, std::vector<uint32_t*> block_dim_vec={}, const SearchConfig *search_cfg=nullptr) {
+    (void)tiling_data; (void)tiling_data_list; (void)autofuse_tiling_data; (void)stream; (void)workspace_map; (void)block_dim_vec; (void)search_cfg;
     return false;
   }
   virtual int32_t CalcScore(const TilingData &tiling_data) { (void)tiling_data; return 0;}
@@ -391,14 +392,15 @@ TEST(GeneratorUT, GenTilingPGOSuccess) {
 }
 
 static const std::string kExpectPGOCode =
-    R"rawliteral(inline bool GetScheduleResult0PGO(std::vector<AutofuseTilingDataPerf>& tiling_data_list, const uint32_t ori_block_dim, const int32_t tiling_case_id,AutofuseTilingData &tiling_data, double &cur_perf, double &best_perf, uint32_t &cur_block_dim,void* stream, uint32_t workspaceSize, std::vector<uint32_t*> multi_group_block_dim_list = {}) {
+    R"rawliteral(inline bool GetScheduleResult0PGO(std::vector<AutofuseTilingDataPerf>& tiling_data_list, const uint32_t ori_block_dim, const int32_t tiling_case_id,AutofuseTilingData &tiling_data, double &cur_perf, double &best_perf, uint32_t &cur_block_dim,void* stream, uint32_t workspaceSize, std::vector<uint32_t*> multi_group_block_dim_list = {}, const SearchConfig *search_cfg=nullptr) {
+  (void)cur_perf; (void)cur_block_dim;
   std::vector<AutofuseTilingDataPerf> tiling_data_list_tmp{};
   workspaceSize = 0;
   std::unordered_map<int64_t, uint64_t> workspace_map_filter_use{};
   tiling_data.set_graph0_tiling_key(0);
   auto &group0_tiling_data = tiling_data.group0_tiling_data;
   group0_tiling_data.set_block_dim(ori_block_dim);
-  auto result0 = ScheduleResult0::PGOSearchTilingKey(tiling_data_list_tmp, group0_tiling_data, tiling_case_id, &tiling_data, stream, workspaceSize, best_perf, workspace_map_filter_use, multi_group_block_dim_list);
+  auto result0 = ScheduleResult0::PGOSearchTilingKey(tiling_data_list_tmp, group0_tiling_data, tiling_case_id, &tiling_data, stream, workspaceSize, best_perf, workspace_map_filter_use, multi_group_block_dim_list, search_cfg);
   if (result0) {
     bool has_solution = true;
     for (auto &tiling_data_perf : tiling_data_list_tmp) {
@@ -431,7 +433,7 @@ static const std::string kExpectPGOCode =
   }
   auto &group1_tiling_data = tiling_data.group1_tiling_data;
   group1_tiling_data.set_block_dim(ori_block_dim);
-  auto result1 = ScheduleResult0::PGOSearchTilingKey(tiling_data_list_tmp, group1_tiling_data, tiling_case_id, &tiling_data, stream, workspaceSize, best_perf, workspace_map_filter_use, multi_group_block_dim_list);
+  auto result1 = ScheduleResult0::PGOSearchTilingKey(tiling_data_list_tmp, group1_tiling_data, tiling_case_id, &tiling_data, stream, workspaceSize, best_perf, workspace_map_filter_use, multi_group_block_dim_list, search_cfg);
   if (result1) {
     bool has_solution = true;
     for (auto &tiling_data_perf : tiling_data_list_tmp) {
