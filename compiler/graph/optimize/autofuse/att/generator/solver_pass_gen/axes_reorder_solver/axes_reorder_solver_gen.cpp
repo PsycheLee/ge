@@ -1355,7 +1355,7 @@ std::string AxesReorderSolverGen::GenSolverFuncImpl() {
   codes += GenSetTiling();
   codes += "    return true;\n";
   codes += "  }\n";
-  if (enable_autofuse_pgo_) {
+  if (enable_autofuse_pgo_ && !is_inductor_scene_) {
     codes += GenPGOSolverFuncImpl();
     codes += GenPGOSolverFilter();
   }

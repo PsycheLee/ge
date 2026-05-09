@@ -182,6 +182,7 @@ TEST_F(TestAxesReorderSolverGen, GenUpperBoundFunc_ConstExpr) {
     std::string result = solver_gen.GenUpperBoundFunc(var);
     
     std::string expected = R"(    GetUpperBoundFuncPtr var_upper_bound = [](Variable **parent_vars) {
+      (void)parent_vars;
       int64_t upper_bound = 1;
       upper_bound *= 2;
       upper_bound *= 3;
