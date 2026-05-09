@@ -19,13 +19,15 @@ ExceptionDumpImpl::ExceptionDumpImpl() = default;
 ExceptionDumpImpl::~ExceptionDumpImpl() = default;
 
 Status ExceptionDumpImpl::SaveOpInfo(const TaskDumpInfo& task_info) {
+  const char* op_name = (task_info.op_name != nullptr) ? task_info.op_name : "";
+  const char* op_type = (task_info.op_type != nullptr) ? task_info.op_type : "";
   GELOGD("SaveOpInfo: op_name=%s, task_id=%u, stream_id=%u",
-         task_info.op_name, task_info.task_id, task_info.stream_id);
+         op_name, task_info.task_id, task_info.stream_id);
 
   // 构建 OpDescInfo
   OpDescInfo op_info = {};
-  op_info.op_name = task_info.op_name;
-  op_info.op_type = task_info.op_type;
+  op_info.op_name = op_name;
+  op_info.op_type = op_type;
   op_info.id.task_id = task_info.task_id;
   op_info.id.stream_id = task_info.stream_id;
   op_info.id.context_id = task_info.context_id;

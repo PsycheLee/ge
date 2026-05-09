@@ -29,8 +29,10 @@ DataDumpImpl::~DataDumpImpl() {
 
 Status DataDumpImpl::SaveTask(const TaskDumpInfo& task_info, ModelTaskType task_type,
                               rtStream_t stream, bool is_op_debug) {
+  const char* op_name = (task_info.op_name != nullptr) ? task_info.op_name : "";
+  const char* op_type = (task_info.op_type != nullptr) ? task_info.op_type : "";
   GELOGD("SaveTask: op_name=%s, task_id=%u, stream_id=%u, is_op_debug=%d",
-         task_info.op_name, task_info.task_id, task_info.stream_id, is_op_debug);
+         op_name, task_info.task_id, task_info.stream_id, is_op_debug);
 
   InnerDumpInfo dump_info = {};
   dump_info.task_id = task_info.task_id;
@@ -42,8 +44,8 @@ Status DataDumpImpl::SaveTask(const TaskDumpInfo& task_info, ModelTaskType task_
   dump_info.is_op_debug = is_op_debug;
   dump_info.args_base = task_info.args_base;
   dump_info.args_size = task_info.args_size;
-  dump_info.op_name = task_info.op_name;
-  dump_info.op_type = task_info.op_type;
+  dump_info.op_name = op_name;
+  dump_info.op_type = op_type;
   dump_info.is_raw_address = task_info.is_raw_address;
 
   for (uint32_t i = 0; i < task_info.input_num; ++i) {
@@ -106,9 +108,10 @@ Status DataDumpImpl::ExecuteLoadDumpInfo(const toolkit::aicpu::dump::OpMappingIn
 
 void DataDumpImpl::BuildOpMappingBasicInfo(const ModelDumpInfo& model_info,
                                             toolkit::aicpu::dump::OpMappingInfo& op_mapping_info) {
+  const char* model_name = (model_info.model_name != nullptr) ? model_info.model_name : "";
   op_mapping_info.set_dump_path(DumpConfig::Instance().GetDumpPath() +
                                 std::to_string(model_info.device_id) + "/");
-  op_mapping_info.set_model_name(model_info.model_name);
+  op_mapping_info.set_model_name(model_name);
   op_mapping_info.set_model_id(model_info.model_id);
   op_mapping_info.set_dump_step(DumpConfig::Instance().GetDumpStep());
   op_mapping_info.set_flag(kAicpuLoadFlag);
@@ -226,6 +229,30 @@ Status DataDumpImpl::BuildAndLoadOpMappingInfo(const ModelDumpInfo& model_info) 
     GELOGE(ret, "[Build][TaskList] failed, ret:%u", ret);
     return ret;
   }
+
+  // 打印 op_mapping_info 便于调试
+  GELOGD("===== OpMappingInfo Debug Info =====");
+  GELOGD("dump_path: %s", op_mapping_info.dump_path().c_str());
+  GELOGD("model_name: %s", op_mapping_info.model_name().c_str());
+  GELOGD("model_id: %u", op_mapping_info.model_id());
+  GELOGD("dump_step: %s", op_mapping_info.dump_step().c_str());
+  GELOGD("flag: %u", op_mapping_info.flag());
+  GELOGD("step_id_addr: 0x%lx", op_mapping_info.step_id_addr());
+  GELOGD("loop_cond_addr: 0x%lx", op_mapping_info.loop_cond_addr());
+  GELOGD("iterations_per_loop_addr: 0x%lx", op_mapping_info.iterations_per_loop_addr());
+  GELOGD("dump_data: %d", op_mapping_info.dump_data());
+  GELOGD("task size: %d", op_mapping_info.task_size());
+  for (int i = 0; i < op_mapping_info.task_size(); ++i) {
+    const auto& task = op_mapping_info.task(i);
+    GELOGD("  Task[%d]: task_id=%u, stream_id=%u, context_id=%u, thread_id=%u",
+           i, task.task_id(), task.stream_id(), task.context_id(), task.thread_id());
+    if (task.has_op()) {
+      GELOGD("    op_name: %s, op_type: %s", task.op().op_name().c_str(), task.op().op_type().c_str());
+    }
+    GELOGD("    input_num: %d, output_num: %d, workspace_num: %d",
+           task.input_size(), task.output_size(), task.space_size());
+  }
+  GELOGD("===== End OpMappingInfo Debug Info =====");
 
   ret = ExecuteLoadDumpInfo(op_mapping_info);
   if (ret != SUCCESS) {
