@@ -33,7 +33,7 @@ class OverflowDumpImpl;
 // ============================================================
 using DumpTensorInfo = ::DumpTensorInfo;
 using ModelDumpInfo = ::ModelDumpInfo;
-using TaskDumpInfo = ::TaskDumpInfo;
+using Om2TaskInfo = ::Om2TaskInfo;
 
 // ============================================================
 //                   ModelDumpManager 统一门面
@@ -64,7 +64,7 @@ class VISIBILITY_EXPORT ModelDumpManager {
   // ========================================================================
   // Task 级信息接口
   // ========================================================================
-  Status AddTaskDumpInfo(const TaskDumpInfo& task_info);
+  Status AddOm2TaskInfo(const Om2TaskInfo& task_info, uint8_t* is_data_dump);
 
   // ========================================================================
   // Dump 下发接口
