@@ -121,7 +121,7 @@ Status KernelExTaskCodeBuilder::InitTaskExtInfo(const std::string &ext_info, con
   }
   ext_info_len_ = ext_handle.GetExtInfoLen();
   ext_info_ = ext_handle.GetExtInfo();
-  memcpy_s(ext_info_buffer_.data(),ext_info_buffer_.size(),  ext_info_, ext_info_len_);
+  memcpy_s(ext_info_buffer_.data(), ext_info_buffer_.size(),  &ext_info_, ext_info_len_);
   return SUCCESS;
 }
 
@@ -225,10 +225,13 @@ FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuArgs() const {
  	 }
 
  	 FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuExInputOutputAddrInfo() const {
+     auto args_info = ast_.Var("ArgsInfo *", "args_info");
  	   auto tf_ai_cpu_ex_info = ast_.Var("TfAiCpuExInfo *", "tf_ai_cpu_ex_info");
 
  	   return ast_.DefineFunction("AssembleTfAicpuExInputOutputAddrInfo",{tf_ai_cpu_ex_info },
  	     "aclError", {
+ 	       ChkNotNull(args_info),
+ 	       ast_.Assign(tf_ai_cpu_ex_info.Arrow("inputOutputAddr"), args_info.Arrow("dev_addr")),
  	       ast_.Return("ACL_SUCCESS")
  	     });
  	 }
@@ -334,6 +337,7 @@ Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items)
     tf_ai_cpu_ex_info_var.Addr()}));
 
   items.emplace_back(ast_.Call("AssembleTfAicpuExInputOutputAddrInfo", {
+    args_table_.Attr("GetArgsInfo")(static_cast<int64_t>(semantic_.args_table_entry->table_index)),
     tf_ai_cpu_ex_info_var.Addr()}));
 
   items.emplace_back(ast_.Call("AssembleTfAicpuExExtInfo", {
