@@ -331,7 +331,7 @@ Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items)
 
   auto kernel_buf_var = ast_.Var("void *", "op" + std::to_string(op_index) + "_kernel_buf");
   items.emplace_back(ast_.VarDecl(kernel_buf_var, nullptr));
-  ChkStatus(AclrtMallocAlign32(kernel_buf_var.Addr(), sizeof(STR_FWK_OP_KERNEL), "ACL_MEM_MALLOC_HUGE_FIRST"));
+  items.emplace_back(ChkStatus(AclrtMallocAlign32(kernel_buf_var.Addr(), sizeof(STR_FWK_OP_KERNEL), "ACL_MEM_MALLOC_HUGE_FIRST")));
   auto cfg_holder = AppendLaunchConfigSetup(op_index, items);
   items.emplace_back(ChkStatus(ast_.Call("TfAicpuKernelTaskDistribute", {
     kernel_buf_var,
