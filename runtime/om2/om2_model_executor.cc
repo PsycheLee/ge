@@ -38,7 +38,7 @@ constexpr uint8_t OM2_MAGIC[] = {0x50, 0x4B, 0x03, 0x04};
 
 using Om2ModelHandle = void *;
 using CreateFunc = ge::graphStatus (*)(Om2ModelHandle *, rtModel_t *, const char **, const void **, size_t *, int,
-                                       void **, void *, uint64_t *);
+                                       void **, void *, uint64_t *, uint32_t, void *);
 using LoadFunc = ge::graphStatus (*)(Om2ModelHandle *);
 using DestroyFunc = ge::graphStatus (*)(Om2ModelHandle *);
 using RunFunc = ge::graphStatus (*)(Om2ModelHandle *, int, void **, int, void **);
@@ -376,17 +376,23 @@ class Om2ModelExecutor::Impl {
                                                   bin_files.data(), bin_data.data(),
                                                   bin_sizes.data(), static_cast<int>(bin_data.size()),
                                                   constants.empty() ? nullptr : constants.data(), work_ptr,
-                                                  &session_id_));
+                                                  &session_id_, load_arg.model_id, dump_manager_.get()));
     weight_buf.reset(nullptr);
     kernel_bin_info.clear();
     return ge::GRAPH_SUCCESS;
   }
 
+  ge::Status CreateDumpManager(const Om2ModelLoadArg &load_arg) {
+    GE_ASSERT_TRUE(load_arg.model_id != 0U, "[OM2][Check] Invalid model id.");
+    dump_manager_ = std::unique_ptr<ge::dump::ModelDumpManager>(
+        new (std::nothrow) ge::dump::ModelDumpManager(load_arg.model_id));
+    GE_ASSERT_TRUE(dump_manager_ != nullptr);
+    return ge::SUCCESS;
+  }
+
   ge::Status InitModelDumpInfo(const Om2ModelLoadArg &load_arg) {
     GE_ASSERT_TRUE(load_arg.model_id != 0U, "[OM2][Check] Invalid model id.");
     GE_ASSERT_NOTNULL(run_model_info_.rt_model_handle);
-    dump_manager_ = std::unique_ptr<ge::dump::ModelDumpManager>(
-        new (std::nothrow) ge::dump::ModelDumpManager(load_arg.model_id));
     GE_ASSERT_TRUE(dump_manager_ != nullptr);
     ge::dump::ModelDumpInfo model_dump_info{};
     model_dump_info.model_id = load_arg.model_id;
@@ -468,10 +474,6 @@ class Om2ModelExecutor::Impl {
   }
 
   void Cleanup() {
-    if (dump_manager_ != nullptr) {
-      dump_manager_->Clear();
-      dump_manager_.reset();
-    }
     if (run_model_info_.destroy_func != nullptr && run_model_info_.model_handle != nullptr) {
       const auto destroy_ret = run_model_info_.destroy_func(&run_model_info_.model_handle);
       if (destroy_ret != ge::GRAPH_SUCCESS) {
@@ -479,6 +481,10 @@ class Om2ModelExecutor::Impl {
       }
     } else {
       GELOGI("[OM2] Destroy func not found or model not created, so file: %s", run_model_info_.so_file.c_str());
+    }
+    if (dump_manager_ != nullptr) {
+      dump_manager_->Clear();
+      dump_manager_.reset();
     }
     if (run_model_info_.so_handle != nullptr) {
       if (mmDlclose(run_model_info_.so_handle) != 0) {
@@ -638,6 +644,7 @@ ge::Status Om2ModelExecutor::Load(ge::ModelData &model_data, const Om2ModelLoadA
                     "[OM2][Load] Parse model failed.");
   GE_ASSERT_SUCCESS(impl_->LoadSharedObject());
   GE_ASSERT_SUCCESS(impl_->ResolveSymbols());
+  GE_ASSERT_SUCCESS(impl_->CreateDumpManager(load_arg));
   GE_ASSERT_SUCCESS(impl_->CreateModel(model_data, weight_buf, kernel_bin_info, load_arg, session_id));
   GE_ASSERT_SUCCESS(impl_->InitModelDumpInfo(load_arg));
   GE_ASSERT_SUCCESS(impl_->LoadModel());
