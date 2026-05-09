@@ -27,7 +27,7 @@ DataDumpImpl::~DataDumpImpl() {
   Clear();
 }
 
-Status DataDumpImpl::SaveTask(const TaskDumpInfo& task_info, ModelTaskType task_type,
+Status DataDumpImpl::SaveTask(const Om2TaskInfo& task_info, ModelTaskType task_type,
                               rtStream_t stream, bool is_op_debug) {
   const char* op_name = (task_info.op_name != nullptr) ? task_info.op_name : "";
   const char* op_type = (task_info.op_type != nullptr) ? task_info.op_type : "";
