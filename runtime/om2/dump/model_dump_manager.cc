@@ -60,10 +60,24 @@ Status ModelDumpManager::SetModelDumpInfo(const ModelDumpInfo& model_info) {
   return SUCCESS;
 }
 
-Status ModelDumpManager::AddTaskDumpInfo(const TaskDumpInfo& task_info) {
+Status ModelDumpManager::AddTaskDumpInfo(const TaskDumpInfo& task_info, uint8_t* is_data_dump) {
   const char* op_name = (task_info.op_name != nullptr) ? task_info.op_name : "";
   GELOGD("AddTaskDumpInfo: op_name=%s, task_id=%u, stream_id=%u",
          op_name, task_info.task_id, task_info.stream_id);
+
+  // 先根据配置判断该算子是否需要 dump
+  const bool need_dump = DumpConfig::Instance().IsOpNeedDump(op_name);
+  GELOGD("AddTaskDumpInfo: op_name=%s, need_dump=%u", op_name, need_dump);
+
+  // 通过出参返回给调用方：0=false, 1=true
+  if (is_data_dump != nullptr) {
+    *is_data_dump = need_dump ? 1U : 0U;
+  }
+
+  // 如果不需要 dump，直接返回
+  if (!need_dump) {
+    return SUCCESS;
+  }
 
   // task_type 类型转换
   ModelTaskType type = static_cast<ModelTaskType>(task_info.task_type);
