@@ -201,7 +201,8 @@ Status DSATaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items) {
   auto param_addr_var = ast_.Var("uint64_t", "param_addr_" + std::to_string(header_.op_index));
   items.push_back(ast_.VarDecl(param_addr_var,
       ast_.StaticCast("uint64_t",
-          args_table_.Attr("GetArgsInfo")(static_cast<int64_t>(hbm_entry_->table_index)).Arrow("dev_addr"))));
+          ast_.ReinterpretCast("uintptr_t",
+              args_table_.Attr("GetArgsInfo")(static_cast<int64_t>(hbm_entry_->table_index)).Arrow("dev_addr")))));
   items.push_back(ast_.Assign(sqe_var.Attr("dsaCfgParamAddrLow"),
       ast_.StaticCast("uint32_t", param_addr_var & ast_.UInt(kMask32Bits))));
   items.push_back(ast_.Assign(sqe_var.Attr("dsaCfgParamAddrHigh"),

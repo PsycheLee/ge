@@ -2097,4 +2097,103 @@ TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSourceForMemcpyAsync_Ok) {
   EXPECT_NE(outputs[GeneratedFileIndex::kLoadingAndRunningFile].find("OM2_CHK_STATUS(KernelMemcpyAsyncDistribute("), std::string::npos);
 }
 
+GeRootModelPtr CreateGeRootModelWithDsaOp() {
+  auto graph = gert::ShareGraph::BuildDsaRandomNormalKnownGraph();
+  graph->TopologicalSorting();
+  gert::GeModelBuilder builder(graph);
+  builder.AddDefaultWeights();
+  auto ge_root_model = builder.BuildGeRootModel();
+  auto &compute_graph = ge_root_model->GetRootGraph();
+  compute_graph->SetGraphUnknownFlag(false);
+
+  for (const auto &node : compute_graph->GetDirectNode()) {
+    auto op_desc = node->GetOpDesc();
+    if (op_desc == nullptr) {
+      return nullptr;
+    }
+    if (op_desc->GetType() == DATA) {
+      op_desc->SetOutputOffset({1024});
+    } else if (op_desc->GetType() == NETOUTPUT) {
+      op_desc->SetInputOffset({2048});
+    } else {
+      // DSA op: 4 inputs, 1 output, 2 workspaces (session scope)
+      op_desc->SetInputOffset(std::vector<int64_t>(op_desc->GetInputsSize(), 1024));
+      op_desc->SetOutputOffset(std::vector<int64_t>(op_desc->GetOutputsSize(), 2048));
+      op_desc->SetWorkspaceBytes({64, 128});
+      op_desc->SetWorkspace({0, 64});
+      // Mark second workspace as session scope (kSessionNoReuse = 1)
+      (void)AttrUtils::SetListInt(op_desc, ATTR_NAME_WORKSPACE_MEMORY_NO_REUSE_SCOPE,
+                                  std::vector<int32_t>{0, 1});
+    }
+  }
+
+  const auto ge_model = ge_root_model->GetSubgraphInstanceNameToModel().begin()->second;
+  auto *model_task_def = ge_model->GetModelTaskDefPtr().get();
+
+  // Add DSA task
+  auto *dsa_task = model_task_def->add_task();
+  dsa_task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_DSA));
+  dsa_task->set_stream_id(0U);
+  auto *dsa_def = dsa_task->mutable_dsa_task();
+  // Find the DSA op's index in the graph
+  int64_t dsa_op_index = 0;
+  for (const auto &node : compute_graph->GetDirectNode()) {
+    auto op_desc = node->GetOpDesc();
+    if ((op_desc != nullptr) && (op_desc->GetType() != DATA) && (op_desc->GetType() != NETOUTPUT)) {
+      dsa_op_index = op_desc->GetId();
+      break;
+    }
+  }
+  dsa_def->set_op_index(static_cast<uint32_t>(dsa_op_index));
+  dsa_def->set_start(1);
+  dsa_def->set_sqe_type(0);
+  dsa_def->set_distribution_type(0);
+  dsa_def->set_data_type(0);
+  dsa_def->set_alg_type(0);
+  dsa_def->set_input_vld(0);
+  dsa_def->set_input_value_addr_flag(0);
+  dsa_def->set_seed_value_or_ptr(1);
+  dsa_def->set_random_count_value_or_ptr(1);
+  dsa_def->set_input1_value_or_ptr(1);
+  dsa_def->set_input2_value_or_ptr(1);
+  auto *args = dsa_def->mutable_args();
+  uint64_t seed_val = 0;
+  args->set_seed_value_or_addr(reinterpret_cast<const char *>(&seed_val), sizeof(uint64_t));
+  uint64_t count_val = 100;
+  args->set_random_count_value_or_addr(reinterpret_cast<const char *>(&count_val), sizeof(uint64_t));
+  uint64_t input1_val = 0;
+  args->set_input1_value_or_addr(reinterpret_cast<const char *>(&input1_val), sizeof(uint64_t));
+  uint64_t input2_val = 0;
+  args->set_input2_value_or_addr(reinterpret_cast<const char *>(&input2_val), sizeof(uint64_t));
+
+  std::vector<uint64_t> weights_value(64, 1024);
+  const size_t weight_size = weights_value.size() * sizeof(uint64_t);
+  ge_model->SetWeight(Buffer::CopyFrom(reinterpret_cast<uint8_t *>(weights_value.data()), weight_size));
+  (void)AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 4096);
+  (void)AttrUtils::SetInt(ge_model, ATTR_MODEL_WEIGHT_SIZE, weight_size);
+  (void)AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 1);
+  (void)AttrUtils::SetInt(ge_model, ATTR_MODEL_SESSION_SCOPE_MEMORY_SIZE, 192);
+  return ge_root_model;
+}
+
+TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSourceForDsa_Ok) {
+  GeRootModelPtr ge_root_model = CreateGeRootModelWithDsaOp();
+  auto generator = CreateProgramGenerator(ge_root_model);
+  std::map<GeneratedFileIndex, std::string> outputs;
+  ASSERT_EQ(GenerateProgramFiles(generator, outputs), SUCCESS);
+
+  // KernelDsaTaskDistribute helper function should be generated
+  EXPECT_NE(outputs[GeneratedFileIndex::kLoadingAndRunningFile].find("KernelDsaTaskDistribute"), std::string::npos);
+  // DSA SQE struct should be populated
+  EXPECT_NE(outputs[GeneratedFileIndex::kLoadingAndRunningFile].find("rtStarsDsaSqe_t"), std::string::npos);
+  // DSA task launch should be called
+  EXPECT_NE(outputs[GeneratedFileIndex::kLoadingAndRunningFile].find("OM2_CHK_STATUS(KernelDsaTaskDistribute("), std::string::npos);
+  // Session scope memory should be allocated in InitResources
+  EXPECT_NE(outputs[GeneratedFileIndex::kResourcesFile].find("aclrtMalloc"), std::string::npos);
+  // Session scope memory should be freed in ReleaseResources
+  EXPECT_NE(outputs[GeneratedFileIndex::kResourcesFile].find("aclrtFree"), std::string::npos);
+  // Session scope memory base pointer should be in Om2Model class
+  EXPECT_NE(outputs[GeneratedFileIndex::kInterfaceHeaderFile].find("session_scope_mem_ptr_"), std::string::npos);
+}
+
 } // namespace
