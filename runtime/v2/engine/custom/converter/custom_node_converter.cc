@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include "exe_graph/runtime/gert_tensor_data.h"
 #include "custom_node_converter.h"
 #include "graph_builder/converter_checker.h"
 #include "graph_builder/bg_tensor.h"
@@ -121,6 +122,7 @@ std::vector<bg::ValueHolderPtr> UpdateCustomOpOutputShapes(
 
 LowerResult LoweringCustomNode(const ge::NodePtr &node, const LowerInput &lower_input) {
   LOWER_REQUIRE_HYPER_SUCCESS(CheckLowerInput(lower_input));
+  static const gert::GertTensorData *kNullShapeBuffer = nullptr;
   std::vector<bg::ValueHolderPtr> input_holders;
   std::vector<bg::ValueHolderPtr> input_addr_holders;
   LOWER_REQUIRE_SUCCESS(BuildInputTensors(node, lower_input, input_holders, input_addr_holders));
@@ -140,6 +142,9 @@ LowerResult LoweringCustomNode(const ge::NodePtr &node, const LowerInput &lower_
     shape_buffer = AllocCustomOpShapeBuffer(node, lower_input);
     LOWER_REQUIRE_NOTNULL(shape_buffer);
     input_holders.emplace_back(shape_buffer);
+  } else {
+    // 固定保留 shape buffer 槽位，非三类算子传空指针占位，保持 ExecuteCustomOp 输入协议稳定。
+    input_holders.emplace_back(bg::ValueHolder::CreateConst(&kNullShapeBuffer, sizeof(gert::GertTensorData *)));
   }
   const std::string infer_rule = ge::InferenceRule::GetInferenceRule(op_desc);
   std::string kernel_type = "ExecuteCustomOp";
