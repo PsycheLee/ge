@@ -165,6 +165,27 @@ bool DumpConfig::NeedDump() const {
   return false;
 }
 
+bool DumpConfig::IsOpNeedDump(const std::string& op_name) const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  // 如果配置了 layer 列表，判断当前 op 是否在配置列表中
+  for (const auto& model_config : model_dump_config_list_) {
+    // 遍历 layers 匹配
+    for (const auto& layer : model_config.layers) {
+      if (op_name.find(layer) != std::string::npos) {
+        return true;
+      }
+    }
+    // watcher nodes 匹配
+    for (const auto& node : model_config.watcher_nodes) {
+      if (op_name == node) {
+        return true;
+      }
+    }
+  }
+  // 如果没有 layer 列表配置，或者 op 不在配置中，默认返回 true（全局配置控制）
+  return model_dump_config_list_.empty();
+}
+
 Status DumpConfig::ParseAndValidate(const char* dumpData, int32_t size) {
   GELOGI("Start to parse and validate dump config, size: %d", size);
   if (dumpData == nullptr || size <= 0) {
