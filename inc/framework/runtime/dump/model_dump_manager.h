@@ -64,7 +64,7 @@ class VISIBILITY_EXPORT ModelDumpManager {
   // ========================================================================
   // Task 级信息接口
   // ========================================================================
-  Status AddTaskDumpInfo(const TaskDumpInfo& task_info);
+  Status AddTaskDumpInfo(const TaskDumpInfo& task_info, uint8_t* is_data_dump);
 
   // ========================================================================
   // Dump 下发接口

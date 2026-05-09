@@ -96,13 +96,15 @@ int32_t VISIBILITY_EXPORT GeModelDumpManagerSetModelInfo(uint32_t model_id,
  * @param task_info Task Dump 信息
  * @param extended_attrs 扩展属性（预留，暂时不用）
  * @param extended_attrs_size 扩展属性大小（预留，暂时不用）
+ * @param is_data_dump [出参]该算子是否需要 data dump，0=false, 1=true，可为 nullptr
  * @return Status 状态码
  */
 int32_t VISIBILITY_EXPORT GeModelDumpManagerAddTaskInfo(uint32_t model_id,
                                       void* instance_handle,
                                       const struct TaskDumpInfo* task_info,
                                       const void* extended_attrs,
-                                      size_t extended_attrs_size);
+                                      size_t extended_attrs_size,
+                                      uint8_t* is_data_dump);
 
 /**
  * @brief 下发 Dump 信息
