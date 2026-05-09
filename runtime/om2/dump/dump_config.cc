@@ -165,6 +165,39 @@ bool DumpConfig::NeedDump() const {
   return false;
 }
 
+bool DumpConfig::IsOpNeedDump(const std::string& op_name) const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  // 如果没有配置 dump list，默认返回 true（由全局开关控制是否真的 dump）
+  if (model_dump_config_list_.empty()) {
+    return true;
+  }
+
+  // 如果配置了 dump list，按照以下逻辑判断
+  for (const auto& model_config : model_dump_config_list_) {
+    // layers 为空，表示该模型所有 op 都需要 dump
+    if (model_config.layers.empty() && model_config.watcher_nodes.empty()) {
+      return true;
+    }
+
+    // 遍历 layers 匹配（前缀匹配）
+    for (const auto& layer : model_config.layers) {
+      if (op_name.find(layer) != std::string::npos) {
+        return true;
+      }
+    }
+
+    // watcher nodes 匹配（精确匹配）
+    for (const auto& node : model_config.watcher_nodes) {
+      if (op_name == node) {
+        return true;
+      }
+    }
+  }
+
+  // 有 dump list，但当前 op 不在列表中
+  return false;
+}
+
 Status DumpConfig::ParseAndValidate(const char* dumpData, int32_t size) {
   GELOGI("Start to parse and validate dump config, size: %d", size);
   if (dumpData == nullptr || size <= 0) {

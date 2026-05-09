@@ -26,7 +26,7 @@ class ExceptionDumpImpl {
   ExceptionDumpImpl();
   ~ExceptionDumpImpl();
 
-  Status SaveOpInfo(const TaskDumpInfo& task_info);
+  Status SaveOpInfo(const Om2TaskInfo& task_info);
 
   Status GetOpDescInfo(uint32_t task_id, uint32_t stream_id,
                        OpDescInfo& op_info) const;
