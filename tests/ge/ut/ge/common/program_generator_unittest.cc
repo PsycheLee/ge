@@ -682,7 +682,7 @@ TEST_F(ProgramGeneratorUt, GenerateResourcesSource_Ok) {
 
 namespace om2 {
 Om2Model::Om2Model(const char **bin_files, const void **bin_data, size_t *bin_size, size_t bin_num, void **constants, void *work_ptr, uint64_t *session_id)
-  : constants_(constants), total_dev_mem_ptr_(work_ptr), session_id_(session_id), kernel_id_(0) {
+  : constants_(constants), total_dev_mem_ptr_(work_ptr), session_id_(session_id), kernel_id_(0), session_scope_mem_ptr_(nullptr) {
   for (size_t i = 0; (i < bin_num); ++i) {
     bin_info_map_[std::string(bin_files[i])] = {bin_data[i], bin_size[i]};
   }
@@ -726,6 +726,9 @@ aclError Om2Model::ReleaseResources() {
     OM2_CHK_STATUS(aclrtBinaryUnLoad(bin_handle));
   }
   OM2_CHK_STATUS(aclmdlRIDestroy(model_handle_));
+  if ((session_scope_mem_ptr_ != nullptr)) {
+    OM2_CHK_STATUS(aclrtFree(session_scope_mem_ptr_));
+  }
   for (int i = 0; (i < dev_ext_info_mem_ptrs_.size()); i++) {
     if ((dev_ext_info_mem_ptrs_[i] != nullptr)) {
       OM2_CHK_STATUS(aclrtFree(dev_ext_info_mem_ptrs_[i]));
@@ -945,6 +948,7 @@ class Om2Model {
     std::map<uint32_t, void *> mem_event_id_mem_map_;
     void *overflow_addr_;
     std::vector<void *> dev_dynamic_mem_ptrs_;
+    void *session_scope_mem_ptr_;
 };
 } // namespace om2
 #ifdef __cplusplus
@@ -2182,12 +2186,62 @@ TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSourceForDsa_Ok) {
   std::map<GeneratedFileIndex, std::string> outputs;
   ASSERT_EQ(GenerateProgramFiles(generator, outputs), SUCCESS);
 
-  // KernelDsaTaskDistribute helper function should be generated
-  EXPECT_NE(outputs[GeneratedFileIndex::kLoadingAndRunningFile].find("KernelDsaTaskDistribute"), std::string::npos);
-  // DSA SQE struct should be populated
-  EXPECT_NE(outputs[GeneratedFileIndex::kLoadingAndRunningFile].find("rtStarsDsaSqe_t"), std::string::npos);
-  // DSA task launch should be called
-  EXPECT_NE(outputs[GeneratedFileIndex::kLoadingAndRunningFile].find("OM2_CHK_STATUS(KernelDsaTaskDistribute("), std::string::npos);
+  const auto &load_run = outputs[GeneratedFileIndex::kLoadingAndRunningFile];
+  // DSA op comment header
+  EXPECT_NE(load_run.find("// ============================= random_normal ==============================="), std::string::npos);
+  // Input address declarations (4 inputs)
+  EXPECT_NE(load_run.find("auto op4_input0 = GET_ADDR(total_dev_mem_ptr_, 1024);"), std::string::npos);
+  EXPECT_NE(load_run.find("auto op4_input1 = GET_ADDR(total_dev_mem_ptr_, 1024);"), std::string::npos);
+  EXPECT_NE(load_run.find("auto op4_input2 = GET_ADDR(total_dev_mem_ptr_, 1024);"), std::string::npos);
+  EXPECT_NE(load_run.find("auto op4_input3 = GET_ADDR(total_dev_mem_ptr_, 1024);"), std::string::npos);
+  // Output address declaration
+  EXPECT_NE(load_run.find("auto op4_output0 = GET_ADDR(total_dev_mem_ptr_, 2048);"), std::string::npos);
+  // Workspace address declarations (ws0 normal, ws1 session scope)
+  EXPECT_NE(load_run.find("auto op4_ws0 = GET_ADDR(total_dev_mem_ptr_, 0);"), std::string::npos);
+  EXPECT_NE(load_run.find("auto op4_ws1 = GET_ADDR(session_scope_mem_ptr_, 64);"), std::string::npos);
+  // SQE struct declaration
+  EXPECT_NE(load_run.find("rtStarsDsaSqe_t op4_dsa_sqe = {};"), std::string::npos);
+  // SQE scalar fields
+  EXPECT_NE(load_run.find("op4_dsa_sqe.sqeHeader.type = 0U;"), std::string::npos);
+  EXPECT_NE(load_run.find("op4_dsa_sqe.start = 1U;"), std::string::npos);
+  EXPECT_NE(load_run.find("op4_dsa_sqe.functionType = 0U;"), std::string::npos);
+  EXPECT_NE(load_run.find("op4_dsa_sqe.dataType = 0U;"), std::string::npos);
+  EXPECT_NE(load_run.find("op4_dsa_sqe.algoType = 0U;"), std::string::npos);
+  EXPECT_NE(load_run.find("op4_dsa_sqe.paramVldBitmap = 0U;"), std::string::npos);
+  EXPECT_NE(load_run.find("op4_dsa_sqe.paramAddrValBitmap = 0U;"), std::string::npos);
+  EXPECT_NE(load_run.find("op4_dsa_sqe.kernelCredit = 100;"), std::string::npos);
+  // dsaCfgResultAddr (output_addrs_[0])
+  EXPECT_NE(load_run.find("op4_dsa_sqe.dsaCfgResultAddrLow"), std::string::npos);
+  EXPECT_NE(load_run.find("op4_dsa_sqe.dsaCfgResultAddrHigh"), std::string::npos);
+  // dsaCfgStateAddr (workspace_addrs_[0])
+  EXPECT_NE(load_run.find("op4_dsa_sqe.dsaCfgStateAddrLow"), std::string::npos);
+  EXPECT_NE(load_run.find("op4_dsa_sqe.dsaCfgStateAddrHigh"), std::string::npos);
+  // dsaCfgParamAddr (hbm entry dev_addr)
+  EXPECT_NE(load_run.find("uint64_t op4_dsa_param_addr ="), std::string::npos);
+  EXPECT_NE(load_run.find("op4_dsa_sqe.dsaCfgParamAddrLow"), std::string::npos);
+  EXPECT_NE(load_run.find("op4_dsa_sqe.dsaCfgParamAddrHigh"), std::string::npos);
+  // dsaCfgSeed (immediate value)
+  EXPECT_NE(load_run.find("uint64_t op4_dsa_seed = 0U;"), std::string::npos);
+  EXPECT_NE(load_run.find("op4_dsa_sqe.dsaCfgSeedLow"), std::string::npos);
+  EXPECT_NE(load_run.find("op4_dsa_sqe.dsaCfgSeedHigh"), std::string::npos);
+  // dsaCfgNumber (immediate value)
+  EXPECT_NE(load_run.find("uint64_t op4_dsa_count = 100U;"), std::string::npos);
+  EXPECT_NE(load_run.find("op4_dsa_sqe.dsaCfgNumberLow"), std::string::npos);
+  EXPECT_NE(load_run.find("op4_dsa_sqe.dsaCfgNumberHigh"), std::string::npos);
+  // input1/input2 (immediate values, not addr mode)
+  EXPECT_NE(load_run.find("uint64_t op4_dsa_input1 = 0U;"), std::string::npos);
+  EXPECT_NE(load_run.find("uint64_t op4_dsa_input2 = 0U;"), std::string::npos);
+  // IO address vector and memcpy
+  EXPECT_NE(load_run.find("std::vector<uint64_t> op4_dsa_iow_addr = FlattenHostArgs("), std::string::npos);
+  EXPECT_NE(load_run.find("memcpy_s(args_table_.GetArgsInfo(0)->host_addr"), std::string::npos);
+  EXPECT_NE(load_run.find("aclrtMemcpy(args_table_.GetArgsInfo(0)->dev_addr, 168,"), std::string::npos);
+  // Task tag
+  EXPECT_NE(load_run.find("rtSetTaskTag(\"random_normal\")"), std::string::npos);
+  // KernelDsaTaskDistribute call
+  EXPECT_NE(load_run.find("KernelDsaTaskDistribute(&op4_dsa_sqe"), std::string::npos);
+  // KernelDsaTaskDistribute helper function
+  EXPECT_NE(load_run.find("aclError KernelDsaTaskDistribute(const void *const sqe"), std::string::npos);
+
   // Session scope memory should be allocated in InitResources
   EXPECT_NE(outputs[GeneratedFileIndex::kResourcesFile].find("aclrtMalloc"), std::string::npos);
   // Session scope memory should be freed in ReleaseResources

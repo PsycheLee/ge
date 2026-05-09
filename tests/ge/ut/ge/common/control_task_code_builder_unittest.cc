@@ -472,6 +472,7 @@ class Om2Model {
     std::map<uint32_t, void *> mem_event_id_mem_map_;
     void *overflow_addr_;
     std::vector<void *> dev_dynamic_mem_ptrs_;
+    void *session_scope_mem_ptr_;
 };
 } // namespace om2
 #ifdef __cplusplus
