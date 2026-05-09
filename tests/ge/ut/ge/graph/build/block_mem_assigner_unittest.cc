@@ -1907,7 +1907,6 @@ TEST_F(UtestBlockMemAssigner, GetNoNeedAssignMemoryFlag_Cascaded_Success) {
     EXPECT_EQ(mem_assigner.GetAllRefCount(node_index_io, is_reuse_zero_copy), 1);
     EXPECT_EQ(is_reuse_zero_copy, false);
   }
-}
 
 TEST_F(UtestBlockMemAssigner, DumpMemoryBlockSummary) {
     auto builder = std::make_shared<block_mem_ut::GraphBuilder>("graph");
@@ -1920,3 +1919,4 @@ TEST_F(UtestBlockMemAssigner, DumpMemoryBlockSummary) {
     EXPECT_NE(summary.find("Memory Block Summary"), std::string::npos);
     EXPECT_NE(summary.find("Total blocks: 0"), std::string::npos);
 }
+} // namespace ge
