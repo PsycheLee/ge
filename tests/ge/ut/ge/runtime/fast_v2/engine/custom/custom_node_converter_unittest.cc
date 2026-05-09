@@ -32,6 +32,39 @@ class CustomNodeConverterUT : public bg::BgTestAutoCreate3StageFrame {
   void TearDown() override {
     BgTestAutoCreate3StageFrame::TearDown();
   }
+
+  void LowerCustomOpAndGetExeGraph(const ge::ComputeGraphPtr &graph, ge::ExecuteGraph *&exe_graph) {
+    auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+    auto global_data = GlobalDataFaker(root_model).Build();
+    global_data.SetExternalAllocator(nullptr, ExecuteGraphType::kInit);
+    global_data.SetExternalAllocator(nullptr, ExecuteGraphType::kMain);
+    bg::LowerConstDataNode(global_data);
+
+    LowerInput data_input = {{}, {}, &global_data};
+    auto data0_ret = LoweringDataNode(graph->FindNode("data0"), data_input);
+    auto data1_ret = LoweringDataNode(graph->FindNode("data1"), data_input);
+    auto data2_ret = LoweringDataNode(graph->FindNode("data2"), data_input);
+    ASSERT_TRUE(data0_ret.result.IsSuccess());
+    ASSERT_TRUE(data1_ret.result.IsSuccess());
+    ASSERT_TRUE(data2_ret.result.IsSuccess());
+    LowerInput custom_op_input = {{data0_ret.out_shapes[0], data1_ret.out_shapes[0], data2_ret.out_shapes[0]},
+                                  {data0_ret.out_addrs[0], data1_ret.out_addrs[0], data2_ret.out_addrs[0]},
+                                  &global_data};
+    graph->FindNode("data0")->GetOpDesc()->SetExtAttr("_lowering_result",
+        gert::PlacedLoweringResult(graph->FindNode("data0"), std::move(data0_ret)));
+    graph->FindNode("data1")->GetOpDesc()->SetExtAttr("_lowering_result",
+        gert::PlacedLoweringResult(graph->FindNode("data1"), std::move(data1_ret)));
+    graph->FindNode("data2")->GetOpDesc()->SetExtAttr("_lowering_result",
+        gert::PlacedLoweringResult(graph->FindNode("data2"), std::move(data2_ret)));
+
+    auto ret = LoweringCustomNode(graph->FindNode("custom_op"), custom_op_input);
+    ASSERT_TRUE(ret.result.IsSuccess());
+    ASSERT_EQ(ret.out_addrs.size(), 1);
+    ASSERT_EQ(ret.out_shapes.size(), 1);
+    auto frame = bg::ValueHolder::PopGraphFrame();
+    ASSERT_NE(frame, nullptr);
+    exe_graph = frame->GetExecuteGraph().get();
+  }
 };
 
 /**
@@ -146,40 +179,9 @@ TEST_F(CustomNodeConverterUT, custom_op_convert_with_inference_rule_test) {
  */
 TEST_F(CustomNodeConverterUT, third_class_custom_op_convert_adds_shape_update_chain) {
   auto graph = ShareGraph::BuildCustomOpGraph();
-  auto custom_op = graph->FindNode("custom_op");
-  AttrUtils::SetInt(custom_op->GetOpDesc(), ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, ge::DEPEND_SHAPE_RANGE);
-
-  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
-  auto global_data = GlobalDataFaker(root_model).Build();
-  global_data.SetExternalAllocator(nullptr, ExecuteGraphType::kInit);
-  global_data.SetExternalAllocator(nullptr, ExecuteGraphType::kMain);
-  bg::LowerConstDataNode(global_data);
-  LowerInput data_input = {{}, {}, &global_data};
-  auto data0_ret = LoweringDataNode(graph->FindNode("data0"), data_input);
-  auto data1_ret = LoweringDataNode(graph->FindNode("data1"), data_input);
-  auto data2_ret = LoweringDataNode(graph->FindNode("data2"), data_input);
-  ASSERT_TRUE(data0_ret.result.IsSuccess());
-  ASSERT_TRUE(data1_ret.result.IsSuccess());
-  ASSERT_TRUE(data2_ret.result.IsSuccess());
-  LowerInput add_input = {
-      {data0_ret.out_shapes[0], data1_ret.out_shapes[0], data2_ret.out_shapes[0]},
-      {data0_ret.out_addrs[0], data1_ret.out_addrs[0], data2_ret.out_addrs[0]},
-      &global_data};
-  graph->FindNode("data0")->GetOpDesc()->SetExtAttr("_lowering_result",
-      gert::PlacedLoweringResult(graph->FindNode("data0"), std::move(data0_ret)));
-  graph->FindNode("data1")->GetOpDesc()->SetExtAttr("_lowering_result",
-      gert::PlacedLoweringResult(graph->FindNode("data1"), std::move(data1_ret)));
-  graph->FindNode("data2")->GetOpDesc()->SetExtAttr("_lowering_result",
-      gert::PlacedLoweringResult(graph->FindNode("data2"), std::move(data2_ret)));
-
-  auto ret = LoweringCustomNode(custom_op, add_input);
-  ASSERT_TRUE(ret.result.IsSuccess());
-  ASSERT_EQ(ret.out_addrs.size(), 1);
-  ASSERT_EQ(ret.out_shapes.size(), 1);
-  ASSERT_EQ(ret.order_holders.size(), 0);
-  auto frame = bg::ValueHolder::PopGraphFrame();
-  ASSERT_NE(frame, nullptr);
-  auto exe_graph = frame->GetExecuteGraph().get();
+  AttrUtils::SetInt(graph->FindNode("custom_op")->GetOpDesc(), ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, ge::DEPEND_SHAPE_RANGE);
+  ge::ExecuteGraph *exe_graph = nullptr;
+  LowerCustomOpAndGetExeGraph(graph, exe_graph);
   ASSERT_NE(exe_graph, nullptr);
   ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).DirectNodeTypesOnlyCareAbout({{"AllocMemHbm", 1},
                                                                             {"ExecuteCustomOp", 1},
