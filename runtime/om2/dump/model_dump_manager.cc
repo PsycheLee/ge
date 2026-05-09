@@ -1,0 +1,125 @@
+/**
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * CANN Open Software License Agreement Version 2.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
+
+#include "framework/runtime/dump/model_dump_manager.h"
+#include "framework/runtime/dump/dump_config.h"
+#include "framework/runtime/dump/dump_callback_manager.h"
+#include "framework/runtime/dump/data_dump_impl.h"
+#include "framework/runtime/dump/exception_dump_impl.h"
+#include "framework/runtime/dump/overflow_dump_impl.h"
+#include "framework/common/debug/ge_log.h"
+
+namespace ge {
+namespace dump {
+// ============================================================
+//                   ModelDumpManager 实现
+// ============================================================
+
+Status ModelDumpManager::GlobalInit() {
+  GELOGD("ModelDumpManager::GlobalInit start");
+  DumpConfig::Instance().Reset();
+  return DumpCallbackManager::GlobalInit();
+}
+
+ModelDumpManager::ModelDumpManager(uint32_t model_id) : model_id_(model_id) {
+  GELOGD("ModelDumpManager constructed, model_id=%u", model_id);
+
+  // 初始化内部子模块
+  data_dump_impl_ = std::unique_ptr<DataDumpImpl>(new DataDumpImpl());
+  exception_impl_ = std::unique_ptr<ExceptionDumpImpl>(new ExceptionDumpImpl());
+  overflow_impl_ = std::unique_ptr<OverflowDumpImpl>(new OverflowDumpImpl());
+}
+
+ModelDumpManager::~ModelDumpManager() {
+  Clear();
+  GELOGD("ModelDumpManager destructed, model_id=%u", model_id_);
+}
+
+Status ModelDumpManager::SetModelDumpInfo(const ModelDumpInfo& model_info) {
+  GELOGD("SetModelDumpInfo: model_id=%u, model_name=%s",
+         model_info.model_id, model_info.model_name);
+  model_info_ = model_info;
+
+  // 如果 Overflow 开关开启，自动注册
+  if (DumpConfig::Instance().IsOverflowDumpEnabled()) {
+    Status ret = overflow_impl_->RegisterForModel(model_info.rt_model_handle);
+    if (ret != SUCCESS) {
+      GELOGE(ret, "Overflow register failed for model_id=%u", model_info.model_id);
+      return ret;
+    }
+  }
+
+  return SUCCESS;
+}
+
+Status ModelDumpManager::AddTaskDumpInfo(const TaskDumpInfo& task_info) {
+  GELOGD("AddTaskDumpInfo: op_name=%s, task_id=%u, stream_id=%u",
+         task_info.op_name, task_info.task_id, task_info.stream_id);
+
+  // task_type 类型转换
+  ModelTaskType type = static_cast<ModelTaskType>(task_info.task_type);
+
+  // Data Dump：保存 Task 信息
+  if (DumpConfig::Instance().IsDataDumpEnabled()) {
+    Status ret = data_dump_impl_->SaveTask(task_info, type, task_info.stream,
+                                           overflow_impl_->IsOpDebugEnabled());
+    if (ret != SUCCESS) {
+      GELOGE(ret, "Save task dump info failed, op_name=%s", task_info.op_name);
+      return ret;
+    }
+  }
+
+  // Exception Dump：保存到 K-V 表
+  if (DumpConfig::Instance().IsExceptionDumpEnabled()) {
+    Status ret = exception_impl_->SaveOpInfo(task_info);
+    if (ret != SUCCESS) {
+      GELOGE(ret, "Save task exception info failed, op_name=%s", task_info.op_name);
+      return ret;
+    }
+  }
+
+  return SUCCESS;
+}
+
+Status ModelDumpManager::DispatchDumpInfo() {
+  GELOGD("DispatchDumpInfo: model_id=%u", model_id_);
+
+  // Data Dump：构建 OpMapping Proto 并下发到 AICPU
+  if (DumpConfig::Instance().IsDataDumpEnabled()) {
+    return data_dump_impl_->BuildAndLoadOpMappingInfo(model_info_);
+  }
+
+  // Exception Dump：信息已在内存中，不需要额外下发
+  // Overflow Dump：已在 SetModelDumpInfo 中完成注册
+  return SUCCESS;
+}
+
+Status ModelDumpManager::GetOpDescInfo(uint32_t task_id, uint32_t stream_id,
+                                       OpDescInfo& op_info) const {
+  GELOGD("GetOpDescInfo: task_id=%u, stream_id=%u", task_id, stream_id);
+  return exception_impl_->GetOpDescInfo(task_id, stream_id, op_info);
+}
+
+void ModelDumpManager::Clear() {
+  GELOGD("Clear: model_id=%u", model_id_);
+
+  if (data_dump_impl_ != nullptr) {
+    data_dump_impl_->Clear();
+  }
+  if (exception_impl_ != nullptr) {
+    exception_impl_->Clear();
+  }
+  if (overflow_impl_ != nullptr && model_info_.rt_model_handle != nullptr) {
+    overflow_impl_->UnregisterForModel(model_info_.rt_model_handle);
+  }
+}
+
+}  // namespace dump
+}  // namespace ge
