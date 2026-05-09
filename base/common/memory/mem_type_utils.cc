@@ -91,4 +91,8 @@ bool MemTypeUtils::IsMemoryTypeSpecial(const int64_t memory_type) {
     return true;
   }
 }
+
+size_t MemTypeUtils::GetSupportedMemoryTypeCount() {
+  return kExternalMemTypeToRtMemType.size();
+}
 } // namespace ge

@@ -4727,4 +4727,31 @@ uint64_t BlockMemAssigner::GetWorkSpaceMemoryType(const size_t no_reuse_scope_si
 
   return RT_MEMORY_HBM;
 }
+
+std::string BlockMemAssigner::DumpMemoryBlockSummary() const {
+  std::string summary;
+  size_t total_blocks = memory_blocks_.size();
+  size_t total_size = 0UL;
+  size_t reused_count = 0UL;
+  size_t zero_copy_count = 0UL;
+  for (const auto &block : memory_blocks_) {
+    if (block == nullptr) {
+      continue;
+    }
+    total_size += block->Size();
+    if (block->reuse_mem_) {
+      reused_count++;
+    }
+    if (block->is_zero_copy_) {
+      zero_copy_count++;
+    }
+  }
+  summary.append("Memory Block Summary:\n");
+  summary.append("  Total blocks: " + std::to_string(total_blocks) + "\n");
+  summary.append("  Total size: " + std::to_string(total_size) + "\n");
+  summary.append("  Reused blocks: " + std::to_string(reused_count) + "\n");
+  summary.append("  Zero-copy blocks: " + std::to_string(zero_copy_count) + "\n");
+  summary.append("  Max batch label: " + max_batch_label_ + "\n");
+  return summary;
+}
 }  // namespace ge

@@ -576,6 +576,8 @@ class BlockMemAssigner : public MemAssigner {
 
   std::string GetMaxBatchLabel() const { return max_batch_label_; }
 
+  std::string DumpMemoryBlockSummary() const;
+
   /// PreAssign and SetOpMemOffset are not thread safe, can only be called from a single thread
   /// Other function must ensure thread safety, there will be multiple thread calls
   static Status PreparationForAssign(MemAssistInfo &mem_assist_info);
