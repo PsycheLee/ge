@@ -51,8 +51,8 @@ ACL_FUNC_VISIBILITY aclError aclmdlDestroyDatasetImplOm2(const aclmdlDataset *da
 ACL_FUNC_VISIBILITY aclError aclmdlAddDatasetBufferImplOm2(aclmdlDataset *dataset, aclDataBuffer *dataBuffer);
 
 ACL_FUNC_VISIBILITY aclError aclmdlSetDatasetTensorDescImplOm2(aclmdlDataset *dataset,
-                                                              aclTensorDesc *tensorDesc,
-                                                              size_t index);
+                                                               aclTensorDesc *tensorDesc,
+                                                               size_t index);
 
 ACL_FUNC_VISIBILITY aclTensorDesc *aclmdlGetDatasetTensorDescImplOm2(const aclmdlDataset *dataset, size_t index);
 
@@ -79,82 +79,82 @@ ACL_FUNC_VISIBILITY aclError aclmdlBundleDestroyQueryInfoImplOm2(aclmdlBundleQue
 ACL_FUNC_VISIBILITY aclError aclmdlBundleQueryInfoFromFileImplOm2(const char *fileName, aclmdlBundleQueryInfo *queryInfo);
 
 ACL_FUNC_VISIBILITY aclError aclmdlBundleQueryInfoFromMemImplOm2(const void *model, size_t modelSize,
-                                                                aclmdlBundleQueryInfo *queryInfo);
+                                                                 aclmdlBundleQueryInfo *queryInfo);
 
 ACL_FUNC_VISIBILITY aclError aclmdlBundleGetQueryModelNumImplOm2(const aclmdlBundleQueryInfo *queryInfo, size_t *modelNum);
 
 
 ACL_FUNC_VISIBILITY aclError aclmdlBundleGetVarWeightSizeImplOm2(const aclmdlBundleQueryInfo *queryInfo,
-                                                                size_t *variableWeightSize);
+                                                                 size_t *variableWeightSize);
 
 
 ACL_FUNC_VISIBILITY aclError aclmdlBundleGetSizeImplOm2(const aclmdlBundleQueryInfo *queryInfo, size_t index,
-                                                       size_t *workSize, size_t *constWeightSize);
+                                                        size_t *workSize, size_t *constWeightSize);
 
 ACL_FUNC_VISIBILITY aclError aclmdlBundleInitFromFileImplOm2(const char *modelPath, void *varWeightPtr,
-                                                            size_t varWeightSize, uint32_t *bundleId);
+                                                             size_t varWeightSize, uint32_t *bundleId);
 
 ACL_FUNC_VISIBILITY aclError aclmdlBundleInitFromMemImplOm2(const void *model, size_t modelSize, void *varWeightPtr,
-                                                           size_t varWeightSize, uint32_t *bundleId);
+                                                            size_t varWeightSize, uint32_t *bundleId);
 
 ACL_FUNC_VISIBILITY aclError aclmdlBundleLoadModelImplOm2(uint32_t bundleId, size_t index, uint32_t *modelId);
 
 ACL_FUNC_VISIBILITY aclError aclmdlBundleLoadModelWithMemImplOm2(uint32_t bundleId, size_t index, void *workPtr,
-                                                                size_t workSize, void *weightPtr,
-                                                                size_t weightSize, uint32_t *modelId);
+                                                                 size_t workSize, void *weightPtr,
+                                                                 size_t weightSize, uint32_t *modelId);
 
 ACL_FUNC_VISIBILITY aclError aclmdlBundleLoadModelWithConfigImplOm2(uint32_t bundleId, size_t index,
-                                                                   aclmdlConfigHandle *handle, uint32_t *modelId);
+                                                                    aclmdlConfigHandle *handle, uint32_t *modelId);
 
 ACL_FUNC_VISIBILITY aclError aclmdlBundleUnloadModelImplOm2(uint32_t bundleId, uint32_t modelId);
 
 ACL_FUNC_VISIBILITY aclError aclmdlLoadFromMemImplOm2(const void *model, size_t modelSize, uint32_t *modelId);
 
 ACL_FUNC_VISIBILITY aclError aclmdlLoadFromFileWithMemImplOm2(const char *modelPath,
+                                                              uint32_t *modelId, void *workPtr, size_t workSize,
+                                                              void *weightPtr, size_t weightSize);
+
+ACL_FUNC_VISIBILITY aclError aclmdlLoadFromMemWithMemImplOm2(const void *model, size_t modelSize,
                                                              uint32_t *modelId, void *workPtr, size_t workSize,
                                                              void *weightPtr, size_t weightSize);
 
-ACL_FUNC_VISIBILITY aclError aclmdlLoadFromMemWithMemImplOm2(const void *model, size_t modelSize,
-                                                            uint32_t *modelId, void *workPtr, size_t workSize,
-                                                            void *weightPtr, size_t weightSize);
-
 ACL_FUNC_VISIBILITY aclError aclmdlLoadFromFileWithQImplOm2(const char *modelPath, uint32_t *modelId, const uint32_t *inputQ,
-                                                           size_t inputQNum, const uint32_t *outputQ, size_t outputQNum);
+                                                            size_t inputQNum, const uint32_t *outputQ, size_t outputQNum);
 
 ACL_FUNC_VISIBILITY aclError aclmdlLoadFromMemWithQImplOm2(const void *model, size_t modelSize, uint32_t *modelId,
-                                                          const uint32_t *inputQ, size_t inputQNum,
-                                                          const uint32_t *outputQ, size_t outputQNum);
+                                                           const uint32_t *inputQ, size_t inputQNum,
+                                                           const uint32_t *outputQ, size_t outputQNum);
 
 ACL_FUNC_VISIBILITY aclError aclmdlExecuteImplOm2(uint32_t modelId, const aclmdlDataset *input, aclmdlDataset *output);
 
 ACL_FUNC_VISIBILITY aclError aclmdlExecuteV2ImplOm2(uint32_t modelId, const aclmdlDataset *input, aclmdlDataset *output,
-                                                   aclrtStream stream, const aclmdlExecConfigHandle *handle);
+                                                    aclrtStream stream, const aclmdlExecConfigHandle *handle);
 
 ACL_FUNC_VISIBILITY aclError aclmdlExecuteAsyncImplOm2(uint32_t modelId, const aclmdlDataset *input,
-                                                      aclmdlDataset *output, aclrtStream stream);
+                                                       aclmdlDataset *output, aclrtStream stream);
 
 ACL_FUNC_VISIBILITY aclError aclmdlUnloadImplOm2(uint32_t modelId);
 
 ACL_FUNC_VISIBILITY aclError aclmdlQuerySizeImplOm2(const char *fileName, size_t *workSize, size_t *weightSize);
 
 ACL_FUNC_VISIBILITY aclError aclmdlQuerySizeFromMemImplOm2(const void *model, size_t modelSize, size_t *workSize,
-                                                          size_t *weightSize);
+                                                           size_t *weightSize);
 
 ACL_FUNC_VISIBILITY aclError aclmdlSetDynamicBatchSizeImplOm2(uint32_t modelId, aclmdlDataset *dataset, size_t index,
-                                                             uint64_t batchSize);
+                                                              uint64_t batchSize);
 
 ACL_FUNC_VISIBILITY aclError aclmdlSetDynamicHWSizeImplOm2(uint32_t modelId, aclmdlDataset *dataset, size_t index,
-                                                          uint64_t height, uint64_t width);
+                                                           uint64_t height, uint64_t width);
 
 ACL_FUNC_VISIBILITY aclError aclmdlSetInputDynamicDimsImplOm2(uint32_t modelId, aclmdlDataset *dataset, size_t index,
-                                                             const aclmdlIODims *dims);
+                                                              const aclmdlIODims *dims);
 
 ACL_FUNC_VISIBILITY aclError aclmdlGetInputDimsImplOm2(const aclmdlDesc *modelDesc, size_t index, aclmdlIODims *dims);
 
 ACL_FUNC_VISIBILITY aclError aclmdlGetInputDimsV2ImplOm2(const aclmdlDesc *modelDesc, size_t index, aclmdlIODims *dims);
 
 ACL_FUNC_VISIBILITY aclError aclmdlGetInputDimsRangeImplOm2(const aclmdlDesc *modelDesc, size_t index,
-                                                           aclmdlIODimsRange *dimsRange);
+                                                            aclmdlIODimsRange *dimsRange);
 
 ACL_FUNC_VISIBILITY aclError aclmdlGetOutputDimsImplOm2(const aclmdlDesc *modelDesc, size_t index, aclmdlIODims *dims);
 
@@ -183,10 +183,10 @@ ACL_FUNC_VISIBILITY aclError aclmdlGetDynamicBatchImplOm2(const aclmdlDesc *mode
 ACL_FUNC_VISIBILITY aclError aclmdlGetDynamicHWImplOm2(const aclmdlDesc *modelDesc, size_t index, aclmdlHW *hw);
 
 ACL_FUNC_VISIBILITY aclError aclmdlGetInputDynamicGearCountImplOm2(const aclmdlDesc *modelDesc, size_t index,
-                                                                  size_t *gearCount);
+                                                                   size_t *gearCount);
 
 ACL_FUNC_VISIBILITY aclError aclmdlGetInputDynamicDimsImplOm2(const aclmdlDesc *modelDesc, size_t index, aclmdlIODims *dims,
-                                                             size_t gearCount);
+                                                              size_t gearCount);
 
 ACL_FUNC_VISIBILITY aclmdlAIPP *aclmdlCreateAIPPImplOm2(uint64_t batchSize);
 
@@ -197,76 +197,76 @@ ACL_FUNC_VISIBILITY aclError aclmdlGetAippDataSizeImplOm2(uint64_t batchSize, si
 ACL_FUNC_VISIBILITY aclError aclmdlSetAIPPInputFormatImplOm2(aclmdlAIPP *aippParmsSet, aclAippInputFormat inputFormat);
 
 ACL_FUNC_VISIBILITY aclError aclmdlSetAIPPCscParamsImplOm2(aclmdlAIPP *aippParmsSet, int8_t cscSwitch,
-                                                          int16_t cscMatrixR0C0, int16_t cscMatrixR0C1, int16_t cscMatrixR0C2,
-                                                          int16_t cscMatrixR1C0, int16_t cscMatrixR1C1, int16_t cscMatrixR1C2,
-                                                          int16_t cscMatrixR2C0, int16_t cscMatrixR2C1, int16_t cscMatrixR2C2,
-                                                          uint8_t cscOutputBiasR0, uint8_t cscOutputBiasR1,
-                                                          uint8_t cscOutputBiasR2, uint8_t cscInputBiasR0,
-                                                          uint8_t cscInputBiasR1, uint8_t cscInputBiasR2);
+                                                           int16_t cscMatrixR0C0, int16_t cscMatrixR0C1, int16_t cscMatrixR0C2,
+                                                           int16_t cscMatrixR1C0, int16_t cscMatrixR1C1, int16_t cscMatrixR1C2,
+                                                           int16_t cscMatrixR2C0, int16_t cscMatrixR2C1, int16_t cscMatrixR2C2,
+                                                           uint8_t cscOutputBiasR0, uint8_t cscOutputBiasR1,
+                                                           uint8_t cscOutputBiasR2, uint8_t cscInputBiasR0,
+                                                           uint8_t cscInputBiasR1, uint8_t cscInputBiasR2);
 
 ACL_FUNC_VISIBILITY aclError aclmdlSetAIPPRbuvSwapSwitchImplOm2(aclmdlAIPP *aippParmsSet, int8_t rbuvSwapSwitch);
 
 ACL_FUNC_VISIBILITY aclError aclmdlSetAIPPAxSwapSwitchImplOm2(aclmdlAIPP *aippParmsSet, int8_t axSwapSwitch);
 
 ACL_FUNC_VISIBILITY aclError aclmdlSetAIPPSrcImageSizeImplOm2(aclmdlAIPP *aippParmsSet, int32_t srcImageSizeW,
-                                                             int32_t srcImageSizeH);
+                                                              int32_t srcImageSizeH);
 
 ACL_FUNC_VISIBILITY aclError aclmdlSetAIPPScfParamsImplOm2(aclmdlAIPP *aippParmsSet,
-                                                          int8_t scfSwitch,
-                                                          int32_t scfInputSizeW,
-                                                          int32_t scfInputSizeH,
-                                                          int32_t scfOutputSizeW,
-                                                          int32_t scfOutputSizeH,
-                                                          uint64_t batchIndex);
-
-ACL_FUNC_VISIBILITY aclError aclmdlSetAIPPCropParamsImplOm2(aclmdlAIPP *aippParmsSet,
-                                                           int8_t cropSwitch,
-                                                           int32_t cropStartPosW,
-                                                           int32_t cropStartPosH,
-                                                           int32_t cropSizeW,
-                                                           int32_t cropSizeH,
+                                                           int8_t scfSwitch,
+                                                           int32_t scfInputSizeW,
+                                                           int32_t scfInputSizeH,
+                                                           int32_t scfOutputSizeW,
+                                                           int32_t scfOutputSizeH,
                                                            uint64_t batchIndex);
 
-ACL_FUNC_VISIBILITY aclError aclmdlSetAIPPPaddingParamsImplOm2(aclmdlAIPP *aippParmsSet, int8_t paddingSwitch,
-                                                              int32_t paddingSizeTop, int32_t paddingSizeBottom,
-                                                              int32_t paddingSizeLeft, int32_t paddingSizeRight,
-                                                              uint64_t batchIndex);
-
-ACL_FUNC_VISIBILITY aclError aclmdlSetAIPPDtcPixelMeanImplOm2(aclmdlAIPP *aippParmsSet,
-                                                             int16_t dtcPixelMeanChn0,
-                                                             int16_t dtcPixelMeanChn1,
-                                                             int16_t dtcPixelMeanChn2,
-                                                             int16_t dtcPixelMeanChn3,
-                                                             uint64_t batchIndex);
-
-ACL_FUNC_VISIBILITY aclError aclmdlSetAIPPDtcPixelMinImplOm2(aclmdlAIPP *aippParmsSet,
-                                                            float dtcPixelMinChn0,
-                                                            float dtcPixelMinChn1,
-                                                            float dtcPixelMinChn2,
-                                                            float dtcPixelMinChn3,
+ACL_FUNC_VISIBILITY aclError aclmdlSetAIPPCropParamsImplOm2(aclmdlAIPP *aippParmsSet,
+                                                            int8_t cropSwitch,
+                                                            int32_t cropStartPosW,
+                                                            int32_t cropStartPosH,
+                                                            int32_t cropSizeW,
+                                                            int32_t cropSizeH,
                                                             uint64_t batchIndex);
 
-ACL_FUNC_VISIBILITY aclError aclmdlSetAIPPPixelVarReciImplOm2(aclmdlAIPP *aippParmsSet,
-                                                             float dtcPixelVarReciChn0,
-                                                             float dtcPixelVarReciChn1,
-                                                             float dtcPixelVarReciChn2,
-                                                             float dtcPixelVarReciChn3,
+ACL_FUNC_VISIBILITY aclError aclmdlSetAIPPPaddingParamsImplOm2(aclmdlAIPP *aippParmsSet, int8_t paddingSwitch,
+                                                               int32_t paddingSizeTop, int32_t paddingSizeBottom,
+                                                               int32_t paddingSizeLeft, int32_t paddingSizeRight,
+                                                               uint64_t batchIndex);
+
+ACL_FUNC_VISIBILITY aclError aclmdlSetAIPPDtcPixelMeanImplOm2(aclmdlAIPP *aippParmsSet,
+                                                              int16_t dtcPixelMeanChn0,
+                                                              int16_t dtcPixelMeanChn1,
+                                                              int16_t dtcPixelMeanChn2,
+                                                              int16_t dtcPixelMeanChn3,
+                                                              uint64_t batchIndex);
+
+ACL_FUNC_VISIBILITY aclError aclmdlSetAIPPDtcPixelMinImplOm2(aclmdlAIPP *aippParmsSet,
+                                                             float dtcPixelMinChn0,
+                                                             float dtcPixelMinChn1,
+                                                             float dtcPixelMinChn2,
+                                                             float dtcPixelMinChn3,
                                                              uint64_t batchIndex);
 
+ACL_FUNC_VISIBILITY aclError aclmdlSetAIPPPixelVarReciImplOm2(aclmdlAIPP *aippParmsSet,
+                                                              float dtcPixelVarReciChn0,
+                                                              float dtcPixelVarReciChn1,
+                                                              float dtcPixelVarReciChn2,
+                                                              float dtcPixelVarReciChn3,
+                                                              uint64_t batchIndex);
+
 ACL_FUNC_VISIBILITY aclError aclmdlSetInputAIPPImplOm2(uint32_t modelId,
-                                                      aclmdlDataset *dataset,
-                                                      size_t index,
-                                                      const aclmdlAIPP *aippParmsSet);
+                                                       aclmdlDataset *dataset,
+                                                       size_t index,
+                                                       const aclmdlAIPP *aippParmsSet);
 
 ACL_FUNC_VISIBILITY aclError aclmdlSetAIPPByInputIndexImplOm2(uint32_t modelId,
-                                                             aclmdlDataset *dataset,
-                                                             size_t index,
-                                                             const aclmdlAIPP *aippParmsSet);
+                                                              aclmdlDataset *dataset,
+                                                              size_t index,
+                                                              const aclmdlAIPP *aippParmsSet);
 
 ACL_FUNC_VISIBILITY aclError aclmdlGetAippTypeImplOm2(uint32_t modelId,
-                                                     size_t index,
-                                                     aclmdlInputAippType *type,
-                                                     size_t *dynamicAttachedDataIndex);
+                                                      size_t index,
+                                                      aclmdlInputAippType *type,
+                                                      size_t *dynamicAttachedDataIndex);
 
 ACL_FUNC_VISIBILITY aclError aclmdlGetFirstAippInfoImplOm2(uint32_t modelId, size_t index, aclAippInfo *aippInfo);
 
@@ -286,26 +286,26 @@ ACL_FUNC_VISIBILITY aclError aclmdlSetConfigOptImplOm2(aclmdlConfigHandle *handl
     const void *attrValue, size_t valueSize);
 
 ACL_FUNC_VISIBILITY aclError aclmdlSetExecConfigOptImplOm2(aclmdlExecConfigHandle *handle, aclmdlExecConfigAttr attr,
-                                                          const void *attrValue, size_t valueSize);
+                                                           const void *attrValue, size_t valueSize);
 
 ACL_FUNC_VISIBILITY const char *aclmdlGetTensorRealNameImplOm2(const aclmdlDesc *modelDesc, const char *name);
 
 ACL_FUNC_VISIBILITY aclError aclRecoverAllHcclTasksImplOm2(int32_t deviceId);
 
 ACL_FUNC_VISIBILITY aclTensorDesc *aclCreateTensorDescImplOm2(aclDataType dataType,
-                                                             int numDims,
-                                                             const int64_t *dims,
-                                                             aclFormat format);
+                                                              int numDims,
+                                                              const int64_t *dims,
+                                                              aclFormat format);
 
 ACL_FUNC_VISIBILITY void aclDestroyTensorDescImplOm2(const aclTensorDesc *desc);
 
 ACL_FUNC_VISIBILITY aclError aclSetTensorShapeRangeImplOm2(aclTensorDesc *desc,
-                                                          size_t dimsCount,
-                                                          int64_t dimsRange[][ACL_TENSOR_SHAPE_RANGE_NUM]);
+                                                           size_t dimsCount,
+                                                           int64_t dimsRange[][ACL_TENSOR_SHAPE_RANGE_NUM]);
 
 ACL_FUNC_VISIBILITY aclError aclSetTensorValueRangeImplOm2(aclTensorDesc *desc,
-                                                          size_t valueCount,
-                                                          int64_t valueRange[][ACL_TENSOR_VALUE_RANGE_NUM]);
+                                                           size_t valueCount,
+                                                           int64_t valueRange[][ACL_TENSOR_VALUE_RANGE_NUM]);
 
 ACL_FUNC_VISIBILITY aclDataType aclGetTensorDescTypeImplOm2(const aclTensorDesc *desc);
 
@@ -322,16 +322,16 @@ ACL_FUNC_VISIBILITY int64_t aclGetTensorDescDimImplOm2(const aclTensorDesc *desc
 ACL_FUNC_VISIBILITY aclError aclGetTensorDescDimV2ImplOm2(const aclTensorDesc *desc, size_t index, int64_t *dimSize);
 
 ACL_FUNC_VISIBILITY aclError aclGetTensorDescDimRangeImplOm2(const aclTensorDesc *desc,
-                                                            size_t index,
-                                                            size_t dimRangeNum,
-                                                            int64_t *dimRange);
+                                                             size_t index,
+                                                             size_t dimRangeNum,
+                                                             int64_t *dimRange);
 
 ACL_FUNC_VISIBILITY void aclSetTensorDescNameImplOm2(aclTensorDesc *desc, const char *name);
 
 ACL_FUNC_VISIBILITY const char *aclGetTensorDescNameImplOm2(aclTensorDesc *desc);
 
 ACL_FUNC_VISIBILITY aclError aclTransTensorDescFormatImplOm2(const aclTensorDesc *srcDesc, aclFormat dstFormat,
-                                                            aclTensorDesc **dstDesc);
+                                                             aclTensorDesc **dstDesc);
 
 ACL_FUNC_VISIBILITY aclError aclSetTensorStorageFormatImplOm2(aclTensorDesc *desc, aclFormat format);
 

@@ -240,7 +240,7 @@ ge::Status ClassifyConstItems(const std::vector<Om2ConstItem> &const_items, Clas
 }
 
 void ParseOpAttrJsonToMapInternal(const ge::JsonFile &op_attr_json,
-                                   std::map<std::string, std::map<std::string, std::string>> &attr_map) {
+                                  std::map<std::string, std::map<std::string, std::string>> &attr_map) {
   attr_map.clear();
   if (!op_attr_json.IsValid()) {
     return;

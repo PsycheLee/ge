@@ -63,7 +63,7 @@ std::mutex aclmdlGetOpAttrMutex;
 std::mutex aclmdlBundleMutex;
 
 aclError aclmdlCheckQueueParam(const uint32_t *const inputQ, const size_t inputQNum, const uint32_t *const outputQ,
-                                const size_t outputQNum) {
+                               const size_t outputQNum) {
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(inputQ);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(outputQ);
     if ((inputQNum == 0U) || (outputQNum == 0U)) {
@@ -88,10 +88,6 @@ ge::ModelLoadArg ConstructGeModelLoadArg(void *devPtr, size_t memSize, void *wei
     return loadArgs;
 }
 }
-
-
-
-
 
 namespace acl {
 static gert::Shape ConstructRtShapeFromShape(const ge::Shape &geShape) {
@@ -526,8 +522,8 @@ static aclError CheckIsRuntimeV2WithConfig(const aclmdlConfigHandle* handle, con
 }
 
 aclError DetectModelTypeInLoadWithConfig(const aclmdlConfigHandle *handle, const char *filePath,
-                                                 const void *model, const size_t modelSize,
-                                                 bool &isSupportRT2)
+                                         const void *model, const size_t modelSize,
+                                         bool &isSupportRT2)
 {
     if (filePath != nullptr) {
         ACL_REQUIRES_OK(CheckIsRuntimeV2WithConfig(handle, filePath, nullptr, 0, isSupportRT2));
@@ -860,8 +856,6 @@ static aclError PrepareTensor(std::vector<gert::Tensor> &tensor, std::vector<ger
     }
     return ACL_SUCCESS;
 }
-
-
 
 static aclError ModelExecute(const uint32_t modelId, const aclmdlDataset *const input,
     aclmdlDataset *const output, const bool basync, const aclrtStream stream)
@@ -1241,9 +1235,6 @@ static void UpdateGraphOptions(const std::string &key, const std::string &value)
     ge::GetThreadLocalContext().SetGraphOption(options);
 }
 
-
-
-
 static void GetTensorInfo(std::vector<aclmdlTensorDesc> &inputDesc, const gert::ModelIoDesc *const inputs,
                           size_t &inputNum)
 {
@@ -1498,19 +1489,6 @@ aclError aclmdlGetDescFromMemImpl(aclmdlDesc *modelDesc, const void *model, size
     return ACL_SUCCESS;
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
 static aclError UnloadRt2Model(const uint32_t modelId, const bool isSessionShared)
 {
     const auto executor = acl::AclResourceManager::GetInstance().GetExecutor(modelId);
@@ -1728,8 +1706,8 @@ aclError aclmdlLoadFromFileImpl(const char *modelPath, uint32_t *modelId)
 }
 
 aclError aclmdlLoadFromFileWithMemImpl(const char *modelPath, uint32_t *modelId,
-                                   void *workPtr, size_t workSize,
-                                   void *weightPtr, size_t weightSize)
+                                       void *workPtr, size_t workSize,
+                                       void *weightPtr, size_t weightSize)
 {
     ACL_PROFILING_REG(acl::AclProfType::AclmdlLoadFromFileWithMem);
     ACL_LOG_INFO("start to execute aclmdlLoadFromFileWithMem, workSize[%zu], weightSize[%zu]", workSize, weightSize);
@@ -1839,7 +1817,7 @@ aclError aclmdlBundleQueryInfoFromMemImpl(const void *model, size_t modelSize, a
 }
 
 aclError aclmdlBundleInitFromFileImpl(const char* modelPath, void *varWeightPtr, size_t varWeightSize,
-                                  uint32_t *bundleId)
+                                      uint32_t *bundleId)
 {
   ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelPath);
   ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(bundleId);
@@ -1859,7 +1837,7 @@ aclError aclmdlBundleInitFromFileImpl(const char* modelPath, void *varWeightPtr,
 }
 
 aclError aclmdlBundleInitFromMemImpl(const void* model, size_t modelSize, void *varWeightPtr,
-                                 size_t varWeightSize, uint32_t *bundleId)
+                                     size_t varWeightSize, uint32_t *bundleId)
 {
   ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(model);
   ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(bundleId);
@@ -1901,7 +1879,7 @@ static aclError GetTargetBundleInfo(uint32_t bundleId, acl::BundleModelInfo &bun
 }
 
 aclError aclmdlBundleLoadModelWithMemImpl(uint32_t bundleId, size_t index, void *workPtr, size_t workSize, void *weightPtr,
-                                      size_t weightSize, uint32_t *modelId)
+                                          size_t weightSize, uint32_t *modelId)
 {
   ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelId);
   ACL_PROFILING_REG(acl::AclProfType::AclmdlBundleLoadModelWithMem);
@@ -1926,7 +1904,7 @@ aclError aclmdlBundleLoadModelWithMemImpl(uint32_t bundleId, size_t index, void 
 }
 
 aclError aclmdlBundleLoadModelWithConfigImpl(uint32_t bundleId, size_t index, aclmdlConfigHandle *handle,
-                                         uint32_t *modelId)
+                                             uint32_t *modelId)
 {
   ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(handle);
   ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelId);
@@ -1972,8 +1950,8 @@ aclError aclmdlBundleUnloadModelImpl(uint32_t bundleId, uint32_t modelId)
 }
 
 aclError aclmdlLoadFromMemWithMemImpl(const void *model, size_t modelSize,
-                                  uint32_t *modelId, void *workPtr, size_t workSize,
-                                  void *weightPtr, size_t weightSize)
+                                      uint32_t *modelId, void *workPtr, size_t workSize,
+                                      void *weightPtr, size_t weightSize)
 {
     ACL_PROFILING_REG(acl::AclProfType::AclmdlLoadFromMemWithMem);
     ACL_LOG_INFO("start to execute aclmdlLoadFromMemWithMem, modelSize[%zu], workSize[%zu], weightSize[%zu]",
@@ -2000,7 +1978,7 @@ aclError aclmdlLoadFromMemWithMemImpl(const void *model, size_t modelSize,
 }
 
 aclError aclmdlLoadFromFileWithQImpl(const char *modelPath, uint32_t *modelId, const uint32_t *inputQ,
-                                 size_t inputQNum, const uint32_t *outputQ, size_t outputQNum)
+                                     size_t inputQNum, const uint32_t *outputQ, size_t outputQNum)
 {
     ACL_PROFILING_REG(acl::AclProfType::AclmdlLoadFromFileWithQ);
     if (aclmdlCheckQueueParam(inputQ, inputQNum, outputQ, outputQNum) != ACL_SUCCESS) {
@@ -2062,7 +2040,7 @@ aclError aclmdlExecuteImpl(uint32_t modelId, const aclmdlDataset *input, aclmdlD
 }
 
 aclError aclmdlExecuteV2Impl(uint32_t modelId, const aclmdlDataset *input, aclmdlDataset *output, aclrtStream stream,
-                         const aclmdlExecConfigHandle *handle)
+                             const aclmdlExecConfigHandle *handle)
 {
     ACL_LOG_INFO("start to execute aclmdlExecuteV2, modelId[%u]", modelId);
 
@@ -2099,7 +2077,7 @@ aclError aclmdlExecuteV2Impl(uint32_t modelId, const aclmdlDataset *input, aclmd
 }
 
 aclError aclmdlExecuteAsyncImpl(uint32_t modelId, const aclmdlDataset *input,
-                            aclmdlDataset *output, aclrtStream stream)
+                                aclmdlDataset *output, aclrtStream stream)
 {
     ACL_PROFILING_REG(acl::AclProfType::AclmdlExecuteAsync);
     ACL_LOG_INFO("start to execute aclmdlExecuteAsync, modelId[%u]", modelId);
@@ -2609,7 +2587,7 @@ static aclError LoadFromFileWithQ(const aclmdlConfigHandle *handle,
 
 static aclError LoadFromMemWithQ(const aclmdlConfigHandle *handle,
                                  const std::vector<ge::FileConstantMem> &fileConstantMems,
-                                uint32_t *const modelId)
+                                 uint32_t *const modelId)
 {
     if (aclmdlCheckQueueParam(handle->inputQ, handle->inputQNum, handle->outputQ, handle->outputQNum) !=
         ACL_SUCCESS) {
