@@ -1631,6 +1631,23 @@ Status ModelArgsManager::OnTaskDistributed(const size_t task_index, const TaskIn
       func(task_info);
     }
   }
+  
+  // Mode B: Check if this is a Mode B custom operator and store task_info pointer
+  auto* custom_task_info = dynamic_cast<const CustomTaskInfo*>(task_info);
+  if (custom_task_info != nullptr) {
+    // Check if operator implements ArgsUpdateSinkableOp (Mode B)
+    if (custom_task_info->GetArgsUpdateOp() != nullptr) {
+      // Store task_info pointer to custom_op_policies_to_task_infos_[kUpdateModelIo]
+      // Reason: Mode B is triggered when up >= kUpdateModelIo, so storing under kUpdateModelIo
+      // ensures it will be called when up_=kUpdateModelIo or up_=kUpdateFmAndModelIo
+      UpdatePolicy policy = kUpdateModelIo;
+      // Note: We need to const_cast because custom_op_policies_to_task_infos_ stores TaskInfo* (non-const)
+      custom_op_policies_to_task_infos_[policy].push_back(const_cast<TaskInfo*>(task_info));
+      GELOGI("Mode B operator detected in OnTaskDistributed: task_index=%zu, stored to custom_op_policies_to_task_infos_[kUpdateModelIo]",
+             task_index);
+    }
+  }
+  
   return SUCCESS;
 }
 ModelArgsManager::TriggerTypesToPolicies ModelArgsManager::GenerateTriggerTypesToCorrespondingUpdatePolicies() const {
