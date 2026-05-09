@@ -10,6 +10,8 @@
 #ifndef __ASCENDC_API_COMPARE_V2_H__
 #define __ASCENDC_API_COMPARE_V2_H__
 
+constexpr uint32_t BITS_PER_INT16 = 16;
+
 template <typename T, CMPMODE mode>
 inline __aicore__ void CompareNormalNoLoop(const AscendC::LocalTensor<uint8_t> &dst,  // output
                                      const AscendC::LocalTensor<T> &src0,       // input 0 is a tensor
@@ -44,7 +46,7 @@ inline __aicore__ void CompareNormalNoLoop(const AscendC::LocalTensor<uint8_t> &
     uint32_t select_bits_per_repeat = ONE_REPEAT_BYTE_SIZE / sizeof(half);
     uint8_t cast_dst_blk_stride = dst_repeat_stride;
     // compare_out的bit数按int16对齐（Not/Or只支持int16），每个int16包含16个比较bit
-    uint32_t mask_int16_count = (compare_element_num + 15) / 16;
+    uint32_t mask_int16_count = (compare_element_num + BITS_PER_INT16 - 1) / BITS_PER_INT16;
     // nan_buf复用select_out空间（步骤1-7使用，步骤8的Duplicate会覆盖）
     LocalTensor<uint8_t> nan_buf = select_out.ReinterpretCast<uint8_t>();
     LocalTensor<int16_t> nan_buf_int16 = select_out.ReinterpretCast<int16_t>();
@@ -147,8 +149,8 @@ inline __aicore__ void CompareNormal(const AscendC::LocalTensor<uint8_t> &dst,  
         if constexpr ((AscendC::IsSameType<T, float>::value || AscendC::IsSameType<T, half>::value) && mode == CMPMODE::NE) {
           // 逐repeat处理，复用select_out空间作为nan_buf
           uint32_t select_bits_per_repeat = ONE_REPEAT_BYTE_SIZE / sizeof(half);
-          // compare_out的bit数按int16对齐（Not/Or只支持int16），每个int16包含16个比较bit
-          uint32_t mask_int16_count = (elem_in_one_repeat + 15) / 16;
+          // compare_out的bit数按int16对齐（Not/Or只支持int16），每个int16包含BITS_PER_INT16个比较bit
+          uint32_t mask_int16_count = (elem_in_one_repeat + BITS_PER_INT16 - 1) / BITS_PER_INT16;
           LocalTensor<uint8_t> nan_buf = select_out.ReinterpretCast<uint8_t>();
           LocalTensor<int16_t> nan_buf_int16 = select_out.ReinterpretCast<int16_t>();
           LocalTensor<int16_t> compare_out_int16 = compare_out.ReinterpretCast<int16_t>();
@@ -236,7 +238,7 @@ inline __aicore__ void CompareNormal(const AscendC::LocalTensor<uint8_t> &dst,  
         // 处理 T = float/half, mode = NE 存在NaN场景
         if constexpr ((AscendC::IsSameType<T, float>::value || AscendC::IsSameType<T, half>::value) && mode == CMPMODE::NE) {
           uint32_t select_bits_per_repeat = ONE_REPEAT_BYTE_SIZE / sizeof(half);
-          uint32_t mask_int16_count = (elem_in_one_repeat + 15) / 16;
+          uint32_t mask_int16_count = (elem_in_one_repeat + BITS_PER_INT16 - 1) / BITS_PER_INT16;
           LocalTensor<uint8_t> nan_buf = select_out.ReinterpretCast<uint8_t>();
           LocalTensor<int16_t> nan_buf_int16 = select_out.ReinterpretCast<int16_t>();
           LocalTensor<int16_t> compare_out_int16 = compare_out.ReinterpretCast<int16_t>();
@@ -334,8 +336,8 @@ inline __aicore__ void CompareNormal(const AscendC::LocalTensor<uint8_t> &dst,  
           LocalTensor<uint8_t> nan_buf = select_out.ReinterpretCast<uint8_t>();
           LocalTensor<int16_t> nan_buf_int16 = select_out.ReinterpretCast<int16_t>();
           LocalTensor<int16_t> compare_out_int16 = compare_out.ReinterpretCast<int16_t>();
-          // last_axis个元素 → ceil(last_axis/16)个int16元素
-          uint32_t mask_int16_count = (last_axis + 15) / 16;
+          // last_axis个元素 → ceil(last_axis/BITS_PER_INT16)个int16元素
+          uint32_t mask_int16_count = (last_axis + BITS_PER_INT16 - 1) / BITS_PER_INT16;
 
           // Step 1: Compare(src0, src0, EQ) → nan_buf
           AscendC::PipeBarrier<PIPE_V>();
