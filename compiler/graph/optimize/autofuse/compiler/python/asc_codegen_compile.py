@@ -1110,20 +1110,20 @@ def build_conv_args(args_list, input_num, data_format):
         return shape
 
     # 遍历args中的每个元素
-    for i, arg in enumerate(args_list[:input_num]):
+    for i, input_arg in enumerate(args_list[:input_num]):
         if i >= input_num:
             continue
-        msg = "Processing input " + str(i) + ":" + str(arg)
-        logger.info("CV fusion op, conv input info: %s", msg)
-        CommonUtility.print_compile_log("", msg, AscendCLogLevel.LOG_INFO)
-        _origin_inputs_.append(arg)
-        if arg is not None:
-            if isinstance(arg, (list, tuple)) and len(arg) != 0:
-                _inputs_.append(arg[0])
+        op_msg = "Processing input " + str(i) + ":" + str(input_arg)
+        logger.info("CV fusion op, conv input info: %s", op_msg)
+        CommonUtility.print_compile_log("", op_msg, AscendCLogLevel.LOG_INFO)
+        _origin_inputs_.append(input_arg)
+        if input_arg is not None:
+            if isinstance(input_arg, (list, tuple)) and len(input_arg) != 0:
+                _inputs_.append(input_arg[0])
             else:
-                _inputs_.append(arg)
+                _inputs_.append(input_arg)
         else:
-            _inputs_.append(arg)
+            _inputs_.append(input_arg)
         _inputs_[-1]["param_name"] = "input" + str(i)
         shape = _inputs_[-1]["shape"]
         src_format = _inputs_[-1]["format"]
@@ -1139,9 +1139,9 @@ def build_conv_args(args_list, input_num, data_format):
         _inputs_[-1]["ori_format"] = data_format
         _inputs_[-1]["format"] = data_format
 
-    msg = "Processing output " + ":" + str(args_list[-2])
-    logger.info("CV fusion op, conv output info: %s", msg)
-    CommonUtility.print_compile_log("", msg, AscendCLogLevel.LOG_INFO)
+    op_msg = "Processing output " + ":" + str(args_list[-2])
+    logger.info("CV fusion op, conv output info: %s", op_msg)
+    CommonUtility.print_compile_log("", op_msg, AscendCLogLevel.LOG_INFO)
     _origin_outputs_.append(args_list[-2])
     _origin_outputs_[-1]["param_name"] = "output0"
     _origin_outputs_[-1]["shape"] = args_list[-2]["shape"]
