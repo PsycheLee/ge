@@ -40,10 +40,14 @@ struct ArgSlotDesc {
   size_t byte_offset;
 };
 
+struct AnnotatedKernelArgsImpl;
+
 class AnnotatedKernelArgs {
  public:
   template <typename... Args>
-  explicit AnnotatedKernelArgs(Args&&... args);
+  explicit AnnotatedKernelArgs(Args&&... args) : impl_(CreateImpl()) {
+    (Append(std::forward<Args>(args)), ...);
+  }
   
   ~AnnotatedKernelArgs();
   
@@ -57,6 +61,8 @@ class AnnotatedKernelArgs {
   
  private:
   friend class EagerOpExecutionContext;
+  
+  static AnnotatedKernelArgsImpl* CreateImpl();
   
   void Append(const InputAddr &a);
   void Append(const OutputAddr &a);
@@ -73,8 +79,7 @@ class AnnotatedKernelArgs {
   
   void AppendData(const void *data, size_t size);
   
-  struct Impl;
-  Impl *impl_ = nullptr;
+  AnnotatedKernelArgsImpl *impl_ = nullptr;
 };
 }  // namespace gert
 #endif

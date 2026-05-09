@@ -16,7 +16,7 @@
 #include "external/exe_graph/runtime/annotated_kernel_args.h"
 
 namespace gert {
-struct AnnotatedKernelArgs::Impl {
+struct AnnotatedKernelArgsImpl {
   std::vector<uint8_t> buffer;
   std::vector<ArgSlotDesc> slot_descs;
 };

@@ -12,10 +12,8 @@
 #include "exe_graph/runtime/annotated_kernel_args_impl.h"
 
 namespace gert {
-template <typename... Args>
-AnnotatedKernelArgs::AnnotatedKernelArgs(Args&&... args) {
-  impl_ = new Impl();
-  (Append(std::forward<Args>(args)), ...);
+AnnotatedKernelArgsImpl* AnnotatedKernelArgs::CreateImpl() {
+  return new AnnotatedKernelArgsImpl();
 }
 
 AnnotatedKernelArgs::~AnnotatedKernelArgs() {
