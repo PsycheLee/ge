@@ -303,58 +303,68 @@ Status Om2ModelUtils::ResolveWorkspaceAddrs(const TaskSemanticContributeContext 
   GE_ASSERT_TRUE(v_workspace_offset.size() == v_workspace_bytes.size(),
                  "[OM2] workspace offset size %zu != bytes size %zu", v_workspace_offset.size(), v_workspace_bytes.size());
 
-  vector_bit_t workspace_reuse_flag;
-  const bool has_workspace_reuse = AttrUtils::GetListBool(context.op_desc, "workspace_reuse_flag", workspace_reuse_flag);
-  std::vector<int64_t> v_memory_type;
-  std::vector<int64_t> workspace_memory_type;
-  const bool has_mem_type_attr = AttrUtils::GetListInt(context.op_desc, TVM_ATTR_NAME_WORKSPACE_TYPE, v_memory_type);
-  const bool has_mem_type_workspace =
-      AttrUtils::GetListInt(context.op_desc, ATTR_NAME_WORKSPACE_TYPE_LIST, workspace_memory_type);
-  std::vector<int32_t> workspace_no_reuse_scope;
-  const bool has_workspace_no_reuse_scope =
-      AttrUtils::GetListInt(context.op_desc, ATTR_NAME_WORKSPACE_MEMORY_NO_REUSE_SCOPE, workspace_no_reuse_scope);
+  WorkspaceMemAttrs attrs;
+  GE_ASSERT_SUCCESS(CollectWorkspaceMemAttrs(context.op_desc, attrs));
 
   for (size_t i = 0U; i < v_workspace_bytes.size(); ++i) {
-    const bool aicpu_work_space =
-        has_workspace_reuse && (i < workspace_reuse_flag.size()) && (!workspace_reuse_flag[i]);
-    if (aicpu_work_space) {
-      GELOGE(FAILED, "[OM2] Aicpu task not support append workspace addrs for now.");
-      return FAILED;
-    }
-    const bool session_scope_memory =
-        has_workspace_no_reuse_scope && (i < workspace_no_reuse_scope.size()) &&
-        (workspace_no_reuse_scope[i] == kSessionNoReuse);
-    const bool is_p2p_memory =
-        has_mem_type_workspace && (static_cast<uint64_t>(workspace_memory_type[i]) == RT_MEMORY_P2P_DDR);
-    const bool is_l1_memory = has_mem_type_attr && (static_cast<uint64_t>(v_memory_type[i]) == RT_MEMORY_L1);
-    const bool is_ub_memory = has_mem_type_attr && (static_cast<uint64_t>(v_memory_type[i]) == kRtMemoryUB);
-    const uint64_t memory_type =
-        GetWorkspaceMemTypeByPriority(is_p2p_memory, is_l1_memory, is_ub_memory, session_scope_memory);
-    GELOGI("[OM2] Workspace[%zu] mem_type[%" PRIu64 "], is_p2p[%d], is_l1[%d], is_ub[%d], session_scope[%d], "
-           "workspace_memory_type[%" PRIu64 "], v_memory_type[%" PRIu64 "].",
-           i, memory_type, is_p2p_memory, is_l1_memory, is_ub_memory, session_scope_memory,
-           has_mem_type_workspace ? static_cast<uint64_t>(workspace_memory_type[i]) : 0UL,
-           has_mem_type_attr ? static_cast<uint64_t>(v_memory_type[i]) : 0UL);
-    if (memory_type == (kSessionScopeMemoryMask | RT_MEMORY_HBM)) {
-      // session scope memory offset is 0-based, skip total_mem_size validation
-    } else if (memory_type != RT_MEMORY_HBM) {
-      REPORT_INNER_ERR_MSG("E19999", "Workspace mem type[%" PRIu64 "] is invalid, must be RT_MEMORY_HBM.", memory_type);
-      GELOGE(ge::FAILED, "[OM2] Workspace mem type[%" PRIu64 "] is invalid, must be RT_MEMORY_HBM.", memory_type);
-      return FAILED;
-    }
-    if (memory_type == RT_MEMORY_HBM) {
-      GE_IF_BOOL_EXEC(!ValidateMemRange(context.op_desc, context.runtime->total_mem_size, v_workspace_offset[i], 0),
-                      return FAILED);
-    }
     AddrSemantic workspace_addr;
-    workspace_addr.kind = AddrValueKind::kWorkspace;
-    workspace_addr.memory_app = MemoryAppType::kFix;
-    workspace_addr.symbol_hint = "op" + std::to_string(context.op_index) + "_ws" + std::to_string(i);
-    workspace_addr.mem_offset = v_workspace_offset[i];
-    workspace_addr.byte_size = static_cast<uint64_t>(v_workspace_bytes[i]);
-    workspace_addr.memory_type = memory_type;
+    GE_ASSERT_SUCCESS(ConstructWorkspaceAddr(context, attrs, v_workspace_offset, v_workspace_bytes, i, workspace_addr));
     workspace_addrs.push_back(std::move(workspace_addr));
   }
+  return SUCCESS;
+}
+
+Status Om2ModelUtils::CollectWorkspaceMemAttrs(const ConstOpDescPtr &op_desc, WorkspaceMemAttrs &attrs) {
+  attrs.has_reuse_flag = AttrUtils::GetListBool(op_desc, "workspace_reuse_flag", attrs.reuse_flag);
+  attrs.has_mem_type_attr = AttrUtils::GetListInt(op_desc, TVM_ATTR_NAME_WORKSPACE_TYPE, attrs.v_memory_type);
+  attrs.has_mem_type_workspace = AttrUtils::GetListInt(op_desc, ATTR_NAME_WORKSPACE_TYPE_LIST, attrs.workspace_memory_type);
+  attrs.has_no_reuse_scope =
+      AttrUtils::GetListInt(op_desc, ATTR_NAME_WORKSPACE_MEMORY_NO_REUSE_SCOPE, attrs.no_reuse_scope);
+  return SUCCESS;
+}
+
+Status Om2ModelUtils::ConstructWorkspaceAddr(const TaskSemanticContributeContext &context,
+                                             const WorkspaceMemAttrs &attrs,
+                                             const std::vector<int64_t> &v_workspace_offset,
+                                             const std::vector<int64_t> &v_workspace_bytes,
+                                             size_t index, AddrSemantic &workspace_addr) {
+  const bool aicpu_work_space =
+      attrs.has_reuse_flag && (index < attrs.reuse_flag.size()) && (!attrs.reuse_flag[index]);
+  if (aicpu_work_space) {
+    GELOGE(FAILED, "[OM2] Aicpu task not support append workspace addrs for now.");
+    return FAILED;
+  }
+  const bool session_scope_memory =
+      attrs.has_no_reuse_scope && (index < attrs.no_reuse_scope.size()) &&
+      (attrs.no_reuse_scope[index] == kSessionNoReuse);
+  const bool is_p2p_memory =
+      attrs.has_mem_type_workspace && (static_cast<uint64_t>(attrs.workspace_memory_type[index]) == RT_MEMORY_P2P_DDR);
+  const bool is_l1_memory = attrs.has_mem_type_attr && (static_cast<uint64_t>(attrs.v_memory_type[index]) == RT_MEMORY_L1);
+  const bool is_ub_memory = attrs.has_mem_type_attr && (static_cast<uint64_t>(attrs.v_memory_type[index]) == kRtMemoryUB);
+  const uint64_t memory_type =
+      GetWorkspaceMemTypeByPriority(is_p2p_memory, is_l1_memory, is_ub_memory, session_scope_memory);
+  GELOGI("[OM2] Workspace[%zu] mem_type[%" PRIu64 "], is_p2p[%d], is_l1[%d], is_ub[%d], session_scope[%d], "
+         "workspace_memory_type[%" PRIu64 "], v_memory_type[%" PRIu64 "].",
+         index, memory_type, is_p2p_memory, is_l1_memory, is_ub_memory, session_scope_memory,
+         attrs.has_mem_type_workspace ? static_cast<uint64_t>(attrs.workspace_memory_type[index]) : 0UL,
+         attrs.has_mem_type_attr ? static_cast<uint64_t>(attrs.v_memory_type[index]) : 0UL);
+  if (memory_type == (kSessionScopeMemoryMask | RT_MEMORY_HBM)) {
+    // session scope memory offset is 0-based, skip total_mem_size validation
+  } else if (memory_type != RT_MEMORY_HBM) {
+    REPORT_INNER_ERR_MSG("E19999", "Workspace mem type[%" PRIu64 "] is invalid, must be RT_MEMORY_HBM.", memory_type);
+    GELOGE(ge::FAILED, "[OM2] Workspace mem type[%" PRIu64 "] is invalid, must be RT_MEMORY_HBM.", memory_type);
+    return FAILED;
+  }
+  if (memory_type == RT_MEMORY_HBM) {
+    GE_IF_BOOL_EXEC(!ValidateMemRange(context.op_desc, context.runtime->total_mem_size, v_workspace_offset[index], 0),
+                    return FAILED);
+  }
+  workspace_addr.kind = AddrValueKind::kWorkspace;
+  workspace_addr.memory_app = MemoryAppType::kFix;
+  workspace_addr.symbol_hint = "op" + std::to_string(context.op_index) + "_ws" + std::to_string(index);
+  workspace_addr.mem_offset = v_workspace_offset[index];
+  workspace_addr.byte_size = static_cast<uint64_t>(v_workspace_bytes[index]);
+  workspace_addr.memory_type = memory_type;
   return SUCCESS;
 }
 

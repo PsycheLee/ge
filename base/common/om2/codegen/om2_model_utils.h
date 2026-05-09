@@ -49,6 +49,16 @@ class Om2ModelUtils {
   static uint32_t ArgsSizeAlign8(uint32_t args_size);
 
  private:
+  struct WorkspaceMemAttrs {
+    vector_bit_t reuse_flag;
+    bool has_reuse_flag{false};
+    std::vector<int64_t> v_memory_type;
+    bool has_mem_type_attr{false};
+    std::vector<int64_t> workspace_memory_type;
+    bool has_mem_type_workspace{false};
+    std::vector<int32_t> no_reuse_scope;
+    bool has_no_reuse_scope{false};
+  };
   static uint64_t GetWorkspaceMemTypeByPriority(const bool is_p2p_memory, const bool is_l1_memory,
                                                 const bool is_ub_memory, const bool session_scope_memory);
   static bool ValidateMemRange(const ConstOpDescPtr &op_desc, const uint64_t total_size, const int64_t offset,
@@ -75,6 +85,12 @@ class Om2ModelUtils {
                 const std::vector<int64_t> &v_output_offset, size_t index);
   static Status GetRtInputAddress(const TaskSemanticContributeContext &context,
                                   const int64_t logical_offset, AddrSemantic &addr_node, uint32_t index);
+  static Status CollectWorkspaceMemAttrs(const ConstOpDescPtr &op_desc, WorkspaceMemAttrs &attrs);
+  static Status ConstructWorkspaceAddr(const TaskSemanticContributeContext &context,
+                                       const WorkspaceMemAttrs &attrs,
+                                       const std::vector<int64_t> &v_workspace_offset,
+                                       const std::vector<int64_t> &v_workspace_bytes,
+                                       size_t index, AddrSemantic &workspace_addr);
 };
 }  // namespace ge
 
