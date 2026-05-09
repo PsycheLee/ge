@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -51,6 +51,24 @@ uint64_t SetBit31ToZero(uint64_t &num) {
   return num &= (~(1U << kDataTypeFlagBit));
 }
 
+ge::graphStatus UpdateOutputShape(KernelContext *context, StorageShape *output_shape, const size_t index,
+                                  const uint64_t dim_num, const uint64_t *output_shape_record) {
+  if (dim_num > kMaxDimNum) {
+    KLOGE("output[%zu] dim_num=[%lu] is greater than MaxDimNum[%zu]", index, static_cast<unsigned long>(dim_num),
+          kMaxDimNum);
+    return ge::GRAPH_FAILED;
+  }
+  Shape &origin_shape = output_shape->MutableOriginShape();
+  Shape &storage_shape = output_shape->MutableStorageShape();
+  origin_shape.SetDimNum(0);
+  storage_shape.SetDimNum(0);
+  for (size_t j = 1U; j <= dim_num; ++j) {
+    origin_shape.AppendDim(static_cast<int64_t>(output_shape_record[j]));
+    storage_shape.AppendDim(static_cast<int64_t>(output_shape_record[j]));
+  }
+  return ge::GRAPH_SUCCESS;
+}
+
 std::vector<std::string> SetOutputShapeKernelTrace(const KernelContext *context) {
   return {PrintNodeType(context), PrintOutputShapeInfo(context)};
 }
@@ -67,18 +85,13 @@ ge::graphStatus SetOutputShapeProforUint32(KernelContext *context, const size_t 
     // 不改变下一个输出 segment 的起始偏移。
     const auto *output_shape_record =
         reinterpret_cast<const uint32_t *>(host_shapebuffer.get() + i * kShapeBufferNum * sizeof(uint64_t));
-    const uint32_t dim_num = output_shape_record[0];
-    if (dim_num > kMaxDimNum) {
-      KLOGE("output[%zu] dim_num=[%u] is greater than MaxDimNum[%zu]", i, dim_num, kMaxDimNum);
-      return ge::GRAPH_FAILED;
+    std::array<uint64_t, kShapeBufferNum> shape_record = {};
+    for (size_t j = 0U; j < kShapeBufferNum; ++j) {
+      shape_record[j] = output_shape_record[j];
     }
-    Shape &origin_shape = output_shape->MutableOriginShape();
-    Shape &storage_shape = output_shape->MutableStorageShape();
-    origin_shape.SetDimNum(0);
-    storage_shape.SetDimNum(0);
-    for (size_t j = 1U; j <= dim_num; ++j) {
-      origin_shape.AppendDim(static_cast<int64_t>(output_shape_record[j]));
-      storage_shape.AppendDim(static_cast<int64_t>(output_shape_record[j]));
+    const auto ret = UpdateOutputShape(context, output_shape, i, shape_record[0], shape_record.data());
+    if (ret != ge::GRAPH_SUCCESS) {
+      return ret;
     }
   }
   return ge::GRAPH_SUCCESS;
@@ -96,17 +109,9 @@ ge::graphStatus SetOutputShapeProforUint64(KernelContext *context, const size_t 
         reinterpret_cast<const uint64_t *>(host_shapebuffer.get() + i * kShapeBufferNum * sizeof(uint64_t));
     uint64_t dim_num = output_shape_record[0];
     dim_num = SetBit31ToZero(dim_num);
-    if (dim_num > kMaxDimNum) {
-      KLOGE("output[%zu] dim_num=[%u] is greater than MaxDimNum[%zu]", i, dim_num, kMaxDimNum);
-      return ge::GRAPH_FAILED;
-    }
-    Shape &origin_shape = output_shape->MutableOriginShape();
-    Shape &storage_shape = output_shape->MutableStorageShape();
-    origin_shape.SetDimNum(0);
-    storage_shape.SetDimNum(0);
-    for (size_t j = 1U; j <= dim_num; ++j) {
-      origin_shape.AppendDim(static_cast<int64_t>(output_shape_record[j]));
-      storage_shape.AppendDim(static_cast<int64_t>(output_shape_record[j]));
+    const auto ret = UpdateOutputShape(context, output_shape, i, dim_num, output_shape_record);
+    if (ret != ge::GRAPH_SUCCESS) {
+      return ret;
     }
   }
   return ge::GRAPH_SUCCESS;
@@ -135,7 +140,7 @@ ge::graphStatus SetOutputShape(KernelContext *context) {
           compute_node_info->GetNodeType());
     return ge::GRAPH_FAILED;
   }
-  const auto output_shapes_data_check = reinterpret_cast<uint32_t(*)[kShapeBufferNum]>(host_shapebuffer.get());
+  const auto output_shapes_data_check = reinterpret_cast<uint32_t (*)[kShapeBufferNum]>(host_shapebuffer.get());
   if (GetBitStatu(output_shapes_data_check[0][0], kDataTypeFlagBit) == OutputShapeDtype::ISUINT64) {
     return SetOutputShapeProforUint64(context, output_size, std::move(host_shapebuffer));
   } else {
