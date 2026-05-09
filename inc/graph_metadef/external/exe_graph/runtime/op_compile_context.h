@@ -12,7 +12,7 @@
 #define CANN_GRAPH_ENGINE_OP_COMPILE_CONTEXT_H
 
 #include "exe_graph/runtime/extended_kernel_context.h"
-#include "tensor.h"
+#include "graph/tensor.h"
 #include "platform/platform_infos_def.h"
 
 namespace gert {
