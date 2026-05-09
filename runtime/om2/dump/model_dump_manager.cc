@@ -43,8 +43,9 @@ ModelDumpManager::~ModelDumpManager() {
 }
 
 Status ModelDumpManager::SetModelDumpInfo(const ModelDumpInfo& model_info) {
+  const char* model_name = (model_info.model_name != nullptr) ? model_info.model_name : "";
   GELOGD("SetModelDumpInfo: model_id=%u, model_name=%s",
-         model_info.model_id, model_info.model_name);
+         model_info.model_id, model_name);
   model_info_ = model_info;
 
   // 如果 Overflow 开关开启，自动注册
@@ -60,8 +61,9 @@ Status ModelDumpManager::SetModelDumpInfo(const ModelDumpInfo& model_info) {
 }
 
 Status ModelDumpManager::AddTaskDumpInfo(const TaskDumpInfo& task_info) {
+  const char* op_name = (task_info.op_name != nullptr) ? task_info.op_name : "";
   GELOGD("AddTaskDumpInfo: op_name=%s, task_id=%u, stream_id=%u",
-         task_info.op_name, task_info.task_id, task_info.stream_id);
+         op_name, task_info.task_id, task_info.stream_id);
 
   // task_type 类型转换
   ModelTaskType type = static_cast<ModelTaskType>(task_info.task_type);
@@ -71,7 +73,7 @@ Status ModelDumpManager::AddTaskDumpInfo(const TaskDumpInfo& task_info) {
     Status ret = data_dump_impl_->SaveTask(task_info, type, task_info.stream,
                                            overflow_impl_->IsOpDebugEnabled());
     if (ret != SUCCESS) {
-      GELOGE(ret, "Save task dump info failed, op_name=%s", task_info.op_name);
+      GELOGE(ret, "Save task dump info failed, op_name=%s", op_name);
       return ret;
     }
   }
@@ -80,7 +82,7 @@ Status ModelDumpManager::AddTaskDumpInfo(const TaskDumpInfo& task_info) {
   if (DumpConfig::Instance().IsExceptionDumpEnabled()) {
     Status ret = exception_impl_->SaveOpInfo(task_info);
     if (ret != SUCCESS) {
-      GELOGE(ret, "Save task exception info failed, op_name=%s", task_info.op_name);
+      GELOGE(ret, "Save task exception info failed, op_name=%s", op_name);
       return ret;
     }
   }
