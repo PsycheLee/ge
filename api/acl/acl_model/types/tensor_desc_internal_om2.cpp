@@ -15,9 +15,9 @@
 #include "common/error_codes_inner.h"
 
 aclTensorDesc *aclCreateTensorDescImplOm2(aclDataType dataType,
-                                   int numDims,
-                                   const int64_t *dims,
-                                   aclFormat format)
+                                          int numDims,
+                                          const int64_t *dims,
+                                          aclFormat format)
 {
     ACL_PROFILING_REG(acl::AclProfType::AclCreateTensorDesc);
     if (numDims < 0) {
@@ -151,9 +151,9 @@ size_t aclGetTensorDescNumDimsImplOm2(const aclTensorDesc *desc)
 }
 
 aclError aclGetTensorDescDimRangeImplOm2(const aclTensorDesc* desc,
-                                  size_t index,
-                                  size_t dimRangeNum,
-                                  int64_t *dimRange)
+                                         size_t index,
+                                         size_t dimRangeNum,
+                                         int64_t *dimRange)
 {
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(desc);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(dimRange);

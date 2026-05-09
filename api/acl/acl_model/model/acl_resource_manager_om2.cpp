@@ -27,8 +27,8 @@ AclResourceManagerOm2 &AclResourceManagerOm2::GetInstance()
 }
 
 void AclResourceManagerOm2::AddOm2Executor(uint32_t &modelId,
-                                          std::unique_ptr<gert::Om2ModelExecutor> &&executor,
-                                          const std::shared_ptr<gert::RtSession> &rtSession)
+                                           std::unique_ptr<gert::Om2ModelExecutor> &&executor,
+                                           const std::shared_ptr<gert::RtSession> &rtSession)
 {
     const std::lock_guard<std::mutex> locker(mutex_);
     ++modelIdGenerator_;
