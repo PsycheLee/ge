@@ -690,6 +690,7 @@ run_ut_acl() {
     lcov_remove_params="--ignore-errors mismatch,unused,negative"
     lcov_parallel_ignore=$(get_lcov_parallel_ignore_errors)
     lcov_rc_param=$(get_lcov_unexecuted_blocks_param)
+    genhtml_ignore_errors=$(get_genhtml_ignore_errors)
   fi
 
   # 获取 lcov 并行参数（仅在 >= 2.3 时生效）
@@ -704,7 +705,7 @@ run_ut_acl() {
       ${lcov_remove_params} ${lcov_parallel_params} ${lcov_parallel_ignore} ${lcov_rc_param} \
       -o cov/coverage.info
   cd ${BASEPATH}/cov
-  genhtml coverage.info -o cov/html
+  genhtml coverage.info -o cov/html ${genhtml_ignore_errors}
 }
 
 main() {

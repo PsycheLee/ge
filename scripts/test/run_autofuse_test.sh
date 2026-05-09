@@ -481,12 +481,15 @@ get_coverage() {
         # 包含 empty 以处理没有 .gcda 文件的目录
         lcov_ignore_params="--ignore-errors inconsistent,negative,mismatch,empty"
         lcov_rc_param="--rc geninfo_unexecuted_blocks=1"
+        genhtml_ignore_errors="--ignore-errors inconsistent,corrupt"
         
         # 如果使用并行模式且版本 >= 2.3，添加 child 错误处理
         lcov_parallel_params=$(get_lcov_parallel_params 4)
         if [ -n "$lcov_parallel_params" ]; then
             lcov_ignore_params="--ignore-errors child,inconsistent,negative,mismatch,empty"
         fi
+    else
+        genhtml_ignore_errors=""
     fi
     
     lcov -c \
@@ -503,7 +506,7 @@ get_coverage() {
         ${lcov_ignore_params} --ignore-errors unused \
         ${lcov_rc_param} \
         -o cov/coverage.info
-    genhtml cov/coverage.info --output-directory cov/coverage_report
+    genhtml cov/coverage.info --output-directory cov/coverage_report ${genhtml_ignore_errors}
 }
 
 run_codegen_one_e2e_st() {

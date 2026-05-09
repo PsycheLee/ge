@@ -499,15 +499,16 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
         echo "No valid cpp coverage data found; skip filtering."
         touch cov/coverage.info  # 生成空文件占位，避免后续流程报错
       else
-        lcov -r cov/tmp.info '*/output/*' "*/${BUILD_RELATIVE_PATH}/opensrc/*" "*/${BUILD_RELATIVE_PATH}/proto/*" \
-                             '*/op_impl/*' "*/${BUILD_RELATIVE_PATH}/grpc_*" '*/third_party/*' '*/op_impl/*' '*/tests/*' \
-                             '/usr/local/*' '/usr/include/*' '*/metadef/*' \
-                             "${ASCEND_INSTALL_PATH}/*" "${CANN_3RD_LIB_PATH}/*" \
-                             -o cov/coverage.info \
-                             ${LCOV_PARALLEL_IGNORE} --ignore-errors unused \
-                             ${LCOV_PARALLEL_PARAMS} \
-                             ${LCOV_RC_PARAM}
-        genhtml cov/coverage.info -o cov/html
+lcov -r cov/tmp.info '*/output/*' "*/${BUILD_RELATIVE_PATH}/opensrc/*" "*/${BUILD_RELATIVE_PATH}/proto/*" \
+                            '*/op_impl/*' "*/${BUILD_RELATIVE_PATH}/grpc_*" '*/third_party/*' '*/op_impl/*' '*/tests/*' \
+                            '/usr/local/*' '/usr/include/*' '*/metadef/*' \
+                            "${ASCEND_INSTALL_PATH}/*" "${CANN_3RD_LIB_PATH}/*" \
+                            -o cov/coverage.info \
+                            ${LCOV_PARALLEL_IGNORE} --ignore-errors unused \
+                            ${LCOV_PARALLEL_PARAMS} \
+                            ${LCOV_RC_PARAM}
+        GENHTML_IGNORE_ERRORS=$(get_genhtml_ignore_errors)
+        genhtml cov/coverage.info -o cov/html ${GENHTML_IGNORE_ERRORS}
 
         if [[ "X$ENABLE_ICOV" = "Xon" ]]; then
           generate_inc_coverage
@@ -729,7 +730,8 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
                              ${LCOV_PARALLEL_IGNORE} --ignore-errors unused \
                              ${LCOV_PARALLEL_PARAMS} \
                              ${LCOV_RC_PARAM}
-        genhtml cov/coverage.info -o cov/html
+        GENHTML_IGNORE_ERRORS=$(get_genhtml_ignore_errors)
+        genhtml cov/coverage.info -o cov/html ${GENHTML_IGNORE_ERRORS}
 
         if [[ "X$ENABLE_ICOV" = "Xon" ]]; then
           generate_inc_coverage
