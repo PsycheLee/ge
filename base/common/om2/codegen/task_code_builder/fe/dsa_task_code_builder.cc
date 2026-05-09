@@ -151,8 +151,10 @@ Status DSATaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items) {
   }
   for (auto &addr : workspace_addrs_) {
     if (!addr.is_reused_from_upstream) {
+      auto &base_ptr = (addr.memory_type == (kSessionScopeMemoryMask | RT_MEMORY_HBM))
+                           ? session_scope_mem_ptr_ : total_dev_mem_ptr_;
       items.push_back(ast_.VarDecl("auto", addr.symbol_hint,
-                                   GetAddr(total_dev_mem_ptr_, addr.mem_offset)));
+                                   GetAddr(base_ptr, addr.mem_offset)));
     }
   }
 

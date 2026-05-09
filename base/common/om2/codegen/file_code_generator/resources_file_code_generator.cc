@@ -50,7 +50,8 @@ MethodDef *ResourcesFileCodeGenerator::BuildOm2ModelConstructor(const Om2Codegen
   return ast_.DefineMethod(
       "Om2Model", "Om2Model", {bin_files, bin_data, bin_size, bin_num, constants, work_ptr, session_id}, "",
       {ast_.MemberInit("constants_", constants), ast_.MemberInit("total_dev_mem_ptr_", work_ptr),
-       ast_.MemberInit("session_id_", session_id), ast_.MemberInit("kernel_id_", 0)},
+       ast_.MemberInit("session_id_", session_id), ast_.MemberInit("kernel_id_", 0),
+       ast_.MemberInit("session_scope_mem_ptr_", nullptr)},
       body);
 }
 
@@ -110,6 +111,14 @@ MethodDef *ResourcesFileCodeGenerator::BuildInitResourcesMethod(
     GE_ASSERT_NOTNULL(task_code_builder);
     GE_ASSERT_SUCCESS(task_code_builder->RenderInitResource(body));
   }
+  const uint64_t ss_key = kSessionScopeMemoryMask | RT_MEMORY_HBM;
+  const auto ss_it = runtime.memory_infos.find(ss_key);
+  if (ss_it != runtime.memory_infos.end() && ss_it->second.memory_size > 0) {
+    body.emplace_back(ast_.Comment("Allocate session scope memory"));
+    body.emplace_back(ChkStatus(AclrtMalloc(session_scope_mem_ptr_.Addr(),
+                                             static_cast<int64_t>(ss_it->second.memory_size),
+                                             "ACL_MEM_MALLOC_HUGE_FIRST")));
+  }
   body.emplace_back(args_table_.Attr("Init")());
   body.emplace_back(ast_.Return("ACL_SUCCESS"));
   return ast_.DefineMethod("Om2Model", "InitResources", {}, "aclError", body);
@@ -154,6 +163,9 @@ MethodDef *ResourcesFileCodeGenerator::BuildReleaseResourcesMethod(const Om2Code
   BuildReleaseResourcesMethodForControlTask(body, runtime);
   auto i = ast_.Var("int", "i");
   body.emplace_back(ChkStatus(AclmdlRIDestroy(model_handle_)));
+  body.emplace_back(ast_.If(session_scope_mem_ptr_ != nullptr, {
+      ChkStatus(AclrtFree(session_scope_mem_ptr_)),
+  }));
   body.emplace_back(ast_.For(ast_.VarDecl(i, 0), i < dev_ext_info_mem_ptrs_.Size(), ast_.PostInc(i), {
       ast_.If(dev_ext_info_mem_ptrs_[i] != nullptr, {ChkStatus(AclrtFree(dev_ext_info_mem_ptrs_[i]))}),
   }));

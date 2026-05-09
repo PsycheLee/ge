@@ -35,5 +35,6 @@ Om2ModelClassGeneratorBase::Om2ModelClassGeneratorBase(AstBuildContext &ast)
       label_goto_ex_label_list_(ast_.Var("std::map<uint32_t, aclrtLabelList>", "label_goto_ex_label_list_")),
       mem_event_id_mem_map_(ast_.Var("std::map<uint32_t, void *>", "mem_event_id_mem_map_")),
       overflow_addr_(ast_.Var("void *", "overflow_addr_")),
-      dev_dynamic_mem_ptrs_(ast_.Var("std::vector<void *>", "dev_dynamic_mem_ptrs_")) {}
+      dev_dynamic_mem_ptrs_(ast_.Var("std::vector<void *>", "dev_dynamic_mem_ptrs_")),
+      session_scope_mem_ptr_(ast_.Var("void *", "session_scope_mem_ptr_")) {}
 }  // namespace ge
