@@ -29,7 +29,7 @@ class DataDumpImpl {
   DataDumpImpl();
   ~DataDumpImpl();
 
-  Status SaveTask(const TaskDumpInfo& task_info, ModelTaskType task_type,
+  Status SaveTask(const Om2TaskInfo& task_info, ModelTaskType task_type,
                   rtStream_t stream, bool is_op_debug);
 
   Status BuildAndLoadOpMappingInfo(const ModelDumpInfo& model_info);
@@ -50,8 +50,8 @@ class DataDumpImpl {
     std::string op_name;
     std::string op_type;
     bool is_raw_address;
-    std::vector<DumpTensorInfo> inputs;
-    std::vector<DumpTensorInfo> outputs;
+    std::vector<Om2Tensor> inputs;
+    std::vector<Om2Tensor> outputs;
     std::vector<uint64_t> workspace_addrs;
     std::vector<uint64_t> workspace_sizes;
   };

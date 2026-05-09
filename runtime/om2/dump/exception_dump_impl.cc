@@ -18,7 +18,7 @@ ExceptionDumpImpl::ExceptionDumpImpl() = default;
 
 ExceptionDumpImpl::~ExceptionDumpImpl() = default;
 
-Status ExceptionDumpImpl::SaveOpInfo(const TaskDumpInfo& task_info) {
+Status ExceptionDumpImpl::SaveOpInfo(const Om2TaskInfo& task_info) {
   const char* op_name = (task_info.op_name != nullptr) ? task_info.op_name : "";
   const char* op_type = (task_info.op_type != nullptr) ? task_info.op_type : "";
   GELOGD("SaveOpInfo: op_name=%s, task_id=%u, stream_id=%u",
