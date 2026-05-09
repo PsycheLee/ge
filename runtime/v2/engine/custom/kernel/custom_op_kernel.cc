@@ -223,10 +223,7 @@ static ge::graphStatus CreateWorkspacesMemory(const ge::FastNode *node, KernelCo
 }
 
 static ge::graphStatus CopyShapeFromTemplateTensors(KernelContext *context, size_t node_input_num, size_t node_output_num) {
-  const size_t expect_input_num_without_shape_buffer =
-      node_input_num + static_cast<size_t>(CustomOpInput::kEnd) + node_output_num;
-  const size_t shape_buffer_num = (context->GetInputNum() == expect_input_num_without_shape_buffer + 1U) ? 1U : 0U;
-  const size_t template_tensor_start = node_input_num + static_cast<size_t>(CustomOpInput::kEnd) + shape_buffer_num;
+  const size_t template_tensor_start = node_input_num + static_cast<size_t>(CustomOpInput::kEnd);
   for (size_t index = 0; index < node_output_num; ++index) {
     auto template_tensor = context->GetInputPointer<Tensor>(template_tensor_start + index);
     auto output_tensor = context->GetOutputPointer<Tensor>(index);
