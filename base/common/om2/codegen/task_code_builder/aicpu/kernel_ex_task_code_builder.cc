@@ -344,9 +344,16 @@ Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items)
   auto kernel_ex_ext_info_str_var = ast_.Var("const char *", kernel_ex_ext_info_str_var_name);
   items.emplace_back(ast_.VarDecl(kernel_ex_ext_info_str_var, Arg::StringLiteral(SerializeBytesToOctalString(ext_info_buffer_))));
 
-  /*items.emplace_back(ast_.Call("AssembleTfAicpuExSessionIdInfo", {
+  auto cfg_holder = AppendLaunchConfigSetup(op_index, items);
+
+  items.emplace_back(ast_.Call("AssembleTfAicpuExSessionIdInfo", {
     session_id_,
-    tf_ai_cpu_ex_info_var.Addr()}));*/
+    static_cast<uint32_t>(sizeof(STR_FWK_OP_KERNEL)),
+    func_handles_[func_handles_.Size()- 1],
+    static_cast<int64_t>(semantic_.launch.block_dim),
+    stream_list_[static_cast<int64_t>(semantic_.launch.stream_id)],
+    cfg_holder.Attr("cfg").Addr(),
+    tf_ai_cpu_ex_info_var.Addr()}));
 
   items.emplace_back(ast_.Call("AssembleTfAicpuExKernelIdInfo", {
     kernel_id_.Addr(),
@@ -379,7 +386,6 @@ Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items)
     sizeof(STR_FWK_OP_KERNEL), "ACL_MEM_MALLOC_HUGE_FIRST")));
   items.emplace_back(ChkStatus(AclrtMemcpy(kernel_buf_var, sizeof(STR_FWK_OP_KERNEL),
     args_var.Data(),sizeof(STR_FWK_OP_KERNEL), "ACL_MEMCPY_HOST_TO_DEVICE")));
-  auto cfg_holder = AppendLaunchConfigSetup(op_index, items);
   items.emplace_back(ChkStatus(ast_.Call("TfAicpuKernelTaskDistribute", {
     kernel_buf_var,
     static_cast<uint32_t>(sizeof(STR_FWK_OP_KERNEL)),
