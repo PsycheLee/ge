@@ -1,5 +1,5 @@
 
-# Conv2DV2 与 Einsum 算子符号化推导方案设计文档
+# 算子符号化形状推导方案设计文档
 
 ## 1. 需求背景
 
@@ -13,13 +13,13 @@
 
 | 算子类别 | 算子名称 | 应用场景 |
 |----------|----------|----------|
-| 卷积算子 | Conv2DV2 | 图像特征提取、CNN网络 |
-| 张量运算 | Einsum | 爱因斯坦求和约定、灵活张量收缩 |
 | 注意力机制 | FlashAttentionScore | Flash注意力优化实现 |
 | 注意力机制 | FusedInferAttentionScore | 融合推理注意力、Page Attention支持 |
 | 归一化 | LayerNormV4 | 层归一化、动态归一化维度 |
 | 索引操作 | Index | 多维索引、张量切片 |
 | 逐元素操作 | Sin、MaskedFill、Ceil | 数学运算、条件填充、取整操作 |
+| 卷积算子 | Conv2DV2 | 图像特征提取、CNN网络 |
+| 张量运算 | Einsum | 爱因斯坦求和约定、灵活张量收缩 |
 
 ---
 
@@ -40,279 +40,9 @@
 
 ---
 
-## 3. Conv2DV2 算子符号化推导方案
+## 3. FlashAttentionScore 算子符号化推导方案
 
 ### 3.1 算子概述
-
-**算子原型：**
-
-```cpp
-REG_OP(Conv2DV2)
-    .INPUT(x, TensorType({DT_FLOAT16, DT_FLOAT, DT_BF16, DT_HIFLOAT8}))
-    .INPUT(filter, TensorType({DT_FLOAT16, DT_FLOAT, DT_BF16, DT_HIFLOAT8}))
-    .OPTIONAL_INPUT(bias, TensorType({DT_FLOAT16, DT_FLOAT, DT_BF16}))
-    .OPTIONAL_INPUT(offset_w, TensorType({DT_INT8}))
-    .OUTPUT(y, TensorType({DT_FLOAT16, DT_FLOAT, DT_BF16, DT_HIFLOAT8}))
-    .ATTR(strides, ListInt, {1, 1, 1, 1})
-    .ATTR(pads, ListInt, {0, 0, 0, 0})
-    .ATTR(dilations, ListInt, {1, 1, 1, 1})
-    .ATTR(groups, Int, 1)
-    .ATTR(pad_mode, String, "EXPLICIT")
-    .OP_END_FACTORY_REG(Conv2DV2)
-```
-
-| 属性 | 说明 |
-|------|------|
-| **算子功能** | 二维卷积操作，支持分组卷积、膨胀卷积、多种padding模式 |
-| **输入** | `x`（输入特征图）、`filter`（卷积核）、可选`bias`/`offset_w` |
-| **输出** | `y`（卷积结果张量） |
-| **关键属性** | `strides`、`dilations`、`groups`、`pad_mode`、`pads` |
-| **支持格式** | 输入：NCHW、NHWC；卷积核：NCHW、NHWC、HWCN |
-
-**约束条件列表：**
-
-| 约束类型 | 约束表达式 | 说明 |
-|----------|------------|------|
-| Stride约束 | `strh > 0, strw > 0` | 步长必须为正 |
-| Dilation约束 | `dilh > 0, dilw > 0` | 膨胀率必须为正 |
-| Groups约束 | `groups > 0` | 分组数必须为正 |
-| 分组通道约束 | `oc % groups == 0` | 输出通道必须能被groups整除 |
-| Conv2DV2约束 | `ic == kc * groups` | 输入通道必须等于卷积核通道×groups |
-| 几何合法性 | `ih_pad >= 0, iw_pad >= 0` | padding后的有效区域必须非负 |
-
-### 3.2 数据结构定义
-
-```cpp
-struct Conv2DInputShapes {
-  Expression in;   // 批处理维度
-  Expression ic;   // 输入通道数
-  Expression ih;   // 输入高度
-  Expression iw;   // 输入宽度
-};
-
-struct Conv2DAttrs {
-  Expression strh; // 高度方向步长
-  Expression strw; // 宽度方向步长
-  Expression dilh; // 高度方向膨胀率
-  Expression dilw; // 宽度方向膨胀率
-  Expression padt; // 顶部padding
-  Expression padb; // 底部padding
-  Expression padl; // 左侧padding
-  Expression padr; // 右侧padding
-};
-```
-
-### 3.3 核心推导逻辑
-
-**Step 1: 输入维度解析**
-
-```cpp
-// 根据输入格式(NCHW/NHWC)解析逻辑维度
-GE_ASSERT_GRAPH_SUCCESS(GetConv2DXShapeDim(context, x_shapes));
-GE_ASSERT_GRAPH_SUCCESS(GetConv2DWShapeDim(context, w_shapes));
-```
-
-**Step 2: Groups 语义处理**
-
-| 场景 | 处理逻辑 |
-|------|----------|
-| `groups == 1` 且 `ic/kc != 0` | 隐式推导有效groups: `ex_groups = ic / kc` |
-| `groups > 1` | 直接使用指定groups |
-| **Conv2DV2额外约束** | `ic == kc * effective_groups` |
-
-**Step 3: Padding 模式处理**
-
-| Padding模式 | 处理策略 |
-|-------------|----------|
-| `EXPLICIT`/`SPECIFIC` | 使用显式指定的pads |
-| `SAME_UPPER`/`SAME_LOWER` | 自动计算padding使输出尺寸等于输入 |
-| `SAME`（Legacy） | 兼容历史行为的SAME模式 |
-| `VALID` | 不进行padding |
-
-**Step 4: 标准卷积公式**
-
-```
-out_height = floor((ih + padt + padb - dilh * (kh - 1) - 1) / strh) + 1
-out_width  = floor((iw + padl + padr - dilw * (kw - 1) - 1) / strw) + 1
-```
-
-**Step 5: Zero Tensor 处理**
-
-当输入特征图或卷积核的关键维度为0时，进入zero tensor路径：
-- 标记输出为zero tensor
-- 跳过几何合法性检查
-- 执行一致性校验
-
-**Step 6: 输出形状设置**
-
-Conv2DV2有一个输出`y`，形状设置如下：
-
-**y 输出形状**
-
-卷积结果张量，形状为：
-
-| 输入格式 | 输出形状结构 |
-|----------|--------------|
-| NCHW | `[N, oc, out_height, out_width]` |
-| NHWC | `[N, out_height, out_width, oc]` |
-
-其中：
-- `out_height = floor((ih + padt + padb - dilh * (kh - 1) - 1) / strh) + 1`
-- `out_width = floor((iw + padl + padr - dilw * (kw - 1) - 1) / strw) + 1`
-- `oc` 为输出通道数，由卷积核形状决定
-
-### 3.4 示例说明
-
-**输入:**
-- `x_shape = (N, C, H, W)` = `(2, 3, 28, 28)`
-- `filter_shape = (OC, KC, KH, KW)` = `(16, 3, 3, 3)`
-- `strides = [1, 1, 1, 1]`
-- `pad_mode = "SAME"`
-
-**推导过程:**
-1. 解析输入维度：`in=2, ic=3, ih=28, iw=28`
-2. 解析卷积核维度：`oc=16, kc=3, kh=3, kw=3`
-3. 处理groups：`groups=1`，推导有效groups=1
-4. 计算padding：SAME模式下`padt=1, padb=1, padl=1, padr=1`
-5. 应用卷积公式：
-   - `oh = floor((28 + 1 + 1 - 1*(3-1) - 1) / 1) + 1 = 28`
-   - `ow = floor((28 + 1 + 1 - 1*(3-1) - 1) / 1) + 1 = 28`
-
-**输出:**
-- `y_shape = (2, 16, 28, 28)`
-
----
-
-## 4. Einsum 算子符号化推导方案
-
-### 4.1 算子概述
-
-**算子原型：**
-
-```cpp
-REG_OP(Einsum)
-    .DYNAMIC_INPUT(x, TensorType({DT_FLOAT16, DT_FLOAT, DT_INT32}))
-    .OUTPUT(y, TensorType({DT_FLOAT16, DT_FLOAT, DT_INT32}))
-    .REQUIRED_ATTR(equation, String)
-    .REQUIRED_ATTR(N, Int)
-    .OP_END_FACTORY_REG(Einsum)
-```
-
-| 属性 | 说明 |
-|------|------|
-| **算子功能** | 实现爱因斯坦求和约定，根据equation表达式对输入张量进行收缩运算 |
-| **输入** | 多个张量（最多2个） |
-| **输出** | 单个张量，形状由equation决定 |
-| **关键属性** | `equation`（爱因斯坦求和表达式）、`N`（输入数量） |
-| **核心特性** | 支持省略号`...`表示任意数量维度 |
-
-**约束条件列表：**
-
-| 约束类型 | 说明 |
-|----------|------|
-| 输入数量约束 | 最多支持2个输入张量 |
-| Equation合法性 | 表达式格式必须正确 |
-| 标签合法性 | 输出标签不能包含输入中未出现的新标签 |
-| N匹配约束 | attr N必须与实际输入数量一致 |
-| Ellipsis一致性 | 所有输入的省略号维度必须兼容 |
-
-### 4.2 核心数据结构
-
-```cpp
-std::map<char, Expression> label_map;      // 标签到维度表达式的映射
-std::vector<std::vector<Expression>> ellipsis_inputs;  // 省略号维度集合
-```
-
-### 4.3 核心推导逻辑
-
-**Step 1: 属性解析与校验**
-
-```cpp
-const auto *equation_ptr = attrs->GetAttrPointer<char>(kEquationIdxEinsum);
-const auto *n_ptr = attrs->GetAttrPointer<int64_t>(kNIdxEinsum);
-GE_ASSERT_TRUE(input_num <= kInputNumLimitEinsum);  // 最多支持2个输入
-GE_ASSERT_TRUE(static_cast<size_t>(*n_ptr) == input_num);  // N与输入数量一致
-```
-
-**Step 2: Equation 解析**
-
-```cpp
-// equation格式: "input1,input2->output"
-// 例如: "ab,bc->ac", "...ab,...bc->...ac"
-TrimWhitespace(equation);
-CheckEquation(equation, input_num, input_equation_parts, output_equation);
-```
-
-**Step 3: 输入标签映射**
-
-| 输入类型 | 处理策略 |
-|----------|----------|
-| 含省略号 | `MapInputWithEllipsis()` - 分离省略号维度和标签维度 |
-| 不含省略号 | `MapInputWithoutEllipsis()` - 直接映射标签到维度 |
-
-**Step 4: Ellipsis 合并**
-
-对所有输入的省略号维度进行合并，确保维度一致性。
-
-**Step 5: 输出形状设置**
-
-Einsum有一个输出`y`，形状根据equation表达式拼装：
-
-**y 输出形状**
-
-根据输出equation中的标签顺序和省略号部分拼装输出形状：
-
-| 情况 | 处理方式 |
-|------|----------|
-| 含省略号 | 先添加省略号维度，再按标签顺序添加非省略号维度 |
-| 不含省略号 | 直接按标签顺序添加所有维度 |
-
-```cpp
-if (HasEllipsis(output_equation)) {
-    AppendOutputWithEllipsis(output_shape, output_equation, label_map, ellipsis_output);
-} else {
-    AppendOutputWithoutEllipsis(output_shape, output_equation, label_map);
-}
-```
-
-### 4.4 示例说明
-
-**示例1: 矩阵乘法**
-
-**输入:**
-- `equation = "ab,bc->ac"`
-- `input0_shape = (2, 3)`
-- `input1_shape = (3, 4)`
-
-**推导过程:**
-1. 解析equation：输入`ab`和`bc`，输出`ac`
-2. 映射标签：`a=2, b=3, c=4`
-3. 输出拼装：按`ac`顺序输出
-
-**输出:**
-- `output_shape = (2, 4)`
-
-**示例2: 带省略号的批量矩阵乘法**
-
-**输入:**
-- `equation = "...ab,...bc->...ac"`
-- `input0_shape = (5, 2, 3)`
-- `input1_shape = (5, 3, 4)`
-
-**推导过程:**
-1. 解析equation：省略号部分`...`，标签`ab`和`bc`
-2. 分离省略号维度：`[5]`
-3. 映射标签：`a=2, b=3, c=4`
-4. 合并省略号并拼装输出
-
-**输出:**
-- `output_shape = (5, 2, 4)`
-
----
-
-## 5. FlashAttentionScore 算子符号化推导方案
-
-### 5.1 算子概述
 
 **算子原型：**
 
@@ -350,7 +80,7 @@ REG_OP(FlashAttentionScore)
 | 布局约束 | 输入布局必须是BSH、SBH、BSND、BNSD或TND |
 | 头数约束 | head_num必须为非负整数 |
 
-### 5.2 核心数据结构
+### 3.2 核心数据结构
 
 ```cpp
 typedef struct {
@@ -360,7 +90,7 @@ typedef struct {
 } FlashAttentionDims;
 ```
 
-### 5.3 核心推导逻辑
+### 3.3 核心推导逻辑
 
 **Step 1: 输入解析**
 
@@ -421,7 +151,7 @@ FlashAttentionScore有四个输出，分别进行形状设置：
 | TND | 使用value的最后一个维度 |
 | BSH/SBH | 计算 `d2 * n1` 作为输出深度 |
 
-### 5.4 示例说明
+### 3.4 示例说明
 
 **输入:**
 - `query_shape = (2, 32, 8, 64)`
@@ -438,7 +168,7 @@ FlashAttentionScore有四个输出，分别进行形状设置：
 
 ---
 
-## 6. FusedInferAttentionScore 算子符号化推导方案
+## 4. FusedInferAttentionScore 算子符号化推导方案
 
 ### 6.1 算子概述
 
@@ -599,7 +329,7 @@ softmax对数和输出，根据`softmaxLseFlag`决定是否输出：
 
 ---
 
-## 7. LayerNormV4 算子符号化推导方案
+## 5. LayerNormV4 算子符号化推导方案
 
 ### 7.1 算子概述
 
@@ -674,7 +404,7 @@ LayerNormV4有三个输出，分别进行形状设置：
 
 ---
 
-## 8. Index 算子符号化推导方案
+## 6. Index 算子符号化推导方案
 
 ### 8.1 算子概述
 
@@ -790,13 +520,13 @@ REG_OP(Index)
 
 ---
 
-## 9. Elementwise 类算子符号化推导方案
+## 7. Elementwise 类算子符号化推导方案
 
-### 9.1 公共特性概述
+### 8.1 公共特性概述
 
 Elementwise 类算子是指逐元素操作算子，其输出形状与输入形状相同。这类算子共享统一的符号化推导方法 `InferShape4ElementWise`。
 
-### 9.2 Sin 算子
+### 8.2 Sin 算子
 
 **算子原型：**
 
@@ -814,7 +544,7 @@ REG_OP(Sin)
 | **输出** | 单个张量 y，形状与输入相同 |
 | **数学公式** | `y = sin(x)` |
 
-### 9.4 MaskedFill 算子
+### 8.4 MaskedFill 算子
 
 **算子原型：**
 
@@ -852,7 +582,7 @@ REG_OP(Ceil)
 | **输出** | 单个张量 y，形状与输入相同 |
 | **数学公式** | `y = ceil(x)`，即大于等于 x 的最小整数 |
 
-### 9.6 示例说明
+### 7.6 示例说明
 
 以 Sin 算子为例：
 
@@ -864,77 +594,354 @@ REG_OP(Ceil)
 
 ---
 
+## 8. Conv2DV2 算子符号化推导方案
+
+### 8.1 算子概述
+
+**算子原型：**
+
+```cpp
+REG_OP(Conv2DV2)
+    .INPUT(x, TensorType({DT_FLOAT16, DT_FLOAT, DT_BF16, DT_HIFLOAT8}))
+    .INPUT(filter, TensorType({DT_FLOAT16, DT_FLOAT, DT_BF16, DT_HIFLOAT8}))
+    .OPTIONAL_INPUT(bias, TensorType({DT_FLOAT16, DT_FLOAT, DT_BF16}))
+    .OPTIONAL_INPUT(offset_w, TensorType({DT_INT8}))
+    .OUTPUT(y, TensorType({DT_FLOAT16, DT_FLOAT, DT_BF16, DT_HIFLOAT8}))
+    .ATTR(strides, ListInt, {1, 1, 1, 1})
+    .ATTR(pads, ListInt, {0, 0, 0, 0})
+    .ATTR(dilations, ListInt, {1, 1, 1, 1})
+    .ATTR(groups, Int, 1)
+    .ATTR(pad_mode, String, "EXPLICIT")
+    .OP_END_FACTORY_REG(Conv2DV2)
+```
+
+| 属性 | 说明 |
+|------|------|
+| **算子功能** | 二维卷积操作，支持分组卷积、膨胀卷积、多种padding模式 |
+| **输入** | `x`（输入特征图）、`filter`（卷积核）、可选`bias`/`offset_w` |
+| **输出** | `y`（卷积结果张量） |
+| **关键属性** | `strides`、`dilations`、`groups`、`pad_mode`、`pads` |
+| **支持格式** | 输入：NCHW、NHWC；卷积核：NCHW、NHWC、HWCN |
+
+**约束条件列表：**
+
+| 约束类型 | 约束表达式 | 说明 |
+|----------|------------|------|
+| Stride约束 | `strh > 0, strw > 0` | 步长必须为正 |
+| Dilation约束 | `dilh > 0, dilw > 0` | 膨胀率必须为正 |
+| Groups约束 | `groups > 0` | 分组数必须为正 |
+| 分组通道约束 | `oc % groups == 0` | 输出通道必须能被groups整除 |
+| Conv2DV2约束 | `ic == kc * groups` | 输入通道必须等于卷积核通道×groups |
+| 几何合法性 | `ih_pad >= 0, iw_pad >= 0` | padding后的有效区域必须非负 |
+
+### 8.2 数据结构定义
+
+```cpp
+struct Conv2DInputShapes {
+  Expression in;   // 批处理维度
+  Expression ic;   // 输入通道数
+  Expression ih;   // 输入高度
+  Expression iw;   // 输入宽度
+};
+
+struct Conv2DAttrs {
+  Expression strh; // 高度方向步长
+  Expression strw; // 宽度方向步长
+  Expression dilh; // 高度方向膨胀率
+  Expression dilw; // 宽度方向膨胀率
+  Expression padt; // 顶部padding
+  Expression padb; // 底部padding
+  Expression padl; // 左侧padding
+  Expression padr; // 右侧padding
+};
+```
+
+### 8.3 核心推导逻辑
+
+**Step 1: 输入维度解析**
+
+```cpp
+// 根据输入格式(NCHW/NHWC)解析逻辑维度
+GE_ASSERT_GRAPH_SUCCESS(GetConv2DXShapeDim(context, x_shapes));
+GE_ASSERT_GRAPH_SUCCESS(GetConv2DWShapeDim(context, w_shapes));
+```
+
+**Step 2: Groups 语义处理**
+
+| 场景 | 处理逻辑 |
+|------|----------|
+| `groups == 1` 且 `ic/kc != 0` | 隐式推导有效groups: `ex_groups = ic / kc` |
+| `groups > 1` | 直接使用指定groups |
+| **Conv2DV2额外约束** | `ic == kc * effective_groups` |
+
+**Step 3: Padding 模式处理**
+
+| Padding模式 | 处理策略 |
+|-------------|----------|
+| `EXPLICIT`/`SPECIFIC` | 使用显式指定的pads |
+| `SAME_UPPER`/`SAME_LOWER` | 自动计算padding使输出尺寸等于输入 |
+| `SAME`（Legacy） | 兼容历史行为的SAME模式 |
+| `VALID` | 不进行padding |
+
+**Step 4: 标准卷积公式**
+
+```
+out_height = floor((ih + padt + padb - dilh * (kh - 1) - 1) / strh) + 1
+out_width  = floor((iw + padl + padr - dilw * (kw - 1) - 1) / strw) + 1
+```
+
+**Step 5: Zero Tensor 处理**
+
+当输入特征图或卷积核的关键维度为0时，进入zero tensor路径：
+- 标记输出为zero tensor
+- 跳过几何合法性检查
+- 执行一致性校验
+
+**Step 6: 输出形状设置**
+
+Conv2DV2有一个输出`y`，形状设置如下：
+
+**y 输出形状**
+
+卷积结果张量，形状为：
+
+| 输入格式 | 输出形状结构 |
+|----------|--------------|
+| NCHW | `[N, oc, out_height, out_width]` |
+| NHWC | `[N, out_height, out_width, oc]` |
+
+其中：
+- `out_height = floor((ih + padt + padb - dilh * (kh - 1) - 1) / strh) + 1`
+- `out_width = floor((iw + padl + padr - dilw * (kw - 1) - 1) / strw) + 1`
+- `oc` 为输出通道数，由卷积核形状决定
+
+### 8.4 示例说明
+
+**输入:**
+- `x_shape = (N, C, H, W)` = `(2, 3, 28, 28)`
+- `filter_shape = (OC, KC, KH, KW)` = `(16, 3, 3, 3)`
+- `strides = [1, 1, 1, 1]`
+- `pad_mode = "SAME"`
+
+**推导过程:**
+1. 解析输入维度：`in=2, ic=3, ih=28, iw=28`
+2. 解析卷积核维度：`oc=16, kc=3, kh=3, kw=3`
+3. 处理groups：`groups=1`，推导有效groups=1
+4. 计算padding：SAME模式下`padt=1, padb=1, padl=1, padr=1`
+5. 应用卷积公式：
+   - `oh = floor((28 + 1 + 1 - 1*(3-1) - 1) / 1) + 1 = 28`
+   - `ow = floor((28 + 1 + 1 - 1*(3-1) - 1) / 1) + 1 = 28`
+
+**输出:**
+- `y_shape = (2, 16, 28, 28)`
+
+---
+
+## 9. Einsum 算子符号化推导方案
+
+### 9.1 算子概述
+
+**算子原型：**
+
+```cpp
+REG_OP(Einsum)
+    .DYNAMIC_INPUT(x, TensorType({DT_FLOAT16, DT_FLOAT, DT_INT32}))
+    .OUTPUT(y, TensorType({DT_FLOAT16, DT_FLOAT, DT_INT32}))
+    .REQUIRED_ATTR(equation, String)
+    .REQUIRED_ATTR(N, Int)
+    .OP_END_FACTORY_REG(Einsum)
+```
+
+| 属性 | 说明 |
+|------|------|
+| **算子功能** | 实现爱因斯坦求和约定，根据equation表达式对输入张量进行收缩运算 |
+| **输入** | 多个张量（最多2个） |
+| **输出** | 单个张量，形状由equation决定 |
+| **关键属性** | `equation`（爱因斯坦求和表达式）、`N`（输入数量） |
+| **核心特性** | 支持省略号`...`表示任意数量维度 |
+
+**约束条件列表：**
+
+| 约束类型 | 说明 |
+|----------|------|
+| 输入数量约束 | 最多支持2个输入张量 |
+| Equation合法性 | 表达式格式必须正确 |
+| 标签合法性 | 输出标签不能包含输入中未出现的新标签 |
+| N匹配约束 | attr N必须与实际输入数量一致 |
+| Ellipsis一致性 | 所有输入的省略号维度必须兼容 |
+
+### 9.2 核心数据结构
+
+```cpp
+std::map<char, Expression> label_map;      // 标签到维度表达式的映射
+std::vector<std::vector<Expression>> ellipsis_inputs;  // 省略号维度集合
+```
+
+### 9.3 核心推导逻辑
+
+**Step 1: 属性解析与校验**
+
+```cpp
+const auto *equation_ptr = attrs->GetAttrPointer<char>(kEquationIdxEinsum);
+const auto *n_ptr = attrs->GetAttrPointer<int64_t>(kNIdxEinsum);
+GE_ASSERT_TRUE(input_num <= kInputNumLimitEinsum);  // 最多支持2个输入
+GE_ASSERT_TRUE(static_cast<size_t>(*n_ptr) == input_num);  // N与输入数量一致
+```
+
+**Step 2: Equation 解析**
+
+```cpp
+// equation格式: "input1,input2->output"
+// 例如: "ab,bc->ac", "...ab,...bc->...ac"
+TrimWhitespace(equation);
+CheckEquation(equation, input_num, input_equation_parts, output_equation);
+```
+
+**Step 3: 输入标签映射**
+
+| 输入类型 | 处理策略 |
+|----------|----------|
+| 含省略号 | `MapInputWithEllipsis()` - 分离省略号维度和标签维度 |
+| 不含省略号 | `MapInputWithoutEllipsis()` - 直接映射标签到维度 |
+
+**Step 4: Ellipsis 合并**
+
+对所有输入的省略号维度进行合并，确保维度一致性。
+
+**Step 5: 输出形状设置**
+
+Einsum有一个输出`y`，形状根据equation表达式拼装：
+
+**y 输出形状**
+
+根据输出equation中的标签顺序和省略号部分拼装输出形状：
+
+| 情况 | 处理方式 |
+|------|----------|
+| 含省略号 | 先添加省略号维度，再按标签顺序添加非省略号维度 |
+| 不含省略号 | 直接按标签顺序添加所有维度 |
+
+```cpp
+if (HasEllipsis(output_equation)) {
+    AppendOutputWithEllipsis(output_shape, output_equation, label_map, ellipsis_output);
+} else {
+    AppendOutputWithoutEllipsis(output_shape, output_equation, label_map);
+}
+```
+
+### 9.4 示例说明
+
+**示例1: 矩阵乘法**
+
+**输入:**
+- `equation = "ab,bc->ac"`
+- `input0_shape = (2, 3)`
+- `input1_shape = (3, 4)`
+
+**推导过程:**
+1. 解析equation：输入`ab`和`bc`，输出`ac`
+2. 映射标签：`a=2, b=3, c=4`
+3. 输出拼装：按`ac`顺序输出
+
+**输出:**
+- `output_shape = (2, 4)`
+
+**示例2: 带省略号的批量矩阵乘法**
+
+**输入:**
+- `equation = "...ab,...bc->...ac"`
+- `input0_shape = (5, 2, 3)`
+- `input1_shape = (5, 3, 4)`
+
+**推导过程:**
+1. 解析equation：省略号部分`...`，标签`ab`和`bc`
+2. 分离省略号维度：`[5]`
+3. 映射标签：`a=2, b=3, c=4`
+4. 合并省略号并拼装输出
+
+**输出:**
+- `output_shape = (5, 2, 4)`
+
+---
+
 ## 10. 测试用例汇总
 
-### 10.1 Conv2DV2 算子测试用例
+### 10.1 FlashAttentionScore 算子测试用例
 
 | 测试用例编号 | 测试项 | 测试用例标题 | 重要级别 | 预置条件 | 输入 | 预期结果 |
 |--------------|--------|--------------|----------|----------|------|----------|
-| TC-Conv2D-001 | 基础卷积 | NCHW格式标准卷积 | 高 | 输入格式为NCHW，pad_mode=EXPLICIT | x_shape=(2, 3, 28, 28), filter_shape=(16, 3, 3, 3), strides=(1,1,1,1), pads=(1,1,1,1) | y_shape=(2, 16, 28, 28) |
-| TC-Conv2D-002 | 分组卷积 | groups>1的分组卷积 | 高 | groups=2，输入通道能被groups整除 | x_shape=(2, 4, 28, 28), filter_shape=(8, 2, 3, 3), groups=2, strides=(1,1,1,1) | y_shape=(2, 8, 28, 28) |
-| TC-Conv2D-003 | 膨胀卷积 | dilation>1的膨胀卷积 | 中 | dilations=(2,2) | x_shape=(2, 3, 28, 28), filter_shape=(16, 3, 3, 3), dilations=(1,1,2,2), strides=(1,1,1,1) | y_shape=(2, 16, 28, 28) |
-| TC-Conv2D-004 | SAME padding | SAME_UPPER模式自动padding | 高 | pad_mode=SAME_UPPER | x_shape=(2, 3, 28, 28), filter_shape=(16, 3, 3, 3), strides=(2,2,2,2), pad_mode="SAME_UPPER" | y_shape=(2, 16, 14, 14) |
-| TC-Conv2D-005 | VALID padding | VALID模式无padding | 高 | pad_mode=VALID | x_shape=(2, 3, 28, 28), filter_shape=(16, 3, 3, 3), strides=(1,1,1,1), pad_mode="VALID" | y_shape=(2, 16, 26, 26) |
-| TC-Conv2D-006 | NHWC格式 | NHWC输入格式卷积 | 高 | 输入格式为NHWC | x_shape=(2, 28, 28, 3), filter_shape=(3, 3, 3, 16), strides=(1,1,1,1), pads=(1,1,1,1) | y_shape=(2, 28, 28, 16) |
-| TC-Conv2D-007 | Zero tensor | 输入为零张量 | 中 | 输入特征图某维度为0 | x_shape=(2, 0, 28, 28), filter_shape=(16, 3, 3, 3) | y_shape=(2, 16, 0, 0) |
+| TC-FlashAttn-001 | BSH布局 | BSH格式标准注意力 | 高 | input_layout=BSH | query/key/value_shape=(2, 32, 64), head_num=8 | softmax_shape=(2, 8, 32, 8), attention_out_shape=(2, 32, 64) |
+| TC-FlashAttn-002 | BSH布局head_num=0 | BSH格式head_num为0 | 中 | input_layout=BSH, head_num=0 | query/key/value_shape=(2, 32, 64) | softmax_shape=(2, 0, 32, 8), attention_out_shape=(2, 32, 0) |
+| TC-FlashAttn-003 | SBH布局 | SBH格式注意力 | 中 | input_layout=SBH | query/key/value_shape=(32, 2, 64), head_num=8 | softmax_shape=(2, 8, 32, 8), attention_out_shape=(32, 2, 64) |
+| TC-FlashAttn-004 | BSND布局 | BSND格式多头注意力 | 高 | input_layout=BSND | query_shape=(2, 32, 8, 64), key/value_shape=(2, 32, 8, 10) | softmax_shape=(2, 8, 32, 8), attention_out_shape=(2, 32, 8, 10) |
+| TC-FlashAttn-005 | BNSD布局 | BNSD格式注意力 | 中 | input_layout=BNSD | query_shape=(2, 8, 32, 64), key/value_shape=(2, 8, 32, 10) | softmax_shape=(2, 8, 32, 8), attention_out_shape=(2, 8, 32, 10) |
+| TC-FlashAttn-006 | TND布局 | TND格式Transformer注意力 | 中 | input_layout=TND | query_shape=(32, 8, 64), key/value_shape=(32, 8, 10) | softmax_shape=(32, 8, 8), attention_out_shape=(32, 8, 10) |
+| TC-FlashAttn-007 | HIFLOAT8输入 | BSH格式HIFLOAT8数据类型 | 中 | input_layout=BSH, dtype=HIFLOAT8 | query/key/value_shape=(2, 32, 64), head_num=8 | softmax_shape=(2, 8, 32, 1), attention_out_shape=(2, 32, 64) |
+| TC-FlashAttn-008 | 无效布局异常 | 无效input_layout异常 | 中 | input_layout=INVALID_LAYOUT | query/key/value_shape=(2, 32, 64), head_num=8 | 返回GRAPH_FAILED |
 
-### 10.2 Einsum 算子测试用例
-
-| 测试用例编号 | 测试项 | 测试用例标题 | 重要级别 | 预置条件 | 输入 | 预期结果 |
-|--------------|--------|--------------|----------|----------|------|----------|
-| TC-Einsum-001 | 矩阵乘法 | 标准矩阵乘法ab,bc->ac | 高 | 两个2D张量输入 | equation="ab,bc->ac", input0_shape=(2,3), input1_shape=(3,4) | y_shape=(2,4) |
-| TC-Einsum-002 | 向量点积 | 向量内积ab,ab-> | 高 | 两个1D张量输入 | equation="ab,ab->", input0_shape=(3,), input1_shape=(3,) | y_shape=()（标量） |
-| TC-Einsum-003 | 外积 | 向量外积a,b->ab | 高 | 两个1D张量输入 | equation="a,b->ab", input0_shape=(3,), input1_shape=(4,) | y_shape=(3,4) |
-| TC-Einsum-004 | 省略号维度 | 带省略号的批量矩阵乘法 | 高 | 输入张量含批量维度 | equation="...ab,...bc->...ac", input0_shape=(2,3,4), input1_shape=(2,4,5) | y_shape=(2,3,5) |
-| TC-Einsum-005 | 单输入收缩 | 单输入维度收缩 | 中 | 单个输入张量 | equation="ii->i", input0_shape=(3,3) | y_shape=(3,) |
-| TC-Einsum-006 | 转置 | 矩阵转置ab->ba | 中 | 单个2D张量输入 | equation="ab->ba", input0_shape=(3,4) | y_shape=(4,3) |
-
-### 10.3 FlashAttentionScore 算子测试用例
+### 10.2 FusedInferAttentionScore 算子测试用例
 
 | 测试用例编号 | 测试项 | 测试用例标题 | 重要级别 | 预置条件 | 输入 | 预期结果 |
 |--------------|--------|--------------|----------|----------|------|----------|
-| TC-FlashAttn-001 | BSH布局 | BSH格式标准注意力 | 高 | input_layout=BSH | query_shape=(2, 32, 256), key_shape=(2, 48, 256), value_shape=(2, 48, 512), head_num=8 | attention_out_shape=(2, 32, 512) |
-| TC-FlashAttn-002 | BSND布局 | BSND格式多头注意力 | 高 | input_layout=BSND | query_shape=(2, 32, 8, 64), key_shape=(2, 48, 8, 64), value_shape=(2, 48, 8, 128), head_num=8 | attention_out_shape=(2, 32, 8, 128) |
-| TC-FlashAttn-003 | BNSD布局 | BNSD格式注意力 | 中 | input_layout=BNSD | query_shape=(2, 8, 32, 64), key_shape=(2, 8, 48, 64), value_shape=(2, 8, 48, 128), head_num=8 | attention_out_shape=(2, 8, 32, 128) |
-| TC-FlashAttn-004 | TND布局 | TND格式Transformer注意力 | 中 | input_layout=TND | query_shape=(32, 8, 64), key_shape=(48, 8, 64), value_shape=(48, 8, 128), head_num=8 | attention_out_shape=(32, 8, 128) |
-| TC-FlashAttn-005 | 带padding_mask | 带padding掩码的注意力 | 高 | padding_mask输入存在 | query_shape=(2, 32, 8, 64), key_shape=(2, 48, 8, 64), value_shape=(2, 48, 8, 128), padding_mask_shape=(2, 1, 1, 48) | attention_out_shape=(2, 32, 8, 128) |
+| TC-FusedAttn-001 | BSH布局 | BSH格式标准注意力 | 高 | input_layout=BSH | query/key/value_shape=(batch, seq_len, hidden), num_heads=8 | attention_out_shape=(batch, seq_len, hidden), softmax_lse_shape=(batch, 8, seq_len, 1) |
+| TC-FusedAttn-002 | BSND布局 | BSND格式多头注意力 | 高 | input_layout=BSND | query/key_shape=(batch, seq_len, num_heads, head_dim), value_shape=(batch, seq_len, num_heads, head_dim_v), num_heads=8 | attention_out_shape=(batch, seq_len, num_heads, head_dim_v), softmax_lse_shape=(batch, num_heads, seq_len, 1) |
+| TC-FusedAttn-003 | BNSD布局 | BNSD格式注意力 | 高 | input_layout=BNSD | query/key_shape=(batch, num_heads, seq_len, head_dim), value_shape=(batch, num_heads, seq_len, head_dim_v), num_heads=8 | attention_out_shape=(batch, num_heads, seq_len, head_dim_v), softmax_lse_shape=(batch, num_heads, seq_len, 1) |
+| TC-FusedAttn-004 | TND布局 | TND格式注意力 | 中 | input_layout=TND | query/key_shape=(seq_len, num_heads, head_dim), value_shape=(seq_len, num_heads, head_dim_v), num_heads=8 | attention_out_shape=(seq_len, num_heads, head_dim_v), softmax_lse_shape=(seq_len, num_heads, 1) |
+| TC-FusedAttn-005 | NTD布局 | NTD格式注意力 | 中 | input_layout=NTD | query/key_shape=(num_heads, seq_len, head_dim), value_shape=(num_heads, seq_len, head_dim_v), num_heads=8 | attention_out_shape=(num_heads, seq_len, head_dim_v), softmax_lse_shape=(num_heads, seq_len, 1) |
+| TC-FusedAttn-006 | NSD布局 | NSD格式注意力 | 中 | input_layout=NSD | query/key_shape=(num_heads, seq_len, head_dim), value_shape=(num_heads, seq_len, head_dim_v), num_heads=8 | attention_out_shape=(num_heads, seq_len, head_dim_v), softmax_lse_shape=(num_heads, seq_len, 1) |
+| TC-FusedAttn-007 | GQA模式 | Grouped Query Attention | 高 | num_key_value_heads < num_heads | query/key/value_shape=(batch, seq_len, hidden), num_heads=8, num_key_value_heads=2 | attention_out_shape=(batch, seq_len, 4*hidden), softmax_lse_shape=(batch, 8, seq_len, 1) |
+| TC-FusedAttn-008 | 禁用SoftmaxLse | 禁用softmax_lse输出 | 中 | softmax_lse_flag=false | query/key/value_shape=(batch, seq_len, hidden), num_heads=8 | attention_out_shape=(batch, seq_len, hidden), softmax_lse_shape=(0) |
+| TC-FusedAttn-009 | PageAttention | Page Attention优化模式 | 高 | block_table输入存在 | query/key/value_shape=(batch, seq_len, hidden), num_heads=8 | attention_out_shape=(batch, seq_len, hidden), softmax_lse_shape=(0) |
+| TC-FusedAttn-010 | 混合布局BNSD-BSND | BNSD与BSND混合布局 | 中 | input_layout=BNSD_BSND | query/key_shape=(batch, num_heads, seq_len, head_dim), value_shape=(batch, seq_len, num_heads, head_dim_v), num_heads=8 | attention_out_shape=(batch, seq_len, num_heads, head_dim_v), softmax_lse_shape=(batch, num_heads, seq_len, 1) |
+| TC-FusedAttn-011 | 混合布局BSH-BNSD | BSH与BNSD混合布局 | 中 | input_layout=BSH_BNSD | query/key/value_shape=(batch, seq_len, hidden), num_heads=8 | attention_out_shape=(batch, 8, seq_len, hidden/8), softmax_lse_shape=(batch, 8, seq_len, 1) |
+| TC-FusedAttn-012 | 混合布局NTD-TND | NTD与TND混合布局 | 中 | input_layout=NTD_TND | query/key_shape=(num_heads, seq_len, head_dim), value_shape=(seq_len, num_heads, head_dim_v), num_heads=8 | attention_out_shape=(seq_len, num_heads, head_dim_v), softmax_lse_shape=(seq_len, num_heads, 1) |
+| TC-FusedAttn-013 | 混合布局BSH-NBSD | BSH与NBSD混合布局 | 中 | input_layout=BSH_NBSD | query/key/value_shape=(batch, seq_len, hidden), num_heads=8 | attention_out_shape=(8, batch, seq_len, hidden/8), softmax_lse_shape=(batch, 8, seq_len, 1) |
+| TC-FusedAttn-014 | 混合布局BSND-NBSD | BSND与NBSD混合布局 | 中 | input_layout=BSND_NBSD | query/key_shape=(batch, seq_len, num_heads, head_dim), value_shape=(num_heads, batch, seq_len, head_dim_v), num_heads=8 | attention_out_shape=(num_heads, batch, seq_len, head_dim_v), softmax_lse_shape=(batch, num_heads, seq_len, 1) |
+| TC-FusedAttn-015 | 无效布局异常 | 无效input_layout异常 | 中 | input_layout=INVALID_LAYOUT | query/key/value_shape=(batch, seq_len, hidden), num_heads=8 | 返回异常 |
+| TC-FusedAttn-016 | 查询维度不匹配 | query形状维度与布局不匹配 | 中 | input_layout=BSH, query_shape维度=2 | query_shape=(batch, seq_len), key/value_shape=(batch, seq_len, hidden), num_heads=8 | 返回异常 |
+| TC-FusedAttn-017 | 零head数异常 | num_heads=0 | 中 | num_heads=0 | query/key/value_shape=(batch, seq_len, hidden), num_heads=0 | 返回异常 |
+| TC-FusedAttn-018 | 值维度不匹配 | value形状维度与query不匹配 | 中 | query_shape维度≠value_shape维度 | query_shape=(batch, seq_len, hidden), value_shape=(batch, seq_len), num_heads=8 | 返回异常 |
+| TC-FusedAttn-019 | PageAttention维度异常 | Page Attention中value维度无效 | 中 | PageAttention, value维度无效 | query/key_shape=(batch, seq_len, hidden), value_shape异常, block_table存在 | 返回异常 |
 
-### 10.4 FusedInferAttentionScore 算子测试用例
-
-| 测试用例编号 | 测试项 | 测试用例标题 | 重要级别 | 预置条件 | 输入 | 预期结果 |
-|--------------|--------|--------------|----------|----------|------|----------|
-| TC-FusedAttn-001 | BSH布局 | BSH格式基础注意力 | 高 | input_layout=BSH | query_shape=(2, 32, 256), value_shape=(2, 48, 512), numHeads=8, numKeyValueHeads=8 | attention_out_shape=(2, 32, 512) |
-| TC-FusedAttn-002 | BSND布局 | BSND格式多头注意力 | 高 | input_layout=BSND | query_shape=(2, 32, 8, 64), value_shape=(2, 48, 8, 128), numHeads=8, numKeyValueHeads=8 | attention_out_shape=(2, 32, 8, 128) |
-| TC-FusedAttn-003 | Page Attention | Page Attention优化模式 | 高 | block_table输入存在 | query_shape=(2, 32, 8, 64), value_shape=(48, 8, 128), numHeads=8, numKeyValueHeads=8 | attention_out_shape=(2, 32, 8, 128) |
-| TC-FusedAttn-004 | GQA | Grouped Query Attention | 高 | numKeyValueHeads < numHeads | query_shape=(2, 32, 8, 64), value_shape=(2, 48, 4, 128), numHeads=8, numKeyValueHeads=4 | attention_out_shape=(2, 32, 8, 128) |
-| TC-FusedAttn-005 | NTD布局 | NTD格式注意力 | 中 | input_layout=NTD | query_shape=(8, 32, 64), value_shape=(8, 48, 128), numHeads=8, numKeyValueHeads=8 | attention_out_shape=(8, 32, 128) |
-| TC-FusedAttn-006 | NSD布局 | NSD格式注意力 | 中 | input_layout=NSD | query_shape=(8, 32, 64), value_shape=(8, 48, 128), numHeads=8, numKeyValueHeads=8 | attention_out_shape=(8, 32, 128) |
-
-### 10.5 LayerNormV4 算子测试用例
-
-| 测试用例编号 | 测试项 | 测试用例标题 | 重要级别 | 预置条件 | 输入 | 预期结果 |
-|--------------|--------|--------------|----------|----------|------|----------|
-| TC-LayerNorm-001 | 最后两维归一化 | 标准层归一化 | 高 | norm_shape指定最后两维 | x_shape=(2, 3, 4, 5), norm_shape=[4, 5] | y_shape=(2, 3, 4, 5), mean_shape=(2, 3, 1, 1), rstd_shape=(2, 3, 1, 1) |
-| TC-LayerNorm-002 | 最后一维归一化 | 仅最后一维归一化 | 高 | norm_shape指定最后一维 | x_shape=(2, 3, 4, 5), norm_shape=[5] | y_shape=(2, 3, 4, 5), mean_shape=(2, 3, 4, 1), rstd_shape=(2, 3, 4, 1) |
-| TC-LayerNorm-003 | 全部维度归一化 | 全部维度归一化 | 中 | norm_shape等于输入形状 | x_shape=(2, 3, 4), norm_shape=[2, 3, 4] | y_shape=(2, 3, 4), mean_shape=(1, 1, 1), rstd_shape=(1, 1, 1) |
-| TC-LayerNorm-004 | 三维输入 | 三维张量归一化 | 中 | 输入为3D张量 | x_shape=(2, 3, 4), norm_shape=[3, 4] | y_shape=(2, 3, 4), mean_shape=(2, 1, 1), rstd_shape=(2, 1, 1) |
-
-### 10.6 Index 算子测试用例
+### 10.3 LayerNormV4 算子测试用例
 
 | 测试用例编号 | 测试项 | 测试用例标题 | 重要级别 | 预置条件 | 输入 | 预期结果 |
 |--------------|--------|--------------|----------|----------|------|----------|
-| TC-Index-001 | 连续索引 | 连续维度索引 | 高 | sizes指定连续维度 | x_shape=(6, 5, 4, 3), sizes=[1, 1, 0, 0], indices_shape=[(2, 3), (3,)] | y_shape=(2, 3, 4, 3) |
-| TC-Index-002 | 不连续索引 | 不连续维度索引 | 高 | sizes指定不连续维度 | x_shape=(6, 5, 4, 3), sizes=[1, 0, 1, 0], indices_shape=[(2,), (2, 4)] | y_shape=(2, 4, 5, 3) |
-| TC-Index-003 | 单维度索引 | 仅单个维度索引 | 中 | sizes仅一个1 | x_shape=(6, 5, 4, 3), sizes=[1, 0, 0, 0], indices_shape=[(2,)] | y_shape=(2, 5, 4, 3) |
-| TC-Index-004 | 无索引 | 无索引维度 | 中 | sizes全为0 | x_shape=(6, 5, 4, 3), sizes=[0, 0, 0, 0] | y_shape=(6, 5, 4, 3) |
-| TC-Index-005 | 广播索引 | 索引张量需要广播 | 高 | 索引张量形状不同 | x_shape=(6, 5, 4, 3), sizes=[1, 1, 0, 0], indices_shape=[(2, 3), (1, 3)] | y_shape=(2, 3, 4, 3) |
+| TC-LayerNormV4-001 | 标准归一化 | norm_shape为一维张量 | 高 | norm_shape指定最后两维 | x_shape=(2, 4, 6), norm_shape=[4, 6] | y_shape=(2, 4, 6), mean_shape=(2, 1, 1), rstd_shape=(2, 1, 1) |
+| TC-LayerNormV4-002 | norm_shape越界异常 | norm_shape长度超过输入维度 | 中 | norm_shape长度 > input_dim_num | x_shape=(2, 4, 6), norm_shape=[2, 4, 6, 2]（长度为4） | 返回PARAM_INVALID |
+| TC-LayerNormV4-003 | norm_shape为空异常 | norm_shape为nullptr | 中 | norm_shape未设置 | x_shape=(2, 4, 6), norm_shape=nullptr | 返回UNSUPPORTED |
 
-### 10.7 Elementwise 类算子测试用例
+### 10.3 Index 算子测试用例
+
+| 测试用例编号 | 测试项 | 测试用例标题 | 重要级别 | 预置条件 | 输入 | 预期结果 |
+|--------------|--------|--------------|----------|----------|------|----------|
+| TC-Index-001 | 无索引 | 无索引张量输出形状不变 | 高 | sizes全为0 | x_shape=(2, 3, 4, 5, 6, 7), sizes=[0, 0, 0, 0, 0, 0] | y_shape=(2, 3, 4, 5, 6, 7) |
+| TC-Index-002 | 不连续索引+广播 | 不连续维度索引且需广播 | 高 | sizes指定不连续维度 | x_shape=(2, 3, 4, 5, 6, 7), sizes=[1, 0, 1, 0, 1, 0], indices_shape=[(6,1), (1,7), (6,7)] | y_shape=(6, 7, 3, 5, 7) |
+| TC-Index-003 | 连续索引 | 连续维度索引无需广播 | 高 | sizes指定连续维度 | x_shape=(2, 3, 4, 5, 6, 7), sizes=[0, 1, 1, 1, 0, 0], indices_shape=[(6,1), (1,7), (6,7)] | y_shape=(2, 6, 7, 6, 7) |
+
+### 10.4 Elementwise 类算子测试用例
 
 | 测试用例编号 | 测试项 | 测试用例标题 | 重要级别 | 预置条件 | 输入 | 预期结果 |
 |--------------|--------|--------------|----------|----------|------|----------|
 | TC-Elementwise-001 | Sin运算 | 正弦函数计算 | 高 | Sin算子 | x_shape=(2, 3, 4) | y_shape=(2, 3, 4) |
 | TC-Elementwise-002 | MaskedFill运算 | 掩码填充 | 高 | MaskedFill算子 | x_shape=(2, 3, 4), mask_shape=(2, 3, 4), value_shape=(1,) | y_shape=(2, 3, 4) |
 | TC-Elementwise-003 | Ceil运算 | 上取整计算 | 高 | Ceil算子 | x_shape=(2, 3, 4) | y_shape=(2, 3, 4) |
-| TC-Elementwise-004 | 标量输入 | 标量输入处理 | 中 | 输入为标量 | x_shape=() | y_shape=() |
-| TC-Elementwise-005 | 高维输入 | 高维张量输入 | 中 | 输入为5D张量 | x_shape=(2, 3, 4, 5, 6) | y_shape=(2, 3, 4, 5, 6) |
+
+### 10.5 Conv2DV2 算子测试用例
+
+| 测试用例编号 | 测试项 | 测试用例标题 | 重要级别 | 预置条件 | 输入 | 预期结果 |
+|--------------|--------|--------------|----------|----------|------|----------|
+| TC-Conv2DV2-001 | SPECIFIC模式 | SPECIFIC填充模式 | 高 | pad_mode=SPECIFIC | x_shape=(3, 28, 28, 3), filter_shape=(3, 3, 3, 16), strides=(1,1,1,1), pads=(0,0,0,0) | 形状推导成功 |
+| TC-Conv2DV2-002 | SAME_LOWER模式 | SAME_LOWER填充模式 | 高 | pad_mode=SAME_LOWER | x_shape=(3, 28, 28, 3), filter_shape=(3, 3, 3, 16), strides=(1,1,1,1) | 形状推导成功 |
+| TC-Conv2DV2-003 | 无效模式异常 | 无效pad_mode异常 | 中 | pad_mode=AABB（无效） | x_shape=(3, 28, 28, 3), filter_shape=(3, 3, 3, 16) | 返回PARAM_INVALID |
+
+### 10.6 Einsum 算子测试用例
+
+| 测试用例编号 | 测试项 | 测试用例标题 | 重要级别 | 预置条件 | 输入 | 预期结果 |
+|--------------|--------|--------------|----------|----------|------|----------|
+| TC-Einsum-001 | 矩阵乘法 | 标准矩阵乘法ab,bc->ac | 高 | 两个2D张量输入 | equation="ab,bc->ac", input0_shape=(2,3), input1_shape=(3,4) | y_shape=(2,4) |
+| TC-Einsum-002 | 省略号批量乘法 | 带省略号的批量矩阵乘法 | 高 | 输入张量含批量维度 | equation="...ab,...bc->...ac", input0_shape=(2,3,4), input1_shape=(2,4,5) | y_shape=(2,3,5) |
+| TC-Einsum-003 | 输出标签异常 | 输出标签包含未出现标签 | 中 | equation输出部分含新标签 | equation="ab,bc->ad", input0_shape=(2,3), input1_shape=(3,4) | 返回PARAM_INVALID |
+| TC-Einsum-004 | 省略号缺失异常 | 输入含省略号输出缺失 | 中 | 输入有省略号输出无 | equation="...ab,...bc->ac", input0_shape=(2,3,4), input1_shape=(2,4,5) | 返回PARAM_INVALID |
+| TC-Einsum-005 | 维度不匹配异常 | 收缩维度大小不匹配 | 中 | 相同标签维度不一致 | equation="ab,bc->ac", input0_shape=(2,3), input1_shape=(6,4) | 返回PARAM_INVALID |
+| TC-Einsum-006 | N不匹配异常 | attr N与实际输入数不一致 | 中 | N=1但实际输入2个 | equation="ab,bc->ac", N=1, input0_shape=(2,3), input1_shape=(3,4) | 返回PARAM_INVALID |
