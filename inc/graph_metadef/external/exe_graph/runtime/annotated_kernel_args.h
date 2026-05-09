@@ -57,7 +57,6 @@ class AnnotatedKernelArgs {
   
  private:
   friend class EagerOpExecutionContext;
-  friend class EagerOpExecutionContextImpl;
   
   void Append(const InputAddr &a);
   void Append(const OutputAddr &a);

@@ -56,10 +56,7 @@ class UpdateHostArgsContext : public EagerOpExecutionContext {
    * 
    * Note: Workspace address is fixed during execution, passed via AdditionalOutput::kWorkSpace
    */
-  inline uintptr_t GetWorkspaceAddr() const {
-    auto* ws = GetOutputPointer<Tensor>(static_cast<size_t>(AdditionalOutputIndex::kWorkSpace));
-    return ws ? reinterpret_cast<uintptr_t>(ws->GetAddr()) : 0;
-  }
+  uintptr_t GetWorkspaceAddr() const;
   
   /**
    * GetHostArgsBuffer: Get host args buffer pointer for writing refresh content
@@ -69,7 +66,12 @@ class UpdateHostArgsContext : public EagerOpExecutionContext {
    * Lifecycle: Managed by VaPoolManager, operator should NOT save pointer across executions
    */
   inline void* GetHostArgsBuffer() const {
-    return GetInputValue<void*>(static_cast<size_t>(AdditionalInputIndex::kHostArgsBuffer));
+    auto additional_input_start = GetAdditionalInputStartIndex();
+    if (additional_input_start < 0) {
+      return nullptr;
+    }
+    return GetInputValue<void*>(static_cast<size_t>(additional_input_start) +
+                                static_cast<size_t>(AdditionalInputIndex::kHostArgsBuffer));
   }
   
   /**
@@ -79,7 +81,12 @@ class UpdateHostArgsContext : public EagerOpExecutionContext {
    * Usage: Operator checks buffer size before writing to prevent overflow
    */
   inline size_t GetHostArgsSize() const {
-    return GetInputValue<size_t>(static_cast<size_t>(AdditionalInputIndex::kHostArgsSize));
+    auto additional_input_start = GetAdditionalInputStartIndex();
+    if (additional_input_start < 0) {
+      return 0;
+    }
+    return GetInputValue<size_t>(static_cast<size_t>(additional_input_start) +
+                                 static_cast<size_t>(AdditionalInputIndex::kHostArgsSize));
   }
   
   /**
@@ -89,7 +96,12 @@ class UpdateHostArgsContext : public EagerOpExecutionContext {
    * Note: Framework will perform H2D copy from host_args_buffer to device_args after UpdateHostArgs returns
    */
   inline void* GetDeviceArgs() const {
-    return GetInputValue<void*>(static_cast<size_t>(AdditionalInputIndex::kDeviceArgs));
+    auto additional_input_start = GetAdditionalInputStartIndex();
+    if (additional_input_start < 0) {
+      return nullptr;
+    }
+    return GetInputValue<void*>(static_cast<size_t>(additional_input_start) +
+                                static_cast<size_t>(AdditionalInputIndex::kDeviceArgs));
   }
 };
 

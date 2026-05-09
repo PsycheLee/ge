@@ -917,18 +917,14 @@ Status ModelArgsManager::ReportKernelLaunchOpProfilingData(const uint64_t begin_
     
     // Mode B: Trigger UpdateHostArgs for custom operators when I/O addresses change
     if ((up_ >= kUpdateModelIo) && (model_io_hit_count_ != 0U)) {
-      // Get active_mem_base_addr as vector
-      std::vector<uint64_t> active_mem_base_addr_vec;
-      for (size_t i = 0; i < davinci_model_->GetLogicalMemAllocation().size(); i++) {
-        active_mem_base_addr_vec.emplace_back(active_mem_base_addr[i]);
-      }
-      
       // Iterate through custom_op_policies_to_task_infos_ and call UpdateHostArgs
       for (auto& [policy, task_infos] : custom_op_policies_to_task_infos_) {
         if (policy <= up_) {
           for (TaskInfo* task_info : task_infos) {
             auto* custom_task_info = static_cast<CustomTaskInfo*>(task_info);
-            graphStatus ret = custom_task_info->UpdateHostArgs(active_mem_base_addr_vec);
+            graphStatus ret = custom_task_info->UpdateHostArgs(
+                active_mem_base_addr,
+                davinci_model_->GetLogicalMemAllocation().size());
             if (ret != GRAPH_SUCCESS) {
               GELOGE(ret, "CustomTaskInfo::UpdateHostArgs failed, task_id=%u", task_info->GetTaskID());
               return static_cast<Status>(ret);
@@ -1079,7 +1075,7 @@ Status ModelArgsManager::ReportKernelLaunchOpProfilingData(const uint64_t begin_
     }
     
     // H2D extended segments (段2及以后的VA池扩展段)
-    // 在段1H2D完成后，与段1H2D条件相同
+    // 条件与段1H2D相同，确保段1和段2拷贝时机一致
     if (davinci_model_->HasCustomOp()) {
       auto &va_pool = davinci_model_->GetVaPoolManager();
       bool is_async_mode = davinci_model_->GetAsyncMode();

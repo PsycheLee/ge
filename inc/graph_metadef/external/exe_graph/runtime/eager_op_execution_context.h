@@ -114,8 +114,8 @@ class EagerOpExecutionContext : public ExtendedKernelContext {
    * @param args Annotated kernel args containing address slots and other params
    * @return Status of kernel launch
    */
-  ge::graphStatus LaunchKernel(aclrtFuncHandle func, uint32_t block_dim,
-                               const AnnotatedKernelArgs &args);
+ge::graphStatus LaunchKernel(aclrtFuncHandle func, uint32_t block_dim,
+                                const AnnotatedKernelArgs &args);
   
   /**
    * Launch kernel without address slot description (Mode B / dynamic path)
@@ -127,9 +127,8 @@ class EagerOpExecutionContext : public ExtendedKernelContext {
    * @return Status of kernel launch
    */
   ge::graphStatus LaunchKernel(aclrtFuncHandle func, uint32_t block_dim,
-                               void *host_buf, size_t args_size);
+                                void *host_buf, size_t args_size);
 
- private:
   enum class AdditionalInputIndex : uint32_t {
     kDeviceAllocator = 0,
     kStream,
@@ -146,6 +145,7 @@ class EagerOpExecutionContext : public ExtendedKernelContext {
     kNum
   };
 
+  private:
   int64_t GetAdditionalInputStartIndex() const {
     const auto compute_node_info = GetComputeNodeInfo();
     if (compute_node_info == nullptr) {

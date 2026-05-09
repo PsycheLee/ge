@@ -330,15 +330,13 @@ struct TaskArgsRefreshInfo {
   
   uint64_t args_host_addr = 0;     // host args accurate address
   uint64_t args_device_addr = 0;   // device args accurate address (VA)
-  uint32_t args_size = 0;          // total args size for validation
 
   std::string ToString() const {
   std::stringstream ss;
   ss << "id:" << id << ", offset:0x" << &(std::hex) << offset << ", io_index:" << io_index <<
     ", args_offset:0x" << &(std::hex) << args_offset << ", placement:" << GetArgsPlacementStr(placement) <<
     ", args_format_policy:" << static_cast<int32_t>(args_format_policy) <<
-    ", args_host_addr:0x" << &(std::hex) << args_host_addr << ", args_device_addr:0x" << args_device_addr <<
-    ", args_size:" << args_size;
+    ", args_host_addr:0x" << &(std::hex) << args_host_addr << ", args_device_addr:0x" << args_device_addr;
   return ss.str();
   }
 };
