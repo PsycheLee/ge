@@ -1475,16 +1475,7 @@ enum class PipeType : uint8_t {
       // Suppress unused-parameter warnings for all parameters in the base-class stub.
       {
         std::string void_casts = "    (void)tiling_data; (void)tiling_data_list; (void)autofuse_tiling_data; ";
-        int idx = 0;
-        for (size_t i = 0; i < tiling_model_info_[0].input_nodes.size(); ++i) {
-          void_casts += "(void)input" + std::to_string(idx++) + "; ";
-        }
-        idx = 0;
-        for (auto node : tiling_model_info_[0].output_nodes) {
-          if (ge::ops::IsOps<ge::ascir_op::Output>(node)) {
-            void_casts += "(void)output" + std::to_string(idx++) + "; ";
-          }
-        }
+        void_casts += GenInputOutputVoidCasts();
         void_casts += "(void)stream; (void)workspace_map; (void)block_dim_vec; (void)search_cfg;";
         tiling_func_.AddLine(void_casts);
       }
@@ -1580,6 +1571,44 @@ ge::Status TilingCodeGenImpl::GenVirtualDataTransferFuncs() {
   return ss.str();
 }
 
+std::string TilingCodeGenImpl::GenInputOutputVoidCasts() {
+  std::string void_casts;
+  int idx = 0;
+  for (size_t i = 0; i < tiling_model_info_[0].input_nodes.size(); ++i) {
+    void_casts += "(void)input" + std::to_string(idx++) + "; ";
+  }
+  idx = 0;
+  for (auto node : tiling_model_info_[0].output_nodes) {
+    if (ge::ops::IsOps<ge::ascir_op::Output>(node)) {
+      void_casts += "(void)output" + std::to_string(idx++) + "; ";
+    }
+  }
+  return void_casts;
+}
+
+void TilingCodeGenImpl::GenPGOMultiGroupBlockDimList(const FusedGraphNamespaceMap &namespace_map,
+                                                      std::string &block_dim_list_arg) {
+  if (config_.is_inductor_scene) {
+    block_dim_list_arg = "{}";
+    return;
+  }
+  tiling_func_.AddLine("  std::vector<uint32_t*> multi_group_block_dim_list;");
+  int block_dim_idx = 0;
+  for (const auto &asc_graph_namespace_map : namespace_map) {
+    for (auto &asc_graph_map_iter : asc_graph_namespace_map.second) {
+      auto &asc_graph_map = asc_graph_map_iter.second;
+      for (const auto &graph_info : asc_graph_map) {
+        auto &graph_info_map = graph_info.second;
+        std::string tiling_item_name = graph_info_map.second + "_tiling_data";
+        std::string var_name = "block_dim_" + std::to_string(block_dim_idx++);
+        tiling_func_.AddLine("  uint32_t " + var_name + " = tilingTmp." + tiling_item_name + ".get_block_dim();");
+        tiling_func_.AddLine("  multi_group_block_dim_list.push_back(&" + var_name + ");");
+      }
+    }
+  }
+  block_dim_list_arg = "multi_group_block_dim_list";
+}
+
  ge::Status TilingCodeGenImpl::GenTilingCaseImpl(const ModelInfo &model_info) {
    ArgsManager args_manager(model_info);
    GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
@@ -1622,17 +1651,7 @@ ge::Status TilingCodeGenImpl::GenVirtualDataTransferFuncs() {
    tiling_func_.AddLine("    (void)stream;");
    tiling_func_.AddLine("    pending_search_cfg_ = search_cfg;");
    {
-     std::string void_casts;
-     int idx = 0;
-     for (size_t i = 0; i < tiling_model_info_[0].input_nodes.size(); ++i) {
-       void_casts += "(void)input" + std::to_string(idx++) + "; ";
-     }
-     idx = 0;
-     for (auto node : tiling_model_info_[0].output_nodes) {
-       if (ge::ops::IsOps<ge::ascir_op::Output>(node)) {
-         void_casts += "(void)output" + std::to_string(idx++) + "; ";
-       }
-     }
+     std::string void_casts = GenInputOutputVoidCasts();
      tiling_func_.AddLine("    " + void_casts);
    }
    tiling_func_.AddLine("    double cur_ub_ratio = -1.0;");
@@ -2535,16 +2554,7 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
    // Suppress unused-parameter warnings for parameters not used in every code path
    {
      std::string void_casts = "  (void)out_best_perf; (void)tiling_case_id; (void)autofuseTilingData; ";
-     int idx = 0;
-     for (size_t i = 0; i < tiling_model_info_[0].input_nodes.size(); ++i) {
-       void_casts += "(void)input" + std::to_string(idx++) + "; ";
-     }
-     idx = 0;
-     for (auto node : tiling_model_info_[0].output_nodes) {
-       if (ge::ops::IsOps<ge::ascir_op::Output>(node)) {
-         void_casts += "(void)output" + std::to_string(idx++) + "; ";
-       }
-     }
+     void_casts += GenInputOutputVoidCasts();
      void_casts += "(void)stream; (void)workspaceSize; (void)workspace_map; (void)block_dim_vec;";
      tiling_func_.AddLine(void_casts);
    }
@@ -2568,25 +2578,29 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
    tiling_func_.AddLine("  uint32_t corenum = tiling_data.get_" + core_num + "();");
    GE_ASSERT_SUCCESS(GenPGOGetTilingbyCaseId(), "Gen GetTilingbyCaseId failed.");
    if (is_uniq_group_) {
-     tiling_func_.AddLine("  workspaceSize = 0;");
-     tiling_func_.AddLine("  for (const auto &tiling_data_perf : tiling_data_list) {");
-     tiling_func_.AddLine("    auto workspaceSizeTmp = GetWorkspaceSize(tiling_data_perf.tiling_data);");
-     tiling_func_.AddLine("    if (workspaceSizeTmp > workspaceSize) {");
-     tiling_func_.AddLine("      workspaceSize = workspaceSizeTmp;");
-     tiling_func_.AddLine("    }");
-     tiling_func_.AddLine("  }");
-     tiling_func_.AddLine("  workspaceSize += 16 * 1024 * 1024;");
-     tiling_func_.AddLine("  if (PgoConfig::Instance().batch_callback != nullptr) {");
-     tiling_func_.AddLine("    PgoConfig::Instance().batch_callback(" + GenLaunchLikeInputOutputDef(false) + "stream, workspaceSize, &tiling_data_list);");
-     tiling_func_.AddLine("  }");
-     tiling_func_.AddLine("  for (const auto &tiling_data_perf : tiling_data_list) {");
-     tiling_func_.AddLine("    if (best_perf > tiling_data_perf.best_perf) {");
-     tiling_func_.AddLine("      best_perf = tiling_data_perf.best_perf;");
-     tiling_func_.AddLine("    }");
-     tiling_func_.AddLine("  }");
+     GenPGOSearchTilingKeyUniqGroupBatch();
    }
    GE_ASSERT_SUCCESS(ValidateSingleResultAndGroup(), "Gen ValidateSingleResultAndGroup failed.");
    return ge::SUCCESS;
+ }
+
+ void TilingCodeGenImpl::GenPGOSearchTilingKeyUniqGroupBatch() {
+   tiling_func_.AddLine("  workspaceSize = 0;");
+   tiling_func_.AddLine("  for (const auto &tiling_data_perf : tiling_data_list) {");
+   tiling_func_.AddLine("    auto workspaceSizeTmp = GetWorkspaceSize(tiling_data_perf.tiling_data);");
+   tiling_func_.AddLine("    if (workspaceSizeTmp > workspaceSize) {");
+   tiling_func_.AddLine("      workspaceSize = workspaceSizeTmp;");
+   tiling_func_.AddLine("    }");
+   tiling_func_.AddLine("  }");
+   tiling_func_.AddLine("  workspaceSize += 16 * 1024 * 1024;");
+   tiling_func_.AddLine("  if (PgoConfig::Instance().batch_callback != nullptr) {");
+   tiling_func_.AddLine("    PgoConfig::Instance().batch_callback(" + GenLaunchLikeInputOutputDef(false) + "stream, workspaceSize, &tiling_data_list);");
+   tiling_func_.AddLine("  }");
+   tiling_func_.AddLine("  for (const auto &tiling_data_perf : tiling_data_list) {");
+   tiling_func_.AddLine("    if (best_perf > tiling_data_perf.best_perf) {");
+   tiling_func_.AddLine("      best_perf = tiling_data_perf.best_perf;");
+   tiling_func_.AddLine("    }");
+   tiling_func_.AddLine("  }");
  }
 
   ge::Status TilingCodeGenImpl::GenPGOByCoreNumSearchTilingKeyCollectTilingData(FusedGraphNamespaceMap namespace_map) {
@@ -3683,27 +3697,7 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
     tiling_func_.AddLine("  AutofuseTilingData tilingTmp;");
     tiling_func_.AddLine("  tilingTmp = tiling_data;");
     std::string block_dim_list_arg = "multi_group_block_dim_list";
-    if (config_.is_inductor_scene) {
-      // inductor 场景不构造 multi_group_block_dim_list，统一使用 max_block_dim
-      block_dim_list_arg = "{}";
-    } else {
-      tiling_func_.AddLine("  std::vector<uint32_t*> multi_group_block_dim_list;");
-      int block_dim_idx = 0;
-      for (const auto &asc_graph_namespace_map : namespace_map) {
-        for (auto &asc_graph_map_iter : asc_graph_namespace_map.second) {
-          auto &asc_graph_map = asc_graph_map_iter.second;
-          for (const auto &graph_info : asc_graph_map) {
-            auto &graph_info_map = graph_info.second;
-            std::string tiling_item_name = graph_info_map.second + "_tiling_data";
-            std::string var_name = "block_dim_" + std::to_string(block_dim_idx++);
-            tiling_func_.AddLine("  uint32_t " + var_name + " = tilingTmp." + tiling_item_name +
-                                 ".get_block_dim();");
-            tiling_func_.AddLine("  multi_group_block_dim_list.push_back(&" + var_name + ");");
-          }
-        }
-        asc_graph_id++;
-      }
-    }
+    GenPGOMultiGroupBlockDimList(namespace_map, block_dim_list_arg);
 
     asc_graph_id = 0UL;
     for (const auto &asc_graph_namespace_map : namespace_map) {

@@ -3398,6 +3398,33 @@ std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedSche
   return ss.str();
 }
 
+void TilingLib::GenTopnInitSearchTiling(std::stringstream &ss,
+                                         const ascir::FusedScheduledResult &fused_schedule_result,
+                                         const std::string &tiling, int symbol_value_count) const {
+  ss << "  const ResLimit *limit = (request.res_limit == nullptr || request.res_limit->aiv_num == 0) "
+     << "? &g_no_limit_res : request.res_limit;" << std::endl;
+  ss << "  if (request.symbol_values.size() != " << symbol_value_count << "ULL) { return -1; }" << std::endl;
+  ss << "  const bool is_default_config_request = "
+     << "(request.input_configs != nullptr && request.input_configs->size() == 1 && request.input_configs->front().empty());"
+     << std::endl;
+  ss << std::endl;
+  ss << "  " << tiling << " search_tiling = {};" << std::endl;
+  ss << "  search_tiling.set_block_dim(limit->aiv_num);" << std::endl;
+  ss << "  search_tiling.set_ub_size(limit->ub_size - 256);" << std::endl;
+  {
+    int idx = 0;
+    for (auto vars : fused_schedule_result.origin_vars) {
+      if (!(vars.IsConstExpr())) {
+        std::string var_define = std::string(vars.Str().get());
+        ss << "  search_tiling.set_" << var_define << "(static_cast<uint32_t>(request.symbol_values[" << idx << "]));"
+           << std::endl;
+        idx++;
+      }
+    }
+  }
+  ss << std::endl;
+}
+
 void TilingLib::GenTopnGetTilingFunc(std::stringstream &ss, const ascir::FusedScheduledResult &fused_schedule_result,
                                      const std::string &tiling, int symbol_value_count) const {
   ss << "static int64_t GetTiling(const GetTilingRequest &request, GetTilingResponse &response) {" << std::endl;
@@ -3416,29 +3443,7 @@ void TilingLib::GenTopnGetTilingFunc(std::stringstream &ss, const ascir::FusedSc
   ss << "  }" << std::endl;
   ss << std::endl;
 
-  ss << "  const ResLimit *limit = (request.res_limit == nullptr || request.res_limit->aiv_num == 0) "
-     << "? &g_no_limit_res : request.res_limit;" << std::endl;
-  ss << "  if (request.symbol_values.size() != " << symbol_value_count << "ULL) { return -1; }" << std::endl;
-  ss << "  const bool is_default_config_request = "
-     << "(request.input_configs != nullptr && request.input_configs->size() == 1 && request.input_configs->front().empty());"
-     << std::endl;
-  ss << std::endl;
-
-  ss << "  " << tiling << " search_tiling = {};" << std::endl;
-  ss << "  search_tiling.set_block_dim(limit->aiv_num);" << std::endl;
-  ss << "  search_tiling.set_ub_size(limit->ub_size - 256);" << std::endl;
-  {
-    int idx = 0;
-    for (auto vars : fused_schedule_result.origin_vars) {
-      if (!(vars.IsConstExpr())) {
-        std::string var_define = std::string(vars.Str().get());
-        ss << "  search_tiling.set_" << var_define << "(static_cast<uint32_t>(request.symbol_values[" << idx << "]));"
-           << std::endl;
-        idx++;
-      }
-    }
-  }
-  ss << std::endl;
+  GenTopnInitSearchTiling(ss, fused_schedule_result, tiling, symbol_value_count);
 
   ss << "  PgoConfig::Instance().ResetRuntimeOverrides();" << std::endl;
   ss << "  std::string default_repr;" << std::endl;

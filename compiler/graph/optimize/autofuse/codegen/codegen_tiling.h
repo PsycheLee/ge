@@ -91,6 +91,8 @@ const std::string kCubeTilingHeadInclude = "#include \"autofuse_cube_tiling_data
                                          const std::string func, const std::string tiling) const;
     std::string GenGetTopnSolutionsFuncForInductor(const ::ascir::FusedScheduledResult &fused_schedule_result,
                                                    const std::string &tiling) const;
+    void GenTopnInitSearchTiling(std::stringstream &ss, const ::ascir::FusedScheduledResult &fused_schedule_result,
+                                 const std::string &tiling, int symbol_value_count) const;
     void GenTopnGetTilingFunc(std::stringstream &ss, const ::ascir::FusedScheduledResult &fused_schedule_result,
                               const std::string &tiling, int symbol_value_count) const;
     void GenTopnSearchTilingSetup(std::stringstream &ss, const std::string &tiling,
