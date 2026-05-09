@@ -175,9 +175,9 @@ set_target_properties(fwk_atc.bin PROPERTIES
         )
 
 install(TARGETS atc_atc.bin ${INSTALL_OPTIONAL}
-        RUNTIME DESTINATION ${INSTALL_LIBRARY_DIR}/atclib
+        RUNTIME DESTINATION ${INSTALL_LIBRARY_DIR}/atclib COMPONENT ge-compiler
         )
 
 install(TARGETS fwk_atc.bin ${INSTALL_OPTIONAL}
-        RUNTIME DESTINATION ${INSTALL_LIBRARY_DIR}/fwkacl
+        RUNTIME DESTINATION ${INSTALL_LIBRARY_DIR}/fwkacl COMPONENT ge-compiler
         )

@@ -220,16 +220,16 @@ add_subdirectory(autofuse)
 if(NOT DEFINED RUN_TEST OR NOT RUN_TEST EQUAL 1)
 install(TARGETS aihac_codegen
                 pyautofuse
-    LIBRARY DESTINATION lib ${INSTALL_OPTIONAL}
-    ARCHIVE DESTINATION lib ${INSTALL_OPTIONAL}
-    RUNTIME DESTINATION bin ${INSTALL_OPTIONAL}
+    LIBRARY DESTINATION lib ${INSTALL_OPTIONAL} COMPONENT ge-compiler
+    ARCHIVE DESTINATION lib ${INSTALL_OPTIONAL} COMPONENT ge-compiler
+    RUNTIME DESTINATION bin ${INSTALL_OPTIONAL} COMPONENT ge-compiler
 )
 
 # #########################以下内容是生成一个autofuse的so################################
 install(TARGETS aihac_autofusion
-        LIBRARY DESTINATION lib ${INSTALL_OPTIONAL}
-        ARCHIVE DESTINATION lib ${INSTALL_OPTIONAL}
-        RUNTIME DESTINATION bin ${INSTALL_OPTIONAL}
+        LIBRARY DESTINATION lib ${INSTALL_OPTIONAL} COMPONENT ge-compiler
+        ARCHIVE DESTINATION lib ${INSTALL_OPTIONAL} COMPONENT ge-compiler
+        RUNTIME DESTINATION bin ${INSTALL_OPTIONAL} COMPONENT ge-compiler
 )
 
 if (NOT ENABLE_OPEN_SRC)

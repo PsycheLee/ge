@@ -106,6 +106,6 @@ target_link_libraries(fusion_pass PRIVATE
 
 install(TARGETS fusion_pass ${INSTALL_OPTIONAL}
         EXPORT fusion_pass-targets
-        LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}
+        LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR} COMPONENT ge-compiler
 )
 

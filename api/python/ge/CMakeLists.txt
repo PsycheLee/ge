@@ -36,5 +36,5 @@ add_custom_command(
          DEPENDS eager_style_graph_builder_base ge_api_c_wrapper _ge_pass_native ${GE_API_C_WRAPPER}
  )
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/ge_py-0.0.1-py3-none-any.whl ${INSTALL_OPTIONAL}
-        DESTINATION ${INSTALL_LIBRARY_DIR}
+        DESTINATION ${INSTALL_LIBRARY_DIR} COMPONENT ge-compiler
 )

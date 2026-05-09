@@ -157,24 +157,11 @@ endif()
 
 install(TARGETS _caffe_parser parser_common fmk_onnx_parser fmk_parser func2graph parser_headers
     EXPORT parser-targets
-    LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR} ${INSTALL_OPTIONAL}
-    ARCHIVE DESTINATION ${INSTALL_LIBRARY_DIR} ${INSTALL_OPTIONAL}
-    RUNTIME DESTINATION ${INSTALL_RUNTIME_DIR} ${INSTALL_OPTIONAL}
+    LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR} ${INSTALL_OPTIONAL} COMPONENT ge-compiler
+    ARCHIVE DESTINATION ${INSTALL_LIBRARY_DIR} ${INSTALL_OPTIONAL} COMPONENT ge-compiler
+    RUNTIME DESTINATION ${INSTALL_RUNTIME_DIR} ${INSTALL_OPTIONAL} COMPONENT ge-compiler
 )
-install(FILES   ${AIR_CODE_DIR}/inc/parser/external/parser/onnx_parser.h
-                ${AIR_CODE_DIR}/inc/parser/external/parser/caffe_parser.h
-                ${AIR_CODE_DIR}/inc/parser/external/parser/tensorflow_parser.h
-        DESTINATION ${INSTALL_INCLUDE_DIR}/parser/external/parser EXCLUDE_FROM_ALL
-)
-# 下列头文件发布是非法的，需要在后续整改中删掉
-# --------------------start------------------------
-install(FILES   ${PARSER_DIR}/parser/common/pre_checker.h
-        DESTINATION ${INSTALL_INCLUDE_DIR}/parser/parser/common EXCLUDE_FROM_ALL
-)
-install(FILES   ${PARSER_DIR}/parser/common/convert/pb2json.h
-        DESTINATION ${INSTALL_INCLUDE_DIR}/parser/parser/common/convert EXCLUDE_FROM_ALL
-)
-# ---------------------end-------------------------
+
 if (PACKAGE STREQUAL "opensdk")
     install(EXPORT parser-targets DESTINATION ${INSTALL_CONFIG_DIR}
         FILE parser-targets.cmake EXCLUDE_FROM_ALL

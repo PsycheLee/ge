@@ -582,10 +582,15 @@ else ()
                 ascendcl)
 endif ()
 
-install(TARGETS npu_sched_model_loader model_deployer deployer_daemon npu_executor_main host_cpu_executor_main ${INSTALL_OPTIONAL}
-        LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}
-        ARCHIVE DESTINATION ${INSTALL_LIBRARY_DIR}
-        RUNTIME DESTINATION ${INSTALL_LIBRARY_DIR}
+install(TARGETS npu_sched_model_loader model_deployer ${INSTALL_OPTIONAL}
+        LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR} COMPONENT ge-executor
+        ARCHIVE DESTINATION ${INSTALL_LIBRARY_DIR} COMPONENT ge-executor
+        RUNTIME DESTINATION ${INSTALL_LIBRARY_DIR} COMPONENT ge-executor
+        )
+install(TARGETS deployer_daemon npu_executor_main host_cpu_executor_main ${INSTALL_OPTIONAL}
+        LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR} COMPONENT dflow-executor
+        ARCHIVE DESTINATION ${INSTALL_LIBRARY_DIR} COMPONENT dflow-executor
+        RUNTIME DESTINATION ${INSTALL_LIBRARY_DIR} COMPONENT dflow-executor
         )
 
 add_custom_target(
@@ -596,8 +601,4 @@ add_custom_target(
 add_custom_command(
         OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/monitor.sh
         COMMAND cp ${CMAKE_CURRENT_SOURCE_DIR}/monitor_cpu.sh ${CMAKE_CURRENT_BINARY_DIR}/monitor.sh
-)
-
-install(FILES ${CMAKE_CURRENT_BINARY_DIR}/monitor.sh ${INSTALL_OPTIONAL}
-        DESTINATION ${INSTALL_RUNTIME_DIR}
 )

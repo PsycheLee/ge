@@ -508,7 +508,7 @@ add_subdirectory(expression)
 
 ############ install ############
 install(TARGETS atc_stub_graph ${INSTALL_OPTIONAL}
-    LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}/${CMAKE_SYSTEM_PROCESSOR}/stub
+    LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}/${CMAKE_SYSTEM_PROCESSOR}/stub COMPONENT ge-executor
 )
 
 install(TARGETS fwk_stub_graph ${INSTALL_OPTIONAL}

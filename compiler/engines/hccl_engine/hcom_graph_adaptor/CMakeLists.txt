@@ -552,14 +552,14 @@ add_subdirectory(ge_plugin)
 add_subdirectory(hcom_executor)
 
 install(TARGETS hcom_graph_adaptor  ${INSTALL_OPTIONAL}
-    LIBRARY DESTINATION lib
+    LIBRARY DESTINATION lib COMPONENT ge-compiler
 )
 install(TARGETS hcom_executor  ${INSTALL_OPTIONAL}
-    LIBRARY DESTINATION lib
+    LIBRARY DESTINATION lib COMPONENT ge-executor
 )
 install(TARGETS hcom_opskernel_builder  ${INSTALL_OPTIONAL}
-    LIBRARY DESTINATION lib
+    LIBRARY DESTINATION lib COMPONENT ge-compiler
 )
 install(TARGETS hcom_gradtune_opskernel_builder  ${INSTALL_OPTIONAL}
-    LIBRARY DESTINATION lib
+    LIBRARY DESTINATION lib COMPONENT ge-compiler
 )

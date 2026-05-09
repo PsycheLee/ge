@@ -264,9 +264,9 @@ target_link_libraries(ge_local_opskernel_builder_static PRIVATE
 )
 
 install(TARGETS ge_local_engine ge_local_opskernel_builder ${INSTALL_OPTIONAL}
-    LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}
+    LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR} COMPONENT ge-compiler
 )
 
 install(TARGETS atc_ge_local_engine atc_ge_local_opskernel_builder ${INSTALL_OPTIONAL}
-    LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}/atclib
+    LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}/atclib COMPONENT ge-compiler
 )

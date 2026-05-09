@@ -73,7 +73,7 @@ target_link_libraries(ffts PRIVATE
 
 install(TARGETS ffts ${INSTALL_OPTIONAL}
         EXPORT ffts-targets
-        LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}
+        LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR} COMPONENT ge-compiler
         )
 
 add_custom_target(
@@ -86,5 +86,5 @@ add_custom_command(
 )
 install(FILES
         ${CMAKE_CURRENT_BINARY_DIR}/ffts.ini
-        DESTINATION ${INSTALL_LIBRARY_DIR} ${INSTALL_OPTIONAL}
+        DESTINATION ${INSTALL_LIBRARY_DIR} ${INSTALL_OPTIONAL} COMPONENT ge-compiler
 )
