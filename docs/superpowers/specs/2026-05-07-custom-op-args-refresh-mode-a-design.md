@@ -275,15 +275,48 @@ struct VaPoolSegment {
 
 ### 流程设计
 
-**加载阶段**：
+**加载阶段（完整流程）**：
 1. ParseModelTaskDef检测 → VaPoolManager::Init
 2. AllocModelArgs → 获取段1 host_args所有权 + va_base
-3. CustomTaskInfo::Distribute → VaPoolManager::Allocate
+3. **CustomTaskInfo::Distribute**：
+   - 构造 Context（AdditionalInput携带Launch信息）
+   - 调算子Execute → LaunchKernel
+   - ArgsIoAddrsUpdater::Init（Execute后，slot_descs_已填充）
 4. Distribute后 → BindAllPhysicalMemory
 
 **执行阶段**：
 - UpdateForExecute刷新host_args → H2D段1（含自定义算子段）
 - H2DExtendedSegments刷新扩展段
+
+**Distribute详细流程（Context构造 + LaunchKernel交互）**：
+
+```
+CustomTaskInfo::Distribute():
+  ├─ 构造 inputs_holder 和 outputs_holder（Tensor holders）
+  ├─ 构造 ws_vec（workspace vector，初始为空）
+  ├─ 构造 eager_context_holder_:
+  │   KernelRunContextBuilder()
+  │     .Inputs(GetHoldersRawPtr(inputs_holder))         // [input tensors]
+  │     .Inputs({sink_only_allocator_, stream_, this, LaunchKernel})  // AdditionalInputs
+  │     .Outputs(GetHoldersRawPtr(outputs_holder))       // [output tensors]
+  │     .Outputs({&ws_vec})                               // AdditionalOutput::kWorkSpace
+  │     .Build(op_desc_)
+  ├─ 获取 eager_context = reinterpret_cast<EagerOpExecutionContext*>(holder.context_)
+  ├─ 调用 eager_execute_op_ptr->Execute(eager_context):
+  │   ├─ 算子内部：构造 AnnotatedKernelArgs
+  │   ├─ 算子内部：ctx->LaunchKernel(func, dim, args)
+  │   │   → 从Context获取self_ptr、launch_func、stream
+  │   │   → 调用CustomTaskInfo::LaunchKernel（静态回调）
+  │   │   → VaPoolManager::Allocate + SaveSlotDescs + aclrtLaunchKernelWithConfig
+  │   ├─ 算子内部：ctx->MallocWorkSpace(size)（可选）
+  │   │   → 从Context获取allocator
+  │   │   → 分配workspace内存，填充ws_vec
+  │   └─ return GRAPH_SUCCESS
+  ├─ ArgsIoAddrsUpdater::Init（Execute后，slot_descs_已填充）
+  │   - 遍历 slot_descs_，建立 allocation_id 映射
+  │   - logical_addrs 和 mem_types 按 slot_descs_ 顺序构造
+  └─ return SUCCESS
+```
 
 ### 错误处理
 
@@ -360,7 +393,7 @@ AnnotatedKernelArgs内嵌地址槽描述，LaunchKernel封装VA分配、H2D、ke
 
 #### 1. 介绍
 
-EagerOpExecutionContext新增LaunchKernel重载，接收AnnotatedKernelArgs，内部调用CustomTaskInfo::LaunchKernel。
+EagerOpExecutionContext新增LaunchKernel重载，接收AnnotatedKernelArgs，内部调用CustomTaskInfo::LaunchKernel静态回调。Context通过AdditionalInput携带Launch所需信息（self_ptr、launch_func）。
 
 #### 2. 输入
 
@@ -369,25 +402,73 @@ EagerOpExecutionContext新增LaunchKernel重载，接收AnnotatedKernelArgs，�
 | func | 算子 | kernel函数句柄 |
 | block_dim | 算子 | kernel block维度 |
 | args | 算子 | AnnotatedKernelArgs实例 |
+| Context AdditionalInputs | Distribute构造 | kDeviceAllocator, kStream, kLaunchSelfPtr, kLaunchFuncPtr |
 
 #### 3. 处理
 
+**完整交互流程（Distribute → Execute → LaunchKernel）**：
+
 ```
-算子Execute:
-  ctx->LaunchKernel(func, block_dim, args)
-    → EagerOpExecutionContext::LaunchKernel
-      → 获取函数指针（Additional Inputs）
-      → 提取args.buffer和args.impl_->slot_descs
-      → 调用CustomTaskInfo::LaunchKernel
-        → VaPoolManager::Allocate
-        → memcpy(host_addr, buf, size)
-        → aclrtLaunchKernelWithConfig
-        → 保存slot_descs到CustomTaskInfo
+Distribute阶段:
+  CustomTaskInfo::Distribute():
+    ├─ 构造 eager_context_holder_
+    │   Inputs: [input tensors][output tensors]
+    │   AdditionalInputs: {sink_only_allocator_, stream_, this, LaunchKernel}
+    │   Outputs: [output tensors][ws_vec（AdditionalOutput）]
+    ├─ 调用 eager_execute_op_ptr->Execute(eager_context)
+    │
+
+Execute阶段（算子内部）:
+  算子Execute():
+    ├─ 构造 AnnotatedKernelArgs(args...)
+    ├─ ctx->LaunchKernel(func, block_dim, args)
+    │
+
+LaunchKernel调用链（Context → 静态回调）:
+  EagerOpExecutionContext::LaunchKernel(func, dim, args):
+    ├─ 从 Context 获取 AdditionalInput:
+    │   - self_ptr = GetInputValue(kLaunchSelfPtr) → CustomTaskInfo指针
+    │   - launch_func = GetInputValue(kLaunchFuncPtr) → 静态回调函数
+    │   - stream = GetStream() → 执行流
+    ├─ 提取 args.impl_->buffer 和 size
+    ├─ 调用 launch_func(self_ptr, func, dim, buf, size, stream)
+    │   → CustomTaskInfo::LaunchKernel（静态回调）
+    │
+
+CustomTaskInfo::LaunchKernel（静态回调）:
+  ├─ VaPoolManager::Allocate(args_size)
+  │   → host_args_addr_ = host_addr
+  │   → device_args_addr_ = va_ptr
+  │   → segment_index_ = result.segment_index
+  ├─ memcpy(host_addr, buf, args_size)
+  ├─ SaveSlotDescs(args->GetSlotDescs())  // Mode A: 保存地址槽描述
+  ├─ aclrtLaunchKernelWithConfig(func, dim, va_ptr, args_size, nullptr, stream)
+  └─ return GRAPH_SUCCESS
 ```
+
+**Context 携带的 Launch 信息**：
+
+| AdditionalInputIndex | 值 | 用途 |
+|---------------------|-----|------|
+| kDeviceAllocator (0) | sink_only_allocator_ | MallocWorkSpace分配器 |
+| kStream (1) | stream_ | 执行流（rtStream） |
+| kLaunchSelfPtr (2) | this (CustomTaskInfo*) | 静态回调的self指针 |
+| kLaunchFuncPtr (3) | LaunchKernel静态函数 | 静态回调函数指针 |
+
+**关键设计**：
+- LaunchKernel 是**静态回调函数**，无法直接访问 CustomTaskInfo 成员
+- Context 通过 AdditionalInput 携带 `self_ptr` 和 `launch_func`，实现回调机制
+- Distribute 时构造 Context，Execute 时调用 LaunchKernel，回调函数从 Context 获取所需信息
+- AdditionalOutput::kWorkSpace 携带 workspace 地址 vector（通过 MallocWorkSpace 填充）
 
 #### 4. 输出
 
-kernel执行，rt model捕获VA指针
+| 输出项 | 目标 | 说明 |
+|--------|------|------|
+| kernel执行 | device | rt model捕获VA指针 |
+| slot_descs_ | CustomTaskInfo | 地址槽描述表（Mode A刷新用） |
+| host_args_addr_ | CustomTaskInfo | host args基址（刷新写入） |
+| device_args_addr_ | CustomTaskInfo | device args基址（VA） |
 
 ## 非功能需求
 
@@ -495,7 +576,7 @@ struct AnnotatedKernelArgs::Impl {
 
 - **Pimpl设计**：隐藏vector成员，ABI兼容
 - **模板元编程**：可变参数构造，编译期类型检查（裸指针禁止、非平凡拷贝禁止）
-- **friend访问**：EagerOpExecutionContextImpl通过friend访问Impl，提取buffer和slot_descs
+- **friend访问**：EagerOpExecutionContext通过friend访问Impl，提取buffer和slot_descs
 
 ### 流程设计
 
@@ -587,7 +668,6 @@ GetTaskArgsRefreshInfos:
     info.args_host_addr = host_args_addr_ + slot.byte_offset
     info.args_device_addr = device_args_addr_ + slot.byte_offset
     info.args_offset = slot.byte_offset
-    info.args_size = args_size_
     映射 slot.type → allocation_id（通过ArgsIoAddrsUpdater）
 ```
 
@@ -676,10 +756,11 @@ struct TaskArgsRefreshInfo {
   ArgsPlacement placement;
   ArgsFormatPolicy args_format_policy;
   
-  // 新增
-  uint64_t args_host_addr;
-  uint64_t args_device_addr;
-  uint32_t args_size;
+  // 新增（Mode A）
+  uint64_t args_host_addr = 0;     // host args精确地址
+  uint64_t args_device_addr = 0;   // device args精确地址（VA）
+  
+  // 注：args_size字段已删除（未使用）
 };
 ```
 
