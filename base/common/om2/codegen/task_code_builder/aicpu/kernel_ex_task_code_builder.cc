@@ -14,6 +14,7 @@
 #include "aicpu_engine_struct.h"
 #include "common/om2/codegen/om2_aicpu_ext_info_handler.h"
 #include "graph/debug/ge_attr_define.h"
+#include "graph/utils/math_util.h"
 
 namespace ge {
 namespace {
@@ -49,124 +50,17 @@ VarRef KernelExTaskCodeBuilder::AppendLaunchConfigSetup(size_t op_index, std::ve
   return cfg_holder;
 }
 
-FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuArgs() const {
-  auto kernel_ex_args = ast_.Var("uint8_t *", "kernel_ex_args");
-  auto kernel_ex_args_len = ast_.Var("size_t", "kernel_ex_args_len");
-  auto target_args_ptr = ast_.Var("void *", "target_args_ptr");
-  auto target_args_len = ast_.Var("size_t", "target_args_len");
-  auto tf_ai_cpu_ex_info = ast_.Var("TfAiCpuExInfo *", "tf_ai_cpu_ex_info");
-
-  auto tmp_args = ast_.Var("std::vector<uint8_t>", "tmp_args");
-
-  return ast_.DefineFunction("AssembleTfAicpuArgs",
-    { kernel_ex_args, kernel_ex_args_len, target_args_ptr, target_args_len, tf_ai_cpu_ex_info },
-    "aclError", {
-      ast_.VarDecl(tmp_args),
-      tmp_args.Resize(target_args_len),
-
-      MemcpyS(tmp_args.Data(), target_args_len, kernel_ex_args, kernel_ex_args_len),
-
-      MemcpyS(tmp_args.Data() + ast_.Sizeof("uint32_t") * 2,
-        ast_.Sizeof("uint64_t"),tf_ai_cpu_ex_info.Arrow("sessionID").Addr(), ast_.Sizeof("uint64_t")),
-
-      MemcpyS(tmp_args.Data() + ast_.Sizeof("uint32_t") * 2 + ast_.Sizeof("uint64_t") * 2,
-        ast_.Sizeof("uint64_t"), tf_ai_cpu_ex_info.Arrow("kernelID").Addr(), ast_.Sizeof("uint64_t")),
-
-      MemcpyS(tmp_args.Data() + ast_.Sizeof("uint32_t") * 2 + ast_.Sizeof("uint64_t") * 9,
-        ast_.Sizeof("uint64_t"), tf_ai_cpu_ex_info.Arrow("workspaceBaseAddr").Addr(), ast_.Sizeof("uint64_t")),
-
-      MemcpyS(tmp_args.Data() + ast_.Sizeof("uint32_t") * 2 + ast_.Sizeof("uint64_t") * 10,
-        ast_.Sizeof("uint64_t"), tf_ai_cpu_ex_info.Arrow("inputOutputAddr").Addr(), ast_.Sizeof("uint64_t")),
-
-      MemcpyS(tmp_args.Data() + ast_.Sizeof("uint32_t") * 2 + ast_.Sizeof("uint64_t") * 11,
-        ast_.Sizeof("uint64_t"), tf_ai_cpu_ex_info.Arrow("extInfoLen").Addr(), ast_.Sizeof("uint64_t")),
-
-      MemcpyS(tmp_args.Data() + ast_.Sizeof("uint32_t") * 2 + ast_.Sizeof("uint64_t") * 12,
-        ast_.Sizeof("uint64_t"), tf_ai_cpu_ex_info.Arrow("extInfoAddr").Addr(), ast_.Sizeof("uint64_t")),
-
-      MemcpyS(target_args_ptr, target_args_len, tmp_args.Data(), target_args_len),
-      ast_.Return("ACL_SUCCESS")
-    });
+Status KernelExTaskCodeBuilder::BuildLaunchSemantic(const TaskSemanticContributeContext &context) {
+  GE_ASSERT_NOTNULL(context.func_handle_indices);
+  semantic_.launch.stream_id = context.task_def.stream_id();
+  semantic_.launch.block_dim = 1U;
+  const auto func_handle_it = context.func_handle_indices->find(context.op_desc->GetType());
+  GE_ASSERT_TRUE(func_handle_it != context.func_handle_indices->end(), "[OM2] func handle not found, key: %s", context.op_desc->GetType().c_str());
+  semantic_.launch.func_handle_index = func_handle_it->second;
+  return SUCCESS;
 }
 
-FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuExSessionIdInfo() const {
-  auto session_id = ast_.Var("uint64_t *", "session_id");
-  auto tf_ai_cpu_ex_info = ast_.Var("TfAiCpuExInfo *", "tf_ai_cpu_ex_info");
-
-  return ast_.DefineFunction("AssembleTfAicpuExSessionIdInfo",{session_id, tf_ai_cpu_ex_info },
-    "aclError", {
-      ast_.Assign(tf_ai_cpu_ex_info.Arrow("sessionID"), ast_.Deref(session_id)),
-      ast_.Return("ACL_SUCCESS")
-    });
-}
-
-FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuExKernelIdInfo() const {
-  auto kernel_id = ast_.Var("uint64_t *", "kernel_id");
-  auto tf_ai_cpu_ex_info = ast_.Var("TfAiCpuExInfo *", "tf_ai_cpu_ex_info");
-
-  return ast_.DefineFunction("AssembleTfAicpuExKernelIdInfo",{kernel_id, tf_ai_cpu_ex_info },
-    "aclError", {
-      ast_.Assign(tf_ai_cpu_ex_info.Arrow("kernelID"), ast_.Deref(kernel_id)),
-      ast_.PostInc(ast_.Deref(kernel_id)),
-      ast_.Return("ACL_SUCCESS")
-    });
-}
-
-FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuExWorkSpaceAddrInfo() const {
-  auto kernel_ex_task_info = ast_.Var("uint8_t *", "kernel_ex_task_info");
-  auto kernel_ex_task_info_len = ast_.Var("size_t", "kernel_ex_task_info_len");
-  auto tf_ai_cpu_ex_info = ast_.Var("TfAiCpuExInfo *", "tf_ai_cpu_ex_info");
-
-  auto tmp_task_info = ast_.Var("std::unique_ptr<uint8_t[]>", "tmp_task_info");
-  auto workspace_dev_ptr = ast_.Var("void *", "workspace_dev_ptr");
-
-  return ast_.DefineFunction("AssembleTfAicpuExWorkSpaceAddrInfo",{kernel_ex_task_info,
-    kernel_ex_task_info_len,tf_ai_cpu_ex_info },
-    "aclError", {
-      ast_.VarDecl(tmp_task_info, ast_.MakeUniqueArray(BuiltinType::kUInt8, kernel_ex_task_info_len)),
-      MemcpyS(tmp_task_info.GetPtr(), kernel_ex_task_info_len, kernel_ex_task_info, kernel_ex_task_info_len),
-      ast_.VarDecl(workspace_dev_ptr, nullptr),
-      ChkStatus(AclrtMallocAlign32(workspace_dev_ptr.Addr(), kernel_ex_task_info_len, "ACL_MEM_MALLOC_HUGE_FIRST")),
-      ChkStatus(AclrtMemcpy(workspace_dev_ptr, kernel_ex_task_info_len, tmp_task_info.GetPtr(), kernel_ex_task_info_len, "ACL_MEMCPY_HOST_TO_DEVICE")),
-      ast_.Assign(tf_ai_cpu_ex_info.Arrow("workspaceBaseAddr"), ast_.StaticCast("uint64_t", ast_.ReinterpretCast("uintptr_t", workspace_dev_ptr))),
-      ast_.Return("ACL_SUCCESS")
-    });
-}
-
-FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuExInputOutputAddrInfo() const {
-  auto tf_ai_cpu_ex_info = ast_.Var("TfAiCpuExInfo *", "tf_ai_cpu_ex_info");
-
-  return ast_.DefineFunction("AssembleTfAicpuExInputOutputAddrInfo",{tf_ai_cpu_ex_info },
-    "aclError", {
-      ast_.Return("ACL_SUCCESS")
-    });
-}
-
-FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuExExtInfo() const {
-  auto kernel_ex_ext_info = ast_.Var("uint8_t *", "kernel_ex_ext_info");
-  auto kernel_ex_ext_info_len = ast_.Var("size_t", "kernel_ex_ext_info_len");
-  auto tf_ai_cpu_ex_info = ast_.Var("TfAiCpuExInfo *", "tf_ai_cpu_ex_info");
-
-  auto tmp_ext_info = ast_.Var("std::unique_ptr<uint8_t[]>", "tmp_ext_info");
-  auto ext_info_dev_ptr = ast_.Var("void *", "ext_info_dev_ptr");
-
-  return ast_.DefineFunction("AssembleTfAicpuExExtInfo",{
-    kernel_ex_ext_info,
-    kernel_ex_ext_info_len,
-    tf_ai_cpu_ex_info },
-    "aclError", {
-      ast_.VarDecl(tmp_ext_info, ast_.MakeUniqueArray(BuiltinType::kUInt8, kernel_ex_ext_info_len)),
-      MemcpyS(tmp_ext_info.GetPtr(), kernel_ex_ext_info_len, kernel_ex_ext_info, kernel_ex_ext_info_len),
-      ast_.VarDecl(ext_info_dev_ptr, nullptr),
-      ChkStatus(AclrtMallocAlign32(ext_info_dev_ptr.Addr(), kernel_ex_ext_info_len, "ACL_MEM_MALLOC_HUGE_FIRST")),
-      ChkStatus(AclrtMemcpy(ext_info_dev_ptr, kernel_ex_ext_info_len, tmp_ext_info.GetPtr(), kernel_ex_ext_info_len, "ACL_MEMCPY_HOST_TO_DEVICE")),
-      ast_.Assign(tf_ai_cpu_ex_info.Arrow("extInfoAddr"), ast_.StaticCast("uint64_t", ast_.ReinterpretCast("uintptr_t", ext_info_dev_ptr))),
-      ast_.Assign(tf_ai_cpu_ex_info.Arrow("extInfoLen"), ast_.StaticCast("uint64_t", kernel_ex_ext_info_len)),
-      ast_.Return("ACL_SUCCESS")
-    });
-}
-
-Status KernelExTaskCodeBuilder::ParseExtInfo(const std::string &ext_info, const OpDescPtr &op_desc) {
+Status KernelExTaskCodeBuilder::InitTaskExtInfo(const std::string &ext_info, const OpDescPtr &op_desc) {
   if (ext_info.empty()) {
     return SUCCESS;
   }
@@ -175,17 +69,20 @@ Status KernelExTaskCodeBuilder::ParseExtInfo(const std::string &ext_info, const 
   const auto unknown_type = static_cast<UnknowShapeOpType>(unknown_shape_type_val);
   const uint32_t num_inputs = static_cast<uint32_t>(op_desc->GetInputsSize());
   const uint32_t num_outputs = static_cast<uint32_t>(op_desc->GetOutputsSize());
-  om2::Om2AicpuExtInfoHandler om2_ai_cpu_ext_handle(op_desc->GetName(), num_inputs, num_outputs, unknown_type);
-  GE_CHK_STATUS_RET(om2_ai_cpu_ext_handle.Parse(ext_info), "[OM2][Parse][KernelExtInfo] failed, ext_info_size: %zu", ext_info.size());
-  GE_CHK_STATUS_RET(om2_ai_cpu_ext_handle.UpdateExecuteMode(true), "[OM2][Update][ExecuteMode] failed.");
+  om2::Om2AicpuExtInfoHandler ext_handle(op_desc->GetName(), num_inputs, num_outputs, unknown_type);
+  GE_CHK_STATUS_RET(ext_handle.Parse(ext_info), "[OM2][Parse][KernelExtInfo] failed, ext_info_size: %zu", ext_info.size());
+  GE_CHK_STATUS_RET(ext_handle.UpdateExecuteMode(true), "[OM2][Update][ExecuteMode] failed.");
+  deploy_type_flag_ = ext_handle.GetDeployTypeFlag();
+  mem_type_ = ext_handle.GetMemType();
+  memcpy_kind_ = ext_handle.GetMemcpyKind();
   bool all_shape = false;
   (void)AttrUtils::GetBool(op_desc, kAttrAicpuAllshape, all_shape);
   if (all_shape) {
-    GELOGD("[OM2] Aicpu all_shape kernel need to update io shape.");
+    GELOGD("[OM2]Aicpu all_shape kernel need to update io shape.");
     for (uint32_t i = 0U; i < num_inputs; i++) {
       const auto input_desc = op_desc->MutableInputDesc(i);
       GE_CHECK_NOTNULL(input_desc);
-      GE_CHK_STATUS_RET(om2_ai_cpu_ext_handle.UpdateInputShapeAndType(i, *input_desc),
+      GE_CHK_STATUS_RET(ext_handle.UpdateInputShapeAndType(i, *input_desc),
                         "[OM2][Call][UpdateInputShapeAndType] Input[%u] update input shape failed, op:%s.",
                         i, op_desc->GetName().c_str());
     }
@@ -193,63 +90,194 @@ Status KernelExTaskCodeBuilder::ParseExtInfo(const std::string &ext_info, const 
       for (uint32_t i = 0U; i < num_outputs; ++i) {
         const auto output_desc = op_desc->MutableOutputDesc(i);
         GE_CHECK_NOTNULL(output_desc);
-        GE_CHK_STATUS_RET(om2_ai_cpu_ext_handle.UpdateOutputShapeAndType(i, *output_desc),
-                          "[Call][UpdateOutputShapeAndType] Output[%u] update output shape failed, op:%s.",
+        GE_CHK_STATUS_RET(ext_handle.UpdateOutputShapeAndType(i, *output_desc),
+                          "[OM2][Call][UpdateOutputShapeAndType] Output[%u] update output shape failed, op:%s.",
                           i, op_desc->GetName().c_str());
       }
     }
   }
+  ext_info_len_ = ext_handle.GetExtInfoLen();
+  ext_info_ = ext_handle.GetExtInfo();
   return SUCCESS;
 }
 
+FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuArgs() const {
+ 	   auto kernel_ex_args = ast_.Var("uint8_t *", "kernel_ex_args");
+ 	   auto kernel_ex_args_len = ast_.Var("size_t", "kernel_ex_args_len");
+ 	   auto target_args_ptr = ast_.Var("void *", "target_args_ptr");
+ 	   auto target_args_len = ast_.Var("size_t", "target_args_len");
+ 	   auto tf_ai_cpu_ex_info = ast_.Var("TfAiCpuExInfo *", "tf_ai_cpu_ex_info");
+
+ 	   auto tmp_args = ast_.Var("std::vector<uint8_t>", "tmp_args");
+
+ 	   return ast_.DefineFunction("AssembleTfAicpuArgs",
+ 	     { kernel_ex_args, kernel_ex_args_len, target_args_ptr, target_args_len, tf_ai_cpu_ex_info },
+ 	     "aclError", {
+ 	       ast_.VarDecl(tmp_args),
+ 	       tmp_args.Resize(target_args_len),
+
+ 	       MemcpyS(tmp_args.Data(), target_args_len, kernel_ex_args, kernel_ex_args_len),
+
+ 	       MemcpyS(tmp_args.Data() + ast_.Sizeof("uint32_t") * 2,
+ 	         ast_.Sizeof("uint64_t"),tf_ai_cpu_ex_info.Arrow("sessionID").Addr(), ast_.Sizeof("uint64_t")),
+
+ 	       MemcpyS(tmp_args.Data() + ast_.Sizeof("uint32_t") * 2 + ast_.Sizeof("uint64_t") * 2,
+ 	         ast_.Sizeof("uint64_t"), tf_ai_cpu_ex_info.Arrow("kernelID").Addr(), ast_.Sizeof("uint64_t")),
+
+ 	       MemcpyS(tmp_args.Data() + ast_.Sizeof("uint32_t") * 2 + ast_.Sizeof("uint64_t") * 9,
+ 	         ast_.Sizeof("uint64_t"), tf_ai_cpu_ex_info.Arrow("workspaceBaseAddr").Addr(), ast_.Sizeof("uint64_t")),
+
+ 	       MemcpyS(tmp_args.Data() + ast_.Sizeof("uint32_t") * 2 + ast_.Sizeof("uint64_t") * 10,
+ 	         ast_.Sizeof("uint64_t"), tf_ai_cpu_ex_info.Arrow("inputOutputAddr").Addr(), ast_.Sizeof("uint64_t")),
+
+ 	       MemcpyS(tmp_args.Data() + ast_.Sizeof("uint32_t") * 2 + ast_.Sizeof("uint64_t") * 11,
+ 	         ast_.Sizeof("uint64_t"), tf_ai_cpu_ex_info.Arrow("extInfoLen").Addr(), ast_.Sizeof("uint64_t")),
+
+ 	       MemcpyS(tmp_args.Data() + ast_.Sizeof("uint32_t") * 2 + ast_.Sizeof("uint64_t") * 12,
+ 	         ast_.Sizeof("uint64_t"), tf_ai_cpu_ex_info.Arrow("extInfoAddr").Addr(), ast_.Sizeof("uint64_t")),
+
+ 	       MemcpyS(target_args_ptr, target_args_len, tmp_args.Data(), target_args_len),
+ 	       ast_.Return("ACL_SUCCESS")
+ 	     });
+ 	 }
+
+ 	 FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuExSessionIdInfo() const {
+ 	   auto session_id = ast_.Var("uint64_t *", "session_id");
+ 	   auto tf_ai_cpu_ex_info = ast_.Var("TfAiCpuExInfo *", "tf_ai_cpu_ex_info");
+
+ 	   return ast_.DefineFunction("AssembleTfAicpuExSessionIdInfo",{session_id, tf_ai_cpu_ex_info },
+ 	     "aclError", {
+ 	       ast_.Assign(tf_ai_cpu_ex_info.Arrow("sessionID"), ast_.Deref(session_id)),
+ 	       ast_.Return("ACL_SUCCESS")
+ 	     });
+ 	 }
+
+ 	 FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuExKernelIdInfo() const {
+ 	   auto kernel_id = ast_.Var("uint64_t *", "kernel_id");
+ 	   auto tf_ai_cpu_ex_info = ast_.Var("TfAiCpuExInfo *", "tf_ai_cpu_ex_info");
+
+ 	   return ast_.DefineFunction("AssembleTfAicpuExKernelIdInfo",{kernel_id, tf_ai_cpu_ex_info },
+ 	     "aclError", {
+ 	       ast_.Assign(tf_ai_cpu_ex_info.Arrow("kernelID"), ast_.Deref(kernel_id)),
+ 	       ast_.PostInc(ast_.Deref(kernel_id)),
+ 	       ast_.Return("ACL_SUCCESS")
+ 	     });
+ 	 }
+
+ 	 FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuExWorkSpaceAddrInfo() const {
+ 	   auto kernel_ex_task_info = ast_.Var("uint8_t *", "kernel_ex_task_info");
+ 	   auto kernel_ex_task_info_len = ast_.Var("size_t", "kernel_ex_task_info_len");
+ 	   auto tf_ai_cpu_ex_info = ast_.Var("TfAiCpuExInfo *", "tf_ai_cpu_ex_info");
+
+ 	   auto tmp_task_info = ast_.Var("std::unique_ptr<uint8_t[]>", "tmp_task_info");
+ 	   auto workspace_dev_ptr = ast_.Var("void *", "workspace_dev_ptr");
+
+ 	   return ast_.DefineFunction("AssembleTfAicpuExWorkSpaceAddrInfo",{kernel_ex_task_info,
+ 	     kernel_ex_task_info_len,tf_ai_cpu_ex_info },
+ 	     "aclError", {
+ 	       ast_.VarDecl(tmp_task_info, ast_.MakeUniqueArray(BuiltinType::kUInt8, kernel_ex_task_info_len)),
+ 	       MemcpyS(tmp_task_info.GetPtr(), kernel_ex_task_info_len, kernel_ex_task_info, kernel_ex_task_info_len),
+ 	       ast_.VarDecl(workspace_dev_ptr, nullptr),
+ 	       ChkStatus(AclrtMallocAlign32(workspace_dev_ptr.Addr(), kernel_ex_task_info_len, "ACL_MEM_MALLOC_HUGE_FIRST")),
+ 	       ChkStatus(AclrtMemcpy(workspace_dev_ptr, kernel_ex_task_info_len, tmp_task_info.GetPtr(), kernel_ex_task_info_len, "ACL_MEMCPY_HOST_TO_DEVICE")),
+ 	       ast_.Assign(tf_ai_cpu_ex_info.Arrow("workspaceBaseAddr"), ast_.StaticCast("uint64_t", ast_.ReinterpretCast("uintptr_t", workspace_dev_ptr))),
+ 	       ast_.Return("ACL_SUCCESS")
+ 	     });
+ 	 }
+
+ 	 FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuExInputOutputAddrInfo() const {
+ 	   auto tf_ai_cpu_ex_info = ast_.Var("TfAiCpuExInfo *", "tf_ai_cpu_ex_info");
+
+ 	   return ast_.DefineFunction("AssembleTfAicpuExInputOutputAddrInfo",{tf_ai_cpu_ex_info },
+ 	     "aclError", {
+ 	       ast_.Return("ACL_SUCCESS")
+ 	     });
+ 	 }
+
+ 	 FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuExExtInfo() const {
+ 	   auto kernel_ex_ext_info = ast_.Var("uint8_t *", "kernel_ex_ext_info");
+ 	   auto kernel_ex_ext_info_len = ast_.Var("size_t", "kernel_ex_ext_info_len");
+ 	   auto tf_ai_cpu_ex_info = ast_.Var("TfAiCpuExInfo *", "tf_ai_cpu_ex_info");
+
+ 	   auto tmp_ext_info = ast_.Var("std::unique_ptr<uint8_t[]>", "tmp_ext_info");
+ 	   auto ext_info_dev_ptr = ast_.Var("void *", "ext_info_dev_ptr");
+
+ 	   return ast_.DefineFunction("AssembleTfAicpuExExtInfo",{
+ 	     kernel_ex_ext_info,
+ 	     kernel_ex_ext_info_len,
+ 	     tf_ai_cpu_ex_info },
+ 	     "aclError", {
+ 	       ast_.VarDecl(tmp_ext_info, ast_.MakeUniqueArray(BuiltinType::kUInt8, kernel_ex_ext_info_len)),
+ 	       MemcpyS(tmp_ext_info.GetPtr(), kernel_ex_ext_info_len, kernel_ex_ext_info, kernel_ex_ext_info_len),
+ 	       ast_.VarDecl(ext_info_dev_ptr, nullptr),
+ 	       ChkStatus(AclrtMallocAlign32(ext_info_dev_ptr.Addr(), kernel_ex_ext_info_len, "ACL_MEM_MALLOC_HUGE_FIRST")),
+ 	       ChkStatus(AclrtMemcpy(ext_info_dev_ptr, kernel_ex_ext_info_len, tmp_ext_info.GetPtr(), kernel_ex_ext_info_len, "ACL_MEMCPY_HOST_TO_DEVICE")),
+ 	       ast_.Assign(tf_ai_cpu_ex_info.Arrow("extInfoAddr"), ast_.StaticCast("uint64_t", ast_.ReinterpretCast("uintptr_t", ext_info_dev_ptr))),
+ 	       ast_.Assign(tf_ai_cpu_ex_info.Arrow("extInfoLen"), ast_.StaticCast("uint64_t", kernel_ex_ext_info_len)),
+ 	       ast_.Return("ACL_SUCCESS")
+ 	     });
+ 	 }
+
 Status KernelExTaskCodeBuilder::Contribute(TaskSemanticContributeContext &context) {
   GE_ASSERT_SUCCESS(TaskCodeBuilder::Contribute(context));
+  semantic_.task_type = context.task_type;
   GE_ASSERT_NOTNULL(context.next_args_table_index);
   GE_ASSERT_NOTNULL(context.next_host_args_offset);
 
+  const auto &kernel_ex_def =  context.task_def.kernel_ex();
+
   task_def_kernel_ex_args_ = context.task_def.kernel_ex().args();
   task_def_kernel_ex_args_size_ = context.task_def.kernel_ex().args().size();
-
   task_def_kernel_ex_task_info_ = context.task_def.kernel_ex().task_info();
   task_def_kernel_ex_task_info_size_ = context.task_def.kernel_ex().task_info().size();
-
   task_def_kernel_ex_ext_info_ = context.task_def.kernel_ex().kernel_ext_info();
   task_def_kernel_ex_ext_info_size_ = context.task_def.kernel_ex().kernel_ext_info().size();
 
-  semantic_.task_type = context.task_type;
+  GE_ASSERT_NOTNULL(context.op_desc);
+  GE_ASSERT_SUCCESS(Om2ModelUtils::ResolveInputAddrs(context, semantic_.input_addrs));
+  GE_ASSERT_SUCCESS(Om2ModelUtils::ResolveOutputAddrs(context, false, semantic_.output_addrs));
 
-  semantic_.launch.stream_id = context.task_def.stream_id();
-  semantic_.launch.block_dim = 1U;
-
-  const auto func_handle_it = context.func_handle_indices->find(context.op_desc->GetType());
-  GE_ASSERT_TRUE(func_handle_it != context.func_handle_indices->end(), "[OM2] func handle not found, key: %s", context.op_desc->GetType().c_str());
-  semantic_.launch.func_handle_index = func_handle_it->second;
-
+  const size_t inputs_size = context.op_desc->GetInputsSize();
+  const size_t outputs_size = context.op_desc->GetOutputsSize();
+  REQUIRE_COMPAT_UINT32(sizeof(uint64_t) * (inputs_size + outputs_size));
+  uint32_t mem_size = static_cast<uint32_t>(sizeof(uint64_t) * (inputs_size + outputs_size));
+  const uint32_t mem_size_t = static_cast<uint32_t>(sizeof(uint64_t) * (semantic_.input_addrs.size() + semantic_.output_addrs.size()));
+  mem_size = (mem_size > mem_size_t) ? mem_size :mem_size_t;
+  int32_t deploy_type_flag = static_cast<int32_t>(RT_KERNEL_DEVICE_FIRST);
+  const auto &ext_info = kernel_ex_def.kernel_ext_info();
+  if (!ext_info.empty()) {
+    int32_t unknown_shape_type_val = 0;
+    (void)AttrUtils::GetInt(context.op_desc, ATTR_NAME_UNKNOWN_SHAPE_TYPE, unknown_shape_type_val);
+    const auto unknown_type = static_cast<UnknowShapeOpType>(unknown_shape_type_val);
+    const uint32_t num_inputs = static_cast<uint32_t>(context.op_desc->GetInputsSize());
+    const uint32_t num_outputs = static_cast<uint32_t>(context.op_desc->GetOutputsSize());
+    om2::Om2AicpuExtInfoHandler ext_handle(context.op_desc->GetName(), num_inputs, num_outputs, unknown_type);
+    GE_CHK_STATUS_RET(ext_handle.Parse(ext_info), "[OM2][Parse][KernelExtInfo] failed, ext_info_size: %zu", ext_info.size());
+    deploy_type_flag = ext_handle.GetDeployTypeFlag();
+  }
+  // current expect mem is hbm, deploy_type_flag is 0
+  GELOGD("[OM2] Kernel ext task deploy_type_flag: %d", deploy_type_flag);
   semantic_.args_table_entry.emplace();
   semantic_.args_table_entry->table_index = *context.next_args_table_index;
   semantic_.args_table_entry->host_offset = *context.next_host_args_offset;
-  semantic_.args_table_entry->args_size = sizeof(STR_FWK_OP_KERNEL);
+  semantic_.args_table_entry->args_size = static_cast<int64_t>(mem_size) + 8;
   args_table_entry_ = &(*semantic_.args_table_entry);
-
   if (semantic_.args_table_entry.has_value()) {
     ++(*context.next_args_table_index);
     *context.next_host_args_offset += Om2ModelUtils::ArgsSizeAlign8(semantic_.args_table_entry->args_size);
   }
-
-  ParseExtInfo(context.task_def.kernel_ex().kernel_ext_info(), context.op_desc);
-
+  GE_ASSERT_SUCCESS(BuildLaunchSemantic(context));
+  GE_ASSERT_SUCCESS(InitTaskExtInfo(ext_info, context.op_desc));
   return SUCCESS;
 }
 
 Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items) {
   GELOGD("[OM2] start to generate kernel ex task distribute code.");
   const auto op_index = header_.op_index;
-
   items.emplace_back(ast_.Comment("============================= " + header_.op_name + " ==============================="));
-
   auto args_var = ast_.Var("std::vector<uint8_t>", "op" + std::to_string(op_index) + "_args");
   items.emplace_back(ast_.VarDecl(args_var));
-  items.emplace_back(args_var.Resize(semantic_.args_table_entry->args_size));
+  items.emplace_back(args_var.Resize(sizeof(STR_FWK_OP_KERNEL)));
 
   auto tf_ai_cpu_ex_info_var = ast_.Var("TfAiCpuExInfo", "op" + std::to_string(op_index) + "_tf_ai_cpu_ex_info");
   items.emplace_back(ast_.VarDecl(tf_ai_cpu_ex_info_var));
@@ -269,36 +297,15 @@ Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items)
   std::vector<uint8_t>  kernel_ex_ext_info_buffer(task_def_kernel_ex_ext_info_.begin(), task_def_kernel_ex_ext_info_.end());
   items.emplace_back(ast_.VarDecl(kernel_ex_ext_info_str_var, Arg::StringLiteral(SerializeBytesToOctalString(kernel_ex_ext_info_buffer))));
 
-  items.emplace_back(ast_.Call("AssembleTfAicpuExSessionIdInfo", {
-    session_id_,
-    tf_ai_cpu_ex_info_var.Addr()}));
-
-  items.emplace_back(ast_.Call("AssembleTfAicpuExKernelIdInfo", {
-    kernel_id_.Addr(),
-    tf_ai_cpu_ex_info_var.Addr()}));
-
-  items.emplace_back(ast_.Call("AssembleTfAicpuExWorkSpaceAddrInfo", {
-    ast_.ReinterpretCast("uint8_t *", ast_.ConstCast("char *", kernel_ex_task_info_str_var)),
-    static_cast<int64_t>(task_def_kernel_ex_task_info_size_),
-    tf_ai_cpu_ex_info_var.Addr()}));
-
-  items.emplace_back(ast_.Call("AssembleTfAicpuExInputOutputAddrInfo", {
-    tf_ai_cpu_ex_info_var.Addr()}));
-
-  items.emplace_back(ast_.Call("AssembleTfAicpuExExtInfo", {
-    ast_.ReinterpretCast("uint8_t *", ast_.ConstCast("char *", kernel_ex_ext_info_str_var)),
-    static_cast<int64_t>(handle_ext_info_len_),
-    tf_ai_cpu_ex_info_var.Addr()}));
-
   items.emplace_back(ast_.Call("AssembleTfAicpuArgs", {
-    ast_.ReinterpretCast("uint8_t *", ast_.ConstCast("char *", kernel_ex_args_str_var)),
-    static_cast<int64_t>(task_def_kernel_ex_args_size_),
-    args_var.Data(),
-    semantic_.args_table_entry->args_size,
-    tf_ai_cpu_ex_info_var.Addr()}));
+        ast_.ReinterpretCast("uint8_t *", ast_.ConstCast("char *", kernel_ex_args_str_var)),
+        static_cast<int64_t>(task_def_kernel_ex_args_size_),
+        args_var.Data(),
+        sizeof(STR_FWK_OP_KERNEL),
+        tf_ai_cpu_ex_info_var.Addr()}));
+
 
   auto cfg_holder = AppendLaunchConfigSetup(op_index, items);
-
   items.emplace_back(ChkStatus(ast_.Call("AicpuKernelTaskDistribute", {
     args_var,
     args_table_.Attr("GetArgsInfo")(static_cast<int64_t>(semantic_.args_table_entry->table_index)),
