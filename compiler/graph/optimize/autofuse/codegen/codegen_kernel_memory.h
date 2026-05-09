@@ -134,6 +134,21 @@ class TPipe : public Variable {
   Status BlkTensorDefine(std::string &result) const;
   Status BlkTensorAssign(std::string &result) const;
  private:
+  Status AddTensorToMergeScope(const Tensor &t);
+  Status AddTensorToQue(const Tensor &t);
+  Status AddTensorToBuf(const Tensor &t);
+  Status LocalAllocSingleTQue(const TQue &que, std::string &result) const;
+  Status CalcTQueSize(const TQue &que, std::stringstream &tensor_size_max,
+                      std::stringstream &tensor_bufnum_max) const;
+  Status CalcMergeScopeSize(const TQue &que, std::stringstream &tensor_size_max,
+                            std::stringstream &tensor_bufnum_max, bool &is_first) const;
+  uint32_t CalcNotMergeTensorSize(const TQue &que, std::stringstream &tensor_size_max, bool &is_first) const;
+  void CalcShareGroupSize(const TQue &que, std::stringstream &tensor_size_max) const;
+  Status CollectQuesFromGraph(const ascir::ImplGraph &graph,
+                              std::unordered_map<ascir::QueId, ge::Position> &que_id_to_src_position,
+                              std::set<ascir::QueId> &need_bind_que_id) const;
+  Status CreateQues(const std::unordered_map<ascir::QueId, ge::Position> &que_id_to_src_position,
+                    const std::set<ascir::QueId> &need_bind_que_id);
   Status ParseTBufReuse(TBuf buf, std::string& reuse_dtype_name, bool& is_buf_reuse,
                         std::vector<const Tensor *>& reuse_buf_tensors, std::stringstream &tensor_size_max) const;
   bool using_att_calc_qbt_size_ = true;
