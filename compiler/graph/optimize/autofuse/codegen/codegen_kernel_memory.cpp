@@ -114,67 +114,83 @@ TPipe::TPipe(const std::string &tpipe_name, const Tiler &tpipe_tiler)
     : Variable(Type{"TPipe"}, tpipe_name), tiler(tpipe_tiler), tmp_buf(Type{"LocalTensor<uint8_t>"}, "tmp_buf") {}
 
 Status TPipe::AddTensor(const Tensor &tensor) {
-  auto [ret, is_insert1] = this->tensors.emplace(tensor.id, tensor);
-  GE_CHK_BOOL_RET_STATUS(is_insert1, ge::FAILED, "Codegen tensor[%ld,%s] is already added", tensor.id,
+  auto [ret, is_insert] = this->tensors.emplace(tensor.id, tensor);
+  GE_CHK_BOOL_RET_STATUS(is_insert, ge::FAILED, "Codegen tensor[%ld,%s] is already added", tensor.id,
                          tensor.name.c_str());
 
   auto &t = ret->second;
-  if (t.merge_scope != ge::kIdNone &&
-      (t.alloc_type == ge::AllocType::kAllocTypeQueue || t.alloc_type == ge::AllocType::kAllocTypeBuffer)) {
-    auto merge_scope = this->merge_scopes.find(t.merge_scope);
-    if (merge_scope == this->merge_scopes.end()) {
-      auto [new_scope, is_insert2] = this->merge_scopes.emplace(t.merge_scope, MergeScope{t.merge_scope, t.position});
-      GE_CHK_BOOL_RET_STATUS(is_insert2, ge::FAILED, "Codegen emplace merge_scope [%ld] failed", t.merge_scope);
-      new_scope->second.tensors.push_back(t.id);
-    } else {
-      GE_CHK_BOOL_RET_STATUS(merge_scope->second.position == t.position, ge::FAILED,
-                             "Merge scope for tensor[%s] position mismatch between %d and %d", t.name.c_str(),
-                             static_cast<int32_t>(t.position), static_cast<int32_t>(merge_scope->second.position));
-      merge_scope->second.tensors.push_back(t.id);
-    }
-  }
+  GE_CHK_STATUS_RET(this->AddTensorToMergeScope(t), "Codegen add tensor to merge scope failed");
 
   if (t.alloc_type == ge::AllocType::kAllocTypeQueue) {
-    GE_CHK_BOOL_RET_STATUS(t.que_id != ge::kIdNone, ge::FAILED, "Codegen tensor[%ld,%s] queue is none", t.id,
-                           t.name.c_str());
-    TQue *que = nullptr;
-    auto iter = this->ques.find(t.que_id);
-    GE_ASSERT_TRUE(iter != this->ques.end(), "Cannot find que with id [%ld], it may not be initialized correctly",
-                   t.que_id);
-    que = &iter->second;
-    if (t.merge_scope != ge::kIdNone) {
-      que->merge_scopes.insert(t.merge_scope);
-    } else {
-      que->not_merge_tensors.insert(t.id);
-    }
-    que->share_group[t.reuse_id].push_back(t.id);
+    GE_CHK_STATUS_RET(this->AddTensorToQue(t), "Codegen add tensor to que failed");
   } else if (t.alloc_type == ge::AllocType::kAllocTypeBuffer) {
-    GE_CHK_BOOL_RET_STATUS(t.buf_id != ge::kIdNone, ge::FAILED, "Codegen tensor[%ld,%s] buffer is none", t.id,
-                           t.name.c_str());
-
-    TBuf *buf = nullptr;
-    auto iter = this->bufs.find(t.buf_id);
-    if (iter == this->bufs.end()) {
-      std::string position;
-      GE_CHK_STATUS_RET(PositionValue(t.position, position), "Codegen get position value failed");
-      auto [new_buf, is_insert5] = this->bufs.emplace(t.buf_id, TBuf{t.buf_id, t.position, position});
-      GE_CHK_BOOL_RET_STATUS(is_insert5, ge::FAILED, "Codegen emplace tbuf [%ld] failed", t.buf_id);
-      buf = &new_buf->second;
-    } else {
-      buf = &iter->second;
-    }
-
-    GE_CHK_BOOL_RET_STATUS(buf->position == t.position, ge::FAILED,
-                           "Codegen buf position mismatch for tensor[%s] between %d and %d", t.name.c_str(),
-                           static_cast<int32_t>(t.position), static_cast<int32_t>(buf->position));
-
-    if (t.merge_scope != ge::kIdNone) {
-      buf->merge_scopes.insert(t.merge_scope);
-    } else {
-      buf->not_merge_tensors.insert(t.id);
-    }
+    GE_CHK_STATUS_RET(this->AddTensorToBuf(t), "Codegen add tensor to buf failed");
   }
 
+  return ge::SUCCESS;
+}
+
+Status TPipe::AddTensorToMergeScope(const Tensor &t) {
+  if (t.merge_scope == ge::kIdNone ||
+      (t.alloc_type != ge::AllocType::kAllocTypeQueue && t.alloc_type != ge::AllocType::kAllocTypeBuffer)) {
+    return ge::SUCCESS;
+  }
+
+  auto merge_scope = this->merge_scopes.find(t.merge_scope);
+  if (merge_scope == this->merge_scopes.end()) {
+    auto [new_scope, is_insert] = this->merge_scopes.emplace(t.merge_scope, MergeScope{t.merge_scope, t.position});
+    GE_CHK_BOOL_RET_STATUS(is_insert, ge::FAILED, "Codegen emplace merge_scope [%ld] failed", t.merge_scope);
+    new_scope->second.tensors.push_back(t.id);
+  } else {
+    GE_CHK_BOOL_RET_STATUS(merge_scope->second.position == t.position, ge::FAILED,
+                           "Merge scope for tensor[%s] position mismatch between %d and %d", t.name.c_str(),
+                           static_cast<int32_t>(t.position), static_cast<int32_t>(merge_scope->second.position));
+    merge_scope->second.tensors.push_back(t.id);
+  }
+  return ge::SUCCESS;
+}
+
+Status TPipe::AddTensorToQue(const Tensor &t) {
+  GE_CHK_BOOL_RET_STATUS(t.que_id != ge::kIdNone, ge::FAILED, "Codegen tensor[%ld,%s] queue is none", t.id,
+                         t.name.c_str());
+  auto iter = this->ques.find(t.que_id);
+  GE_ASSERT_TRUE(iter != this->ques.end(), "Cannot find que with id [%ld], it may not be initialized correctly",
+                 t.que_id);
+  auto &que = iter->second;
+  if (t.merge_scope != ge::kIdNone) {
+    que.merge_scopes.insert(t.merge_scope);
+  } else {
+    que.not_merge_tensors.insert(t.id);
+  }
+  que.share_group[t.reuse_id].push_back(t.id);
+  return ge::SUCCESS;
+}
+
+Status TPipe::AddTensorToBuf(const Tensor &t) {
+  GE_CHK_BOOL_RET_STATUS(t.buf_id != ge::kIdNone, ge::FAILED, "Codegen tensor[%ld,%s] buffer is none", t.id,
+                         t.name.c_str());
+
+  TBuf *buf = nullptr;
+  auto iter = this->bufs.find(t.buf_id);
+  if (iter == this->bufs.end()) {
+    std::string position;
+    GE_CHK_STATUS_RET(PositionValue(t.position, position), "Codegen get position value failed");
+    auto [new_buf, is_insert] = this->bufs.emplace(t.buf_id, TBuf{t.buf_id, t.position, position});
+    GE_CHK_BOOL_RET_STATUS(is_insert, ge::FAILED, "Codegen emplace tbuf [%ld] failed", t.buf_id);
+    buf = &new_buf->second;
+  } else {
+    buf = &iter->second;
+  }
+
+  GE_CHK_BOOL_RET_STATUS(buf->position == t.position, ge::FAILED,
+                         "Codegen buf position mismatch for tensor[%s] between %d and %d", t.name.c_str(),
+                         static_cast<int32_t>(t.position), static_cast<int32_t>(buf->position));
+
+  if (t.merge_scope != ge::kIdNone) {
+    buf->merge_scopes.insert(t.merge_scope);
+  } else {
+    buf->not_merge_tensors.insert(t.id);
+  }
   return ge::SUCCESS;
 }
 
@@ -439,97 +455,129 @@ Status TPipe::LocalTQueAlloc(std::string &result) const {
     if (id == this->cube_output_que_id) {
       continue;
     }
-    stringstream tensor_size_max;
-    stringstream tensor_bufnum_max;
+    std::string tmp;
+    GE_CHK_STATUS_RET(this->LocalAllocSingleTQue(que, tmp), "Codegen alloc local tque failed");
+    ss << tmp;
+  }
 
-    tensor_size_max << KernelUtils::Max() << "(";
-    tensor_bufnum_max << KernelUtils::Max() << "(";
+  result = ss.str();
+  return ge::SUCCESS;
+}
 
-    bool is_first = true;
+Status TPipe::LocalAllocSingleTQue(const TQue &que, std::string &result) const {
+  stringstream ss;
+  stringstream tensor_size_max;
+  stringstream tensor_bufnum_max;
 
-    for (auto mid : que.merge_scopes) {
-      auto merge_scope = this->merge_scopes.find(mid);
-      if (merge_scope == this->merge_scopes.end()) {
-        GELOGE(ge::FAILED, "Codegen merge scope not found:%ld", mid);
-        return ge::FAILED;
-      }
+  GE_CHK_STATUS_RET(this->CalcTQueSize(que, tensor_size_max, tensor_bufnum_max), "Codegen calc tque size failed");
 
-      if (is_first) {
-        is_first = false;
-      } else {
-        tensor_size_max << ", ";
-        tensor_bufnum_max << ", ";
-      }
+  if (this->cv_fusion_type == ascir::CubeTemplateType::kUBFuse) {
+    ss << que.size.DefineConst(tensor_size_max.str()) << std::endl;
+    ss << que.buf_num.DefineConst(tensor_bufnum_max.str()) << std::endl;
+  } else if (!using_att_calc_qbt_size_) {
+    ss << que.size.DefineConst(tensor_size_max.str()) << std::endl;
+    ss << que.buf_num.DefineConst(tensor_bufnum_max.str()) << std::endl;
+    ss << que.Define() << std::endl;
+  } else {
+    ss << "// " << que.size.DefineConst(tensor_size_max.str()) << std::endl;
+    ss << que.buf_num.DefineConst(tensor_bufnum_max.str()) << std::endl;
+    ss << que.Define() << std::endl;
+  }
+  std::string init;
+  GE_CHK_STATUS_RET(this->InitTQueBuffers(que, init), "Codegen init tque buffers failed");
+  ss << init << std::endl;
 
-      tensor_size_max << merge_scope->second.size;
-      tensor_bufnum_max << merge_scope->second.buf_num;
+  result = ss.str();
+  return ge::SUCCESS;
+}
+
+Status TPipe::CalcTQueSize(const TQue &que, std::stringstream &tensor_size_max,
+                           std::stringstream &tensor_bufnum_max) const {
+  tensor_size_max << KernelUtils::Max() << "(";
+  tensor_bufnum_max << KernelUtils::Max() << "(";
+
+  bool is_first = true;
+  GE_CHK_STATUS_RET(this->CalcMergeScopeSize(que, tensor_size_max, tensor_bufnum_max, is_first),
+                    "Codegen calc merge scope size failed");
+
+  uint32_t tensor_buf_num_max_val = this->CalcNotMergeTensorSize(que, tensor_size_max, is_first);
+  tensor_bufnum_max << (que.merge_scopes.empty() ? "" : ", ") << tensor_buf_num_max_val;
+
+  GE_CHK_STATUS_RET(this->CalcShareGroupSize(que, tensor_size_max), "calc share group size failed");
+
+  tensor_size_max << ")";
+  tensor_bufnum_max << ")";
+  return ge::SUCCESS;
+}
+
+Status TPipe::CalcMergeScopeSize(const TQue &que, std::stringstream &tensor_size_max,
+                                 std::stringstream &tensor_bufnum_max, bool &is_first) const {
+  for (auto mid : que.merge_scopes) {
+    auto merge_scope = this->merge_scopes.find(mid);
+    if (merge_scope == this->merge_scopes.end()) {
+      GELOGE(ge::FAILED, "Codegen merge scope not found:%ld", mid);
+      return ge::FAILED;
     }
 
-    uint32_t tensor_buf_num_max_val = 0;
-    for (auto tid : que.not_merge_tensors) {
+    if (is_first) {
+      is_first = false;
+    } else {
+      tensor_size_max << ", ";
+      tensor_bufnum_max << ", ";
+    }
+
+    tensor_size_max << merge_scope->second.size;
+    tensor_bufnum_max << merge_scope->second.buf_num;
+  }
+  return ge::SUCCESS;
+}
+
+uint32_t TPipe::CalcNotMergeTensorSize(const TQue &que, std::stringstream &tensor_size_max, bool &is_first) const {
+  uint32_t tensor_buf_num_max_val = 0;
+  for (auto tid : que.not_merge_tensors) {
+    auto tensor = this->tensors.find(tid);
+    if (tensor == this->tensors.end()) {
+      GELOGE(ge::FAILED, "Codegen tensor not found:%ld", tid);
+      return tensor_buf_num_max_val;
+    }
+
+    if (is_first) {
+      is_first = false;
+    } else {
+      tensor_size_max << ", ";
+    }
+
+    std::string dtype_name;
+    GE_CHK_STATUS_RET(Tensor::DtypeName(tensor->second.dtype, dtype_name), "Codegen get data type:%d failed",
+                      static_cast<int32_t>(tensor->second.dtype));
+    tensor_size_max << tensor->second.size << " * sizeof(" << dtype_name << ")";
+    tensor_buf_num_max_val = std::max(tensor_buf_num_max_val, tensor->second.que_buf_num_value);
+  }
+  return tensor_buf_num_max_val;
+}
+
+Status TPipe::CalcShareGroupSize(const TQue &que, std::stringstream &tensor_size_max) const {
+  for (auto share_tensors : que.share_group) {
+    if (share_tensors.second.size() <= 1) {
+      continue;
+    }
+    // 多个tensor在一个que中且reuse id相同，需要计算reuse id相同这一组所有tensor size的综合
+    tensor_size_max << ", ";
+    bool is_first_share = true;
+    for (auto tid : share_tensors.second) {
       auto tensor = this->tensors.find(tid);
-      if (tensor == this->tensors.end()) {
-        GELOGE(ge::FAILED, "Codegen tensor not found:%ld", tid);
-        return ge::FAILED;
-      }
-
-      if (is_first) {
-        is_first = false;
+      GE_ASSERT_TRUE(tensor != this->tensors.end(), "Codegen share tensor not found:%ld", tid);
+      if (is_first_share) {
+        is_first_share = false;
       } else {
-        tensor_size_max << ", ";
+        tensor_size_max << " + ";
       }
-
       std::string dtype_name;
       GE_CHK_STATUS_RET(Tensor::DtypeName(tensor->second.dtype, dtype_name), "Codegen get data type:%d failed",
                         static_cast<int32_t>(tensor->second.dtype));
       tensor_size_max << tensor->second.size << " * sizeof(" << dtype_name << ")";
-      tensor_buf_num_max_val = std::max(tensor_buf_num_max_val, tensor->second.que_buf_num_value);
     }
-    tensor_bufnum_max << (que.merge_scopes.empty() ? "" : ", ") << tensor_buf_num_max_val;
-    for (auto share_tensors : que.share_group) {
-      if (share_tensors.second.size() <= 1) {  // 仅有1个tensor 不需要合并计算
-        continue;
-      }
-      // 此处肯定不是第一个size
-      tensor_size_max << ", ";
-      // 多个tensor在一个que中且reuse id相同，需要计算reuse id相同这一组所有tensor size的综合
-      bool is_first_share = true;
-      for (auto tid : share_tensors.second) {
-        auto tensor = this->tensors.find(tid);
-        GE_ASSERT_TRUE(tensor != this->tensors.end(), "Codegen share tensor not found:%ld", tid);
-        if (is_first_share) {
-          is_first_share = false;
-        } else {
-          tensor_size_max << " + ";
-        }
-        std::string dtype_name;
-        GE_CHK_STATUS_RET(Tensor::DtypeName(tensor->second.dtype, dtype_name), "Codegen get data type:%d failed",
-                          static_cast<int32_t>(tensor->second.dtype));
-        tensor_size_max << tensor->second.size << " * sizeof(" << dtype_name << ")";
-      }
-    }
-
-    tensor_size_max << ")";
-    tensor_bufnum_max << ")";
-
-    if (this->cv_fusion_type == ascir::CubeTemplateType::kUBFuse) {
-      ss << que.size.DefineConst(tensor_size_max.str()) << std::endl;
-      ss << que.buf_num.DefineConst(tensor_bufnum_max.str()) << std::endl;
-    } else if (!using_att_calc_qbt_size_) {
-      ss << que.size.DefineConst(tensor_size_max.str()) << std::endl;
-      ss << que.buf_num.DefineConst(tensor_bufnum_max.str()) << std::endl;
-      ss << que.Define() << std::endl;
-    } else {
-      ss << "// " << que.size.DefineConst(tensor_size_max.str()) << std::endl;
-      ss << que.buf_num.DefineConst(tensor_bufnum_max.str()) << std::endl;
-      ss << que.Define() << std::endl;
-    }
-    std::string init;
-    GE_CHK_STATUS_RET(this->InitTQueBuffers(que, init), "Codegen init tque buffers failed");
-    ss << init << std::endl;
   }
-
-  result = ss.str();
   return ge::SUCCESS;
 }
 
@@ -704,6 +752,24 @@ std::string TPipe::SyncMte2ToMte3(const Tensor in_tensor) const {
 Status TPipe::CollectQues(const ascir::ImplGraph &graph) {
   std::unordered_map<ascir::QueId, ge::Position> que_id_to_src_position;
   std::set<ascir::QueId> need_bind_que_id;
+
+  GE_CHK_STATUS_RET(this->CollectQuesFromGraph(graph, que_id_to_src_position, need_bind_que_id),
+                    "Codegen collect ques from graph failed");
+  // Allocate
+  GE_CHK_STATUS_RET(this->CreateQues(que_id_to_src_position, need_bind_que_id),
+                    "Codegen create ques failed");
+
+  for (auto &[id, que] : this->ques) {
+    if (id != this->cube_output_que_id) {
+      que.is_cv_ub_fusion = (this->cv_fusion_type == ascir::CubeTemplateType::kUBFuse);
+    }
+  }
+  return ge::SUCCESS;
+}
+
+Status TPipe::CollectQuesFromGraph(const ascir::ImplGraph &graph,
+                                   std::unordered_map<ascir::QueId, ge::Position> &que_id_to_src_position,
+                                   std::set<ascir::QueId> &need_bind_que_id) const {
   for (auto node : graph.GetAllNodes()) {
     if (node->attr.api.type == ge::ApiType::kAPITypeBuffer) {
       continue;
@@ -713,25 +779,31 @@ Status TPipe::CollectQues(const ascir::ImplGraph &graph) {
         continue;
       }
       const int64_t tensor_que_id = out_tensor->attr.que.id;
-      if (out_tensor->attr.mem.position == ge::Position::kPositionVecIn) {
-        que_id_to_src_position.emplace(tensor_que_id, out_tensor->attr.mem.position);
-
-        std::set<std::string> peer_node_types;
-        for (const auto &peer_in_anchor : out_tensor->anchor.GetPeerInDataAnchorsPtr()) {
-          if (peer_in_anchor != nullptr && peer_in_anchor->GetOwnerNodeBarePtr() != nullptr) {
-            peer_node_types.emplace(peer_in_anchor->GetOwnerNodeBarePtr()->GetType());
-          }
+      auto position = out_tensor->attr.mem.position;
+      if (position != ge::Position::kPositionVecIn && position != ge::Position::kPositionVecOut) {
+        continue;
+      }
+      que_id_to_src_position.emplace(tensor_que_id, position);
+      if (position != ge::Position::kPositionVecIn) {
+        continue;
+      }
+      // 检查是否为load直连store场景，需要使用TQueBind
+      std::set<std::string> peer_node_types;
+      for (const auto &peer_in_anchor : out_tensor->anchor.GetPeerInDataAnchorsPtr()) {
+        if (peer_in_anchor != nullptr && peer_in_anchor->GetOwnerNodeBarePtr() != nullptr) {
+          peer_node_types.emplace(peer_in_anchor->GetOwnerNodeBarePtr()->GetType());
         }
-        if ((peer_node_types.size() == 1U) && *peer_node_types.begin() == Store::Type) {
-          need_bind_que_id.emplace(tensor_que_id);
-        }
-      } else if (out_tensor->attr.mem.position == ge::Position::kPositionVecOut) {
-        que_id_to_src_position.emplace(tensor_que_id, out_tensor->attr.mem.position);
+      }
+      if ((peer_node_types.size() == 1U) && *peer_node_types.begin() == Store::Type) {
+        need_bind_que_id.emplace(tensor_que_id);
       }
     }
   }
+  return ge::SUCCESS;
+}
 
-  // Allocate
+Status TPipe::CreateQues(const std::unordered_map<ascir::QueId, ge::Position> &que_id_to_src_position,
+                         const std::set<ascir::QueId> &need_bind_que_id) {
   for (const auto &iter : que_id_to_src_position) {
     if (this->ques.count(iter.first) > 0UL) {
       continue;
@@ -749,11 +821,6 @@ Status TPipe::CollectQues(const ascir::ImplGraph &graph) {
     } else {
       auto new_que = this->ques.emplace(iter.first, TQue{iter.first, iter.second, position});
       GE_CHK_BOOL_RET_STATUS(new_que.second, ge::FAILED, "Codegen emplace que [%ld] failed", iter.first);
-    }
-  }
-  for (auto &[id, que] : this->ques) {
-    if (id != this->cube_output_que_id) {
-      que.is_cv_ub_fusion = (this->cv_fusion_type == ascir::CubeTemplateType::kUBFuse);
     }
   }
   return ge::SUCCESS;
