@@ -1078,6 +1078,15 @@ Status ModelArgsManager::ReportKernelLaunchOpProfilingData(const uint64_t begin_
       }
     }
   }
+  
+  // H2D extended segments (段2及以后的VA池扩展段)
+  // 只在有自定义算子时调用，段1H2D完成后刷新扩展段
+  if (davinci_model_->HasCustomOp()) {
+    auto &va_pool = davinci_model_->GetVaPoolManager();
+    bool is_async_mode = davinci_model_->GetAsyncMode();
+    GE_ASSERT_SUCCESS(va_pool.H2DExtendedSegments(stm, is_async_mode));
+    GELOGI("H2D extended segments completed, async_mode=%d", static_cast<int>(is_async_mode));
+  }
 
   GetStageTimeInfo(kStageUpdateDsaSqeBegin);
   for (const auto &sqe_ud : model_update_data->seq_update_datas) {
