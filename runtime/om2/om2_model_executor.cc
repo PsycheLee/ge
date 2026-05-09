@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include <cinttypes>
 #include <string>
 #include <fstream>
 #include <regex>
@@ -384,6 +385,7 @@ class Om2ModelExecutor::Impl {
 
   ge::Status CreateDumpManager(const Om2ModelLoadArg &load_arg) {
     GE_ASSERT_TRUE(load_arg.model_id != 0U, "[OM2][Check] Invalid model id.");
+    model_id_ = load_arg.model_id;
     dump_manager_ = std::unique_ptr<ge::dump::ModelDumpManager>(
         new (std::nothrow) ge::dump::ModelDumpManager(load_arg.model_id));
     GE_ASSERT_TRUE(dump_manager_ != nullptr);
@@ -403,7 +405,14 @@ class Om2ModelExecutor::Impl {
     model_dump_info.step_id_addr = 0U;
     model_dump_info.loop_cond_addr = 0U;
     model_dump_info.iterations_per_loop_addr = 0U;
+    GELOGI("[OM2][Dump] Set model dump info: model_id=%u, model_name=%s, root_graph_name=%s, device_id=%u, "
+           "rt_model_handle=%p, step_id_addr=%" PRIu64 ", loop_cond_addr=%" PRIu64
+           ", iterations_per_loop_addr=%" PRIu64 ".",
+           model_dump_info.model_id, model_dump_info.model_name, model_dump_info.root_graph_name,
+           model_dump_info.device_id, model_dump_info.rt_model_handle, model_dump_info.step_id_addr,
+           model_dump_info.loop_cond_addr, model_dump_info.iterations_per_loop_addr);
     GE_ASSERT_SUCCESS(dump_manager_->SetModelDumpInfo(model_dump_info));
+    GELOGI("[OM2][Dump] Set model dump info success, model_id=%u.", model_dump_info.model_id);
     return ge::SUCCESS;
   }
 
@@ -416,7 +425,11 @@ class Om2ModelExecutor::Impl {
 
   ge::Status DispatchDumpInfo() {
     GE_ASSERT_TRUE(dump_manager_ != nullptr);
+    GELOGI("[OM2][Dump] Dispatch dump info begin, model_id=%u, model_name=%s, root_graph_name=%s.",
+           model_id_, run_model_info_.model_name.c_str(), run_model_info_.root_graph_name.c_str());
     GE_ASSERT_SUCCESS(dump_manager_->DispatchDumpInfo());
+    GELOGI("[OM2][Dump] Dispatch dump info success, model_id=%u, model_name=%s, root_graph_name=%s.",
+           model_id_, run_model_info_.model_name.c_str(), run_model_info_.root_graph_name.c_str());
     return ge::SUCCESS;
   }
 
@@ -623,6 +636,7 @@ class Om2ModelExecutor::Impl {
   RunModelInfo run_model_info_;
   std::unique_ptr<ge::dump::ModelDumpManager> dump_manager_;
   std::vector<void *> owned_buffers_;
+  uint32_t model_id_ = 0U;
   int32_t device_id_ = -1;
   uint64_t session_id_ = 0U;
   bool has_model_ = false;
