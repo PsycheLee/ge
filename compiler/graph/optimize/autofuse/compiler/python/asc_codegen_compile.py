@@ -1083,7 +1083,7 @@ def _build_mm_args(args_list, input_num, mm_attr1, mm_attr2):
     return _origin_inputs_, _origin_outputs_, _inputs_
 
 
-def _build_conv_args(args_list, input_num, data_format):
+def build_conv_args(args_list, input_num, data_format):
     _inputs_ = []
     _origin_inputs_ = []
     _origin_outputs_ = []
@@ -1446,7 +1446,7 @@ def ascbc_conv_kernel_tiling_pro(
 
     conv_input_num = cube_attributes.get("input_num", 0)
     _origin_inputs_, _origin_outputs_, _inputs_ = \
-        _build_conv_args(args_list, input_num=conv_input_num, data_format=data_format)
+        build_conv_args(args_list, input_num=conv_input_num, data_format=data_format)
 
     attrs = [conv_attr1, conv_attr2, conv_attr3, conv_attr4, conv_attr5, conv_attr6,
              conv_attr7, conv_attr8, conv_attr9, conv_attr10]

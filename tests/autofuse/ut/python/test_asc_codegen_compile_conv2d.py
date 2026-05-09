@@ -9,32 +9,31 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # -----------------------------------------------------------------------------------------------------------
 
+import pytest
 import importlib.util
 import os
 import sys
 import types
 
-import pytest
 
-
-BASE_DIR = os.path.dirname(
+_BASE_DIR = os.path.dirname(
     os.path.dirname(
         os.path.dirname(
             os.path.dirname(
                 os.path.dirname(os.path.realpath(__file__)))))
 )
-PYTHON_DIR = os.path.join(BASE_DIR, "compiler/graph/optimize/autofuse/compiler/python")
+_PYTHON_DIR = os.path.join(_BASE_DIR, "compiler/graph/optimize/autofuse/compiler/python")
 MODULE_NAME = "autofuse.compiler.python.asc_codegen_compile"
-MODULE_PATH = os.path.join(PYTHON_DIR, "asc_codegen_compile.py")
+MODULE_PATH = os.path.join(_PYTHON_DIR, "asc_codegen_compile.py")
 
 
-class _SimpleNamespace(object):
+class SimpleNamespace(object):
     def __init__(self, **kwargs):
         for key, value in kwargs.items():
             setattr(self, key, value)
 
 
-class _DummyLogger(object):
+class DummyLogger(object):
     @staticmethod
     def info(*args, **kwargs):
         return None
@@ -48,7 +47,7 @@ class _DummyLogger(object):
         return None
 
 
-def _stub_module(name, **attrs):
+def stub_module(name, **attrs):
     module = types.ModuleType(name)
     for key, value in attrs.items():
         setattr(module, key, value)
@@ -59,30 +58,31 @@ def _stub_module(name, **attrs):
 @pytest.fixture(scope="module")
 def asc_codegen_compile_module():
     """Fixture to load asc_codegen_compile module with mocked dependencies"""
-    _stub_module("tbe")
-    _stub_module("tbe.common")
-    _stub_module("tbe.common.buildcfg", get_current_build_config=lambda: {})
-    _stub_module("tbe.common.utils")
-    _stub_module("tbe.common.utils.log", 
-                 info=_DummyLogger.info, 
-                 error=_DummyLogger.error, 
-                 warning=_DummyLogger.warning)
+    stub_module("tbe")
+    stub_module("tbe.common")
+    stub_module("tbe.common.buildcfg", get_current_build_config=lambda: {})
+    stub_module("tbe.common.utils")
+    stub_module("tbe.common.utils.log", 
+                 info=DummyLogger.info, 
+                 error=DummyLogger.error, 
+                 warning=DummyLogger.warning)
     
     # Mock do_op_tiling to return Conv2D tiling result
-    _stub_module("tbe.common.utils.op_tiling", 
+    stub_module("tbe.common.utils.op_tiling", 
                  do_op_tiling=lambda *args, **kwargs: {
                      "tiling_data": {},
                      "tiling_key": 12345,
                      "block_dim": 4
                  })
     
-    _stub_module("tbe.common.context", 
-                 get_context=lambda: _SimpleNamespace(get_compile_info=lambda: {}))
+    stub_module("tbe.common.context", 
+                 get_context=lambda: SimpleNamespace(get_compile_info=lambda: {}))
     
-    _stub_module("tbe.tikcpp")
-    _stub_module("tbe.tikcpp.compile_op",
-                 CommonUtility=_SimpleNamespace(print_compile_log=lambda *args, **kwargs: None),
-                 AscendCLogLevel=_SimpleNamespace(LOG_ERROR="error", LOG_DEBUG="debug", LOG_WARNING="warning", LOG_INFO="info"))
+    stub_module("tbe.tikcpp")
+    stub_module("tbe.tikcpp.compile_op",
+                 CommonUtility=SimpleNamespace(print_compile_log=lambda *args, **kwargs: None),
+                 AscendCLogLevel=SimpleNamespace(LOG_ERROR="error", LOG_DEBUG="debug", LOG_WARNING="warning",
+                                                  LOG_INFO="info"))
     
     # Mock TilingInfo as a proper class
     class MockTilingInfo:
@@ -91,33 +91,34 @@ def asc_codegen_compile_module():
             self.tiling_key = None
             self.file_content = None
     
-    _stub_module("tbe.tikcpp.get_op_tiling", 
+    stub_module("tbe.tikcpp.get_op_tiling", 
                  TilingInfo=MockTilingInfo,
                  _change_param_name_to_name=lambda *args, **kwargs: None,
                  gen_static_shape_v2=lambda *args, **kwargs: "mock_tiling_content")
     sys.modules["tbe.tikcpp"].OpInfo = object
     
-    _stub_module("asc_op_compile_base")
-    _stub_module("asc_op_compile_base.common")
-    _stub_module("asc_op_compile_base.common.platform")
-    _stub_module("asc_op_compile_base.common.platform.platform_info", 
+    stub_module("asc_op_compile_base")
+    stub_module("asc_op_compile_base.common")
+    stub_module("asc_op_compile_base.common.platform")
+    stub_module("asc_op_compile_base.common.platform.platform_info", 
                  get_soc_spec=lambda key: 8 if key == "vector_core_cnt" else None)
 
-    package = _stub_module("autofuse")
-    compiler_pkg = _stub_module("autofuse.compiler")
-    python_pkg = _stub_module("autofuse.compiler.python")
+    package = stub_module("autofuse")
+    compiler_pkg = stub_module("autofuse.compiler")
+    python_pkg = stub_module("autofuse.compiler.python")
     package.compiler = compiler_pkg
     compiler_pkg.python = python_pkg
 
     package_prefix = MODULE_NAME.rsplit('.', 1)[0]
-    _stub_module(package_prefix + ".pyautofuse", 
+    stub_module(package_prefix + ".pyautofuse", 
                  Schedule=object, 
                  CodeGen=object, 
-                 ascir=_SimpleNamespace())
-    _stub_module(package_prefix + ".ascbc_kernel_compile",
+                 ascir=SimpleNamespace())
+    stub_module(package_prefix + ".ascbc_kernel_compile",
                  ascbc_kernel_compile=lambda *args, **kwargs: ("kernel.o", "kernel.json"),
-                 camel_to_snake=lambda value: ''.join(['_' + c.lower() if c.isupper() else c for c in value]).lstrip('_'))
-    _stub_module(package_prefix + ".compile_adapter", 
+                 camel_to_snake=lambda value: ''.join(['_' +
+                                c.lower() if c.isupper() else c for c in value]).lstrip('_'))
+    stub_module(package_prefix + ".compile_adapter", 
                  get_pgo_env_flag=lambda: False, 
                  get_pgo_topn=lambda: 5)
 
@@ -132,7 +133,8 @@ def asc_codegen_compile_module():
 class TestBuildConvArgs:
     """测试 _build_conv_args 函数"""
     
-    def test_build_conv_args_basic(self, asc_codegen_compile_module):
+    @staticmethod
+    def test_build_conv_args_basic(asc_codegen_compile_module):
         """测试基本的 Conv2D 参数构建 - 验证格式转换功能"""
         # 重要：当列表长度为3时，args_list[1] == args_list[-2]，会导致引用共享
         # 需要至少4个元素才能避免 args_list[1] 和 args_list[-2] 指向同一对象
@@ -145,7 +147,7 @@ class TestBuildConvArgs:
         input_num = 2  # 只处理前2个作为输入
         data_format = "NCHW"
         
-        origin_inputs, origin_outputs, inputs = asc_codegen_compile_module._build_conv_args(
+        origin_inputs, origin_outputs, inputs = asc_codegen_compile_module.build_conv_args(
             args_list, input_num, data_format
         )
         
@@ -159,7 +161,6 @@ class TestBuildConvArgs:
         assert inputs[0]["format"] == "NCHW"
         
         # 验证第二个输入的 HWCN -> NCHW 格式转换
-        # HWCN: (H,W,C,N) = (7,7,3,64) -> NCHW: (N,C,H,W) = (64,3,7,7)
         # 转换索引: [3,2,0,1]
         assert inputs[1]["param_name"] == "input1"
         assert inputs[1]["format"] == "NCHW"
@@ -170,7 +171,8 @@ class TestBuildConvArgs:
         assert origin_outputs[0]["format"] == "NCHW"
         assert origin_outputs[0]["param_name"] == "output0"
     
-    def test_build_conv_args_nhwc_to_nchw(self, asc_codegen_compile_module):
+    @staticmethod
+    def test_build_conv_args_nhwc_to_nchw(asc_codegen_compile_module):
         """测试 NHWC -> NCHW 格式转换"""
         args_list = [
             {"shape": [1, 224, 224, 64], "format": "NHWC", "dtype": "float16"},  # NHWC input
@@ -179,17 +181,17 @@ class TestBuildConvArgs:
         input_num = 1
         data_format = "NCHW"
         
-        origin_inputs, origin_outputs, inputs = asc_codegen_compile_module._build_conv_args(
+        origin_inputs, origin_outputs, inputs = asc_codegen_compile_module.build_conv_args(
             args_list, input_num, data_format
         )
         
-        # NHWC -> NCHW: (N,H,W,C) -> (N,C,H,W) = [0,3,1,2]
         assert inputs[0]["format"] == "NCHW"
         # shape 会被转换成 tuple，使用 list() 转换后比较
         assert list(inputs[0]["shape"]) == [1, 64, 224, 224]
         assert inputs[0]["ori_format"] == "NCHW"
     
-    def test_build_conv_args_same_format_no_conversion(self, asc_codegen_compile_module):
+    @staticmethod
+    def test_build_conv_args_same_format_no_conversion(asc_codegen_compile_module):
         """测试格式相同时不转换"""
         args_list = [
             {"shape": [1, 64, 224, 224], "format": "NCHW", "dtype": "float16"},
@@ -198,7 +200,7 @@ class TestBuildConvArgs:
         input_num = 1
         data_format = "NCHW"
         
-        origin_inputs, origin_outputs, inputs = asc_codegen_compile_module._build_conv_args(
+        origin_inputs, origin_outputs, inputs = asc_codegen_compile_module.build_conv_args(
             args_list, input_num, data_format
         )
         
@@ -210,7 +212,8 @@ class TestBuildConvArgs:
 class TestGetGraphBasicInfo:
     """测试 get_graph_basic_info 函数新增的 is_conv 返回值"""
     
-    def test_get_graph_basic_info_returns_is_conv_for_conv2d(self, asc_codegen_compile_module):
+    @staticmethod
+    def test_get_graph_basic_info_returns_is_conv_for_conv2d(asc_codegen_compile_module):
         """测试 Conv2D 场景返回 is_conv=True"""
         params = {'vector_core_num': 8}
         
@@ -253,7 +256,8 @@ class TestGetGraphBasicInfo:
         assert is_conv == True  # Conv2D 返回 True
         assert cube_attrs is not None
     
-    def test_get_graph_basic_info_returns_is_conv_false_for_matmul(self, asc_codegen_compile_module):
+    @staticmethod
+    def test_get_graph_basic_info_returns_is_conv_false_for_matmul(asc_codegen_compile_module):
         """测试 MatMul 场景返回 is_conv=False"""
         params = {'vector_core_num': 8}
         
@@ -297,7 +301,8 @@ class TestGetGraphBasicInfo:
 class TestGenerateCmakeLists:
     """测试 generate_cmake_lists 函数包含 Conv2D 编译路径"""
     
-    def test_generate_cmake_lists_includes_conv2d_paths(self, asc_codegen_compile_module, tmpdir):
+    @staticmethod
+    def test_generate_cmake_lists_includes_conv2d_paths(asc_codegen_compile_module, tmpdir):
         """测试生成的 CMakeLists.txt 包含 Conv2D 头文件路径"""
         host_build_dir = str(tmpdir)
         
@@ -323,7 +328,8 @@ class TestGenerateCmakeLists:
             # 验证 cube_kernel_tiling_wrapper.cpp (动态 shape)
             assert "cube_kernel_tiling_wrapper.cpp" in content
     
-    def test_generate_cmake_lists_includes_matmul_paths(self, asc_codegen_compile_module, tmpdir):
+    @staticmethod
+    def test_generate_cmake_lists_includes_matmul_paths(asc_codegen_compile_module, tmpdir):
         """测试生成的 CMakeLists.txt 包含 MatMul 头文件路径"""
         host_build_dir = str(tmpdir)
         
@@ -350,7 +356,8 @@ class TestGenerateCmakeLists:
 class TestStaticShapeCompileHasattrCheck:
     """测试 static_shape_compile 函数的 hasattr 检查"""
     
-    def test_static_shape_compile_uses_hasattr_for_gen_const_tiling_data(self, asc_codegen_compile_module, tmpdir):
+    @staticmethod
+    def test_static_shape_compile_uses_hasattr_for_gen_const_tiling_data(asc_codegen_compile_module, tmpdir):
         """验证 static_shape_compile 使用 hasattr 检查 GenConstTilingData"""
         temp_dir = str(tmpdir)
         
@@ -396,11 +403,13 @@ class TestStaticShapeCompileHasattrCheck:
 class TestDynamicShapeCompile:
     """测试新增的 dynamic_shape_compile 函数"""
     
-    def test_dynamic_shape_compile_exists(self, asc_codegen_compile_module):
+    @staticmethod
+    def test_dynamic_shape_compile_exists(asc_codegen_compile_module):
         """验证 dynamic_shape_compile 函数存在"""
         assert hasattr(asc_codegen_compile_module, 'dynamic_shape_compile')
     
-    def test_dynamic_shape_compile_signature(self, asc_codegen_compile_module):
+    @staticmethod
+    def test_dynamic_shape_compile_signature(asc_codegen_compile_module):
         """验证 dynamic_shape_compile 函数签名"""
         import inspect
         sig = inspect.signature(asc_codegen_compile_module.dynamic_shape_compile)
@@ -417,11 +426,13 @@ class TestDynamicShapeCompile:
 class TestAscbcConvKernelTilingPro:
     """测试新增的 ascbc_conv_kernel_tiling_pro 函数"""
     
-    def test_ascbc_conv_kernel_tiling_pro_exists(self, asc_codegen_compile_module):
+    @staticmethod
+    def test_ascbc_conv_kernel_tiling_pro_exists(asc_codegen_compile_module):
         """验证 ascbc_conv_kernel_tiling_pro 函数存在"""
         assert hasattr(asc_codegen_compile_module, 'ascbc_conv_kernel_tiling_pro')
     
-    def test_ascbc_conv_kernel_tiling_pro_signature(self, asc_codegen_compile_module):
+    @staticmethod
+    def test_ascbc_conv_kernel_tiling_pro_signature(asc_codegen_compile_module):
         """验证函数签名"""
         import inspect
         sig = inspect.signature(asc_codegen_compile_module.ascbc_conv_kernel_tiling_pro)
@@ -438,11 +449,13 @@ class TestAscbcConvKernelTilingPro:
 class TestAscbcMatmulKernelDynamicTilingPro:
     """测试新增的 ascbc_matmul_kernel_dynamic_tiling_pro 函数"""
     
-    def test_ascbc_matmul_kernel_dynamic_tiling_pro_exists(self, asc_codegen_compile_module):
+    @staticmethod
+    def test_ascbc_matmul_kernel_dynamic_tiling_pro_exists(asc_codegen_compile_module):
         """验证函数存在"""
         assert hasattr(asc_codegen_compile_module, 'ascbc_matmul_kernel_dynamic_tiling_pro')
     
-    def test_ascbc_matmul_kernel_dynamic_tiling_pro_signature(self, asc_codegen_compile_module):
+    @staticmethod
+    def test_ascbc_matmul_kernel_dynamic_tiling_pro_signature(asc_codegen_compile_module):
         """验证函数签名"""
         import inspect
         sig = inspect.signature(asc_codegen_compile_module.ascbc_matmul_kernel_dynamic_tiling_pro)
