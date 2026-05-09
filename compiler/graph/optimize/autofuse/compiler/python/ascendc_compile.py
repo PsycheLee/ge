@@ -70,6 +70,7 @@ def compile_host_obj(args: argparse.Namespace, temp_dir):
         "-D", "kernel_EXPORTS",
         "-I", f"{temp_dir}/host",
         "-I", f"{ASCEND_PATH}/include",
+        "-I", f"{ASCEND_PATH}/pkg_inc/base",
         "-I", f"{ASCEND_PATH}/include/base",
         "-I", f"{ASCEND_PATH}/include/experiment",
         "-I", f"{ASCEND_PATH}/{machine}-linux/pkg_inc/base",

@@ -189,14 +189,14 @@ void PrepareInputs(std::string &tiling_def, std::string &host_code, std::string 
 }
 
 void CompileHostAndResolve(const std::string &tiling_def, const std::string &host_code,
-                           std::string &host_bin, GenerateTopnSolutionsFn &gen_fn,
+                           std::string &host_bin, DlHandle &host_handle, GenerateTopnSolutionsFn &gen_fn,
                            GetTilingDataReprFn &repr_fn, GetModeledPerfForTestingFn &perf_fn,
                            AutofuseTilingFn &autofuse_tiling_fn) {
   host_bin = OUTPUT_DIR "/pgo_add_abs_inductor_concat_host.so";
   ASSERT_EQ(RunHostCompile(tiling_def, host_code, host_bin), 0);
   ASSERT_TRUE(FileExists(host_bin)) << "host so not found: " << host_bin;
 
-  DlHandle host_handle(dlopen(host_bin.c_str(), RTLD_LAZY | RTLD_LOCAL));
+  host_handle.ptr = dlopen(host_bin.c_str(), RTLD_LAZY | RTLD_LOCAL);
   ASSERT_TRUE(host_handle) << "dlopen host failed: " << dlerror();
   gen_fn = reinterpret_cast<GenerateTopnSolutionsFn>(dlsym(host_handle.ptr, "GenerateTopnSolutions"));
   repr_fn = reinterpret_cast<GetTilingDataReprFn>(dlsym(host_handle.ptr, "GetTilingDataRepr"));
@@ -208,8 +208,12 @@ void CompileHostAndResolve(const std::string &tiling_def, const std::string &hos
   ASSERT_NE(autofuse_tiling_fn, nullptr) << "AutofuseTiling not found";
 }
 
-std::string GenerateTopnAndRepr(GenerateTopnSolutionsFn gen_fn, GetTilingDataReprFn repr_fn,
-                                GetModeledPerfForTestingFn perf_fn, AutofuseTilingFn autofuse_tiling_fn) {
+std::string GenerateTopnAndReprForDefaultConfigRequest(GenerateTopnSolutionsFn gen_fn,
+                                                       GetTilingDataReprFn repr_fn,
+                                                       GetModeledPerfForTestingFn perf_fn,
+                                                       AutofuseTilingFn autofuse_tiling_fn,
+                                                       uint32_t &default_workspace,
+                                                       uint32_t &default_block_dim) {
   std::vector<AutofuseTilingData> tiling_datas;
   std::vector<int64_t> workspaces;
   std::vector<int64_t> block_dims;
@@ -225,10 +229,11 @@ std::string GenerateTopnAndRepr(GenerateTopnSolutionsFn gen_fn, GetTilingDataRep
   EXPECT_TRUE(invalid_block_dims.empty());
 
   AutofuseTilingData default_tiling_data = {};
-  uint32_t default_workspace = 0;
-  uint32_t default_block_dim = 0;
+  default_workspace = 0;
+  default_block_dim = 0;
   EXPECT_EQ(autofuse_tiling_fn(&default_tiling_data, &default_workspace, &default_block_dim, &res_limit), 0);
 
+  // Default-config request path: strict default candidate assertions must stay scoped here.
   EXPECT_EQ(gen_fn(input_configs, 1, tiling_datas, workspaces, block_dims, &res_limit), 0);
   EXPECT_EQ(tiling_datas.size(), 1U);
   EXPECT_EQ(workspaces.size(), 1U);
@@ -296,16 +301,20 @@ TEST_F(TestBackendPgoAddAbsInductorConcatSplitCompile, SplitCompileChainWorks) {
   PrepareInputs(tiling_def, host_code, device_code);
 
   std::string host_bin;
+  DlHandle host_handle(nullptr);
   GenerateTopnSolutionsFn gen_fn = nullptr;
   GetTilingDataReprFn repr_fn = nullptr;
   GetModeledPerfForTestingFn perf_fn = nullptr;
   AutofuseTilingFn autofuse_tiling_fn = nullptr;
-  CompileHostAndResolve(tiling_def, host_code, host_bin, gen_fn, repr_fn, perf_fn, autofuse_tiling_fn);
+  CompileHostAndResolve(tiling_def, host_code, host_bin, host_handle, gen_fn, repr_fn, perf_fn, autofuse_tiling_fn);
 
-  std::string tiling_repr = GenerateTopnAndRepr(gen_fn, repr_fn, perf_fn, autofuse_tiling_fn);
+  uint32_t default_workspace = 0;
+  uint32_t default_block_dim = 0;
+  std::string tiling_repr = GenerateTopnAndReprForDefaultConfigRequest(
+      gen_fn, repr_fn, perf_fn, autofuse_tiling_fn, default_workspace, default_block_dim);
   ASSERT_FALSE(tiling_repr.empty());
 
-  // Verify empty input_configs (internal path) also works in the same session
+  // Public empty-config call path: wrapper normalizes to explicit default-config request.
   {
     std::vector<AutofuseTilingData> empty_tiling_datas;
     std::vector<int64_t> empty_workspaces;
@@ -314,8 +323,11 @@ TEST_F(TestBackendPgoAddAbsInductorConcatSplitCompile, SplitCompileChainWorks) {
     const std::vector<std::map<std::string, std::string>> empty_configs;
     EXPECT_EQ(gen_fn(empty_configs, 1, empty_tiling_datas, empty_workspaces, empty_block_dims, &res_limit), 0);
     ASSERT_EQ(empty_tiling_datas.size(), 1U);
-    EXPECT_GT(empty_block_dims[0], 0);
-    EXPECT_FALSE(repr_fn(&empty_tiling_datas[0]).empty());
+    ASSERT_EQ(empty_workspaces.size(), 1U);
+    ASSERT_EQ(empty_block_dims.size(), 1U);
+    EXPECT_EQ(repr_fn(&empty_tiling_datas[0]), tiling_repr);
+    EXPECT_EQ(empty_workspaces[0], static_cast<int64_t>(default_workspace));
+    EXPECT_EQ(empty_block_dims[0], static_cast<int64_t>(default_block_dim));
   }
 
   CompileAndVerifyKernels(tiling_def, device_code, tiling_repr);
