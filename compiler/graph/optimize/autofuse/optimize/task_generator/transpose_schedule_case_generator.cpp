@@ -19,6 +19,8 @@
 #include "ascir_ops_utils.h"
 #include "ascir_ops.h"
 #include "schedule_utils.h"
+#include "graph_properties_cache.h"
+#include "graph_properties_cache.h"
 
 
 namespace optimize {
@@ -107,7 +109,8 @@ Status TransposeFusionCaseGenerator::Generate(ascir::HintGraph &graph, std::vect
     return ge::SUCCESS;
   }
 
-  if (transpose_nodes.size() == 1UL) {
+  GraphPropertiesCache cache(graph);
+  if (transpose_nodes.size() == 1UL && !cache.HasReduce()) {
     // 单个Transpose：生成保留和消除两套模板，通过打分选择
     graphs.emplace_back(graph);
 
