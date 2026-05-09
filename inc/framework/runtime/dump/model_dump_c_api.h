@@ -82,7 +82,7 @@ struct TaskDumpInfo {
  * @param extended_attrs_size 扩展属性大小（预留，暂时不用）
  * @return Status 状态码
  */
-int32_t GeModelDumpManagerSetModelInfo(uint32_t model_id,
+int32_t VISIBILITY_EXPORT GeModelDumpManagerSetModelInfo(uint32_t model_id,
                                         void* instance_handle,
                                         const struct ModelDumpInfo* model_info,
                                         const void* extended_attrs,
@@ -97,7 +97,7 @@ int32_t GeModelDumpManagerSetModelInfo(uint32_t model_id,
  * @param extended_attrs_size 扩展属性大小（预留，暂时不用）
  * @return Status 状态码
  */
-int32_t GeModelDumpManagerAddTaskInfo(uint32_t model_id,
+int32_t VISIBILITY_EXPORT GeModelDumpManagerAddTaskInfo(uint32_t model_id,
                                       void* instance_handle,
                                       const struct TaskDumpInfo* task_info,
                                       const void* extended_attrs,
@@ -111,7 +111,7 @@ int32_t GeModelDumpManagerAddTaskInfo(uint32_t model_id,
  * @param extended_attrs_size 扩展属性大小（预留，暂时不用）
  * @return Status 状态码
  */
-int32_t GeModelDumpManagerDispatchDumpInfo(uint32_t model_id,
+int32_t VISIBILITY_EXPORT GeModelDumpManagerDispatchDumpInfo(uint32_t model_id,
                                             void* instance_handle,
                                             const void* extended_attrs,
                                             size_t extended_attrs_size);
@@ -127,7 +127,7 @@ int32_t GeModelDumpManagerDispatchDumpInfo(uint32_t model_id,
  * @param extended_attrs_size 扩展属性大小（预留，暂时不用）
  * @return Status 状态码
  */
-int32_t GeModelDumpManagerGetOpDescInfo(uint32_t model_id,
+int32_t VISIBILITY_EXPORT GeModelDumpManagerGetOpDescInfo(uint32_t model_id,
                                          void* instance_handle,
                                          uint32_t task_id,
                                          uint32_t stream_id,
@@ -142,7 +142,7 @@ int32_t GeModelDumpManagerGetOpDescInfo(uint32_t model_id,
  * @param extended_attrs 扩展属性（预留，暂时不用）
  * @param extended_attrs_size 扩展属性大小（预留，暂时不用）
  */
-void GeModelDumpManagerClear(uint32_t model_id,
+void VISIBILITY_EXPORT GeModelDumpManagerClear(uint32_t model_id,
                               void* instance_handle,
                               const void* extended_attrs,
                               size_t extended_attrs_size);
