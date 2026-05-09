@@ -3906,6 +3906,7 @@ void TilingLib::GenTopnGetTilingFunc(std::stringstream &ss, const ascir::FusedSc
 
   ss << "  PgoConfig::Instance().ResetRuntimeOverrides();" << std::endl;
   ss << "  std::string default_repr;" << std::endl;
+  ss << "  bool found_default_candidate = false;" << std::endl;
   ss << "  " << tiling << " default_tiling = search_tiling;" << std::endl;
   ss << "  if (is_default_config_request) {" << std::endl;
   ss << "    if (GetTiling(default_tiling, -1)) {" << std::endl;
@@ -3914,6 +3915,7 @@ void TilingLib::GenTopnGetTilingFunc(std::stringstream &ss, const ascir::FusedSc
   ss << "  }" << std::endl;
   GenTopnSearchTilingSetup(ss, tiling, fused_schedule_result);
   GenTopnCollectCandidates(ss, tiling);
+  ss << "  if (is_default_config_request && !found_default_candidate) { return -1; }" << std::endl;
   ss << "  OP_LOGI(OP_NAME, \"GetTiling collected %zu candidates\", response.candidate_solutions.size());" << std::endl;
   ss << "  return response.candidate_solutions.empty() ? -1 : 0;" << std::endl;
   ss << "}" << std::endl;
@@ -3953,10 +3955,11 @@ void TilingLib::GenTopnCollectCandidates(std::stringstream &ss, const std::strin
   ss << "      solution.tiling_data = raw_candidate.tiling_data;" << std::endl;
   ss << "      solution.canonical_repr = GetTilingDataRepr(&raw_candidate.tiling_data);" << std::endl;
   ss << "      if (solution.canonical_repr.empty()) { continue; }" << std::endl;
-  ss << "      double modeled_perf = EvaluateModeledPerf(raw_candidate.tiling_data);" << std::endl;
-  ss << "      if (!std::isfinite(modeled_perf)) { modeled_perf = DBL_MAX; }" << std::endl;
-  ss << "      solution.modeled_perf = modeled_perf;" << std::endl;
+  ss << "      double final_modeled_perf = EvaluateModeledPerf(raw_candidate.tiling_data);" << std::endl;
+  ss << "      if (!std::isfinite(final_modeled_perf)) { final_modeled_perf = DBL_MAX; }" << std::endl;
+  ss << "      solution.modeled_perf = final_modeled_perf;" << std::endl;
   ss << "      solution.is_default = is_default_config_request && !default_repr.empty() && (solution.canonical_repr == default_repr);" << std::endl;
+  ss << "      if (solution.is_default) { found_default_candidate = true; }" << std::endl;
   ss << "      OP_LOGI(OP_NAME, \"candidate: repr=%.80s perf=%.6f is_default=%d\", "
      << "solution.canonical_repr.c_str(), solution.modeled_perf, solution.is_default);" << std::endl;
   ss << "      response.candidate_solutions.push_back(solution);" << std::endl;
@@ -4004,13 +4007,11 @@ void TilingLib::GenGenerateTopnSolutionsEntry(std::stringstream &ss,
   ss << "  GetTilingRequest request;" << std::endl;
   (void)fused_schedule_result;  // symbol_values already captured in pgo_shape_dim
   ss << "  request.symbol_values = {" << pgo_shape_dim.shape_dim_use.str() << "};" << std::endl;
-  ss << "  std::vector<std::map<std::string, std::string>> normalized_configs;" << std::endl;
-  ss << "  if (input_configs.empty()) {" << std::endl;
-  ss << "    request.input_configs = nullptr;" << std::endl;
-  ss << "  } else {" << std::endl;
-  ss << "    normalized_configs = input_configs;" << std::endl;
-  ss << "    request.input_configs = &normalized_configs;" << std::endl;
+  ss << "  std::vector<std::map<std::string, std::string>> normalized_configs = input_configs;" << std::endl;
+  ss << "  if (normalized_configs.empty()) {" << std::endl;
+  ss << "    normalized_configs = std::vector<std::map<std::string, std::string>>{{}};" << std::endl;
   ss << "  }" << std::endl;
+  ss << "  request.input_configs = &normalized_configs;" << std::endl;
   ss << "  request.res_limit = res_limit;" << std::endl;
   ss << "  request.topn = topn;" << std::endl;
   ss << "  GetTilingResponse response;" << std::endl;
@@ -4078,6 +4079,11 @@ std::string TilingLib::GenTopnSelectorHelpersForInductor(const std::string &tili
   ss << "      continue;" << std::endl;
   ss << "    }" << std::endl;
   ss << "    auto &kept = deduplicated[iter->second];" << std::endl;
+  ss << "    if (!IsEqual(kept.modeled_perf, solution.modeled_perf)) {" << std::endl;
+  ss << "      OP_LOGW(OP_NAME, \"same repr with different modeled_perf, keep first: kept=%.6f, current=%.6f, repr=%.80s\", "
+     << "kept.modeled_perf, solution.modeled_perf, solution.canonical_repr.c_str());" << std::endl;
+  ss << "      continue;" << std::endl;
+  ss << "    }" << std::endl;
   ss << "    if (!kept.is_default && solution.is_default) {" << std::endl;
   ss << "      kept = solution;" << std::endl;
   ss << "    }" << std::endl;
