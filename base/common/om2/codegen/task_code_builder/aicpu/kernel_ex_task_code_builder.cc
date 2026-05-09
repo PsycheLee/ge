@@ -228,7 +228,7 @@ FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuArgs() const {
      auto args_info = ast_.Var("ArgsInfo *", "args_info");
  	   auto tf_ai_cpu_ex_info = ast_.Var("TfAiCpuExInfo *", "tf_ai_cpu_ex_info");
 
- 	   return ast_.DefineFunction("AssembleTfAicpuExInputOutputAddrInfo",{tf_ai_cpu_ex_info },
+ 	   return ast_.DefineFunction("AssembleTfAicpuExInputOutputAddrInfo",{args_info, tf_ai_cpu_ex_info },
  	     "aclError", {
  	       ChkNotNull(args_info),
  	       ast_.Assign(tf_ai_cpu_ex_info.Arrow("inputOutputAddr"), args_info.Arrow("dev_addr")),
