@@ -363,46 +363,60 @@ TEST_F(ModelDumpManagerTest, SetModelDumpInfoWithoutOverflowTest) {
     EXPECT_EQ(ret, SUCCESS);
 }
 
-// 测试 AddTaskDumpInfo - 无 Dump 启用场景
-TEST_F(ModelDumpManagerTest, AddTaskDumpInfoNoDumpEnabledTest) {
+// 测试 AddOm2TaskInfo - 无 Dump 启用场景
+TEST_F(ModelDumpManagerTest, AddOm2TaskInfoNoDumpEnabledTest) {
     ModelDumpManager manager(1);
-    TaskDumpInfo info{};
+    Om2TaskInfo info{};
     info.op_name = "test_op";
     info.task_id = 1;
     info.stream_id = 1;
 
-    Status ret = manager.AddTaskDumpInfo(info);
+    Status ret = manager.AddOm2TaskInfo(info);
     EXPECT_EQ(ret, SUCCESS);
 }
 
-// 测试 AddTaskDumpInfo - Data Dump 启用场景
-TEST_F(ModelDumpManagerTest, AddTaskDumpInfoDataDumpEnabledTest) {
+// 测试 AddOm2TaskInfo - Data Dump 启用场景
+TEST_F(ModelDumpManagerTest, AddOm2TaskInfoDataDumpEnabledTest) {
     // 启用 Data Dump
     DumpConfig::Instance().SetDataDumpEnabled(true);
 
     ModelDumpManager manager(1);
-    TaskDumpInfo info{};
+    Om2TaskInfo info{};
     info.op_name = "test_op";
     info.task_id = 1;
     info.stream_id = 1;
 
-    Status ret = manager.AddTaskDumpInfo(info);
+    Status ret = manager.AddOm2TaskInfo(info);
     EXPECT_EQ(ret, SUCCESS);
 }
 
-// 测试 AddTaskDumpInfo - Exception Dump 启用场景
-TEST_F(ModelDumpManagerTest, AddTaskDumpInfoExceptionDumpEnabledTest) {
+// 测试 AddOm2TaskInfo - Exception Dump 启用场景
+TEST_F(ModelDumpManagerTest, AddOm2TaskInfoExceptionDumpEnabledTest) {
     // 启用 Exception Dump
     DumpConfig::Instance().SetExceptionDumpEnabled(true);
 
     ModelDumpManager manager(1);
-    TaskDumpInfo info{};
+    Om2TaskInfo info{};
     info.op_name = "test_op";
     info.task_id = 1;
     info.stream_id = 1;
 
-    Status ret = manager.AddTaskDumpInfo(info);
+    Status ret = manager.AddOm2TaskInfo(info);
     EXPECT_EQ(ret, SUCCESS);
+}
+
+TEST_F(ModelDumpManagerTest, IsDataDumpEnabledTest) {
+    ModelDumpManager manager(1);
+    uint8_t is_data_dump = 1U;
+
+    Status ret = manager.IsDataDumpEnabled("test_op", &is_data_dump);
+    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_EQ(is_data_dump, 0U);
+
+    DumpConfig::Instance().SetDataDumpEnabled(true);
+    ret = manager.IsDataDumpEnabled("test_op", &is_data_dump);
+    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_EQ(is_data_dump, 1U);
 }
 
 // 测试 DispatchDumpInfo
@@ -421,11 +435,11 @@ TEST_F(ModelDumpManagerTest, DispatchDumpInfoDataDumpEnabledTest) {
     modelInfo.model_id = 1;
     manager.SetModelDumpInfo(modelInfo);
 
-    TaskDumpInfo taskInfo{};
+    Om2TaskInfo taskInfo{};
     taskInfo.op_name = "test_op";
     taskInfo.task_id = 1;
     taskInfo.stream_id = 1;
-    manager.AddTaskDumpInfo(taskInfo);
+    manager.AddOm2TaskInfo(taskInfo);
 
     Status ret = manager.DispatchDumpInfo();
     EXPECT_EQ(ret, SUCCESS);
@@ -434,7 +448,7 @@ TEST_F(ModelDumpManagerTest, DispatchDumpInfoDataDumpEnabledTest) {
 // ExceptionDumpImpl 测试
 TEST(ExceptionDumpImplTest, BasicTest) {
     ExceptionDumpImpl impl;
-    TaskDumpInfo info{};
+    Om2TaskInfo info{};
     info.op_name = "test_op";
     info.task_id = 1;
     info.stream_id = 1;
@@ -457,7 +471,7 @@ TEST(ExceptionDumpImplTest, GetOpDescInfoNotFoundTest) {
 
 TEST(ExceptionDumpImplTest, ClearTest) {
     ExceptionDumpImpl impl;
-    TaskDumpInfo info{};
+    Om2TaskInfo info{};
     info.op_name = "test_op";
     info.task_id = 1;
     info.stream_id = 1;
@@ -478,7 +492,7 @@ TEST(DataDumpImplTest, ConstructorDestructorTest) {
 
 TEST(DataDumpImplTest, SaveTaskTest) {
     DataDumpImpl impl;
-    TaskDumpInfo info{};
+    Om2TaskInfo info{};
     info.op_name = "test_op";
     info.task_id = 1;
     info.stream_id = 1;
