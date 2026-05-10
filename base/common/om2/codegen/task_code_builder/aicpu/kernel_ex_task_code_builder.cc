@@ -193,22 +193,31 @@ FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuExSessionIdInfo() cons
   auto config = ast_.Var("aclrtLaunchKernelCfg *", "config");
   auto tf_ai_cpu_ex_info = ast_.Var("TfAiCpuExInfo *", "tf_ai_cpu_ex_info");
 
-  auto session_id_to_device_ids = ast_.Var("static std::map<uint64_t, std::set<uint32_t>>", "session_id_to_device_ids");
   auto device_id = ast_.Var("int32_t *", "device_id");
   auto device_base = ast_.Var("void *", "device_base");
-  auto params = ast_.Var("std::vector<int64_t>", "params");
-  params.Resize(op_kernel_size);
+  auto tmp_args = ast_.Var("std::vector<int8_t>", "tmp_args");
+  tmp_args.Resize(op_kernel_size);
+  auto kKernelType = ast_.Var("uint32_t *", "kKernelType");
+  auto fwkOperateType = ast_.Var("uint32_t *", "fwkOperateType");
+
   return ast_.DefineFunction("AssembleTfAicpuExSessionIdInfo",{session_id, op_kernel_size,
     func_handle,block_dim,stream, config, tf_ai_cpu_ex_info },
   "aclError", {
     ast_.Assign(tf_ai_cpu_ex_info.Arrow("sessionID"), ast_.Deref(session_id)),
-    ast_.VarDecl(session_id_to_device_ids),
+    ast_.VarDecl(tmp_args),
+    ast_.VarDecl(kKernelType, 0U),
+    ast_.VarDecl(fwkOperateType, 0U),
+    MemcpyS(tmp_args.Data() + ast_.Sizeof("uint32_t"),
+      ast_.Sizeof("uint32_t"),kKernelType, ast_.Sizeof("uint32_t")),
+    MemcpyS(tmp_args.Data() + ast_.Sizeof("uint32_t") * 1,
+      ast_.Sizeof("uint32_t"),fwkOperateType, ast_.Sizeof("uint32_t")),
+    MemcpyS(tmp_args.Data() + ast_.Sizeof("uint32_t") * 2,
+   ast_.Sizeof("uint64_t"),session_id, ast_.Sizeof("uint64_t")),
     ast_.VarDecl(device_id, 0),
     ChkStatus(ast_.Call("aclrtGetDevice", {device_id })),
     ast_.VarDecl(device_base, nullptr),
-    ast_.VarDecl(params),
     ChkStatus(AclrtMallocAlign32(device_base.Addr(), op_kernel_size, "ACL_MEM_MALLOC_HUGE_FIRST")),
-    ChkStatus(AclrtMemcpy(device_base, op_kernel_size, params.Data(), op_kernel_size, "ACL_MEMCPY_HOST_TO_DEVICE")),
+    ChkStatus(AclrtMemcpy(device_base, op_kernel_size, tmp_args.Data(), op_kernel_size, "ACL_MEMCPY_HOST_TO_DEVICE")),
     ChkStatus(ast_.Call("TfAicpuKernelTaskDistribute", {
       device_base, op_kernel_size, func_handle, block_dim, stream, config})),
     ChkStatus(ast_.Call("aclrtSynchronizeStream", {stream })),
