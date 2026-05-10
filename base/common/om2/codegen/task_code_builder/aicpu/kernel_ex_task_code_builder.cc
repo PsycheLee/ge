@@ -12,6 +12,7 @@
 #include "common/om2/codegen/task_code_builder_factory.h"
 #include "common/om2/codegen/om2_model_utils.h"
 #include "aicpu_engine_struct.h"
+#include "common/ge_common/debug/ge_log.h"
 #include "common/om2/codegen/om2_aicpu_ext_info_handler.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/math_util.h"
@@ -294,6 +295,9 @@ FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuExSessionIdInfo() cons
  	 }
 
 Status KernelExTaskCodeBuilder::Contribute(TaskSemanticContributeContext &context) {
+  GELOGE(FAILED, "[OM2] ddddddddddddddddddddddd1");
+  GELOGI("OM2] ddddddddddddddddddddddd22222222222222");
+  GELOGD("[OM2] ddddddddddddddddddddddd33333333333333333333333333333333");
   GE_ASSERT_SUCCESS(TaskCodeBuilder::Contribute(context));
   semantic_.task_type = context.task_type;
   GE_ASSERT_NOTNULL(context.next_args_table_index);
