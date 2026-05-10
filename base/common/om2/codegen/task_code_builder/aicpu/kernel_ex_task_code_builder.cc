@@ -196,7 +196,6 @@ FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuExSessionIdInfo() cons
   auto device_id = ast_.Var("int32_t *", "device_id");
   auto device_base = ast_.Var("void *", "device_base");
   auto tmp_args = ast_.Var("std::vector<int8_t>", "tmp_args");
-  tmp_args.Resize(op_kernel_size);
   auto kKernelType = ast_.Var("uint32_t *", "kKernelType");
   auto fwkOperateType = ast_.Var("uint32_t *", "fwkOperateType");
 
@@ -205,6 +204,7 @@ FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuExSessionIdInfo() cons
   "aclError", {
     ast_.Assign(tf_ai_cpu_ex_info.Arrow("sessionID"), ast_.Deref(session_id)),
     ast_.VarDecl(tmp_args),
+    tmp_args.Resize(op_kernel_size),
     ast_.VarDecl(kKernelType, 0U),
     ast_.VarDecl(fwkOperateType, 0U),
     MemcpyS(tmp_args.Data() + ast_.Sizeof("uint32_t"),
