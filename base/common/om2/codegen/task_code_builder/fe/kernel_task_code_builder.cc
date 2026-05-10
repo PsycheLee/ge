@@ -364,11 +364,17 @@ Status KernelTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items) {
   std::vector<Arg> args_vars;
   for (const auto &args_addr_node : args_addr_nodes_) {
     (void)items.insert(items.cend(), args_addr_node.nodes.cbegin(), args_addr_node.nodes.cend());
-    args_vars.emplace_back(ast_.Var("auto", args_addr_node.var_name));
+    if (!args_addr_node.tensor_var_name.empty()) {
+      args_vars.emplace_back(ast_.Var("auto", args_addr_node.tensor_var_name).Attr("device_address"));
+    } else {
+      args_vars.emplace_back(ast_.Var("auto", args_addr_node.var_name));
+    }
   }
   GE_ASSERT_TRUE(semantic_.args_table_entry.has_value());
   if (IsAicoreTask(semantic_)) {
-    auto cfg_holder = AppendLaunchConfigSetup(op_index, items);
+    auto cfg_holder = AppendLaunchConfigSetup(op_index, items,
+                                              ast_.Call("GetIsDataDump", {
+                                                  Arg::StringLiteral(header_.op_name), model_id_, instance_handle_}));
     items.emplace_back(ChkStatus(ast_.Call("KernelTaskDistribute", {
         FlattenHostArgs(args_vars),
         args_table_.Attr("GetArgsInfo")(static_cast<int64_t>(semantic_.args_table_entry->table_index)),
@@ -376,6 +382,7 @@ Status KernelTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items) {
         static_cast<int64_t>(semantic_.launch.block_dim),
         stream_list_[static_cast<int64_t>(semantic_.launch.stream_id)],
         cfg_holder.Attr("cfg").Addr()})));
+    items.emplace_back(ChkStatus(BuildReportLaunchedTaskCall()));
   } else if (IsAicpuTask(semantic_)) {
     GE_ASSERT_SUCCESS(AppendDistributionForAicpu(args_vars, items));
   } else {
@@ -420,7 +427,7 @@ StructDecl *KernelTaskCodeBuilder::BuildLaunchKernelConfig() const {
       ast_.Field("aclrtEngineType", "engine_type{ACL_RT_ENGINE_TYPE_AIC}"),
       ast_.Field("uint32_t", "block_dim_offset{0U}"),
       ast_.Field("bool", "is_block_task_prefetch{false}"),
-      ast_.Field("bool", "is_data_dump{false}"),
+      ast_.Field("uint8_t", "is_data_dump{0U}"),
       ast_.Field("uint16_t", "time_out{0U}"),
       ast_.Field("uint32_t", "local_memory_size{0U}"),
   });
@@ -447,8 +454,7 @@ FunctionDef *KernelTaskCodeBuilder::BuildAssembleLaunchConfig() const {
                   ast_.StaticCast("uint8_t", launch_config.Attr("is_block_task_prefetch"))),
       ast_.PostInc(actual_cfg_num),
       ast_.Assign(attrs[actual_cfg_num].Attr("id"), "ACL_RT_LAUNCH_KERNEL_ATTR_DATA_DUMP"),
-      ast_.Assign(attrs[actual_cfg_num].Attr("value").Attr("isDataDump"),
-                  ast_.StaticCast("uint8_t", launch_config.Attr("is_data_dump"))),
+      ast_.Assign(attrs[actual_cfg_num].Attr("value").Attr("isDataDump"), launch_config.Attr("is_data_dump")),
       ast_.PostInc(actual_cfg_num),
       ast_.Assign(attrs[actual_cfg_num].Attr("id"), "ACL_RT_LAUNCH_KERNEL_ATTR_DYN_UBUF_SIZE"),
       ast_.Assign(attrs[actual_cfg_num].Attr("value").Attr("dynUBufSize"),
@@ -604,11 +610,25 @@ Status KernelTaskCodeBuilder::BuildAddrGenInfoFromSemantic(const AddrSemantic &s
   switch (semantic.kind) {
     case AddrValueKind::kConstTensor:
       GE_ASSERT_TRUE(!semantic.symbol_hint.empty(), "[OM2] Const tensor symbol hint is empty.");
+      addr_gen_info.tensor_var_name = semantic.symbol_hint;
       return SUCCESS;
     case AddrValueKind::kInputInstance:
     case AddrValueKind::kOutputInstance:
-    case AddrValueKind::kWorkspace:
       GE_ASSERT_TRUE(!semantic.symbol_hint.empty(), "[OM2] Addr semantic symbol hint is empty.");
+      if (semantic.is_reused_from_upstream) {
+        if (IsAicoreTask(semantic_)) {
+          addr_gen_info.tensor_var_name = semantic.symbol_hint;
+        }
+        return SUCCESS;
+      }
+      if (IsAicoreTask(semantic_) && semantic.tensor_info.has_value()) {
+        return BuildAddrGenInfoForIoTensor(semantic, addr_gen_info);
+      }
+      addr_gen_info.nodes.emplace_back(
+          ast_.VarDecl("auto", semantic.symbol_hint, GetAddr(total_dev_mem_ptr_, semantic.mem_offset)));
+      return SUCCESS;
+    case AddrValueKind::kWorkspace:
+      GE_ASSERT_TRUE(!semantic.symbol_hint.empty(), "[OM2] Workspace symbol hint is empty.");
       if (semantic.is_reused_from_upstream) {
         return SUCCESS;
       }
@@ -641,6 +661,24 @@ Status KernelTaskCodeBuilder::BuildAddrGenInfoFromSemantic(const AddrSemantic &s
   }
 }
 
+Status KernelTaskCodeBuilder::BuildAddrGenInfoForIoTensor(const AddrSemantic &semantic,
+                                                          RenderedAddrInfo &addr_gen_info) const {
+  GE_ASSERT_TRUE(semantic.tensor_info.has_value(), "[OM2] Tensor info is required for io tensor render.");
+  const auto &tensor_info = *semantic.tensor_info;
+  const std::string shape_var_name = semantic.symbol_hint + "_shape";
+  addr_gen_info.tensor_var_name = semantic.symbol_hint;
+  addr_gen_info.nodes.emplace_back(
+      ast_.VarDecl("std::vector<int64_t>", shape_var_name, ast_.InitList(ConvertToArgs(tensor_info.shape_dims))));
+  addr_gen_info.nodes.emplace_back(
+      ast_.VarDecl("Om2Tensor", semantic.symbol_hint, ast_.Call("BuildOm2Tensor", {
+          GetAddr(total_dev_mem_ptr_, semantic.mem_offset),
+          ast_.ULong(tensor_info.size),
+          tensor_info.data_type,
+          tensor_info.format,
+          ast_.Var("std::vector<int64_t>", shape_var_name)})));
+  return SUCCESS;
+}
+
 Status KernelTaskCodeBuilder::BuildAddrGenInfoForLevel1DescPtr(const AddrSemantic &semantic,
                                                            RenderedAddrInfo &addr_gen_info) const {
   GE_ASSERT_TRUE(!semantic.symbol_hint.empty(), "[OM2] Level1 desc symbol hint is empty.");
@@ -663,6 +701,36 @@ Status KernelTaskCodeBuilder::BuildAddrGenInfoForShapeInfoBuffer(const AddrSeman
   addr_gen_info.nodes.emplace_back(
       ast_.VarDecl("std::vector<int64_t>", semantic.symbol_hint, ast_.InitList(ConvertToArgs(*semantic.shape_info))));
   return SUCCESS;
+}
+
+Expr *KernelTaskCodeBuilder::BuildTaskIoEntries(const std::vector<AddrSemantic> &addrs) const {
+  std::vector<Arg> entries;
+  for (const auto &addr : addrs) {
+    if (!addr.tensor_info.has_value()) {
+      continue;
+    }
+    entries.emplace_back(std::vector<Arg>{
+        ast_.Var("Om2Tensor", addr.symbol_hint).Addr(),
+        std::to_string(addr.tensor_info->args_offset) + "U"});
+  }
+  return ast_.InitList(entries);
+}
+
+ExprRef KernelTaskCodeBuilder::BuildReportLaunchedTaskCall() const {
+  const auto table_index = static_cast<int64_t>(semantic_.args_table_entry->table_index);
+  auto args_info = args_table_.Attr("GetArgsInfo")(table_index);
+  return ast_.Call("ReportLaunchedOm2Task", {
+      Arg::StringLiteral(header_.op_name),
+      Arg::StringLiteral(header_.op_type),
+      std::to_string(header_.op_desc_id) + "U",
+      ast_.ReinterpretCast("uintptr_t", args_info.Arrow("dev_addr")),
+      args_info.Arrow("size"),
+      BuildTaskIoEntries(semantic_.input_addrs),
+      BuildTaskIoEntries(semantic_.output_addrs),
+      ast_.UInt(static_cast<uint32_t>(semantic_.task_type)),
+      stream_list_[static_cast<int64_t>(semantic_.launch.stream_id)],
+      model_id_,
+      instance_handle_});
 }
 
 Status KernelTaskCodeBuilder::AppendAicpuArgsCode(Arg iow_addr, const VarRef &args_var,
@@ -727,22 +795,24 @@ std::string KernelTaskCodeBuilder::SerializeBytesToOctalString(const std::vector
   return code_stream.str();
 }
 
-Expr *KernelTaskCodeBuilder::BuildLaunchConfigExpr(const LaunchConfigSemantic &launch_config) const {
+Expr *KernelTaskCodeBuilder::BuildLaunchConfigExpr(const LaunchConfigSemantic &launch_config, Arg is_data_dump) const {
   return ast_.InitList({
       ast_.UInt(launch_config.schedule_mode),
       launch_config.engine_type,
       ast_.UInt(launch_config.block_dim_offset),
       launch_config.is_block_task_prefetch,
-      launch_config.is_data_dump,
+      is_data_dump.Empty() ? Arg(ast_.UInt(launch_config.is_data_dump)) : is_data_dump,
       ast_.UInt(launch_config.time_out),
       ast_.UInt(launch_config.local_memory_size)});
 }
 
-VarRef KernelTaskCodeBuilder::AppendLaunchConfigSetup(size_t op_index, std::vector<BodyItem> &items) const {
+VarRef KernelTaskCodeBuilder::AppendLaunchConfigSetup(size_t op_index, std::vector<BodyItem> &items,
+                                                      Arg is_data_dump) const {
   const std::string cfg_holder_var_name = "op" + std::to_string(op_index) + "_cfg_holder";
   auto cfg_holder = ast_.Var("LaunchKernelCfgHolder", cfg_holder_var_name);
   items.emplace_back(ast_.VarDecl(cfg_holder));
-  items.emplace_back(ast_.Call("AssembleLaunchConfig", {cfg_holder, BuildLaunchConfigExpr(semantic_.launch.config)}));
+  items.emplace_back(ast_.Call("AssembleLaunchConfig", {
+      cfg_holder, BuildLaunchConfigExpr(semantic_.launch.config, is_data_dump)}));
   return cfg_holder;
 }
 
