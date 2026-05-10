@@ -271,7 +271,16 @@ void *HcomGetA5AicpuContext(const rtStream_t stream, const void *tilingData, con
   CHK_PRT_RET(!ge::HcomTopoInfo::Instance().TryGetGroupTopoInfo(groupName, topoInfo),
               HCCL_ERROR("Failed to get topo info for group %s.", groupName), nullptr);
 
-  HCCL_INFO("Set notify %p to group %s.", topoInfo.notify_handle, groupName);
+  rtStream_t opstream = nullptr;
+  ret = HcomGetAicpuOpStreamNotify(groupName, &opstream, 1, &topoInfo.notify_handle);
+  CHK_PRT_RET(ret != HCCL_SUCCESS,
+              HCCL_ERROR("GE_MC2_A5_RESOURCE failed to get AICPU op stream notify for group %s, "
+                         "errNo[0x%016llx].",
+                         groupName, HCCL_ERROR_CODE(ret)),
+              nullptr);
+
+  HCCL_INFO("GE_MC2_A5_RESOURCE get AICPU op stream notify success, group %s, opstream %p, notify %p.", groupName,
+            opstream, topoInfo.notify_handle);
   ge::HcomTopoInfo::Instance().SetGroupTopoInfo(groupName, topoInfo);
 
   HCCL_INFO("GE_MC2_A5_RESOURCE create A5 AICPU context for group %s successfully, address %p.", groupName, context);
