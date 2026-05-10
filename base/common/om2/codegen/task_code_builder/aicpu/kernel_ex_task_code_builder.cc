@@ -16,6 +16,10 @@
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/math_util.h"
 
+#include <iostream>
+#include <fstream>
+#include <string>
+
 namespace ge {
 namespace {
 const std::string kAttrAicpuAllshape = "_AllShape";
@@ -294,7 +298,17 @@ FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuExSessionIdInfo() cons
  	 }
 
 Status KernelExTaskCodeBuilder::Contribute(TaskSemanticContributeContext &context) {
+  std::cout << "ddddddddddd"<< std::endl;
   GE_ASSERT_SUCCESS(TaskCodeBuilder::Contribute(context));
+  std::ofstream file1("/npu/wangbin/Cases/Baize-master/feature/GE/atc/milanc26_atc_acl_support_om2/output001.txt");
+  if (file1.is_open()) {
+    file1 << "dddddddd123"<< std::endl;
+    file1 << "dddddddd456"<< std::endl;
+    file1.close();
+    std::cout << "success！" << std::endl;
+  } else {
+    std::cout << "failed！" << std::endl;
+  }
   semantic_.task_type = context.task_type;
   GE_ASSERT_NOTNULL(context.next_args_table_index);
   GE_ASSERT_NOTNULL(context.next_host_args_offset);
