@@ -14,7 +14,6 @@ add_library(acl_mdl_impl SHARED
     model/model_common.cpp
     model/acl_aipp.cpp
     model/aipp_param_check.cpp
-    model/model_config_om2.cpp
     model/acl_resource_manager.cpp
     model/init_callback_register.cpp
     types/tensor_desc_internal.cpp
@@ -43,6 +42,7 @@ target_include_directories(acl_mdl_impl PRIVATE
     ${AIR_CODE_DIR}/inc/graph_metadef/external
     ${ASCEND_INSTALL_PATH}/include
     ${ASCEND_INSTALL_PATH}/include/acl
+    ${ASCEND_INSTALL_PATH}/include/external/ge_common
     ${AIR_CODE_DIR}/base/metadef/pkg_inc
     ${ASCEND_INSTALL_PATH}/pkg_inc
     ${ASCEND_INSTALL_PATH}/pkg_inc/runtime
@@ -165,7 +165,6 @@ target_compile_definitions(acl_mdl_impl_om2 PRIVATE
     $<IF:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>,OS_TYPE=WIN,OS_TYPE=0>
     FUNC_VISIBILITY
     google=ascend_private
-    acl_mdl_impl_om2_EXPORTS
 )
 
 target_link_options(acl_mdl_impl_om2 PRIVATE
@@ -183,13 +182,6 @@ target_link_libraries(acl_mdl_impl_om2 PRIVATE
     -Wl,--whole-archive
     -Wl,--no-whole-archive
     -Wl,--no-as-needed
-    acl_mdl_impl
-    gert
-    ge_executor_shared
-    ge_common_base
-    graph_base
-    graph
-    om2_executor
     -Wl,--as-needed
     $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
     -ldl
@@ -214,8 +206,10 @@ target_include_directories(acl_mdl PRIVATE
 
     ${ASCEND_INSTALL_PATH}/pkg_inc/base
     ${ASCEND_INSTALL_PATH}/pkg_inc/profiling
+    ${ASCEND_INSTALL_PATH}/pkg_inc/common
     ${ASCEND_INSTALL_PATH}/include/prof
     ${ASCEND_INSTALL_PATH}/include
+    ${ASCEND_INSTALL_PATH}/include/external
     ${ASCEND_INSTALL_PATH}/include/acl
 
     ${TOP_DIR}/air/inc
