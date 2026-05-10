@@ -65,18 +65,9 @@ Status ModelDumpManager::AddOm2TaskInfo(const Om2TaskInfo& task_info, uint8_t* i
   GELOGD("AddOm2TaskInfo: op_name=%s, task_id=%u, stream_id=%u",
          op_name, task_info.task_id, task_info.stream_id);
 
-  // 先根据配置判断该算子是否需要 dump
-  const bool need_dump = DumpConfig::Instance().IsOpNeedDump(op_name);
-  GELOGD("AddOm2TaskInfo: op_name=%s, need_dump=%u", op_name, need_dump);
-
-  // 通过出参返回给调用方：0=false, 1=true
+  // 出参：默认为需要 dump（1），由调用方或后续流程决定
   if (is_data_dump != nullptr) {
-    *is_data_dump = need_dump ? 1U : 0U;
-  }
-
-  // 如果不需要 dump，直接返回
-  if (!need_dump) {
-    return SUCCESS;
+    *is_data_dump = 1U;
   }
 
   // task_type 类型转换
