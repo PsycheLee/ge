@@ -11,6 +11,7 @@
 #include "framework/runtime/dump/dump_config.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/debug/log.h"
+#include "common/ge_common/util.h"
 
 namespace ge {
 namespace dump {
@@ -429,6 +430,15 @@ Status DumpConfig::ParseDumpConfigFromJson(const nlohmann::json& dumpJson) {
   const nlohmann::json& jsDumpConfig = dumpJson[GE_DUMP];
   ParseBasicConfigurations(jsDumpConfig);
   ParseComplexConfigs(jsDumpConfig);
+
+  // 对齐 V1：dump_path 末尾加上时间戳
+  if (!dump_path_.empty()) {
+    // 确保路径以 / 结尾
+    if (dump_path_[dump_path_.size() - 1U] != '/') {
+      dump_path_ += "/";
+    }
+    dump_path_ += CurrentTimeInStr() + "/";
+  }
 
   // 根据配置设置开关
   if (!dump_path_.empty() || !model_dump_config_list_.empty()) {
