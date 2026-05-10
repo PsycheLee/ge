@@ -37,6 +37,15 @@ class DataDumpImpl {
   void Clear();
 
  private:
+  struct InnerTensorInfo {
+    uint64_t offset;
+    uint64_t device_address;
+    uint64_t size;
+    int32_t data_type;
+    int32_t format;
+    std::vector<int64_t> shape_dims;
+  };
+
   struct InnerDumpInfo {
     uint32_t task_id;
     uint32_t stream_id;
@@ -50,8 +59,8 @@ class DataDumpImpl {
     std::string op_name;
     std::string op_type;
     bool is_raw_address;
-    std::vector<Om2Tensor> inputs;
-    std::vector<Om2Tensor> outputs;
+    std::vector<InnerTensorInfo> inputs;
+    std::vector<InnerTensorInfo> outputs;
     std::vector<uint64_t> workspace_addrs;
     std::vector<uint64_t> workspace_sizes;
   };

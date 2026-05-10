@@ -433,7 +433,7 @@ class Om2ModelExecutor::Impl {
     GE_ASSERT_NOTNULL(run_model_info_.rt_model_handle);
     GE_ASSERT_TRUE(dump_manager_ != nullptr);
     ge::dump::ModelDumpInfo model_dump_info{};
-    model_dump_info.model_id = load_arg.model_id;
+    model_dump_info.model_id = 0U;
     model_dump_info.model_name = run_model_info_.model_name.c_str();
     model_dump_info.root_graph_name = run_model_info_.root_graph_name.c_str();
     model_dump_info.device_id = static_cast<uint32_t>(load_arg.device_id);

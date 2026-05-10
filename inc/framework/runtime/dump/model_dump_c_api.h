@@ -21,13 +21,17 @@ extern "C" {
 
 // ============ Tensor信息 ============
 struct Om2Tensor {
-    uint64_t offset;             // 这个 tensor 的地址在 args buffer 中的偏移（字节）
     uint64_t device_address;     // 保留字段，暂时填 0
     uint64_t size;
     int32_t data_type;
     int32_t format;
     const int64_t* shape_dims;
     uint32_t shape_dims_num;
+};
+
+struct Om2TaskIoEntry {
+    const struct Om2Tensor* tensor;
+    uint64_t offset;             // 这个 tensor 的地址在 args buffer 中的偏移（字节）
 };
 
 // ============ 模型 Dump 信息 ============
@@ -57,9 +61,9 @@ struct Om2TaskInfo {
 
     // 输入输出
     uint32_t input_num;
-    const struct Om2Tensor* inputs;
+    const struct Om2TaskIoEntry* inputs;
     uint32_t output_num;
-    const struct Om2Tensor* outputs;
+    const struct Om2TaskIoEntry* outputs;
 
     // Workspace
     uint32_t workspace_num;
@@ -96,15 +100,26 @@ int32_t VISIBILITY_EXPORT GeModelDumpManagerSetModelInfo(uint32_t model_id,
  * @param task_info Task Dump 信息
  * @param extended_attrs 扩展属性（预留，暂时不用）
  * @param extended_attrs_size 扩展属性大小（预留，暂时不用）
- * @param is_data_dump [出参]该算子是否需要 data dump，0=false, 1=true，可为 nullptr
  * @return Status 状态码
  */
 int32_t VISIBILITY_EXPORT ReportTaskInfo(uint32_t model_id,
                                       void* instance_handle,
                                       const struct Om2TaskInfo* task_info,
                                       const void* extended_attrs,
-                                      size_t extended_attrs_size,
-                                      uint8_t* is_data_dump);
+                                      size_t extended_attrs_size);
+
+/**
+ * @brief 查询指定算子是否需要 Data Dump
+ * @param model_id 模型 ID（预留，暂时不用）
+ * @param instance_handle ModelDumpManager 实例指针
+ * @param op_name 算子名称
+ * @param is_data_dump [出参]该算子是否需要 data dump，0=false, 1=true
+ * @return Status 状态码
+ */
+int32_t VISIBILITY_EXPORT IsDataDumpEnabled(uint32_t model_id,
+                                            void* instance_handle,
+                                            const char* op_name,
+                                            uint8_t* is_data_dump);
 
 /**
  * @brief 下发 Dump 信息
