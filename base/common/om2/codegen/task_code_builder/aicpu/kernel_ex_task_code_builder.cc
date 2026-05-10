@@ -152,36 +152,26 @@ FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuArgs() const {
  	   auto target_args_ptr = ast_.Var("void *", "target_args_ptr");
  	   auto target_args_len = ast_.Var("size_t", "target_args_len");
  	   auto tf_ai_cpu_ex_info = ast_.Var("TfAiCpuExInfo *", "tf_ai_cpu_ex_info");
-
  	   auto tmp_args = ast_.Var("std::vector<uint8_t>", "tmp_args");
-
  	   return ast_.DefineFunction("AssembleTfAicpuArgs",
  	     { kernel_ex_args, kernel_ex_args_len, target_args_ptr, target_args_len, tf_ai_cpu_ex_info },
  	     "aclError", {
  	       ast_.VarDecl(tmp_args),
  	       tmp_args.Resize(target_args_len),
-
- 	       MemcpyS(tmp_args.Data(), target_args_len, kernel_ex_args, kernel_ex_args_len),
-
- 	       MemcpyS(tmp_args.Data() + ast_.Sizeof("uint32_t") * 2,
- 	         ast_.Sizeof("uint64_t"),tf_ai_cpu_ex_info.Arrow("sessionID").Addr(), ast_.Sizeof("uint64_t")),
-
- 	       MemcpyS(tmp_args.Data() + ast_.Sizeof("uint32_t") * 2 + ast_.Sizeof("uint64_t") * 2,
- 	         ast_.Sizeof("uint64_t"), tf_ai_cpu_ex_info.Arrow("kernelID").Addr(), ast_.Sizeof("uint64_t")),
-
- 	       MemcpyS(tmp_args.Data() + ast_.Sizeof("uint32_t") * 2 + ast_.Sizeof("uint64_t") * 9,
- 	         ast_.Sizeof("uint64_t"), tf_ai_cpu_ex_info.Arrow("workspaceBaseAddr").Addr(), ast_.Sizeof("uint64_t")),
-
- 	       MemcpyS(tmp_args.Data() + ast_.Sizeof("uint32_t") * 2 + ast_.Sizeof("uint64_t") * 10,
- 	         ast_.Sizeof("uint64_t"), tf_ai_cpu_ex_info.Arrow("inputOutputAddr").Addr(), ast_.Sizeof("uint64_t")),
-
- 	       MemcpyS(tmp_args.Data() + ast_.Sizeof("uint32_t") * 2 + ast_.Sizeof("uint64_t") * 11,
- 	         ast_.Sizeof("uint64_t"), tf_ai_cpu_ex_info.Arrow("extInfoLen").Addr(), ast_.Sizeof("uint64_t")),
-
- 	       MemcpyS(tmp_args.Data() + ast_.Sizeof("uint32_t") * 2 + ast_.Sizeof("uint64_t") * 12,
- 	         ast_.Sizeof("uint64_t"), tf_ai_cpu_ex_info.Arrow("extInfoAddr").Addr(), ast_.Sizeof("uint64_t")),
-
- 	       MemcpyS(target_args_ptr, target_args_len, tmp_args.Data(), target_args_len),
+ 	       ChkStatus(MemcpyS(tmp_args.Data(), target_args_len, kernel_ex_args, kernel_ex_args_len)),
+ 	       ChkStatus(MemcpyS(tmp_args.Data() + ast_.Sizeof("uint32_t") * 2,
+ 	         ast_.Sizeof("uint64_t"),tf_ai_cpu_ex_info.Arrow("sessionID").Addr(), ast_.Sizeof("uint64_t"))),
+ 	       ChkStatus(MemcpyS(tmp_args.Data() + ast_.Sizeof("uint32_t") * 2 + ast_.Sizeof("uint64_t") * 2,
+ 	         ast_.Sizeof("uint64_t"), tf_ai_cpu_ex_info.Arrow("kernelID").Addr(), ast_.Sizeof("uint64_t"))),
+ 	       ChkStatus(MemcpyS(tmp_args.Data() + ast_.Sizeof("uint32_t") * 2 + ast_.Sizeof("uint64_t") * 9,
+ 	         ast_.Sizeof("uint64_t"), tf_ai_cpu_ex_info.Arrow("workspaceBaseAddr").Addr(), ast_.Sizeof("uint64_t"))),
+ 	       ChkStatus(MemcpyS(tmp_args.Data() + ast_.Sizeof("uint32_t") * 2 + ast_.Sizeof("uint64_t") * 10,
+ 	         ast_.Sizeof("uint64_t"), tf_ai_cpu_ex_info.Arrow("inputOutputAddr").Addr(), ast_.Sizeof("uint64_t"))),
+ 	       ChkStatus(MemcpyS(tmp_args.Data() + ast_.Sizeof("uint32_t") * 2 + ast_.Sizeof("uint64_t") * 11,
+ 	         ast_.Sizeof("uint64_t"), tf_ai_cpu_ex_info.Arrow("extInfoLen").Addr(), ast_.Sizeof("uint64_t"))),
+ 	       ChkStatus(MemcpyS(tmp_args.Data() + ast_.Sizeof("uint32_t") * 2 + ast_.Sizeof("uint64_t") * 12,
+ 	         ast_.Sizeof("uint64_t"), tf_ai_cpu_ex_info.Arrow("extInfoAddr").Addr(), ast_.Sizeof("uint64_t"))),
+ 	       ChkStatus(MemcpyS(target_args_ptr, target_args_len, tmp_args.Data(), target_args_len)),
  	       ast_.Return("ACL_SUCCESS")
  	     });
  	 }
@@ -207,14 +197,8 @@ FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuExSessionIdInfo() cons
     ast_.Assign(tf_ai_cpu_ex_info.Arrow("sessionID"), ast_.Deref(session_id)),
     ast_.VarDecl(tmp_args),
     tmp_args.Resize(op_kernel_size),
-    ast_.VarDecl(kKernelType, 0U),
-    ast_.VarDecl(fwkOperateType, 0U),
-    MemcpyS(tmp_args.Data() + ast_.Sizeof("uint32_t"),
-      ast_.Sizeof("uint32_t"),kKernelType, ast_.Sizeof("uint32_t")),
-    MemcpyS(tmp_args.Data() + ast_.Sizeof("uint32_t") * 1,
-      ast_.Sizeof("uint32_t"),fwkOperateType, ast_.Sizeof("uint32_t")),
-    MemcpyS(tmp_args.Data() + ast_.Sizeof("uint32_t") * 2,
-   ast_.Sizeof("uint64_t"),session_id, ast_.Sizeof("uint64_t")),
+    ChkStatus(MemcpyS(tmp_args.Data() + ast_.Sizeof("uint32_t") * 1,
+   ast_.Sizeof("uint64_t"),session_id, ast_.Sizeof("uint64_t"))),
     ast_.VarDecl(device_id, 0),
     ChkStatus(ast_.Call("aclrtGetDevice", {device_id.Addr() })),
     ast_.VarDecl(device_base, nullptr),
@@ -251,7 +235,7 @@ FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuExSessionIdInfo() cons
  	     kernel_ex_task_info_len,tf_ai_cpu_ex_info },
  	     "aclError", {
  	       ast_.VarDecl(tmp_task_info, ast_.MakeUniqueArray(BuiltinType::kUInt8, kernel_ex_task_info_len)),
- 	       MemcpyS(tmp_task_info.GetPtr(), kernel_ex_task_info_len, kernel_ex_task_info, kernel_ex_task_info_len),
+ 	       ChkStatus(MemcpyS(tmp_task_info.GetPtr(), kernel_ex_task_info_len, kernel_ex_task_info, kernel_ex_task_info_len)),
  	       ast_.VarDecl(workspace_dev_ptr, nullptr),
  	       ChkStatus(AclrtMallocAlign32(workspace_dev_ptr.Addr(), kernel_ex_task_info_len, "ACL_MEM_MALLOC_HUGE_FIRST")),
  	       ChkStatus(AclrtMemcpy(workspace_dev_ptr, kernel_ex_task_info_len, tmp_task_info.GetPtr(), kernel_ex_task_info_len, "ACL_MEMCPY_HOST_TO_DEVICE")),
@@ -285,7 +269,7 @@ FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuExSessionIdInfo() cons
  	     tf_ai_cpu_ex_info },
  	     "aclError", {
  	       ast_.VarDecl(tmp_ext_info, ast_.MakeUniqueArray(BuiltinType::kUInt8, kernel_ex_ext_info_len)),
- 	       MemcpyS(tmp_ext_info.GetPtr(), kernel_ex_ext_info_len, kernel_ex_ext_info, kernel_ex_ext_info_len),
+ 	       ChkStatus(MemcpyS(tmp_ext_info.GetPtr(), kernel_ex_ext_info_len, kernel_ex_ext_info, kernel_ex_ext_info_len)),
  	       ast_.VarDecl(ext_info_dev_ptr, nullptr),
  	       ChkStatus(AclrtMallocAlign32(ext_info_dev_ptr.Addr(), kernel_ex_ext_info_len, "ACL_MEM_MALLOC_HUGE_FIRST")),
  	       ChkStatus(AclrtMemcpy(ext_info_dev_ptr, kernel_ex_ext_info_len, tmp_ext_info.GetPtr(), kernel_ex_ext_info_len, "ACL_MEMCPY_HOST_TO_DEVICE")),
