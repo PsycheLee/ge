@@ -99,7 +99,7 @@ Status KernelExTaskCodeBuilder::InitTaskExtInfo(const std::string &ext_info, con
   const uint32_t num_outputs = static_cast<uint32_t>(op_desc->GetOutputsSize());
   om2::Om2AicpuExtInfoHandler ext_handle(op_desc->GetName(), num_inputs, num_outputs, unknown_type);
   GE_CHK_STATUS_RET(ext_handle.Parse(ext_info), "[OM2][Parse][KernelExtInfo] failed, ext_info_size: %zu", ext_info.size());
-  GE_CHK_STATUS_RET(ext_handle.UpdateExecuteMode(true), "[OM2][Update][ExecuteMode] failed.");
+  GE_CHK_STATUS_RET(ext_handle.UpdateExecuteMode(false), "[OM2][Update][ExecuteMode] failed.");
   deploy_type_flag_ = ext_handle.GetDeployTypeFlag();
   mem_type_ = ext_handle.GetMemType();
   memcpy_kind_ = ext_handle.GetMemcpyKind();
