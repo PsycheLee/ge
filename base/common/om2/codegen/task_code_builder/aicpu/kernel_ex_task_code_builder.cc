@@ -19,6 +19,7 @@
 namespace ge {
 namespace {
 const std::string kAttrAicpuAllshape = "_AllShape";
+const std::string kTfSessionTask = "TfSessionTask";
 }
 
 std::string KernelExTaskCodeBuilder::SerializeBytesToOctalString(const std::vector<uint8_t> &buffer) const {
@@ -57,6 +58,9 @@ Status KernelExTaskCodeBuilder::InitLaunchBaseInfo(const TaskSemanticContributeC
   const auto func_handle_it = context.func_handle_indices->find(context.op_desc->GetType());
   GE_ASSERT_TRUE(func_handle_it != context.func_handle_indices->end(), "[OM2] func handle not found, key: %s", context.op_desc->GetType().c_str());
   semantic_.launch.func_handle_index = func_handle_it->second;
+  const auto session_func_handle_it = context.func_handle_indices->find(kTfSessionTask);
+  GE_ASSERT_TRUE(session_func_handle_it != context.func_handle_indices->end(), "[OM2] tf session func handle not found");
+  semantic_.launch.func_handle_max_index = session_func_handle_it->second;
   return SUCCESS;
 }
 
@@ -349,7 +353,7 @@ Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items)
   items.emplace_back(ast_.Call("AssembleTfAicpuExSessionIdInfo", {
     session_id_,
     static_cast<uint32_t>(sizeof(STR_FWK_OP_KERNEL)),
-    func_handles_[static_cast<int64_t>(semantic_.launch.func_handle_index)],
+    func_handles_[static_cast<int64_t>(semantic_.launch.func_handle_max_index)],
     static_cast<int64_t>(semantic_.launch.block_dim),
     stream_list_[static_cast<int64_t>(semantic_.launch.stream_id)],
     cfg_holder.Attr("cfg").Addr(),
