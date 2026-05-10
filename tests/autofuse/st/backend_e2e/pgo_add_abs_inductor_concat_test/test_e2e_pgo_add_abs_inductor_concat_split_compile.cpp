@@ -220,6 +220,7 @@ std::string GenerateTopnAndReprForDefaultConfigRequest(GenerateTopnSolutionsFn g
   ResLimit res_limit = {1, 48, 0, 192 * 1024, {0}};
   const std::vector<std::map<std::string, std::string>> input_configs = {{}};
 
+  // 1. Reject invalid topn
   std::vector<AutofuseTilingData> invalid_tiling_datas;
   std::vector<int64_t> invalid_workspaces;
   std::vector<int64_t> invalid_block_dims;
@@ -228,12 +229,12 @@ std::string GenerateTopnAndReprForDefaultConfigRequest(GenerateTopnSolutionsFn g
   EXPECT_TRUE(invalid_workspaces.empty());
   EXPECT_TRUE(invalid_block_dims.empty());
 
+  // 2. Default top1 must match AutofuseTiling baseline
   AutofuseTilingData default_tiling_data = {};
   default_workspace = 0;
   default_block_dim = 0;
   EXPECT_EQ(autofuse_tiling_fn(&default_tiling_data, &default_workspace, &default_block_dim, &res_limit), 0);
 
-  // Default-config request path: strict default candidate assertions must stay scoped here.
   EXPECT_EQ(gen_fn(input_configs, 1, tiling_datas, workspaces, block_dims, &res_limit), 0);
   EXPECT_EQ(tiling_datas.size(), 1U);
   EXPECT_EQ(workspaces.size(), 1U);
@@ -247,6 +248,7 @@ std::string GenerateTopnAndReprForDefaultConfigRequest(GenerateTopnSolutionsFn g
   EXPECT_EQ(tiling_repr, default_repr);
   EXPECT_NE(tiling_repr.find("AutofuseTilingData{"), std::string::npos);
 
+  // 3. Multi-candidate uniqueness and modeled_perf ascending sort (topn=10)
   tiling_datas.clear();
   workspaces.clear();
   block_dims.clear();

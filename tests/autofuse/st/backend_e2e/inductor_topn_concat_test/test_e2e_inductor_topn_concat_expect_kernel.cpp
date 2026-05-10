@@ -74,7 +74,8 @@ TEST_F(E2EBackendInductorTopnConcatCode, GenerateTopnSolutionsRejectsInvalidTopn
   EXPECT_TRUE(block_dims.empty());
 }
 
-TEST_F(E2EBackendInductorTopnConcatCode, GenerateTopnSolutionsReturnsDefaultTop1) {
+// Verify that dedup yields at least 1 valid candidate for topn>1 request on single-tiling-key fixture
+TEST_F(E2EBackendInductorTopnConcatCode, GenerateTopnSolutionsReturnsDeduplicatedCandidates) {
   ResLimit res_limit = {1, 48, 0, 192 * 1024, {0}};
   const std::vector<std::map<std::string, std::string>> input_configs;
   std::vector<AutofuseTilingData> tiling_datas;

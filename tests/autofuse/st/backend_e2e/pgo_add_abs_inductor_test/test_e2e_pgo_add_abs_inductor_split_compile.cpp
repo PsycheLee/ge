@@ -218,6 +218,7 @@ std::string GenerateTopnAndRepr(GenerateTopnSolutionsFn gen_fn, GetTilingDataRep
   ResLimit res_limit = {1, 48, 0, 192 * 1024, {0}};
   const std::vector<std::map<std::string, std::string>> input_configs;
 
+  // 1. Reject invalid topn
   std::vector<AutofuseTilingData> invalid_tiling_datas;
   std::vector<int64_t> invalid_workspaces;
   std::vector<int64_t> invalid_block_dims;
@@ -226,6 +227,7 @@ std::string GenerateTopnAndRepr(GenerateTopnSolutionsFn gen_fn, GetTilingDataRep
   EXPECT_TRUE(invalid_workspaces.empty());
   EXPECT_TRUE(invalid_block_dims.empty());
 
+  // 2. Default top1 must match AutofuseTiling baseline
   AutofuseTilingData default_tiling_data = {};
   uint32_t default_workspace = 0;
   uint32_t default_block_dim = 0;
@@ -244,6 +246,7 @@ std::string GenerateTopnAndRepr(GenerateTopnSolutionsFn gen_fn, GetTilingDataRep
   EXPECT_EQ(tiling_repr, default_repr);
   EXPECT_NE(tiling_repr.find("AutofuseTilingData{"), std::string::npos);
 
+  // 3. Multi-candidate uniqueness and topn cap
   VerifyTopnUniqueness(gen_fn, repr_fn, default_repr, res_limit, input_configs);
   return tiling_repr;
 }

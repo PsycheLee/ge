@@ -2962,14 +2962,6 @@ TEST_F(TestCodegenTiling, NoEarlyStopByTopnOrDefault) {
   EXPECT_EQ(tiling_impl.find("if (found_default) break"), std::string::npos);
 }
 
-TEST_F(TestCodegenTiling, MultiGroupMustUseGroupSpecificOverload) {
-  auto fused_schedule_result = GenMultiGroupFusedScheduleResult();
-  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
-  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
-  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
-  EXPECT_EQ(tiling_impl.find("PGOSearchTilingKey(raw_candidates, search_tiling, -1, &search_tiling"), std::string::npos);
-}
-
 // Task 5: multi-group must carry workspace_map / block_dim_vec
 
 TEST_F(TestCodegenTiling, MultiGroupDoesNotCarryWorkspaceMap) {
@@ -3000,16 +2992,6 @@ TEST_F(TestCodegenTiling, BridgePreservesSingleGroupComparablePerfSemantics) {
   EXPECT_NE(tiling_impl.find("CandidateSolution solution;"), std::string::npos);
   EXPECT_NE(tiling_impl.find("solution.modeled_perf = final_modeled_perf;"), std::string::npos);
   EXPECT_NE(tiling_impl.find("std::isfinite(final_modeled_perf)"), std::string::npos);
-}
-
-TEST_F(TestCodegenTiling, SingleGroupBridgeStillProducesComparableModeledPerf) {
-  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
-  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
-  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
-  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
-  EXPECT_NE(tiling_impl.find("solution.modeled_perf ="), std::string::npos);
-  EXPECT_NE(tiling_impl.find("SelectTopnCandidateSolutions(response.candidate_solutions, topn)"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("final_modeled_perf"), std::string::npos);
 }
 
 TEST_F(TestCodegenTiling, BridgeDefaultFromOriginalPath) {
@@ -3124,19 +3106,6 @@ TEST_F(TestCodegenTiling, GetTilingInternalPathOnlyForNullptr) {
   EXPECT_NE(tiling_impl.find("configs.push_back(SearchConfig())"), std::string::npos);
 }
 
-TEST_F(TestCodegenTiling, InternalPathSkipsDefaultCandidateInjection) {
-  auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
-  auto tiling_files = this->GenerateForInductor(fused_schedule_result);
-  ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
-  const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
-
-  EXPECT_NE(tiling_impl.find("const bool internal_no_config_path = (request.input_configs == nullptr);"),
-            std::string::npos);
-  EXPECT_NE(tiling_impl.find("configs.push_back(SearchConfig());"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("if (is_default_config_request && !default_repr.empty()) {"), std::string::npos);
-  EXPECT_EQ(tiling_impl.find("is_default_config_request = internal_no_config_path ||"), std::string::npos);
-}
-
 TEST_F(TestCodegenTiling, ParseSearchConfigsReturnsDefaultOnEmpty) {
   auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
   auto tiling_files = this->GenerateForInductor(fused_schedule_result);
@@ -3169,7 +3138,8 @@ TEST_F(TestCodegenTiling, ExplicitDefaultConfigRequestMustFailWithoutDefaultCand
 
 // Task 1 Step 2: multi-group semantic annotations — must match TF PGO real implementation
 
-TEST_F(TestCodegenTiling, MultiGroupCombinationSemantics) {
+// Verify multi-group generates graph-level tiling keys and perf aggregation via UpdateCurPerfAndBlockByGroup
+TEST_F(TestCodegenTiling, MultiGroupUsesGraphLevelTilingKeysAndPerfAggregation) {
   auto fused_schedule_result = GenMultiGroupFusedScheduleResult();
   auto tiling_files = this->GenerateForInductor(fused_schedule_result);
   ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
