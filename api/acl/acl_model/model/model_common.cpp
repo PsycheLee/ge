@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -12,17 +12,11 @@
 
 #include <cstdio>
 #include <cstring>
+#include <unordered_set>
 #include <vector>
 #include "common/log_inner.h"
-#include "error_codes_inner.h"
-#include "acl_resource_manager.h"
 #include "model_desc_internal.h"
-#include "types/data_buffer_internal.h"
 #include "framework/common/types.h"
-#include "framework/runtime/om2_model_executor.h"
-#include "framework/runtime/gert_api.h"
-#include "types/tensor_desc_internal.h"
-#include "acl/acl_rt.h"
 #include "securec.h"
 
 namespace {

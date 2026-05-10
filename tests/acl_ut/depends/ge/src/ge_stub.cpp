@@ -2464,7 +2464,7 @@ namespace gert {
     Om2ModelExecutor::~Om2ModelExecutor() {}
 
     Om2ThreadLocalContext& GetOm2ThreadLocalContext() {
-        static Om2ThreadLocalContext thread_context;
+        static thread_local Om2ThreadLocalContext thread_context;
         return thread_context;
     }
 
