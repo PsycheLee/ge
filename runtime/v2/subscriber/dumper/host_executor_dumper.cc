@@ -29,7 +29,7 @@
 #include "runtime/subscriber/global_dumper.h"
 #include "runtime/subscriber/built_in_subscriber_definitions.h"
 #include "framework/common/util.h"
-#include "runtime/v1/common/aclrt_malloc_helper.h"
+#include "common/aclrt_malloc_helper.h"
 
 namespace {
 constexpr int32_t kDecimal = 10;
@@ -212,7 +212,7 @@ ge::Status HostExecutorDumper::DoHostDataDump(NodeDumpUnit &dump_unit, const ge:
                 worker_id + "/" + std::to_string(iteration_num) + "/";
     const int32_t directory_ret = ge::CreateDirectory(file_path);
     if (directory_ret != 0) {
-        GELOGW("Can not create directory[%s].", file_path.c_str());
+        GELOGW("Cannot create directory[%s].", file_path.c_str());
         return ge::SUCCESS;
     }
   }

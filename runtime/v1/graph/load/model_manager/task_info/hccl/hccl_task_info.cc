@@ -11,13 +11,14 @@
 #include "graph/load/model_manager/task_info/hccl/hccl_task_info.h"
 
 #include "common/checker.h"
+#include "common/aclrt_malloc_helper.h"
 #include "graph/ge_context.h"
 #include "graph/load/model_manager/davinci_model.h"
 #include "graph/load/model_manager/model_utils.h"
 #include "opskernel_executor/ops_kernel_executor_manager.h"
 #include "acl/acl_rt.h"
 #include "acl/acl_mdl.h"
-#include "runtime/v1/common/aclrt_malloc_helper.h"
+#include "common/aclrt_malloc_helper.h"
 
 namespace {
 const ge::char_t *const kDumpOutput = "output";
@@ -253,7 +254,7 @@ Status HcclTaskInfo::CreateStream(const int64_t stream_num, const int64_t main_s
   GELOGI("Start to create %" PRId64 " hccl stream.", stream_num);
   const bool isOverflowDetectionOpen = GetContext().IsOverflowDetectionOpen();
   GE_ASSERT_NOTNULL(davinci_model_->GetReusableStreamAllocator());
-  // task num of follow stream can not exceed that of main stream
+  // task num of follow stream cannot exceed that of main stream
   const int32_t task_num = davinci_model_->GetTaskNumOfStream(logic_stream_id_);
   for (int64_t i = 0; i < stream_num; ++i) {
     aclrtStream stream = nullptr;

@@ -143,6 +143,9 @@ if("ge-compiler" IN_LIST BUILD_COMPONENT)
         install(FILES ${CMAKE_SOURCE_DIR}/api/atc/atc
             DESTINATION ge-compiler/bin COMPONENT ge-compiler
         )
+        install(PROGRAMS ${CMAKE_SOURCE_DIR}/api/atc/pyatc
+            DESTINATION ge-compiler/bin COMPONENT ge-compiler
+        )
         install(FILES ${CMAKE_CURRENT_BINARY_DIR}/api/python/wheel2/dist/llm_datadist_v1-0.0.1-py3-none-any.whl
             DESTINATION ge-compiler/lib64 COMPONENT ge-compiler
         )
@@ -283,6 +286,9 @@ if("ge-executor" IN_LIST BUILD_COMPONENT)
                     DESTINATION ge-executor/lib64 COMPONENT ge-executor
             )
         endif()
+        install(FILES ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/graph.h
+            DESTINATION ge-executor/include/graph COMPONENT ge-executor
+        )
     else()
        # MDC 运行态编译
         install(TARGETS ge_common ge_common_base davinci_executor hybrid_executor gert register graph graph_base acl_cblas
@@ -315,7 +321,6 @@ if("ge-executor" IN_LIST BUILD_COMPONENT)
             DESTINATION ge-executor/include/exe_graph/runtime COMPONENT ge-executor
     )
     set(EXTERNAL_GRAPH_FILES
-        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/graph.h
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/ct_infer_shape_range_context.h
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/ct_infer_shape_context.h
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/operator_reg.h
