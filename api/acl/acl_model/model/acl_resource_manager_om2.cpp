@@ -226,3 +226,37 @@ bool AclResourceManagerOm2::IsOm2ModelByData(const void *data, size_t size) cons
 }
 
 } // namespace acl
+
+// C 接口实现
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+bool AclIsOm2ModelById(uint32_t modelId)
+{
+    return acl::AclResourceManagerOm2::GetInstance().IsOm2ModelById(modelId);
+}
+
+bool AclIsOm2ModelByPath(const char *modelPath)
+{
+    return acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByPath(modelPath);
+}
+
+bool AclIsOm2ModelByData(const void *modelData, size_t modelSize)
+{
+    return acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByData(modelData, modelSize);
+}
+
+bool AclIsOm2ModelByConfig(const aclmdlConfigHandle *handle)
+{
+    return acl::AclResourceManagerOm2::GetInstance().IsOm2ModelByConfig(handle);
+}
+
+bool AclIsOm2BundleById(uint32_t bundleId)
+{
+    return acl::AclResourceManagerOm2::GetInstance().IsOm2BundleById(bundleId);
+}
+
+#ifdef __cplusplus
+}
+#endif
