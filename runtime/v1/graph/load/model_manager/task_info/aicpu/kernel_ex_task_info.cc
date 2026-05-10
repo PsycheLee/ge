@@ -48,6 +48,11 @@ Status KernelExTaskInfo::InitTaskExtInfo(const std::string &ext_info, const OpDe
   mem_type_ = ext_handle.GetMemType();
   memcpy_kind_ = ext_handle.GetMemcpyKind();
   bool all_shape = false;
+
+  GELOGE(FAILED, "dddddddddddd op_desc: %s, num_inputs: %d, num_outputs: %d, unknown_shape_type_val: %d, deploy_type_flag_: %d, need_update: %s",
+  op_desc->GetName().c_str(), num_inputs, num_outputs, unknown_shape_type_val, deploy_type_flag_, !need_update? "1" : "0");
+
+
   (void)AttrUtils::GetBool(op_desc, kAttrAicpuAllshape, all_shape);
   if (all_shape) {
     GELOGD("Aicpu all_shape kernel need to update io shape.");

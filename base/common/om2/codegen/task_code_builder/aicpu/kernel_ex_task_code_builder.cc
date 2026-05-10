@@ -103,6 +103,10 @@ Status KernelExTaskCodeBuilder::InitTaskExtInfo(const std::string &ext_info, con
   deploy_type_flag_ = ext_handle.GetDeployTypeFlag();
   mem_type_ = ext_handle.GetMemType();
   memcpy_kind_ = ext_handle.GetMemcpyKind();
+
+  GELOGE(FAILED, "[OM2]dddddddddddd op_desc: %s, num_inputs: %d, num_outputs: %d, unknown_shape_type_val: %d, deploy_type_flag_: %d",
+     op_desc->GetName().c_str(), num_inputs, num_outputs, unknown_shape_type_val, deploy_type_flag_);
+
   bool all_shape = false;
   (void)AttrUtils::GetBool(op_desc, kAttrAicpuAllshape, all_shape);
   if (all_shape) {
