@@ -126,7 +126,7 @@ Status KernelExTaskCodeBuilder::InitTaskExtInfo(const std::string &ext_info, con
   }
   ext_info_len_ = ext_handle.GetExtInfoLen();
   ext_info_ = ext_handle.GetExtInfo();
-  memcpy_s(ext_info_buffer_.data(), ext_info_buffer_.size(),  &ext_info_, ext_info_len_);
+  memcpy_s(ext_info_buffer_.data(), ext_info_buffer_.size(),  ext_info_, ext_info_len_);
   return SUCCESS;
 }
 
