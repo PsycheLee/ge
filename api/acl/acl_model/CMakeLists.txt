@@ -212,6 +212,7 @@ target_include_directories(acl_mdl PRIVATE
     ${TOP_DIR}/runtime/include/external/acl
 
     ${AIR_CODE_DIR}/inc/framework
+    ${AIR_CODE_DIR}/base/metadef/pkg_inc
     ${ASCEND_INSTALL_PATH}/pkg_inc
     ${ASCEND_INSTALL_PATH}/pkg_inc/runtime
     ${ASCEND_INSTALL_PATH}/pkg_inc/runtime/runtime
