@@ -296,7 +296,6 @@ FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuExSessionIdInfo() cons
  	 }
 
 Status KernelExTaskCodeBuilder::Contribute(TaskSemanticContributeContext &context) {
-  GELOGE(FAILED, "[OM2] dddddddddd KernelExTaskCodeBuilder Contribute start....");
   GE_ASSERT_SUCCESS(TaskCodeBuilder::Contribute(context));
   semantic_.task_type = context.task_type;
   GE_ASSERT_NOTNULL(context.next_args_table_index);
@@ -332,7 +331,6 @@ Status KernelExTaskCodeBuilder::Contribute(TaskSemanticContributeContext &contex
   GE_ASSERT_SUCCESS(InitTaskExBaseInfo(context));
   GE_ASSERT_SUCCESS(InitTaskExtInfo(ext_info, context.op_desc));
   GE_ASSERT_SUCCESS(InitLaunchBaseInfo(context));
-  GELOGE(FAILED, "[OM2] dddddddddd KernelExTaskCodeBuilder Contribute end!");
   return SUCCESS;
 }
 
