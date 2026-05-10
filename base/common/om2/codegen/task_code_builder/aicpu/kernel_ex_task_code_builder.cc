@@ -60,7 +60,7 @@ Status KernelExTaskCodeBuilder::InitLaunchBaseInfo(const TaskSemanticContributeC
   semantic_.launch.func_handle_index = func_handle_it->second;
   const auto session_func_handle_it = context.func_handle_indices->find(kTfSessionTask);
   GE_ASSERT_TRUE(session_func_handle_it != context.func_handle_indices->end(), "[OM2] tf session func handle not found");
-  semantic_.launch.func_handle_max_index = session_func_handle_it->second;
+  semantic_.launch.tf_session_func_handle_index = session_func_handle_it->second;
   return SUCCESS;
 }
 
