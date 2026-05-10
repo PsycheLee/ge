@@ -899,7 +899,68 @@ __simd_vf__ inline void BrcNlastLargerThanVLUnalignedExtend(
     Reg::StoreUnAlignPost(dstUb, ureg1, 0);
 }
 
-template <typename T, int32_t constRank = -1>
+enum class BrcLast2DPath : uint8_t {
+    E2B,
+    Gather,
+    LessThanVLUnaligned,
+    LargerThanVLAligned,
+    LargerThanVLUnaligned,
+    ReduceToDynamic
+};
+
+enum class BrcLast3DPath : uint8_t {
+    E2BLargerThanVL,
+    E2BLessThanVL,
+    Gather,
+    LessThanVLAligned,
+    LessThanVLUnaligned,
+    LargerThanVLAligned,
+    LargerThanVLUnaligned,
+    ReduceToDynamic
+};
+
+enum class BrcLast4DPath : uint8_t {
+    E2B,
+    Gather,
+    LessThanVLAligned,
+    LessThanVLUnaligned,
+    LargerThanVLAligned,
+    LargerThanVLUnaligned,
+    ReduceToDynamic
+};
+
+enum class BrcNlast2DPath : uint8_t {
+    GatherBOne,
+    GatherBTwo,
+    GatherOne,
+    GatherTwo,
+    LessThanVLUnaligned,
+    LargerThanVLAlignedWithVL,
+    LargerThanVLAlignedWithBlock,
+    LargerThanVLUnaligned,
+    ReduceToDynamic
+};
+
+enum class BrcNlast3DPath : uint8_t {
+    Gather,
+    LessThanVLUnaligned,
+    LargerThanVLAlignedWithVL,
+    LargerThanVLAlignedWithBlock,
+    LargerThanVLUnaligned,
+    ReduceToDynamic
+};
+
+enum class BrcNlast4DPath : uint8_t {
+    Gather,
+    LessThanVLAligned,
+    LessThanVLUnaligned,
+    LargerThanVLAlignedWithVL,
+    LargerThanVLAlignedWithBlock,
+    LargerThanVLUnaligned,
+    ReduceToDynamic
+};
+
+template <typename T, BrcLast2DPath Path, int32_t constRank = -1>
 __aicore__ inline bool BrcLastWrapperForTwoDimExtend(__ubuf__ T* dstUb, __ubuf__ T* srcUb, const uint32_t* dstShape)
 {
     constexpr uint16_t VF_LEN = GetVecLen() / sizeof(T);
@@ -912,9 +973,9 @@ __aicore__ inline bool BrcLastWrapperForTwoDimExtend(__ubuf__ T* dstUb, __ubuf__
     sizeI[0] = static_cast<uint16_t>(dstShape[0]);
     sizeI[1] = static_cast<uint16_t>(dstShape[1]);
 
-    if (sizeI[1] == oneBlockElementNum && sizeof(T) != sizeof(uint8_t)) {
+    if constexpr (Path == BrcLast2DPath::E2B) {
         BrcLastE2BExtend<T>(dstUb, srcUb, sizeI[0], sizeI[1]);
-    } else if (sizeI[1] < VF_LEN_HALF) {
+    } else if constexpr (Path == BrcLast2DPath::Gather) {
         LocalTensor<T> indexLocal;
         PopStackBuffer<T, TPosition::LCM>(indexLocal);
         __ubuf__ GatherIndexType* indexUb1 = (__ubuf__ GatherIndexType*)indexLocal.GetPhyAddr();
@@ -929,23 +990,23 @@ __aicore__ inline bool BrcLastWrapperForTwoDimExtend(__ubuf__ T* dstUb, __ubuf__
         } else if (sizeI[1] < VF_LEN) {
             BrcLastGatherTwoExtend<T, BrcIndexType>(dstUb, srcUb, indexUb, sizeI[0], sizeI[1]);
         }
-    } else if (sizeI[1] <= VF_LEN) {
+    } else if constexpr (Path == BrcLast2DPath::LessThanVLUnaligned) {
         BrcLastLessThanVLUnalignedExtend<T>(dstUb, srcUb, sizeI[0], sizeI[1]);
-    } else {
-        if (sizeI[1] % oneBlockElementNum == 0) {
-            BrcLastLargerThanVLAlignedExtend<T>(dstUb, srcUb, sizeI[0], sizeI[1]);
+    } else if constexpr (Path == BrcLast2DPath::LargerThanVLAligned) {
+        BrcLastLargerThanVLAlignedExtend<T>(dstUb, srcUb, sizeI[0], sizeI[1]);
+    } else if constexpr (Path == BrcLast2DPath::LargerThanVLUnaligned) {
+        if constexpr (constRank == -1) {
+            return true;
         } else {
-            if constexpr (constRank == -1) {
-                return true;
-            } else {
-                BrcLastLargerThanVLUnalignedExtend<T>(dstUb, srcUb, sizeI[0], sizeI[1]);
-            }
+            BrcLastLargerThanVLUnalignedExtend<T>(dstUb, srcUb, sizeI[0], sizeI[1]);
         }
+    } else {
+        return true;
     }
     return false;
 }
 
-template <typename T, int32_t constRank = -1>
+template <typename T, BrcLast3DPath Path, int32_t constRank = -1>
 __aicore__ inline bool BrcLastWrapperForThreeDimExtend(
     __ubuf__ T* dstUb, __ubuf__ T* srcUb, const uint32_t* dstShape, const uint32_t* srcStride)
 {
@@ -961,40 +1022,35 @@ __aicore__ inline bool BrcLastWrapperForThreeDimExtend(
     stride[1] = static_cast<uint16_t>(srcStride[1]);
     stride[2] = static_cast<uint16_t>(srcStride[2]);
 
-    if (sizeI[2] == oneBlockElementNum && sizeof(T) != sizeof(uint8_t) && sizeI[1] * sizeI[2] > VF_LEN_HALF &&
-        sizeI[1] % DEFAULT_BLK_NUM == 0 && stride[1] != 0) {
-        if (sizeI[1] * sizeI[2] > VF_LEN) {
-            BrcLastE2BLargerThanVLExtend<T>(dstUb, srcUb, sizeI[0], sizeI[1], sizeI[2], stride[0]);
-        } else {
-            BrcLastE2BLessThanVLExtend<T>(dstUb, srcUb, sizeI[0], sizeI[1], sizeI[2], stride[0]);
-        }
-    } else if (sizeI[2] < VF_LEN_HALF) {
+    if constexpr (Path == BrcLast3DPath::E2BLargerThanVL) {
+        BrcLastE2BLargerThanVLExtend<T>(dstUb, srcUb, sizeI[0], sizeI[1], sizeI[2], stride[0]);
+    } else if constexpr (Path == BrcLast3DPath::E2BLessThanVL) {
+        BrcLastE2BLessThanVLExtend<T>(dstUb, srcUb, sizeI[0], sizeI[1], sizeI[2], stride[0]);
+    } else if constexpr (Path == BrcLast3DPath::Gather) {
         GatherWrapperExtend<T>(dstUb, srcUb, dstShape, srcStride);
-    } else if (sizeI[2] <= VF_LEN) {
-        if (sizeI[2] % oneBlockElementNum == 0) {
-            BrcLastLessThanVLAlignedExtend<T>(dstUb, srcUb, sizeI[0], sizeI[1], sizeI[2], stride[0], stride[1]);
+    } else if constexpr (Path == BrcLast3DPath::LessThanVLAligned) {
+        BrcLastLessThanVLAlignedExtend<T>(dstUb, srcUb, sizeI[0], sizeI[1], sizeI[2], stride[0], stride[1]);
+    } else if constexpr (Path == BrcLast3DPath::LessThanVLUnaligned) {
+        if constexpr (constRank == -1) {
+            return true;
         } else {
-            if constexpr (constRank == -1) {
-                return true;
-            } else {
-                BrcLastLessThanVLUnalignedExtend<T>(dstUb, srcUb, sizeI[0], sizeI[1], sizeI[2], stride[0], stride[1]);
-            }
+            BrcLastLessThanVLUnalignedExtend<T>(dstUb, srcUb, sizeI[0], sizeI[1], sizeI[2], stride[0], stride[1]);
+        }
+    } else if constexpr (Path == BrcLast3DPath::LargerThanVLAligned) {
+        BrcLastLargerThanVLAlignedExtend<T>(dstUb, srcUb, sizeI[0], sizeI[1], sizeI[2], stride[0], stride[1]);
+    } else if constexpr (Path == BrcLast3DPath::LargerThanVLUnaligned) {
+        if constexpr (constRank == -1) {
+            return true;
+        } else {
+            BrcLastLargerThanVLUnalignedExtend<T>(dstUb, srcUb, sizeI[0], sizeI[1], sizeI[2], stride[0], stride[1]);
         }
     } else {
-        if (sizeI[2] % oneBlockElementNum == 0) {
-            BrcLastLargerThanVLAlignedExtend<T>(dstUb, srcUb, sizeI[0], sizeI[1], sizeI[2], stride[0], stride[1]);
-        } else {
-            if constexpr (constRank == -1) {
-                return true;
-            } else {
-                BrcLastLargerThanVLUnalignedExtend<T>(dstUb, srcUb, sizeI[0], sizeI[1], sizeI[2], stride[0], stride[1]);
-            }
-        }
+        return true;
     }
     return false;
 }
 
-template <typename T, int32_t constRank = -1>
+template <typename T, BrcLast4DPath Path, int32_t constRank = -1>
 __aicore__ inline bool BrcLastWrapperForFourDimExtend(
     __ubuf__ T* dstUb, __ubuf__ T* srcUb, const uint32_t* dstShape, const uint32_t* srcStride)
 {
@@ -1012,40 +1068,37 @@ __aicore__ inline bool BrcLastWrapperForFourDimExtend(
     stride[2] = static_cast<uint16_t>(srcStride[2]);
     stride[3] = static_cast<uint16_t>(srcStride[3]);
 
-    if (sizeI[3] == oneBlockElementNum && sizeof(T) != sizeof(uint8_t) && stride[2] != 0 &&
-        sizeI[2] % DEFAULT_BLK_NUM == 0) {
+    if constexpr (Path == BrcLast4DPath::E2B) {
         BrcLastE2BExtend<T>(dstUb, srcUb, sizeI[0], sizeI[1], sizeI[2], sizeI[3], stride[0], stride[1]);
-    } else if (sizeI[3] < VF_LEN_HALF && sizeof(T) != sizeof(uint8_t)) {
+    } else if constexpr (Path == BrcLast4DPath::Gather) {
         GatherWrapperExtend<T>(dstUb, srcUb, dstShape, srcStride);
-    } else if (sizeI[3] <= VF_LEN) {
-        if (sizeI[3] % oneBlockElementNum == 0) {
-            BrcLastLessThanVLAlignedExtend<T>(
-                dstUb, srcUb, sizeI[0], sizeI[1], sizeI[2], sizeI[3], stride[0], stride[1], stride[2]);
+    } else if constexpr (Path == BrcLast4DPath::LessThanVLAligned) {
+        BrcLastLessThanVLAlignedExtend<T>(
+            dstUb, srcUb, sizeI[0], sizeI[1], sizeI[2], sizeI[3], stride[0], stride[1], stride[2]);
+    } else if constexpr (Path == BrcLast4DPath::LessThanVLUnaligned) {
+        if constexpr (constRank == -1) {
+            return true;
         } else {
-            if constexpr (constRank == -1) {
-                return true;
-            } else {
-                BrcLastLessThanVLUnalignedExtend<T>(
-                    dstUb, srcUb, sizeI[0], sizeI[1], sizeI[2], sizeI[3], stride[0], stride[1], stride[2]);
-            }
+            BrcLastLessThanVLUnalignedExtend<T>(
+                dstUb, srcUb, sizeI[0], sizeI[1], sizeI[2], sizeI[3], stride[0], stride[1], stride[2]);
+        }
+    } else if constexpr (Path == BrcLast4DPath::LargerThanVLAligned) {
+        BrcLastLargerThanVLAlignedExtend<T>(
+            dstUb, srcUb, sizeI[0], sizeI[1], sizeI[2], sizeI[3], stride[0], stride[1], stride[2]);
+    } else if constexpr (Path == BrcLast4DPath::LargerThanVLUnaligned) {
+        if constexpr (constRank == -1) {
+            return true;
+        } else {
+            BrcLastLargerThanVLUnalignedExtend<T>(
+                dstUb, srcUb, sizeI[0], sizeI[1], sizeI[2], sizeI[3], stride[0], stride[1], stride[2]);
         }
     } else {
-        if (sizeI[3] % oneBlockElementNum == 0) {
-            BrcLastLargerThanVLAlignedExtend<T>(
-                dstUb, srcUb, sizeI[0], sizeI[1], sizeI[2], sizeI[3], stride[0], stride[1], stride[2]);
-        } else {
-            if constexpr (constRank == -1) {
-                return true;
-            } else {
-                BrcLastLargerThanVLUnalignedExtend<T>(
-                    dstUb, srcUb, sizeI[0], sizeI[1], sizeI[2], sizeI[3], stride[0], stride[1], stride[2]);
-            }
-        }
+        return true;
     }
     return false;
 }
 
-template <typename T, int32_t constRank = -1>
+template <typename T, BrcNlast2DPath Path, int32_t constRank = -1>
 __aicore__ inline bool BrcNlastWrapperForTwoDimExtend(__ubuf__ T* dstUb, __ubuf__ T* srcUb, const uint32_t* dstShape)
 {
     constexpr uint16_t VF_LEN = GetVecLen() / sizeof(T);
@@ -1057,85 +1110,65 @@ __aicore__ inline bool BrcNlastWrapperForTwoDimExtend(__ubuf__ T* dstUb, __ubuf_
     sizeI[0] = static_cast<uint16_t>(dstShape[0]);
     sizeI[1] = static_cast<uint16_t>(dstShape[1]);
 
-    if (sizeI[1] < VF_LEN_HALF) {
+    if constexpr (Path == BrcNlast2DPath::GatherBOne || Path == BrcNlast2DPath::GatherBTwo) {
         LocalTensor<T> indexLocal;
         PopStackBuffer<T, TPosition::LCM>(indexLocal);
-        if (sizeI[1] % oneBlockElementNum == 0) {
-            event_t eventIdVToS = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_S));
-            SetFlag<HardEvent::V_S>(eventIdVToS);
-            WaitFlag<HardEvent::V_S>(eventIdVToS);
-            __ubuf__ uint32_t* indexUb = (__ubuf__ uint32_t*)indexLocal.GetPhyAddr();
-            if (sizeI[1] / oneBlockElementNum == 1) {
-                indexUb[0] = 0;
-                indexUb[1] = 0;
-                indexUb[2] = 0;
-                indexUb[3] = 0;
-                indexUb[4] = 0;
-                indexUb[5] = 0;
-                indexUb[6] = 0;
-                indexUb[7] = 0;
-            } else if (sizeI[1] / oneBlockElementNum == 2) {
-                indexUb[0] = 0;
-                indexUb[1] = 32;
-                indexUb[2] = 0;
-                indexUb[3] = 32;
-                indexUb[4] = 0;
-                indexUb[5] = 32;
-                indexUb[6] = 0;
-                indexUb[7] = 32;
-            } else {
-                indexUb[0] = 0;
-                indexUb[1] = 32;
-                indexUb[2] = 64;
-                indexUb[3] = 0;
-                indexUb[4] = 32;
-                indexUb[5] = 64;
-                indexUb[6] = 0;
-                indexUb[7] = 0;
-            }
-            event_t eventIdSToV = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::S_V));
-            SetFlag<HardEvent::S_V>(eventIdSToV);
-            WaitFlag<HardEvent::S_V>(eventIdSToV);
-            if (sizeI[0] * sizeI[1] < VF_LEN) {
-                BrcNlastGatherBOneExtend<T>(dstUb, srcUb, (__ubuf__ uint32_t*)indexUb, sizeI[0], sizeI[1]);
-            } else if (sizeI[1] < VF_LEN) {
-                BrcNlastGatherBTwoExtend<T>(dstUb, srcUb, (__ubuf__ uint32_t*)indexUb, sizeI[0], sizeI[1]);
-            }
+        event_t eventIdVToS = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_S));
+        SetFlag<HardEvent::V_S>(eventIdVToS);
+        WaitFlag<HardEvent::V_S>(eventIdVToS);
+        __ubuf__ uint32_t* indexUb = (__ubuf__ uint32_t*)indexLocal.GetPhyAddr();
+        if (sizeI[1] / oneBlockElementNum == 1) {
+            indexUb[0] = 0; indexUb[1] = 0; indexUb[2] = 0; indexUb[3] = 0;
+            indexUb[4] = 0; indexUb[5] = 0; indexUb[6] = 0; indexUb[7] = 0;
+        } else if (sizeI[1] / oneBlockElementNum == 2) {
+            indexUb[0] = 0; indexUb[1] = 32; indexUb[2] = 0; indexUb[3] = 32;
+            indexUb[4] = 0; indexUb[5] = 32; indexUb[6] = 0; indexUb[7] = 32;
         } else {
-            __ubuf__ GatherIndexType* indexUb1 = (__ubuf__ GatherIndexType*)indexLocal.GetPhyAddr();
-            __ubuf__ GatherIndexType* indexUb2 = (__ubuf__ GatherIndexType*)indexLocal.GetPhyAddr(VF_LEN);
-            GenNlastGatherIndexExtend<GatherIndexType>(indexUb1, sizeI[1], 0);
-            if constexpr (sizeof(T) == sizeof(uint8_t)) {
-                GenNlastGatherIndexExtend<GatherIndexType>(indexUb2, sizeI[1], VF_LEN_HALF);
-            }
-            __ubuf__ BrcIndexType* indexUb = (__ubuf__ BrcIndexType*)indexLocal.GetPhyAddr();
-            if (sizeI[0] * sizeI[1] < VF_LEN) {
-                BrcNlastGatherOneExtend<T, BrcIndexType>(dstUb, srcUb, indexUb, sizeI[0], sizeI[1]);
-            } else if (sizeI[1] < VF_LEN) {
-                BrcNlastGatherTwoExtend<T, BrcIndexType>(dstUb, srcUb, indexUb, sizeI[0], sizeI[1]);
-            }
+            indexUb[0] = 0; indexUb[1] = 32; indexUb[2] = 64; indexUb[3] = 0;
+            indexUb[4] = 32; indexUb[5] = 64; indexUb[6] = 0; indexUb[7] = 0;
         }
-    } else if (sizeI[1] <= VF_LEN) {
+        event_t eventIdSToV = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::S_V));
+        SetFlag<HardEvent::S_V>(eventIdSToV);
+        WaitFlag<HardEvent::S_V>(eventIdSToV);
+        if constexpr (Path == BrcNlast2DPath::GatherBOne) {
+            BrcNlastGatherBOneExtend<T>(dstUb, srcUb, (__ubuf__ uint32_t*)indexUb, sizeI[0], sizeI[1]);
+        } else {
+            BrcNlastGatherBTwoExtend<T>(dstUb, srcUb, (__ubuf__ uint32_t*)indexUb, sizeI[0], sizeI[1]);
+        }
+    } else if constexpr (Path == BrcNlast2DPath::GatherOne || Path == BrcNlast2DPath::GatherTwo) {
+        LocalTensor<T> indexLocal;
+        PopStackBuffer<T, TPosition::LCM>(indexLocal);
+        __ubuf__ GatherIndexType* indexUb1 = (__ubuf__ GatherIndexType*)indexLocal.GetPhyAddr();
+        __ubuf__ GatherIndexType* indexUb2 = (__ubuf__ GatherIndexType*)indexLocal.GetPhyAddr(VF_LEN);
+        GenNlastGatherIndexExtend<GatherIndexType>(indexUb1, sizeI[1], 0);
+        if constexpr (sizeof(T) == sizeof(uint8_t)) {
+            GenNlastGatherIndexExtend<GatherIndexType>(indexUb2, sizeI[1], VF_LEN_HALF);
+        }
+        __ubuf__ BrcIndexType* indexUb = (__ubuf__ BrcIndexType*)indexLocal.GetPhyAddr();
+        if constexpr (Path == BrcNlast2DPath::GatherOne) {
+            BrcNlastGatherOneExtend<T, BrcIndexType>(dstUb, srcUb, indexUb, sizeI[0], sizeI[1]);
+        } else {
+            BrcNlastGatherTwoExtend<T, BrcIndexType>(dstUb, srcUb, indexUb, sizeI[0], sizeI[1]);
+        }
+    } else if constexpr (Path == BrcNlast2DPath::LessThanVLUnaligned) {
         BrcNlastLessThanVLUnalignedExtend<T>(dstUb, srcUb, sizeI[0], sizeI[1]);
-    } else {
-        if (sizeI[1] % oneBlockElementNum == 0) {
-            if (sizeI[1] % VF_LEN == 0 && sizeI[0] > DEFAULT_BLK_NUM) {
-                BrcNlastLargerThanVLAlignedWithVLExtend<T>(dstUb, srcUb, sizeI[0], sizeI[1]);
-            } else {
-                BrcNlastLargerThanVLAlignedWithBlockExtend<T>(dstUb, srcUb, sizeI[0], sizeI[1]);
-            }
+    } else if constexpr (Path == BrcNlast2DPath::LargerThanVLAlignedWithVL) {
+        BrcNlastLargerThanVLAlignedWithVLExtend<T>(dstUb, srcUb, sizeI[0], sizeI[1]);
+    } else if constexpr (Path == BrcNlast2DPath::LargerThanVLAlignedWithBlock) {
+        BrcNlastLargerThanVLAlignedWithBlockExtend<T>(dstUb, srcUb, sizeI[0], sizeI[1]);
+    } else if constexpr (Path == BrcNlast2DPath::LargerThanVLUnaligned) {
+        if constexpr (constRank == -1) {
+            return true;
         } else {
-            if constexpr (constRank == -1) {
-                return true;
-            } else {
-                BrcNlastLargerThanVLUnalignedExtend<T>(dstUb, srcUb, sizeI[0], sizeI[1]);
-            }
+            BrcNlastLargerThanVLUnalignedExtend<T>(dstUb, srcUb, sizeI[0], sizeI[1]);
         }
+    } else {
+        return true;
     }
     return false;
 }
 
-template <typename T, int32_t constRank = -1>
+template <typename T, BrcNlast3DPath Path, int32_t constRank = -1>
 __aicore__ inline bool BrcNlastWrapperForThreeDimExtend(
     __ubuf__ T* dstUb, __ubuf__ T* srcUb, const uint32_t* dstShape, const uint32_t* srcStride)
 {
@@ -1151,30 +1184,28 @@ __aicore__ inline bool BrcNlastWrapperForThreeDimExtend(
     stride[1] = static_cast<uint16_t>(srcStride[1]);
     stride[2] = static_cast<uint16_t>(srcStride[2]);
 
-    if (sizeI[2] < VF_LEN_HALF) {
+    if constexpr (Path == BrcNlast3DPath::Gather) {
         GatherWrapperExtend(dstUb, srcUb, dstShape, srcStride);
-    } else if (sizeI[2] <= VF_LEN) {
+    } else if constexpr (Path == BrcNlast3DPath::LessThanVLUnaligned) {
         BrcNlastLessThanVLUnalignedExtend<T>(dstUb, srcUb, sizeI[0], sizeI[1], sizeI[2], stride[0], stride[1]);
-    } else {
-        if (sizeI[2] % oneBlockElementNum == 0) {
-            if (sizeI[2] % VF_LEN == 0) {
-                BrcNlastLargerThanVLAlignedWithVLExtend<T>(dstUb, srcUb, sizeI[0], sizeI[1], sizeI[2], stride[0], stride[1]);
-            } else {
-                BrcNlastLargerThanVLAlignedWithBlockExtend<T>(
-                    dstUb, srcUb, sizeI[0], sizeI[1], sizeI[2], stride[0], stride[1]);
-            }
+    } else if constexpr (Path == BrcNlast3DPath::LargerThanVLAlignedWithVL) {
+        BrcNlastLargerThanVLAlignedWithVLExtend<T>(dstUb, srcUb, sizeI[0], sizeI[1], sizeI[2], stride[0], stride[1]);
+    } else if constexpr (Path == BrcNlast3DPath::LargerThanVLAlignedWithBlock) {
+        BrcNlastLargerThanVLAlignedWithBlockExtend<T>(
+            dstUb, srcUb, sizeI[0], sizeI[1], sizeI[2], stride[0], stride[1]);
+    } else if constexpr (Path == BrcNlast3DPath::LargerThanVLUnaligned) {
+        if constexpr (constRank == -1) {
+            return true;
         } else {
-            if constexpr (constRank == -1) {
-                return true;
-            } else {
-                BrcNlastLargerThanVLUnalignedExtend<T>(dstUb, srcUb, sizeI[0], sizeI[1], sizeI[2], stride[0], stride[1]);
-            }
+            BrcNlastLargerThanVLUnalignedExtend<T>(dstUb, srcUb, sizeI[0], sizeI[1], sizeI[2], stride[0], stride[1]);
         }
+    } else {
+        return true;
     }
     return false;
 }
 
-template <typename T, int32_t constRank = -1>
+template <typename T, BrcNlast4DPath Path, int32_t constRank = -1>
 __aicore__ inline bool BrcNlastWrapperForFourDimExtend(
     __ubuf__ T* dstUb, __ubuf__ T* srcUb, const uint32_t* dstShape, const uint32_t* srcStride)
 {
@@ -1192,37 +1223,33 @@ __aicore__ inline bool BrcNlastWrapperForFourDimExtend(
     stride[2] = static_cast<uint16_t>(srcStride[2]);
     stride[3] = static_cast<uint16_t>(srcStride[3]);
 
-    if (sizeI[3] < VF_LEN_HALF && sizeof(T) != sizeof(uint8_t)) {
+    if constexpr (Path == BrcNlast4DPath::Gather) {
         GatherWrapperExtend(dstUb, srcUb, dstShape, srcStride);
-    } else if (sizeI[3] <= VF_LEN) {
-        if (sizeI[3] % oneBlockElementNum == 0) {
-            BrcNlastLessThanVLAlignedExtend<T>(
-                dstUb, srcUb, sizeI[0], sizeI[1], sizeI[2], sizeI[3], stride[0], stride[1], stride[2]);
+    } else if constexpr (Path == BrcNlast4DPath::LessThanVLAligned) {
+        BrcNlastLessThanVLAlignedExtend<T>(
+            dstUb, srcUb, sizeI[0], sizeI[1], sizeI[2], sizeI[3], stride[0], stride[1], stride[2]);
+    } else if constexpr (Path == BrcNlast4DPath::LessThanVLUnaligned) {
+        if constexpr (constRank == -1) {
+            return true;
         } else {
-            if constexpr (constRank == -1) {
-                return true;
-            } else {
-                BrcNlastLessThanVLUnalignedExtend<T>(
-                    dstUb, srcUb, sizeI[0], sizeI[1], sizeI[2], sizeI[3], stride[0], stride[1], stride[2]);
-            }
+            BrcNlastLessThanVLUnalignedExtend<T>(
+                dstUb, srcUb, sizeI[0], sizeI[1], sizeI[2], sizeI[3], stride[0], stride[1], stride[2]);
+        }
+    } else if constexpr (Path == BrcNlast4DPath::LargerThanVLAlignedWithVL) {
+        BrcNlastLargerThanVLAlignedWithVLExtend<T>(
+            dstUb, srcUb, sizeI[0], sizeI[1], sizeI[2], sizeI[3], stride[0], stride[1], stride[2]);
+    } else if constexpr (Path == BrcNlast4DPath::LargerThanVLAlignedWithBlock) {
+        BrcNlastLargerThanVLAlignedWithBlockExtend<T>(
+            dstUb, srcUb, sizeI[0], sizeI[1], sizeI[2], sizeI[3], stride[0], stride[1], stride[2]);
+    } else if constexpr (Path == BrcNlast4DPath::LargerThanVLUnaligned) {
+        if constexpr (constRank == -1) {
+            return true;
+        } else {
+            BrcNlastLargerThanVLUnalignedExtend<T>(
+                dstUb, srcUb, sizeI[0], sizeI[1], sizeI[2], sizeI[3], stride[0], stride[1], stride[2]);
         }
     } else {
-        if (sizeI[3] % oneBlockElementNum == 0) {
-            if (sizeI[3] % VF_LEN == 0) {
-                BrcNlastLargerThanVLAlignedWithVLExtend<T>(
-                    dstUb, srcUb, sizeI[0], sizeI[1], sizeI[2], sizeI[3], stride[0], stride[1], stride[2]);
-            } else {
-                BrcNlastLargerThanVLAlignedWithBlockExtend<T>(
-                    dstUb, srcUb, sizeI[0], sizeI[1], sizeI[2], sizeI[3], stride[0], stride[1], stride[2]);
-            }
-        } else {
-            if constexpr (constRank == -1) {
-                return true;
-            } else {
-                BrcNlastLargerThanVLUnalignedExtend<T>(
-                    dstUb, srcUb, sizeI[0], sizeI[1], sizeI[2], sizeI[3], stride[0], stride[1], stride[2]);
-            }
-        }
+        return true;
     }
     return false;
 }
@@ -1387,6 +1414,240 @@ __aicore__ inline void BrcLastWrapperForMoreDimDynamicShapeExtend(
         }
     }
 }
+}
+
+template <typename T, int32_t constRank>
+__aicore__ inline bool BrcLastTwoDimDispatch(__ubuf__ T* dstUb, __ubuf__ T* srcUb, const uint32_t* dstShape)
+{
+    constexpr uint16_t VF_LEN = GetVecLen() / sizeof(T);
+    constexpr uint32_t VF_LEN_HALF = GetVecLen() / 2 / sizeof(T);
+    constexpr uint32_t oneBlockElementNum = GetDataBlockSizeInBytes() / sizeof(T);
+    uint16_t sizeI1 = static_cast<uint16_t>(dstShape[1]);
+
+    if (sizeI1 == oneBlockElementNum && sizeof(T) != sizeof(uint8_t)) {
+        return BrcLastWrapperForTwoDimExtend<T, BrcLast2DPath::E2B, constRank>(dstUb, srcUb, dstShape);
+    } else if (sizeI1 < VF_LEN_HALF) {
+        return BrcLastWrapperForTwoDimExtend<T, BrcLast2DPath::Gather, constRank>(dstUb, srcUb, dstShape);
+    } else if (sizeI1 <= VF_LEN) {
+        return BrcLastWrapperForTwoDimExtend<T, BrcLast2DPath::LessThanVLUnaligned, constRank>(dstUb, srcUb, dstShape);
+    }
+    if (sizeI1 % oneBlockElementNum == 0) {
+        return BrcLastWrapperForTwoDimExtend<T, BrcLast2DPath::LargerThanVLAligned, constRank>(dstUb, srcUb, dstShape);
+    }
+    if constexpr (constRank == -1) {
+        return BrcLastWrapperForTwoDimExtend<T, BrcLast2DPath::ReduceToDynamic, constRank>(dstUb, srcUb, dstShape);
+    }
+    return BrcLastWrapperForTwoDimExtend<T, BrcLast2DPath::LargerThanVLUnaligned, constRank>(dstUb, srcUb, dstShape);
+}
+
+template <typename T, int32_t constRank>
+__aicore__ inline bool BrcLastThreeDimDispatch(
+    __ubuf__ T* dstUb, __ubuf__ T* srcUb, const uint32_t* dstShape, const uint32_t* srcStride)
+{
+    constexpr uint16_t VF_LEN = GetVecLen() / sizeof(T);
+    constexpr uint32_t VF_LEN_HALF = GetVecLen() / 2 / sizeof(T);
+    constexpr uint32_t oneBlockElementNum = GetDataBlockSizeInBytes() / sizeof(T);
+    uint16_t sizeI1 = static_cast<uint16_t>(dstShape[1]);
+    uint16_t sizeI2 = static_cast<uint16_t>(dstShape[2]);
+    uint16_t strideI1 = static_cast<uint16_t>(srcStride[1]);
+
+    if (sizeI2 == oneBlockElementNum && sizeof(T) != sizeof(uint8_t) && sizeI1 * sizeI2 > VF_LEN_HALF &&
+        sizeI1 % DEFAULT_BLK_NUM == 0 && strideI1 != 0) {
+        if (sizeI1 * sizeI2 > VF_LEN) {
+            return BrcLastWrapperForThreeDimExtend<T, BrcLast3DPath::E2BLargerThanVL, constRank>(
+                dstUb, srcUb, dstShape, srcStride);
+        }
+        return BrcLastWrapperForThreeDimExtend<T, BrcLast3DPath::E2BLessThanVL, constRank>(
+            dstUb, srcUb, dstShape, srcStride);
+    }
+    if (sizeI2 < VF_LEN_HALF) {
+        return BrcLastWrapperForThreeDimExtend<T, BrcLast3DPath::Gather, constRank>(dstUb, srcUb, dstShape, srcStride);
+    }
+    if (sizeI2 <= VF_LEN) {
+        if (sizeI2 % oneBlockElementNum == 0) {
+            return BrcLastWrapperForThreeDimExtend<T, BrcLast3DPath::LessThanVLAligned, constRank>(
+                dstUb, srcUb, dstShape, srcStride);
+        }
+        if constexpr (constRank == -1) {
+            return BrcLastWrapperForThreeDimExtend<T, BrcLast3DPath::ReduceToDynamic, constRank>(
+                dstUb, srcUb, dstShape, srcStride);
+        }
+        return BrcLastWrapperForThreeDimExtend<T, BrcLast3DPath::LessThanVLUnaligned, constRank>(
+            dstUb, srcUb, dstShape, srcStride);
+    }
+    if (sizeI2 % oneBlockElementNum == 0) {
+        return BrcLastWrapperForThreeDimExtend<T, BrcLast3DPath::LargerThanVLAligned, constRank>(
+            dstUb, srcUb, dstShape, srcStride);
+    }
+    if constexpr (constRank == -1) {
+        return BrcLastWrapperForThreeDimExtend<T, BrcLast3DPath::ReduceToDynamic, constRank>(
+            dstUb, srcUb, dstShape, srcStride);
+    }
+    return BrcLastWrapperForThreeDimExtend<T, BrcLast3DPath::LargerThanVLUnaligned, constRank>(
+        dstUb, srcUb, dstShape, srcStride);
+}
+
+template <typename T, int32_t constRank>
+__aicore__ inline bool BrcLastFourDimDispatch(
+    __ubuf__ T* dstUb, __ubuf__ T* srcUb, const uint32_t* dstShape, const uint32_t* srcStride)
+{
+    constexpr uint16_t VF_LEN = GetVecLen() / sizeof(T);
+    constexpr uint32_t VF_LEN_HALF = GetVecLen() / 2 / sizeof(T);
+    constexpr uint32_t oneBlockElementNum = GetDataBlockSizeInBytes() / sizeof(T);
+    uint16_t sizeI2 = static_cast<uint16_t>(dstShape[2]);
+    uint16_t sizeI3 = static_cast<uint16_t>(dstShape[3]);
+    uint16_t strideI2 = static_cast<uint16_t>(srcStride[2]);
+
+    if (sizeI3 == oneBlockElementNum && sizeof(T) != sizeof(uint8_t) && strideI2 != 0 &&
+        sizeI2 % DEFAULT_BLK_NUM == 0) {
+        return BrcLastWrapperForFourDimExtend<T, BrcLast4DPath::E2B, constRank>(dstUb, srcUb, dstShape, srcStride);
+    }
+    if (sizeI3 < VF_LEN_HALF && sizeof(T) != sizeof(uint8_t)) {
+        return BrcLastWrapperForFourDimExtend<T, BrcLast4DPath::Gather, constRank>(dstUb, srcUb, dstShape, srcStride);
+    }
+    if (sizeI3 <= VF_LEN) {
+        if (sizeI3 % oneBlockElementNum == 0) {
+            return BrcLastWrapperForFourDimExtend<T, BrcLast4DPath::LessThanVLAligned, constRank>(
+                dstUb, srcUb, dstShape, srcStride);
+        }
+        if constexpr (constRank == -1) {
+            return BrcLastWrapperForFourDimExtend<T, BrcLast4DPath::ReduceToDynamic, constRank>(
+                dstUb, srcUb, dstShape, srcStride);
+        }
+        return BrcLastWrapperForFourDimExtend<T, BrcLast4DPath::LessThanVLUnaligned, constRank>(
+            dstUb, srcUb, dstShape, srcStride);
+    }
+    if (sizeI3 % oneBlockElementNum == 0) {
+        return BrcLastWrapperForFourDimExtend<T, BrcLast4DPath::LargerThanVLAligned, constRank>(
+            dstUb, srcUb, dstShape, srcStride);
+    }
+    if constexpr (constRank == -1) {
+        return BrcLastWrapperForFourDimExtend<T, BrcLast4DPath::ReduceToDynamic, constRank>(
+            dstUb, srcUb, dstShape, srcStride);
+    }
+    return BrcLastWrapperForFourDimExtend<T, BrcLast4DPath::LargerThanVLUnaligned, constRank>(
+        dstUb, srcUb, dstShape, srcStride);
+}
+
+template <typename T, int32_t constRank>
+__aicore__ inline bool BrcNlastTwoDimDispatch(__ubuf__ T* dstUb, __ubuf__ T* srcUb, const uint32_t* dstShape)
+{
+    constexpr uint16_t VF_LEN = GetVecLen() / sizeof(T);
+    constexpr uint32_t VF_LEN_HALF = GetVecLen() / 2 / sizeof(T);
+    constexpr uint32_t oneBlockElementNum = GetDataBlockSizeInBytes() / sizeof(T);
+    uint16_t sizeI0 = static_cast<uint16_t>(dstShape[0]);
+    uint16_t sizeI1 = static_cast<uint16_t>(dstShape[1]);
+
+    if (sizeI1 < VF_LEN_HALF) {
+        if (sizeI1 % oneBlockElementNum == 0) {
+            if (sizeI0 * sizeI1 < VF_LEN) {
+                return BrcNlastWrapperForTwoDimExtend<T, BrcNlast2DPath::GatherBOne, constRank>(
+                    dstUb, srcUb, dstShape);
+            }
+            return BrcNlastWrapperForTwoDimExtend<T, BrcNlast2DPath::GatherBTwo, constRank>(
+                dstUb, srcUb, dstShape);
+        }
+        if (sizeI0 * sizeI1 < VF_LEN) {
+            return BrcNlastWrapperForTwoDimExtend<T, BrcNlast2DPath::GatherOne, constRank>(
+                dstUb, srcUb, dstShape);
+        }
+        return BrcNlastWrapperForTwoDimExtend<T, BrcNlast2DPath::GatherTwo, constRank>(
+            dstUb, srcUb, dstShape);
+    }
+    if (sizeI1 <= VF_LEN) {
+        return BrcNlastWrapperForTwoDimExtend<T, BrcNlast2DPath::LessThanVLUnaligned, constRank>(
+            dstUb, srcUb, dstShape);
+    }
+    if (sizeI1 % oneBlockElementNum == 0) {
+        if (sizeI1 % VF_LEN == 0 && sizeI0 > DEFAULT_BLK_NUM) {
+            return BrcNlastWrapperForTwoDimExtend<T, BrcNlast2DPath::LargerThanVLAlignedWithVL, constRank>(
+                dstUb, srcUb, dstShape);
+        }
+        return BrcNlastWrapperForTwoDimExtend<T, BrcNlast2DPath::LargerThanVLAlignedWithBlock, constRank>(
+            dstUb, srcUb, dstShape);
+    }
+    if constexpr (constRank == -1) {
+        return BrcNlastWrapperForTwoDimExtend<T, BrcNlast2DPath::ReduceToDynamic, constRank>(
+            dstUb, srcUb, dstShape);
+    }
+    return BrcNlastWrapperForTwoDimExtend<T, BrcNlast2DPath::LargerThanVLUnaligned, constRank>(
+        dstUb, srcUb, dstShape);
+}
+
+template <typename T, int32_t constRank>
+__aicore__ inline bool BrcNlastThreeDimDispatch(
+    __ubuf__ T* dstUb, __ubuf__ T* srcUb, const uint32_t* dstShape, const uint32_t* srcStride)
+{
+    constexpr uint16_t VF_LEN = GetVecLen() / sizeof(T);
+    constexpr uint32_t VF_LEN_HALF = GetVecLen() / 2 / sizeof(T);
+    constexpr uint32_t oneBlockElementNum = GetDataBlockSizeInBytes() / sizeof(T);
+    uint16_t sizeI2 = static_cast<uint16_t>(dstShape[2]);
+
+    if (sizeI2 < VF_LEN_HALF) {
+        return BrcNlastWrapperForThreeDimExtend<T, BrcNlast3DPath::Gather, constRank>(
+            dstUb, srcUb, dstShape, srcStride);
+    }
+    if (sizeI2 <= VF_LEN) {
+        return BrcNlastWrapperForThreeDimExtend<T, BrcNlast3DPath::LessThanVLUnaligned, constRank>(
+            dstUb, srcUb, dstShape, srcStride);
+    }
+    if (sizeI2 % oneBlockElementNum == 0) {
+        if (sizeI2 % VF_LEN == 0) {
+            return BrcNlastWrapperForThreeDimExtend<T, BrcNlast3DPath::LargerThanVLAlignedWithVL, constRank>(
+                dstUb, srcUb, dstShape, srcStride);
+        }
+        return BrcNlastWrapperForThreeDimExtend<T, BrcNlast3DPath::LargerThanVLAlignedWithBlock, constRank>(
+            dstUb, srcUb, dstShape, srcStride);
+    }
+    if constexpr (constRank == -1) {
+        return BrcNlastWrapperForThreeDimExtend<T, BrcNlast3DPath::ReduceToDynamic, constRank>(
+            dstUb, srcUb, dstShape, srcStride);
+    }
+    return BrcNlastWrapperForThreeDimExtend<T, BrcNlast3DPath::LargerThanVLUnaligned, constRank>(
+        dstUb, srcUb, dstShape, srcStride);
+}
+
+template <typename T, int32_t constRank>
+__aicore__ inline bool BrcNlastFourDimDispatch(
+    __ubuf__ T* dstUb, __ubuf__ T* srcUb, const uint32_t* dstShape, const uint32_t* srcStride)
+{
+    constexpr uint16_t VF_LEN = GetVecLen() / sizeof(T);
+    constexpr uint32_t VF_LEN_HALF = GetVecLen() / 2 / sizeof(T);
+    constexpr uint32_t oneBlockElementNum = GetDataBlockSizeInBytes() / sizeof(T);
+    uint16_t sizeI3 = static_cast<uint16_t>(dstShape[3]);
+
+    if (sizeI3 < VF_LEN_HALF && sizeof(T) != sizeof(uint8_t)) {
+        return BrcNlastWrapperForFourDimExtend<T, BrcNlast4DPath::Gather, constRank>(
+            dstUb, srcUb, dstShape, srcStride);
+    }
+    if (sizeI3 <= VF_LEN) {
+        if (sizeI3 % oneBlockElementNum == 0) {
+            return BrcNlastWrapperForFourDimExtend<T, BrcNlast4DPath::LessThanVLAligned, constRank>(
+                dstUb, srcUb, dstShape, srcStride);
+        }
+        if constexpr (constRank == -1) {
+            return BrcNlastWrapperForFourDimExtend<T, BrcNlast4DPath::ReduceToDynamic, constRank>(
+                dstUb, srcUb, dstShape, srcStride);
+        }
+        return BrcNlastWrapperForFourDimExtend<T, BrcNlast4DPath::LessThanVLUnaligned, constRank>(
+            dstUb, srcUb, dstShape, srcStride);
+    }
+    if (sizeI3 % oneBlockElementNum == 0) {
+        if (sizeI3 % VF_LEN == 0) {
+            return BrcNlastWrapperForFourDimExtend<T, BrcNlast4DPath::LargerThanVLAlignedWithVL, constRank>(
+                dstUb, srcUb, dstShape, srcStride);
+        }
+        return BrcNlastWrapperForFourDimExtend<T, BrcNlast4DPath::LargerThanVLAlignedWithBlock, constRank>(
+            dstUb, srcUb, dstShape, srcStride);
+    }
+    if constexpr (constRank == -1) {
+        return BrcNlastWrapperForFourDimExtend<T, BrcNlast4DPath::ReduceToDynamic, constRank>(
+            dstUb, srcUb, dstShape, srcStride);
+    }
+    return BrcNlastWrapperForFourDimExtend<T, BrcNlast4DPath::LargerThanVLUnaligned, constRank>(
+        dstUb, srcUb, dstShape, srcStride);
+}
+
 } // namespace BroadcastInternal
 } // namespace AscendC
 

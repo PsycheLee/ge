@@ -33,20 +33,20 @@ __aicore__ inline void BroadcastExtendCompute(
     } else {
         if (srcStride[dim - 1] == 0) {
             if constexpr (constRank == 2) {
-                BroadcastInternal::BrcLastWrapperForTwoDimExtend<BrcType, constRank>(dstUb, srcUb, dstShape);
+                BroadcastInternal::BrcLastTwoDimDispatch<BrcType, constRank>(dstUb, srcUb, dstShape);
             } else if constexpr (constRank == 3) {
-                BroadcastInternal::BrcLastWrapperForThreeDimExtend<BrcType, constRank>(dstUb, srcUb, dstShape, srcStride);
+                BroadcastInternal::BrcLastThreeDimDispatch<BrcType, constRank>(dstUb, srcUb, dstShape, srcStride);
             } else if constexpr (constRank == 4) {
-                BroadcastInternal::BrcLastWrapperForFourDimExtend<BrcType, constRank>(dstUb, srcUb, dstShape, srcStride);
+                BroadcastInternal::BrcLastFourDimDispatch<BrcType, constRank>(dstUb, srcUb, dstShape, srcStride);
             } else {
                 if (dim == 2) {
-                    isReduceBranch = BroadcastInternal::BrcLastWrapperForTwoDimExtend<BrcType>(dstUb, srcUb, dstShape);
+                    isReduceBranch = BroadcastInternal::BrcLastTwoDimDispatch<BrcType>(dstUb, srcUb, dstShape);
                 } else if (dim == 3) {
                     isReduceBranch =
-                        BroadcastInternal::BrcLastWrapperForThreeDimExtend<BrcType>(dstUb, srcUb, dstShape, srcStride);
+                        BroadcastInternal::BrcLastThreeDimDispatch<BrcType>(dstUb, srcUb, dstShape, srcStride);
                 } else if (dim == 4) {
                     isReduceBranch =
-                        BroadcastInternal::BrcLastWrapperForFourDimExtend<BrcType>(dstUb, srcUb, dstShape, srcStride);
+                        BroadcastInternal::BrcLastFourDimDispatch<BrcType>(dstUb, srcUb, dstShape, srcStride);
                 } else if (dim > 4) {
                     isReduceBranch = true;
                 }
@@ -55,25 +55,25 @@ __aicore__ inline void BroadcastExtendCompute(
             if constexpr (constRank == 2) {
                 if constexpr (sizeof(T) == sizeof(uint64_t)) {
                     if (dim != constRank) {
-                        BroadcastInternal::BrcNlastWrapperForThreeDimExtend<BrcType, constRank>(
+                        BroadcastInternal::BrcNlastThreeDimDispatch<BrcType, constRank>(
                             dstUb, srcUb, dstShape, srcStride);
                     } else {
-                        BroadcastInternal::BrcNlastWrapperForTwoDimExtend<BrcType, constRank>(dstUb, srcUb, dstShape);
+                        BroadcastInternal::BrcNlastTwoDimDispatch<BrcType, constRank>(dstUb, srcUb, dstShape);
                     }
                 } else {
-                    BroadcastInternal::BrcNlastWrapperForTwoDimExtend<BrcType, constRank>(dstUb, srcUb, dstShape);
+                    BroadcastInternal::BrcNlastTwoDimDispatch<BrcType, constRank>(dstUb, srcUb, dstShape);
                 }
             } else if constexpr (constRank == 3) {
                 if constexpr (sizeof(T) == sizeof(uint64_t)) {
                     if (dim != constRank) {
-                        BroadcastInternal::BrcNlastWrapperForFourDimExtend<BrcType, constRank>(
+                        BroadcastInternal::BrcNlastFourDimDispatch<BrcType, constRank>(
                             dstUb, srcUb, dstShape, srcStride);
                     } else {
-                        BroadcastInternal::BrcNlastWrapperForThreeDimExtend<BrcType, constRank>(
+                        BroadcastInternal::BrcNlastThreeDimDispatch<BrcType, constRank>(
                             dstUb, srcUb, dstShape, srcStride);
                     }
                 } else {
-                    BroadcastInternal::BrcNlastWrapperForThreeDimExtend<BrcType, constRank>(
+                    BroadcastInternal::BrcNlastThreeDimDispatch<BrcType, constRank>(
                         dstUb, srcUb, dstShape, srcStride);
                 }
             } else if constexpr (constRank == 4) {
@@ -82,21 +82,21 @@ __aicore__ inline void BroadcastExtendCompute(
                         BroadcastInternal::BrcNlastWrapperForMoreDimExtend<BrcType>(
                             dstUb, srcUb, dstShape, dstStride, srcStride);
                     } else {
-                        BroadcastInternal::BrcNlastWrapperForFourDimExtend<BrcType, constRank>(
+                        BroadcastInternal::BrcNlastFourDimDispatch<BrcType, constRank>(
                             dstUb, srcUb, dstShape, srcStride);
                     }
                 } else {
-                    BroadcastInternal::BrcNlastWrapperForFourDimExtend<BrcType, constRank>(dstUb, srcUb, dstShape, srcStride);
+                    BroadcastInternal::BrcNlastFourDimDispatch<BrcType, constRank>(dstUb, srcUb, dstShape, srcStride);
                 }
             } else {
                 if (dim == 2) {
-                    isReduceBranch = BroadcastInternal::BrcNlastWrapperForTwoDimExtend<BrcType>(dstUb, srcUb, dstShape);
+                    isReduceBranch = BroadcastInternal::BrcNlastTwoDimDispatch<BrcType>(dstUb, srcUb, dstShape);
                 } else if (dim == 3) {
                     isReduceBranch =
-                        BroadcastInternal::BrcNlastWrapperForThreeDimExtend<BrcType>(dstUb, srcUb, dstShape, srcStride);
+                        BroadcastInternal::BrcNlastThreeDimDispatch<BrcType>(dstUb, srcUb, dstShape, srcStride);
                 } else if (dim == 4) {
                     isReduceBranch =
-                        BroadcastInternal::BrcNlastWrapperForFourDimExtend<BrcType>(dstUb, srcUb, dstShape, srcStride);
+                        BroadcastInternal::BrcNlastFourDimDispatch<BrcType>(dstUb, srcUb, dstShape, srcStride);
                 } else if (dim > 4) {
                     isReduceBranch = true;
                 }
