@@ -105,6 +105,9 @@ class DumpConfig {
   // 重置配置
   void Reset();
 
+  // 全局初始化：检测 NPU_COLLECT_PATH 环境变量
+  Status GlobalInit();
+
   // 新增：完整配置解析与校验
   Status ParseAndValidate(const char* dumpData, int32_t size);
   bool IsValidDumpConfig(const nlohmann::json& js) const;
