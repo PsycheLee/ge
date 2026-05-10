@@ -7,9 +7,6 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
-
-#include "acl/acl_mdl.h"
-#include "acl/acl_rt.h"
 #include <vector>
 #include <mutex>
 #include <string>
@@ -38,6 +35,7 @@
 #include "types/tensor_desc_internal.h"
 #include "types/data_buffer_internal.h"
 #include "acl_model_impl.h"
+#include "acl_model_impl_om2.h"
 #include "model_common.h"
 
 namespace ge {
@@ -90,14 +88,6 @@ ge::ModelLoadArg ConstructGeModelLoadArg(void *devPtr, size_t memSize, void *wei
 }
 
 namespace acl {
-static gert::Shape ConstructRtShapeFromShape(const ge::Shape &geShape) {
-    gert::Shape rtShape;
-    rtShape.SetDimNum(geShape.GetDimNum());
-    for (size_t i = 0U; i < geShape.GetDimNum(); ++i) {
-        rtShape.SetDim(i, geShape.GetDim(i));
-    }
-    return rtShape;
-}
 
 static aclError ParseBatchInfo(aclmdlDesc * const modelDesc, const int32_t dynamicType,
     const std::vector<std::vector<int64_t>> &batchInfo)
@@ -395,9 +385,6 @@ static aclError RuntimeV2ModelLoadFromFileWithMem(const char_t *const modelPath,
                  modelData.model_len, *modelId, weightSize);
     return ACL_SUCCESS;
 }
-
-
-
 
 static aclError ModelLoadFromMemWithMem(const void *const model, const size_t modelSize, const std::string &modelPath,
                                         uint32_t *const modelId, const ge::ModelLoadArg &loadArgs,
@@ -801,9 +788,9 @@ static aclError RuntimeV2ModelExecute(const uint32_t modelId, const aclmdlDatase
     }
     for (size_t i = 0UL; i < output->blobs.size(); ++i) {
         if (output->blobs[i].tensorDesc != nullptr) {
-            aclDestroyTensorDesc(output->blobs[i].tensorDesc);
+            aclDestroyTensorDescImplOm2(output->blobs[i].tensorDesc);
         }
-        output->blobs[i].tensorDesc = aclCreateTensorDesc(ACL_DT_UNDEFINED, 0, nullptr, ACL_FORMAT_UNDEFINED);
+        output->blobs[i].tensorDesc = aclCreateTensorDescImplOm2(ACL_DT_UNDEFINED, 0, nullptr, ACL_FORMAT_UNDEFINED);
     }
 
     for (size_t i = 0UL; i < outputTensor.size(); ++i) {
@@ -841,30 +828,6 @@ static aclError RuntimeV2ModelExecute(const uint32_t modelId, const aclmdlDatase
     return ACL_SUCCESS;
 }
 
-
-__attribute__((unused))
-static aclError PrepareTensor(std::vector<gert::Tensor> &tensor, std::vector<gert::Tensor *> &vec,
-    const size_t inputNum, const aclmdlDataset *const dataset, const std::vector<ge::TensorDesc> &tensorDesc,
-    const uint32_t modelId)
-{
-    for (size_t i = 0UL; i < inputNum; ++i) {
-        const auto dataBuffer = dataset->blobs[i].dataBuf;
-        if (dataBuffer == nullptr) {
-            ACL_LOG_ERROR("[Check][dataBuffer]input dataset blobs is null, modelId[%d], index[%zu]", modelId, i);
-            return ACL_ERROR_INVALID_PARAM;
-        }
-        tensor[i].MutableTensorData().SetPlacement(gert::kOnDeviceHbm);
-        (void)tensor[i].MutableTensorData().SetAddr(dataBuffer->data, nullptr);
-        tensor[i].MutableTensorData().SetSize(dataBuffer->length);
-        tensor[i].MutableOriginShape() = ConstructRtShapeFromShape(tensorDesc[i].GetOriginShape());
-        tensor[i].MutableStorageShape() = ConstructRtShapeFromShape(tensorDesc[i].GetShape());
-        tensor[i].SetStorageFormat(tensorDesc[i].GetFormat());
-        tensor[i].SetOriginFormat(tensorDesc[i].GetOriginFormat());
-        tensor[i].SetDataType(tensorDesc[i].GetDataType());
-        vec[i] = &(tensor[i]);
-    }
-    return ACL_SUCCESS;
-}
 
 static aclError ModelExecute(const uint32_t modelId, const aclmdlDataset *const input,
     aclmdlDataset *const output, const bool basync, const aclrtStream stream)
@@ -972,9 +935,9 @@ static aclError ModelExecute(const uint32_t modelId, const aclmdlDataset *const 
     if (dynamicFlag) {
         for (size_t i = 0U; i < output->blobs.size(); ++i) {
             if (output->blobs[i].tensorDesc != nullptr) {
-                aclDestroyTensorDesc(output->blobs[i].tensorDesc);
+                aclDestroyTensorDescImplOm2(output->blobs[i].tensorDesc);
             }
-            output->blobs[i].tensorDesc = aclCreateTensorDesc(ACL_DT_UNDEFINED, 0, nullptr, ACL_FORMAT_UNDEFINED);
+            output->blobs[i].tensorDesc = aclCreateTensorDescImplOm2(ACL_DT_UNDEFINED, 0, nullptr, ACL_FORMAT_UNDEFINED);
         }
     }
     ACL_REQUIRES_LE(outputGeDesc.size(), output->blobs.size());
@@ -1533,7 +1496,6 @@ aclError aclmdlGetDescFromFileImpl(aclmdlDesc *modelDesc, const char *modelPath)
     ACL_LOG_INFO("start to execute aclmdlGetDescFromFile, path is %s", modelPath);
     modelDesc->Clear();
 
-    // Existing non-OM2 logic
     ge::GeExecutor executor;
     ge::ModelData data;
     ACL_LOG_INFO("call ge interface executor.LoadDataFromFile, path is %s", modelPath);
@@ -2277,7 +2239,7 @@ aclError aclmdlSetDynamicBatchSizeImpl(uint32_t modelId, aclmdlDataset *dataset,
         return ACL_ERROR_INVALID_PARAM;
     }
 
-    const aclDataBuffer *const buf = aclmdlGetDatasetBuffer(dataset, index);
+    const aclDataBuffer *const buf = aclmdlGetDatasetBufferImplOm2(dataset, index);
     if (buf == nullptr) {
         ACL_LOG_INNER_ERROR("[Check][buf]failed to get data buffer by index[%zu], dataset buffer is null", index);
         return ACL_ERROR_INVALID_PARAM;
@@ -2319,7 +2281,7 @@ aclError aclmdlSetDynamicHWSizeImpl(uint32_t modelId, aclmdlDataset *dataset, si
         return ACL_ERROR_INVALID_PARAM;
     }
 
-    aclDataBuffer *const buffer = aclmdlGetDatasetBuffer(dataset, index);
+    aclDataBuffer *const buffer = aclmdlGetDatasetBufferImplOm2(dataset, index);
     if (buffer == nullptr) {
         ACL_LOG_INNER_ERROR("[Check][buffer]get data buffer by index[%zu] failed, dataset buffer cannot be null",
             index);
@@ -2365,7 +2327,7 @@ aclError aclmdlSetInputDynamicDimsImpl(uint32_t modelId, aclmdlDataset *dataset,
 
     ACL_LOG_INFO("start to execute aclmdlSetInputDynamicDims, modelId[%u], index[%zu], dimCount[%zu]",
                  modelId, index, dims->dimCount);
-    aclDataBuffer *const buffer = aclmdlGetDatasetBuffer(dataset, index);
+    aclDataBuffer *const buffer = aclmdlGetDatasetBufferImplOm2(dataset, index);
     ACL_CHECK_WITH_INNER_MESSAGE_AND_RETURN(buffer != nullptr, ACL_ERROR_INVALID_PARAM,
         "[Check][buffer]get data buffer by index[%zu] failed, dataset buffer cannot be null", index);
 

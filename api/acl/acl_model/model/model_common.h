@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -16,11 +16,8 @@
 #include <string>
 #include <set>
 #include "acl/acl_base.h"
-
-// Forward declarations
-struct aclmdlDesc;
-struct aclmdlDataset;
-struct aclmdlIODims;
+#include "acl/acl_mdl.h"
+#include "framework/runtime/rt_session.h"
 
 // Common enums for tensor/dims operations
 enum class TensorType : std::uint8_t {
@@ -32,14 +29,6 @@ enum class DimsType : std::uint8_t {
     DIMS_TYPE_V1 = 0,
     DIMS_TYPE_V2
 };
-
-namespace ge {
-class ModelData;
-}
-
-namespace gert {
-class RtSession;
-}
 
 namespace acl {
 
@@ -79,14 +68,11 @@ struct BundleModelInfo {
 aclError GetDimsFromModelDesc(const aclmdlDesc *modelDesc, TensorType tensorType,
                               DimsType dimsType, size_t idx, aclmdlIODims *dims);
 
-// Forward declaration for config handle
-struct aclmdlConfigHandle;
-
 /**
  * @brief Check if user load config options are valid for OM2
  * @param handle Config handle
  * @return ACL_SUCCESS on success, error code otherwise
  */
-aclError CheckOm2UserLoadConfigOptValid(const aclmdlConfigHandle* handle);
+aclError CheckOm2UserLoadConfigOptValid(const aclmdlConfigHandle *handle);
 
 #endif // ACL_MODEL_SRC_MODEL_MODEL_COMMON_H_
