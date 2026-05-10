@@ -42,6 +42,7 @@ target_include_directories(acl_mdl_impl PRIVATE
     ${AIR_CODE_DIR}/inc/graph_metadef/external
     ${ASCEND_INSTALL_PATH}/include
     ${ASCEND_INSTALL_PATH}/include/acl
+    ${ASCEND_INSTALL_PATH}/include/external/ge_common
     ${AIR_CODE_DIR}/base/metadef/pkg_inc
     ${ASCEND_INSTALL_PATH}/pkg_inc
     ${ASCEND_INSTALL_PATH}/pkg_inc/runtime
