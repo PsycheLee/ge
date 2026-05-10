@@ -241,29 +241,52 @@ Status DataDumpImpl::BuildAndLoadOpMappingInfo(const ModelDumpInfo& model_info) 
     return ret;
   }
 
-  // 打印 op_mapping_info 便于调试
-  GELOGD("===== OpMappingInfo Debug Info =====");
-  GELOGD("dump_path: %s", op_mapping_info.dump_path().c_str());
-  GELOGD("model_name: %s", op_mapping_info.model_name().c_str());
-  GELOGD("model_id: %u", op_mapping_info.model_id());
-  GELOGD("dump_step: %s", op_mapping_info.dump_step().c_str());
-  GELOGD("flag: %u", op_mapping_info.flag());
-  GELOGD("step_id_addr: 0x%lx", op_mapping_info.step_id_addr());
-  GELOGD("loop_cond_addr: 0x%lx", op_mapping_info.loop_cond_addr());
-  GELOGD("iterations_per_loop_addr: 0x%lx", op_mapping_info.iterations_per_loop_addr());
-  GELOGD("dump_data: %d", op_mapping_info.dump_data());
-  GELOGD("task size: %d", op_mapping_info.task_size());
-  for (int i = 0; i < op_mapping_info.task_size(); ++i) {
-    const auto& task = op_mapping_info.task(i);
-    GELOGD("  Task[%d]: task_id=%u, stream_id=%u, context_id=%u, thread_id=%u",
-           i, task.task_id(), task.stream_id(), task.context_id(), task.thread_id());
+  // 打印 op_mapping_info 便于调试（和 test1.cpp 格式对齐）
+  GELOGI("========== Dump OpMappingInfo Start ==========");
+  GELOGI("dump_path: %s", op_mapping_info.dump_path().c_str());
+  GELOGI("model_name: %s", op_mapping_info.model_name().c_str());
+  GELOGI("model_id: %u", op_mapping_info.model_id());
+  GELOGI("step_id_addr: 0x%lx", op_mapping_info.step_id_addr());
+  GELOGI("loop_cond_addr: 0x%lx", op_mapping_info.loop_cond_addr());
+  GELOGI("iterations_per_loop_addr: 0x%lx", op_mapping_info.iterations_per_loop_addr());
+  GELOGI("flag: %u", op_mapping_info.flag());
+  GELOGI("dump_step: %s", op_mapping_info.dump_step().c_str());
+  GELOGI("dump_data: %d", op_mapping_info.dump_data());
+  GELOGI("task count: %d", op_mapping_info.task_size());
+
+  for (int32_t i = 0; i < op_mapping_info.task_size(); ++i) {
+    const auto &task = op_mapping_info.task(i);
+    GELOGI("---------- Task[%d] ----------", i);
+    GELOGI("  task_id: %u", task.task_id());
+    GELOGI("  stream_id: %u", task.stream_id());
+    GELOGI("  context_id: %u", task.context_id());
+    GELOGI("  thread_id: %u", task.thread_id());
     if (task.has_op()) {
-      GELOGD("    op_name: %s, op_type: %s", task.op().op_name().c_str(), task.op().op_type().c_str());
+      GELOGI("  op_name: %s", task.op().op_name().c_str());
+      GELOGI("  op_type: %s", task.op().op_type().c_str());
     }
-    GELOGD("    input_num: %d, output_num: %d, workspace_num: %d",
-           task.input_size(), task.output_size(), task.space_size());
+    GELOGI("  input count: %d", task.input_size());
+    for (int32_t j = 0; j < task.input_size(); ++j) {
+      const auto &input = task.input(j);
+      GELOGI("    input[%d]: addr=0x%lx, size=%u, format=%d, data_type=%d",
+             j, input.address(), static_cast<uint32_t>(input.size()),
+             input.format(), input.data_type());
+    }
+    GELOGI("  output count: %d", task.output_size());
+    for (int32_t j = 0; j < task.output_size(); ++j) {
+      const auto &output = task.output(j);
+      GELOGI("    output[%d]: addr=0x%lx, size=%u, format=%d, data_type=%d",
+             j, output.address(), static_cast<uint32_t>(output.size()),
+             output.format(), output.data_type());
+    }
+    GELOGI("  workspace count: %d", task.space_size());
+    for (int32_t j = 0; j < task.space_size(); ++j) {
+      const auto &ws = task.space(j);
+      GELOGI("    workspace[%d]: addr=0x%lx, size=%u, type=%d",
+             j, ws.data_addr(), static_cast<uint32_t>(ws.size()), ws.type());
+    }
   }
-  GELOGD("===== End OpMappingInfo Debug Info =====");
+  GELOGI("========== Dump OpMappingInfo End ==========");
 
   ret = ExecuteLoadDumpInfo(op_mapping_info);
   if (ret != SUCCESS) {
