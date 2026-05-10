@@ -12,7 +12,6 @@
 #include "model/acl_model_impl_om2.h"
 #include "utils/math_utils.h"
 #include "common/prof_api_reg.h"
-#include "common/error_codes_inner.h"
 
 aclTensorDesc *aclCreateTensorDescImplOm2(aclDataType dataType,
                                           int numDims,

@@ -17,17 +17,13 @@
 #include "registry/op_impl_space_registry_v2.h"
 #include "framework/runtime/rt_session.h"
 #include "runtime/om2_model_executor.h"
+
+#include <utils/type_utils.h>
+
 #include "common/checker.h"
 #include "mmpa/mmpa_api.h"
-<<<<<<< HEAD
 #include "../../inc/framework/runtime/om2_context.h"
-=======
-#include "graph/utils/type_utils.h"
-#include "graph_metadef/common/ge_common/util.h"
-#include "framework/common/scope_guard.h"
->>>>>>> upstream/develop
 #include "runtime/mem.h"
-#include "common/aclrt_malloc_helper.h"
 #include "common/helper/om2/json_file.h"
 #include "common/compile_profiling/ge_call_wrapper.h"
 #include "file_const_loader.h"
@@ -35,8 +31,7 @@
 #include "om2_file_utils.h"
 #include "om2_var_manager.h"
 #include "zip_archive_reader.h"
-
-#include <utils/type_utils.h>
+#include "common/aclrt_malloc_helper.h"
 
 namespace gert {
 namespace {
