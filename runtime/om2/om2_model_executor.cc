@@ -17,10 +17,7 @@
 #include "runtime/om2_model_executor.h"
 #include "common/checker.h"
 #include "mmpa/mmpa_api.h"
-#include "ge/ge_error_codes.h"
 #include "../../inc/framework/runtime/om2_context.h"
-#include "graph/utils/type_utils.h"
-#include "graph_metadef/common/ge_common/util.h"
 #include "runtime/mem.h"
 #include "common/helper/om2/json_file.h"
 #include "common/compile_profiling/ge_call_wrapper.h"
@@ -30,6 +27,8 @@
 #include "om2_file_utils.h"
 #include "om2_var_manager.h"
 #include "zip_archive_reader.h"
+
+#include <utils/type_utils.h>
 
 namespace gert {
 namespace {
