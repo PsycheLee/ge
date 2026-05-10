@@ -43,18 +43,6 @@ aclError SetOm2ModelLoadArgDevice(gert::Om2ModelLoadArg& loadArgs) {
     return ACL_SUCCESS;
 }
 
-aclError aclmdlCheckQueueParam(const uint32_t* const inputQ, const size_t inputQNum, const uint32_t* const outputQ,
-                               const size_t outputQNum) {
-    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(inputQ);
-    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(outputQ);
-    if ((inputQNum == 0U) || (outputQNum == 0U)) {
-        ACL_LOG_INNER_ERROR("[Check][QNum]inputQNum[%zu] or outputQNum[%zu] is invalid, can't be zero",
-                            inputQNum, outputQNum);
-        return ACL_ERROR_INVALID_PARAM;
-    }
-    return ACL_SUCCESS;
-}
-
 aclError PrepareOm2Tensor(std::vector<gert::Tensor>& tensor, std::vector<gert::Tensor*>& vec,
                           const size_t inputNum, const aclmdlDataset* const dataset,
                           const std::vector<ge::Om2TensorDesc>& tensorDesc,
@@ -778,31 +766,6 @@ static aclError LoadFromMemWithMem(const aclmdlConfigHandle* handle,
     return Om2ModelLoadFromMemWithMem(handle->mdlAddr, handle->mdlSize, modelId, loadArgs, nullptr);
 }
 
-static aclError LoadFromFileWithQ(const aclmdlConfigHandle* handle,
-                                  const std::vector<ge::FileConstantMem>& fileConstantMems,
-                                  uint32_t* const modelId) {
-    (void) fileConstantMems;
-    (void) modelId;
-    if (aclmdlCheckQueueParam(handle->inputQ, handle->inputQNum, handle->outputQ, handle->outputQNum) !=
-        ACL_SUCCESS) {
-        return ACL_ERROR_INVALID_PARAM;
-    }
-    ACL_LOG_INNER_ERROR("[Load][Model]model load type[%zu] is not supported in om2", handle->mdlLoadType);
-    return ACL_ERROR_INVALID_PARAM;
-}
-
-static aclError LoadFromMemWithQ(const aclmdlConfigHandle* handle,
-                                 const std::vector<ge::FileConstantMem>& fileConstantMems,
-                                 uint32_t* const modelId) {
-    (void) fileConstantMems;
-    (void) modelId;
-    if (aclmdlCheckQueueParam(handle->inputQ, handle->inputQNum, handle->outputQ, handle->outputQNum) !=
-        ACL_SUCCESS) {
-        return ACL_ERROR_INVALID_PARAM;
-    }
-    ACL_LOG_INNER_ERROR("[Load][Model] model load type[%zu] is not supported in om2", handle->mdlLoadType);
-    return ACL_ERROR_INVALID_PARAM;
-}
 } // namespace acl
 
 aclmdlDesc* aclmdlCreateDescImplOm2() {
@@ -1462,9 +1425,29 @@ aclError aclmdlGetCurOutputDimsImplOm2(const aclmdlDesc* modelDesc, size_t index
 }
 
 const char* aclmdlGetOpAttrImplOm2(aclmdlDesc* modelDesc, const char* opName, const char* attr) {
-    (void)modelDesc;
-    (void)opName;
-    (void)attr;
+    ACL_LOG_INFO("start to execute aclmdlGetOpAttr");
+    ACL_REQUIRES_NOT_NULL_RET_NULL(modelDesc);
+    ACL_REQUIRES_NOT_NULL_RET_NULL(opName);
+    ACL_REQUIRES_NOT_NULL_RET_NULL(attr);
+
+    const std::string opNameStr(opName);
+    const std::string attrStr(attr);
+    if (attrStr != ACL_ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES) {
+        ACL_LOG_INNER_ERROR("failed to execute aclmdlGetOpAttr, attr[%s] is invalid, only support "
+            "ACL_ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES", attrStr.c_str());
+        return nullptr;
+    }
+
+    // Lookup in opAttrValueMap only
+    std::map<std::string, std::map<std::string, std::string>>::const_iterator itOpName =
+        modelDesc->opAttrValueMap.find(opName);
+    if (itOpName != modelDesc->opAttrValueMap.cend()) {
+        std::map<std::string, std::string>::const_iterator itAttr = itOpName->second.find(attr);
+        if (itAttr != itOpName->second.cend()) {
+            ACL_LOG_INFO("opName is [%s], the value of attr [%s] is %s", opName, attr, itAttr->second.c_str());
+            return itAttr->second.c_str();
+        }
+    }
     return nullptr;
 }
 
@@ -1743,9 +1726,9 @@ aclError aclmdlLoadWithConfigImplOm2(const aclmdlConfigHandle* handle, uint32_t*
     case ACL_MDL_LOAD_FROM_MEM_WITH_MEM:
         return acl::LoadFromMemWithMem(handle, file_constant_mems, modelId);
     case ACL_MDL_LOAD_FROM_FILE_WITH_Q:
-        return acl::LoadFromFileWithQ(handle, file_constant_mems, modelId);
+        return ACL_ERROR_API_NOT_SUPPORT;
     case ACL_MDL_LOAD_FROM_MEM_WITH_Q:
-        return acl::LoadFromMemWithQ(handle, file_constant_mems, modelId);
+        return ACL_ERROR_API_NOT_SUPPORT;
     default:
         ACL_LOG_INNER_ERROR("[Load][Model]model load type[%zu] is invalid, it should be in [%d, %d]",
                             handle->mdlLoadType, ACL_MDL_LOAD_FROM_FILE, ACL_MDL_LOAD_FROM_MEM_WITH_Q);
