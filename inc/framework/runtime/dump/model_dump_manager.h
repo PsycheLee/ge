@@ -32,6 +32,7 @@ class OverflowDumpImpl;
 //              复用 C API 中的结构体定义
 // ============================================================
 using Om2Tensor = ::Om2Tensor;
+using Om2TaskIoEntry = ::Om2TaskIoEntry;
 using ModelDumpInfo = ::ModelDumpInfo;
 using Om2TaskInfo = ::Om2TaskInfo;
 
@@ -64,7 +65,9 @@ class VISIBILITY_EXPORT ModelDumpManager {
   // ========================================================================
   // Task 级信息接口
   // ========================================================================
-  Status AddOm2TaskInfo(const Om2TaskInfo& task_info, uint8_t* is_data_dump);
+  Status AddOm2TaskInfo(const Om2TaskInfo& task_info);
+
+  Status IsDataDumpEnabled(const char* op_name, uint8_t* is_data_dump) const;
 
   // ========================================================================
   // Dump 下发接口
