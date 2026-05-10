@@ -343,7 +343,7 @@ HcclResult HcomPlugin::HcomSetGroupToTopoInfo(const char *group, uint32_t rankSi
   }
   HCCL_INFO("[Set][GroupTopoInfo]group[%s] rankSize[%u].", group, rankSize);
   HcclResult ret;
-  ge::HcomTopoInfo::TopoInfo topoInfo;
+  ge::HcomTopoInfo::TopoInfo topoInfo{};
   topoInfo.rank_size = rankSize;
 
   HcclComm commHandle;

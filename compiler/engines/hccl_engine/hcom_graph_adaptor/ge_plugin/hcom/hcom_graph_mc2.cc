@@ -267,11 +267,30 @@ void *HcomGetA5AicpuContext(const rtStream_t stream, const void *tilingData, con
                          HCCL_ERROR_CODE(ret)),
               nullptr);
 
+  uint64_t streamMode = 0U;
+  CHK_PRT_RET(hrtStreamGetMode(stream, &streamMode) != HCCL_SUCCESS,
+              HCCL_ERROR("GE_MC2_A5_RESOURCE failed to get stream mode for group %s.", groupName), nullptr);
+
+  rtStream_t opstream = nullptr;
+  ret = HcomMc2AiCpuStreamAllocAndGet(groupName, streamMode, &opstream);
+  CHK_PRT_RET(ret != HCCL_SUCCESS || opstream == nullptr,
+              HCCL_ERROR("GE_MC2_A5_RESOURCE failed to alloc AICPU op stream for group %s, errNo[0x%016llx].",
+                         groupName, HCCL_ERROR_CODE(ret)),
+              nullptr);
+
+  s32 devId = -1;
+  CHK_PRT_RET(hrtGetDeviceRefresh(&devId) != HCCL_SUCCESS,
+              HCCL_ERROR("GE_MC2_A5_RESOURCE failed to get device id for group %s.", groupName), nullptr);
+  uint32_t geRet = ge::HcomTopoInfo::Instance().SetGroupOrderedStream(devId, groupName, opstream);
+  CHK_PRT_RET(geRet != ge::GRAPH_SUCCESS,
+              HCCL_ERROR("GE_MC2_A5_RESOURCE failed to set ordered stream for group %s, devId[%d], opstream[%p].",
+                         groupName, devId, opstream),
+              nullptr);
+
   ge::HcomTopoInfo::TopoInfo topoInfo;
   CHK_PRT_RET(!ge::HcomTopoInfo::Instance().TryGetGroupTopoInfo(groupName, topoInfo),
               HCCL_ERROR("Failed to get topo info for group %s.", groupName), nullptr);
 
-  rtStream_t opstream = nullptr;
   ret = HcomGetAicpuOpStreamNotify(groupName, &opstream, 1, &topoInfo.notify_handle);
   CHK_PRT_RET(ret != HCCL_SUCCESS,
               HCCL_ERROR("GE_MC2_A5_RESOURCE failed to get AICPU op stream notify for group %s, "
@@ -279,11 +298,11 @@ void *HcomGetA5AicpuContext(const rtStream_t stream, const void *tilingData, con
                          groupName, HCCL_ERROR_CODE(ret)),
               nullptr);
 
-  HCCL_INFO("GE_MC2_A5_RESOURCE get AICPU op stream notify success, group %s, opstream %p, notify %p.", groupName,
-            opstream, topoInfo.notify_handle);
   ge::HcomTopoInfo::Instance().SetGroupTopoInfo(groupName, topoInfo);
 
-  HCCL_INFO("GE_MC2_A5_RESOURCE create A5 AICPU context for group %s successfully, address %p.", groupName, context);
+  HCCL_INFO("GE_MC2_A5_RESOURCE prepare graph aicpu stream notify success, group %s, streamMode[%llu], "
+            "opstream %p, notify %p, context %p.",
+            groupName, static_cast<unsigned long long>(streamMode), opstream, topoInfo.notify_handle, context);
   return context;
 }
 
