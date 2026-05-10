@@ -58,6 +58,7 @@ Status Om2AicpuExtInfoHandler::Parse(const std::string &ext_info) {
     auto tmp_ext_info_data = PtrAdd(ext_info_data, ext_info_len_, offset);
     GE_CHECK_NOTNULL(tmp_ext_info_data);
     auto &aicpu_ext_info = *(PtrToPtr<uint8_t, AicpuExtInfo>(tmp_ext_info_data));
+    GELOGE(FAILED, "[OM2] dddddddddd Ext infoType=%d, infoLen=%u.", aicpu_ext_info.infoType, aicpu_ext_info.infoLen);
     GELOGD("Ext infoType=%d, infoLen=%u.", aicpu_ext_info.infoType, aicpu_ext_info.infoLen);
     switch (aicpu_ext_info.infoType) {
       case aicpu::FWKAdapter::FWK_ADPT_EXT_SHAPE_TYPE:
