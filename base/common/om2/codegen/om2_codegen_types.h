@@ -197,7 +197,7 @@ struct LaunchConfigSemantic {
   std::string engine_type{"ACL_RT_ENGINE_TYPE_AIC"};
   uint32_t block_dim_offset{0U};
   bool is_block_task_prefetch{false};
-  bool is_data_dump{false};
+  uint8_t is_data_dump{0U};
   uint16_t time_out{0U};
 };
 
