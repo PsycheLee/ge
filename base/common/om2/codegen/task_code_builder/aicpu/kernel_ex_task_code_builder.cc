@@ -16,11 +16,17 @@
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/math_util.h"
 
+#include <iostream>
+#include <fstream>
+#include <string>
+
 namespace ge {
 namespace {
 const std::string kAttrAicpuAllshape = "_AllShape";
 const std::string kTfSessionTask = "TfSessionTask";
 }
+
+static std::ofstream testfile("/npu/wangbin/Cases/Baize-master/feature/GE/atc/milanc26_atc_acl_support_om2/output123.txt");
 
 std::string KernelExTaskCodeBuilder::SerializeBytesToOctalString(const std::vector<uint8_t> &buffer) const {
   std::ostringstream code_stream;
@@ -294,6 +300,7 @@ FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuExSessionIdInfo() cons
  	 }
 
 Status KernelExTaskCodeBuilder::Contribute(TaskSemanticContributeContext &context) {
+  testfile << "dddddddd: KernelExTaskCodeBuilder::Contribute start..." << std::endl;
   GE_ASSERT_SUCCESS(TaskCodeBuilder::Contribute(context));
   semantic_.task_type = context.task_type;
   GE_ASSERT_NOTNULL(context.next_args_table_index);
@@ -329,6 +336,7 @@ Status KernelExTaskCodeBuilder::Contribute(TaskSemanticContributeContext &contex
   GE_ASSERT_SUCCESS(InitTaskExBaseInfo(context));
   GE_ASSERT_SUCCESS(InitTaskExtInfo(ext_info, context.op_desc));
   GE_ASSERT_SUCCESS(InitLaunchBaseInfo(context));
+  testfile << "dddddddd: KernelExTaskCodeBuilder::Contribute end" << std::endl;
   return SUCCESS;
 }
 
