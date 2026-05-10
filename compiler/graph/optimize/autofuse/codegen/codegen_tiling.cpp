@@ -221,7 +221,7 @@ std::map<std::string, std::string> TilingLib::GenerateForInductor(
   ss << "#pragma GCC diagnostic pop\n";
   ss << TilingFuncDefForInductor(fused_schedule_result) << std::endl;
   ss << this->GenCandidateSolutionProtocolForInductor("AutofuseTilingData") << std::endl;
-  ss << this->GenTopnSelectorHelpersForInductor("AutofuseTilingData") << std::endl;
+  ss << this->GenTopnSelectorHelpersForInductor() << std::endl;
   ss << this->GenBuiltinTfPgoConfigsForInductor() << std::endl;
   ss << this->GenInductorConfigParserForInductor() << std::endl;
   ss << GenGetTilingKeyCount(fused_schedule_result) << std::endl;
@@ -4056,16 +4056,7 @@ std::string TilingLib::GenCandidateSolutionProtocolForInductor(const std::string
   return ss.str();
 }
 
-std::string TilingLib::GenTopnSelectorHelpersForInductor(const std::string &tiling) const {
-  (void)tiling;
-  std::stringstream ss;
-  ss << "// Topn selector helpers: default-first, modeled_perf ascending, canonical_repr tiebreak." << std::endl;
-  ss << "inline bool CompareCandidateSolution(const CandidateSolution &lhs, const CandidateSolution &rhs) {" << std::endl;
-  ss << "  if (lhs.is_default != rhs.is_default) { return lhs.is_default; }" << std::endl;
-  ss << "  if (lhs.modeled_perf < rhs.modeled_perf || rhs.modeled_perf < lhs.modeled_perf) { return lhs.modeled_perf < rhs.modeled_perf; }" << std::endl;
-  ss << "  return lhs.canonical_repr < rhs.canonical_repr;" << std::endl;
-  ss << "}" << std::endl;
-  ss << std::endl;
+void TilingLib::GenDeduplicateCandidateSolutions(std::stringstream &ss) const {
   ss << "inline void DeduplicateCandidateSolutions(std::vector<CandidateSolution> &solutions) {" << std::endl;
   ss << "  std::unordered_map<std::string, size_t> repr_to_index;" << std::endl;
   ss << "  std::vector<CandidateSolution> deduplicated;" << std::endl;
@@ -4091,6 +4082,18 @@ std::string TilingLib::GenTopnSelectorHelpersForInductor(const std::string &tili
   ss << "  solutions.swap(deduplicated);" << std::endl;
   ss << "}" << std::endl;
   ss << std::endl;
+}
+
+std::string TilingLib::GenTopnSelectorHelpersForInductor() const {
+  std::stringstream ss;
+  ss << "// Topn selector helpers: default-first, modeled_perf ascending, canonical_repr tiebreak." << std::endl;
+  ss << "inline bool CompareCandidateSolution(const CandidateSolution &lhs, const CandidateSolution &rhs) {" << std::endl;
+  ss << "  if (lhs.is_default != rhs.is_default) { return lhs.is_default; }" << std::endl;
+  ss << "  if (lhs.modeled_perf < rhs.modeled_perf || rhs.modeled_perf < lhs.modeled_perf) { return lhs.modeled_perf < rhs.modeled_perf; }" << std::endl;
+  ss << "  return lhs.canonical_repr < rhs.canonical_repr;" << std::endl;
+  ss << "}" << std::endl;
+  ss << std::endl;
+  GenDeduplicateCandidateSolutions(ss);
   ss << "inline void SelectTopnCandidateSolutions(std::vector<CandidateSolution> &solutions, int64_t topn) {" << std::endl;
   ss << "  const size_t before_dedup = solutions.size();" << std::endl;
   ss << "  DeduplicateCandidateSolutions(solutions);" << std::endl;

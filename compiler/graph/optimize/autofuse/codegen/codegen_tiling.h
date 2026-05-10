@@ -151,7 +151,8 @@ struct CompileInfo {
                                        const ::ascir::FusedScheduledResult &fused_schedule_result,
                                        const std::string &tiling, const codegen::PgoShapeStringStream &pgo_shape_dim) const;
     std::string GenCandidateSolutionProtocolForInductor(const std::string &tiling) const;
-    std::string GenTopnSelectorHelpersForInductor(const std::string &tiling) const;
+    void GenDeduplicateCandidateSolutions(std::stringstream &ss) const;
+    std::string GenTopnSelectorHelpersForInductor() const;
     std::string GenSearchConfigProtocolForInductor() const;
     std::string GenBuiltinTfPgoConfigsForInductor() const;
     std::string GenInductorConfigParserForInductor() const;
