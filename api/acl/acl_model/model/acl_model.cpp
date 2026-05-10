@@ -382,6 +382,9 @@ aclError aclmdlGetCurOutputDims(const aclmdlDesc *modelDesc, size_t index, aclmd
 
 const char *aclmdlGetOpAttr(aclmdlDesc *modelDesc, const char *opName, const char *attr)
 {
+    if (modelDesc == nullptr) {
+        return nullptr;
+    }
     return AclIsOm2ModelById(modelDesc->modelId) ?
         aclmdlGetOpAttrImplOm2(modelDesc, opName, attr) :
         aclmdlGetOpAttrImpl(modelDesc, opName, attr);
