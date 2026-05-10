@@ -60,14 +60,32 @@ Status ModelDumpManager::SetModelDumpInfo(const ModelDumpInfo& model_info) {
   return SUCCESS;
 }
 
-Status ModelDumpManager::AddOm2TaskInfo(const Om2TaskInfo& task_info, uint8_t* is_data_dump) {
+Status ModelDumpManager::IsDataDumpEnabled(const char* op_name, uint8_t* is_data_dump) const {
+  if (is_data_dump == nullptr) {
+    GELOGW("is_data_dump is null, skip");
+    return PARAM_INVALID;
+  }
+
+  const char* safe_op_name = (op_name != nullptr) ? op_name : "";
+  const bool need_dump = DumpConfig::Instance().IsDataDumpEnabled() &&
+                         DumpConfig::Instance().IsOpNeedDump(safe_op_name);
+  GELOGD("IsDataDumpEnabled: op_name=%s, need_dump=%u", safe_op_name, need_dump);
+  *is_data_dump = need_dump ? 1U : 0U;
+  return SUCCESS;
+}
+
+Status ModelDumpManager::AddOm2TaskInfo(const Om2TaskInfo& task_info) {
   const char* op_name = (task_info.op_name != nullptr) ? task_info.op_name : "";
   GELOGD("AddOm2TaskInfo: op_name=%s, task_id=%u, stream_id=%u",
          op_name, task_info.task_id, task_info.stream_id);
 
-  // 出参：默认为需要 dump（1），由调用方或后续流程决定
-  if (is_data_dump != nullptr) {
-    *is_data_dump = 1U;
+  // 先根据配置判断该算子是否需要 dump
+  const bool need_dump = DumpConfig::Instance().IsOpNeedDump(op_name);
+  GELOGD("AddOm2TaskInfo: op_name=%s, need_dump=%u", op_name, need_dump);
+
+  // 如果不需要 dump，直接返回
+  if (!need_dump) {
+    return SUCCESS;
   }
 
   // task_type 类型转换

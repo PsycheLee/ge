@@ -48,14 +48,56 @@ Status DataDumpImpl::SaveTask(const Om2TaskInfo& task_info, ModelTaskType task_t
   dump_info.op_type = op_type;
   dump_info.is_raw_address = task_info.is_raw_address;
 
-  for (uint32_t i = 0; i < task_info.input_num; ++i) {
-    dump_info.inputs.push_back(task_info.inputs[i]);
+  const auto copy_io_entries = [](const Om2TaskIoEntry *entries, const uint32_t entry_num,
+                                  std::vector<InnerTensorInfo> &inner_tensors) -> Status {
+    if ((entry_num > 0U) && (entries == nullptr)) {
+      GELOGE(PARAM_INVALID, "[Check][Param] OM2 task io entries is null, entry_num=%u.", entry_num);
+      return PARAM_INVALID;
+    }
+    inner_tensors.reserve(entry_num);
+    for (uint32_t i = 0U; i < entry_num; ++i) {
+      const auto &entry = entries[i];
+      if (entry.tensor == nullptr) {
+        GELOGE(PARAM_INVALID, "[Check][Param] OM2 task io tensor is null, index=%u.", i);
+        return PARAM_INVALID;
+      }
+      const auto &tensor = *entry.tensor;
+      if ((tensor.shape_dims_num > 0U) && (tensor.shape_dims == nullptr)) {
+        GELOGE(PARAM_INVALID, "[Check][Param] OM2 task io tensor shape dims is null, index=%u, dims_num=%u.",
+               i, tensor.shape_dims_num);
+        return PARAM_INVALID;
+      }
+
+      InnerTensorInfo inner_tensor{};
+      inner_tensor.offset = entry.offset;
+      inner_tensor.device_address = tensor.device_address;
+      inner_tensor.size = tensor.size;
+      inner_tensor.data_type = tensor.data_type;
+      inner_tensor.format = tensor.format;
+      if (tensor.shape_dims_num > 0U) {
+        inner_tensor.shape_dims.assign(tensor.shape_dims, tensor.shape_dims + tensor.shape_dims_num);
+      }
+      inner_tensors.push_back(inner_tensor);
+    }
+    return SUCCESS;
+  };
+
+  Status ret = copy_io_entries(task_info.inputs, task_info.input_num, dump_info.inputs);
+  if (ret != SUCCESS) {
+    return ret;
   }
-  for (uint32_t i = 0; i < task_info.output_num; ++i) {
-    dump_info.outputs.push_back(task_info.outputs[i]);
+  ret = copy_io_entries(task_info.outputs, task_info.output_num, dump_info.outputs);
+  if (ret != SUCCESS) {
+    return ret;
   }
 
-  for (uint32_t i = 0; i < task_info.workspace_num; ++i) {
+  if ((task_info.workspace_num > 0U) &&
+      ((task_info.workspace_addrs == nullptr) || (task_info.workspace_sizes == nullptr))) {
+    GELOGE(PARAM_INVALID, "[Check][Param] OM2 task workspace info is null, workspace_num=%u.",
+           task_info.workspace_num);
+    return PARAM_INVALID;
+  }
+  for (uint32_t i = 0U; i < task_info.workspace_num; ++i) {
     dump_info.workspace_addrs.push_back(task_info.workspace_addrs[i]);
     dump_info.workspace_sizes.push_back(task_info.workspace_sizes[i]);
   }
@@ -163,12 +205,21 @@ Status DataDumpImpl::BuildTaskList(toolkit::aicpu::dump::OpMappingInfo& op_mappi
 }
 
 void DataDumpImpl::BuildTaskInputs(const InnerDumpInfo& dump_info, toolkit::aicpu::dump::Task& task) {
+  const std::string& dump_mode = DumpConfig::Instance().GetDumpMode();
+  const bool need_dump_input = (dump_mode == GE_DUMP_MODE_INPUT) || (dump_mode == GE_DUMP_MODE_ALL) ||
+                               dump_info.is_op_debug;
+  if (!need_dump_input) {
+    GELOGD("Skip dump input for task_id=%u, dump_mode=%s, is_op_debug=%u",
+           dump_info.task_id, dump_mode.c_str(), dump_info.is_op_debug);
+    return;
+  }
+
   for (size_t i = 0; i < dump_info.inputs.size(); ++i) {
     toolkit::aicpu::dump::Input* input_tensor = task.add_input();
     const auto& tensor = dump_info.inputs[i];
 
     // 对齐 v1：使用 args 基地址 + 偏移取实际设备地址
-    uint64_t device_address = 0;
+    uint64_t device_address = tensor.device_address;
     if (dump_info.args_base != 0U && tensor.offset != UINT64_MAX) {
       const auto* addr_ptr = reinterpret_cast<const uint64_t*>(dump_info.args_base + tensor.offset);
       device_address = *addr_ptr;
@@ -181,19 +232,28 @@ void DataDumpImpl::BuildTaskInputs(const InnerDumpInfo& dump_info, toolkit::aicp
     input_tensor->set_format(tensor.format);
     input_tensor->set_address(device_address);
     input_tensor->set_size(tensor.size);
-    for (uint32_t j = 0; j < tensor.shape_dims_num; ++j) {
-      input_tensor->mutable_shape()->add_dim(tensor.shape_dims[j]);
+    for (const auto dim : tensor.shape_dims) {
+      input_tensor->mutable_shape()->add_dim(dim);
     }
   }
 }
 
 void DataDumpImpl::BuildTaskOutputs(const InnerDumpInfo& dump_info, toolkit::aicpu::dump::Task& task) {
+  const std::string& dump_mode = DumpConfig::Instance().GetDumpMode();
+  const bool need_dump_output = (dump_mode == GE_DUMP_MODE_OUTPUT) || (dump_mode == GE_DUMP_MODE_ALL) ||
+                                dump_info.is_op_debug;
+  if (!need_dump_output) {
+    GELOGD("Skip dump output for task_id=%u, dump_mode=%s, is_op_debug=%u",
+           dump_info.task_id, dump_mode.c_str(), dump_info.is_op_debug);
+    return;
+  }
+
   for (size_t i = 0; i < dump_info.outputs.size(); ++i) {
     toolkit::aicpu::dump::Output* output_tensor = task.add_output();
     const auto& tensor = dump_info.outputs[i];
 
     // 对齐 v1：使用 args 基地址 + 偏移取实际设备地址
-    uint64_t device_address = 0;
+    uint64_t device_address = tensor.device_address;
     if (dump_info.args_base != 0U && tensor.offset != UINT64_MAX) {
       const auto* addr_ptr = reinterpret_cast<const uint64_t*>(dump_info.args_base + tensor.offset);
       device_address = *addr_ptr;
@@ -206,13 +266,20 @@ void DataDumpImpl::BuildTaskOutputs(const InnerDumpInfo& dump_info, toolkit::aic
     output_tensor->set_format(tensor.format);
     output_tensor->set_address(device_address);
     output_tensor->set_size(tensor.size);
-    for (uint32_t j = 0; j < tensor.shape_dims_num; ++j) {
-      output_tensor->mutable_shape()->add_dim(tensor.shape_dims[j]);
+    for (const auto dim : tensor.shape_dims) {
+      output_tensor->mutable_shape()->add_dim(dim);
     }
   }
 }
 
 void DataDumpImpl::BuildTaskWorkspaces(const InnerDumpInfo& dump_info, toolkit::aicpu::dump::Task& task) {
+  // workspace 只在 op_debug 模式下才需要 dump（用于溢出/异常调试）
+  if (!dump_info.is_op_debug) {
+    GELOGD("Skip dump workspace for task_id=%u, is_op_debug=%u",
+           dump_info.task_id, dump_info.is_op_debug);
+    return;
+  }
+
   for (size_t i = 0; i < dump_info.workspace_addrs.size(); ++i) {
     toolkit::aicpu::dump::Workspace* workspace = task.add_space();
     GELOGD("BuildTaskWorkspaces: task_id=%u, workspace[%zu], data_addr=0x%lx, size=%lu",
