@@ -294,7 +294,7 @@ FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuExSessionIdInfo() cons
  	 }
 
 Status KernelExTaskCodeBuilder::Contribute(TaskSemanticContributeContext &context) {
-  printf("ddddddd: KernelExTaskCodeBuilder::Contribute start...");
+  REPORT_INNER_ERR_MSG("E19999", "ddddddd: KernelExTaskCodeBuilder::Contribute start...");
   GE_ASSERT_SUCCESS(TaskCodeBuilder::Contribute(context));
   semantic_.task_type = context.task_type;
   GE_ASSERT_NOTNULL(context.next_args_table_index);
@@ -315,7 +315,7 @@ Status KernelExTaskCodeBuilder::Contribute(TaskSemanticContributeContext &contex
   int32_t deploy_type_flag = static_cast<int32_t>(RT_KERNEL_DEVICE_FIRST);
   const auto &ext_info = kernel_ex_def.kernel_ext_info();
   if (!ext_info.empty()) {
-    printf("ddddddd: ext_info exist");
+    REPORT_INNER_ERR_MSG("E19999", "ddddddd: ext_info exist");
     int32_t unknown_shape_type_val = 0;
     (void)AttrUtils::GetInt(context.op_desc, ATTR_NAME_UNKNOWN_SHAPE_TYPE, unknown_shape_type_val);
     const auto unknown_type = static_cast<UnknowShapeOpType>(unknown_shape_type_val);
@@ -331,7 +331,7 @@ Status KernelExTaskCodeBuilder::Contribute(TaskSemanticContributeContext &contex
   GE_ASSERT_SUCCESS(InitTaskExBaseInfo(context));
   GE_ASSERT_SUCCESS(InitTaskExtInfo(ext_info, context.op_desc));
   GE_ASSERT_SUCCESS(InitLaunchBaseInfo(context));
-  printf("ddddddd: KernelExTaskCodeBuilder::Contribute end!");
+  REPORT_INNER_ERR_MSG("E19999", "KernelExTaskCodeBuilder::Contribute end!");
   return SUCCESS;
 }
 
