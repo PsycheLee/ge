@@ -273,10 +273,28 @@ bool CheckSessionId(uint64_t *session_id) {
   const auto expect = static_cast<uint64_t>(std::stoull(value, nullptr, 10));
   return *session_id == expect;
 }
+
+bool CheckModelId(uint32_t model_id) {
+  const char *value = std::getenv("OM2_EXPECT_MODEL_ID");
+  if ((value == nullptr) || (value[0] == '\0')) {
+    return true;
+  }
+  const auto expect = static_cast<uint32_t>(std::stoul(value, nullptr, 10));
+  return model_id == expect;
+}
+
+bool CheckInstanceHandle(void *instance_handle) {
+  const char *mode = std::getenv("OM2_EXPECT_INSTANCE_HANDLE_MODE");
+  if ((mode == nullptr) || (mode[0] == '\0')) {
+    return true;
+  }
+  return std::string(mode) == "NON_NULL" && instance_handle != nullptr;
+}
 }  // namespace
 
 extern "C" int Om2ModelCreate(void **model_handle, void **rt_model_handle, const char **, const void **, size_t *, int,
-                              void **constants, void *work_ptr, uint64_t *session_id, uint32_t, void *) {
+                              void **constants, void *work_ptr, uint64_t *session_id, uint32_t model_id,
+                              void *instance_handle) {
   if ((model_handle == nullptr) || (rt_model_handle == nullptr)) {
     return 1;
   }
@@ -284,7 +302,7 @@ extern "C" int Om2ModelCreate(void **model_handle, void **rt_model_handle, const
       !CheckConstByIndex(constants, 1U, "OM2_EXPECT_CONST1_MODE", "OM2_EXPECT_CONST1_FIRST_BYTE") ||
       !CheckConstByIndex(constants, 2U, "OM2_EXPECT_CONST2_MODE", "OM2_EXPECT_CONST2_FIRST_BYTE") ||
       !CheckConstPtrEqual(constants) ||
-      !CheckSessionId(session_id)) {
+      !CheckSessionId(session_id) || !CheckModelId(model_id) || !CheckInstanceHandle(instance_handle)) {
     return 1;
   }
   auto *model = new (std::nothrow) om2::FakeModel();
@@ -546,6 +564,8 @@ class Om2ModelExecutorUt : public testing::Test {
     unsetenv("OM2_EXPECT_CONST2_FIRST_BYTE");
     unsetenv("OM2_EXPECT_CONST1_CONST2_PTR_EQUAL");
     unsetenv("OM2_EXPECT_SESSION_ID");
+    unsetenv("OM2_EXPECT_MODEL_ID");
+    unsetenv("OM2_EXPECT_INSTANCE_HANDLE_MODE");
     unsetenv("OM2_CALL_TRACE");
   }
 
@@ -562,6 +582,8 @@ class Om2ModelExecutorUt : public testing::Test {
     unsetenv("OM2_EXPECT_CONST2_FIRST_BYTE");
     unsetenv("OM2_EXPECT_CONST1_CONST2_PTR_EQUAL");
     unsetenv("OM2_EXPECT_SESSION_ID");
+    unsetenv("OM2_EXPECT_MODEL_ID");
+    unsetenv("OM2_EXPECT_INSTANCE_HANDLE_MODE");
     unsetenv("OM2_CALL_TRACE");
   }
 
@@ -1030,6 +1052,18 @@ TEST_F(Om2ModelExecutorUt, load_uses_rt_session_id_when_rt_session_is_not_null) 
   load_arg.rt_session = &rt_session;
   ge::Status error_code = SUCCESS;
   ASSERT_EQ(setenv("OM2_EXPECT_SESSION_ID", "9527", 1), 0);
+  auto executor = gert::LoadOm2ExecutorFromData(model_data_holder.model_data, load_arg, error_code);
+  EXPECT_EQ(error_code, SUCCESS);
+  ASSERT_NE(executor, nullptr);
+}
+
+TEST_F(Om2ModelExecutorUt, load_passes_model_id_and_instance_handle_to_create) {
+  auto model_data_holder = LoadValidModelData();
+  auto load_arg = MakeOm2LoadArg();
+  ge::Status error_code = SUCCESS;
+  const auto expected_model_id = std::to_string(kTestModelId);
+  ASSERT_EQ(setenv("OM2_EXPECT_MODEL_ID", expected_model_id.c_str(), 1), 0);
+  ASSERT_EQ(setenv("OM2_EXPECT_INSTANCE_HANDLE_MODE", "NON_NULL", 1), 0);
   auto executor = gert::LoadOm2ExecutorFromData(model_data_holder.model_data, load_arg, error_code);
   EXPECT_EQ(error_code, SUCCESS);
   ASSERT_NE(executor, nullptr);

@@ -42,6 +42,7 @@ class KernelTaskCodeBuilder : public TaskCodeBuilder {
  private:
   struct RenderedAddrInfo {
     std::string var_name;
+    std::string tensor_var_name;
     Om2MemoryAppType mem_type{Om2MemoryAppType::kMemoryTypeFix};
     int64_t compile_state_io_addr_offset{0};
     std::vector<BodyItem> nodes;
@@ -102,14 +103,17 @@ class KernelTaskCodeBuilder : public TaskCodeBuilder {
   Status BuildAicpuArgsSemantic(const TaskSemanticContributeContext &context);
   Status BuildAicpuExtInfoSemantic(const TaskSemanticContributeContext &context);
   Status BuildAddrGenInfoFromSemantic(const AddrSemantic &semantic, RenderedAddrInfo &addr_gen_info) const;
+  Status BuildAddrGenInfoForIoTensor(const AddrSemantic &semantic, RenderedAddrInfo &addr_gen_info) const;
   Status BuildAddrGenInfoForShapeInfoBuffer(const AddrSemantic &semantic, RenderedAddrInfo &addr_gen_info) const;
   Status BuildAddrGenInfoForLevel1DescPtr(const AddrSemantic &semantic,
                                                            RenderedAddrInfo &addr_gen_info) const;
+  Expr *BuildTaskIoEntries(const std::vector<AddrSemantic> &addrs) const;
+  ExprRef BuildReportLaunchedTaskCall() const;
   Status CheckTaskSupport() const;
   Status GetKernelTaskMeta(const domi::TaskDef &task_def, domi::KernelContext &kernel_context,
                            uint32_t &args_size, uint32_t &kernel_type) const;
-  Expr *BuildLaunchConfigExpr(const LaunchConfigSemantic &launch_config) const;
-  VarRef AppendLaunchConfigSetup(size_t op_index, std::vector<BodyItem> &items) const;
+  Expr *BuildLaunchConfigExpr(const LaunchConfigSemantic &launch_config, Arg is_data_dump = {}) const;
+  VarRef AppendLaunchConfigSetup(size_t op_index, std::vector<BodyItem> &items, Arg is_data_dump = {}) const;
   std::string SerializeBytesToOctalString(const std::vector<uint8_t> &buffer) const;
   Status ParseExtShape(AicpuExtInfo &aicpu_ext_info, const uint32_t num_tensor,
     const std::string &node_name, const bool all_shape, const OpDescPtr &op_desc) const;
