@@ -216,7 +216,6 @@ std::map<std::string, std::string> TilingLib::GenerateForInductor(
   AppendCommonTilingHeaders(ss);
   ss << "#pragma GCC diagnostic push\n";
   ss << "#pragma GCC diagnostic ignored \"-Wreturn-type-c-linkage\"\n";
-  ss << "#include <unordered_set>" << std::endl;
   ss << "extern \"C\" std::string GetTilingDataRepr(const AutofuseTilingData *tiling_data);\n";
   ss << "#pragma GCC diagnostic pop\n";
   ss << TilingFuncDefForInductor(fused_schedule_result) << std::endl;
@@ -234,7 +233,6 @@ std::map<std::string, std::string> TilingLib::GenerateForInductor(
      << "  double modeled_perf = EvaluateModeledPerf(*tiling_data);\n"
      << "  return std::isfinite(modeled_perf) ? modeled_perf : DBL_MAX;\n"
      << "}\n" << std::endl;
-  ss << this->GenAppendCandidateSolutionForInductor("AutofuseTilingData") << std::endl;
   ss << this->GenGetTopnSolutionsFuncForInductor(fused_schedule_result, "AutofuseTilingData") << std::endl;
   ss << this->GenGetTilingDataReprFuncForInductor(fused_schedule_result, "AutofuseTilingData") << std::endl;
   // 生成GenConstTilingData方法
@@ -3790,51 +3788,6 @@ void TilingLib::GenGroupPerfForScheduleResult(std::stringstream &ss, size_t asc_
     }
     ss << "    cur_perf += cur_tmp_perf;" << std::endl;
   }
-}
-
-std::string TilingLib::GenAppendCandidateSolutionForInductor(const std::string &tiling) const {
-  std::stringstream ss;
-  ss << "static void AppendCandidateSolution(std::vector<CandidateSolution> &solutions," << std::endl;
-  ss << "                                    const " << tiling << " &tiling_data," << std::endl;
-  ss << "                                    double modeled_perf," << std::endl;
-  ss << "                                    bool is_default) {" << std::endl;
-  ss << "  CandidateSolution solution;" << std::endl;
-  ss << "  solution.tiling_data = tiling_data;" << std::endl;
-  ss << "  solution.modeled_perf = std::isfinite(modeled_perf) ? modeled_perf : DBL_MAX;" << std::endl;
-  ss << "  solution.is_default = is_default;" << std::endl;
-  ss << "  solution.canonical_repr = GetTilingDataRepr(&solution.tiling_data);" << std::endl;
-  ss << "  solutions.push_back(solution);" << std::endl;
-  ss << "}" << std::endl;
-  ss << std::endl;
-  ss << "static void AppendCandidateSolution(std::vector<CandidateSolution> &solutions," << std::endl;
-  ss << "                                    const " << tiling << " &tiling_data," << std::endl;
-  ss << "                                    bool is_default) {" << std::endl;
-  ss << "  double modeled_perf = EvaluateModeledPerf(tiling_data);" << std::endl;
-  ss << "  if (!std::isfinite(modeled_perf)) {" << std::endl;
-  ss << "    modeled_perf = DBL_MAX;" << std::endl;
-  ss << "  }" << std::endl;
-  ss << "  AppendCandidateSolution(solutions, tiling_data, modeled_perf, is_default);" << std::endl;
-  ss << "}" << std::endl;
-  ss << std::endl;
-  ss << "static void AppendUniqueTilingCandidates(std::vector<CandidateSolution> &solutions," << std::endl;
-  ss << "                                      const std::vector<" << tiling << "> &raw_candidates," << std::endl;
-  ss << "                                      const std::string &default_repr) {" << std::endl;
-  ss << "  std::unordered_set<std::string> seen;" << std::endl;
-  ss << "  for (const auto &solution : solutions) {" << std::endl;
-  ss << "    if (!solution.canonical_repr.empty()) {" << std::endl;
-  ss << "      seen.insert(solution.canonical_repr);" << std::endl;
-  ss << "    }" << std::endl;
-  ss << "  }" << std::endl;
-  ss << "  for (const auto &raw_candidate : raw_candidates) {" << std::endl;
-  ss << "    const std::string repr = GetTilingDataRepr(&raw_candidate);" << std::endl;
-  ss << "    if (repr.empty() || repr == default_repr || seen.count(repr) > 0) {" << std::endl;
-  ss << "      continue;" << std::endl;
-  ss << "    }" << std::endl;
-  ss << "    seen.insert(repr);" << std::endl;
-  ss << "    AppendCandidateSolution(solutions, raw_candidate, false);" << std::endl;
-  ss << "  }" << std::endl;
-  ss << "}" << std::endl;
-  return ss.str();
 }
 
 std::string TilingLib::GenGetTopnSolutionsFuncForInductor(const ascir::FusedScheduledResult &fused_schedule_result,
