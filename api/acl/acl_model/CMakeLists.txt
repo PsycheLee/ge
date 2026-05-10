@@ -265,10 +265,11 @@ target_link_libraries(acl_mdl PRIVATE
     $<$<NOT:$<BOOL:${ENABLE_OPEN_SRC}>>:$<BUILD_INTERFACE:mmpa_headers>>
     $<$<NOT:$<BOOL:${ENABLE_OPEN_SRC}>>:$<BUILD_INTERFACE:runtime_headers>>
     -Wl,--whole-archive
-    acl_mdl_impl
-    acl_mdl_impl_om2
     -Wl,--no-whole-archive
     -Wl,--no-as-needed
+
+    acl_mdl_impl
+    acl_mdl_impl_om2
     -Wl,--as-needed
     $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
     -ldl
