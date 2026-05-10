@@ -165,6 +165,7 @@ target_compile_definitions(acl_mdl_impl_om2 PRIVATE
     $<IF:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>,OS_TYPE=WIN,OS_TYPE=0>
     FUNC_VISIBILITY
     google=ascend_private
+    acl_mdl_impl_om2_EXPORTS
 )
 
 target_link_options(acl_mdl_impl_om2 PRIVATE
@@ -182,6 +183,7 @@ target_link_libraries(acl_mdl_impl_om2 PRIVATE
     -Wl,--whole-archive
     -Wl,--no-whole-archive
     -Wl,--no-as-needed
+    acl_mdl_impl
     gert
     ge_executor_shared
     ge_common_base
@@ -271,11 +273,10 @@ target_link_libraries(acl_mdl PRIVATE
     $<$<NOT:$<BOOL:${ENABLE_OPEN_SRC}>>:$<BUILD_INTERFACE:mmpa_headers>>
     $<$<NOT:$<BOOL:${ENABLE_OPEN_SRC}>>:$<BUILD_INTERFACE:runtime_headers>>
     -Wl,--whole-archive
-    -Wl,--no-whole-archive
-    -Wl,--no-as-needed
-
     acl_mdl_impl
     acl_mdl_impl_om2
+    -Wl,--no-whole-archive
+    -Wl,--no-as-needed
     -Wl,--as-needed
     $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
     -ldl
