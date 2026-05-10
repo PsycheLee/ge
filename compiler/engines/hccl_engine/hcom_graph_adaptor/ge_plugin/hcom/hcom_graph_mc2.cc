@@ -19,9 +19,141 @@
 #include "hcom_graph_optimizer.h"
 #include "hcom_acl_adapter.h"
 
+#include <dlfcn.h>
+#include <sstream>
+
 namespace hccl {
 static constexpr u32 NEW_TILING_VERSION = 2U;
+static constexpr u32 INIT_TILING_VERSION = 100U;
+static constexpr u32 MAX_CC_TILING_NUM = 8U;
+static constexpr u8 COMM_ENGINE_AICPU_FOR_MC2 = 2U;
+static constexpr char MC2_CLIENT_SO_NAME[] = "libmc2_client.so";
+static constexpr char MC2_A5_ALLOC_FUNC_NAME[] = "HcclAllocComResourceByTilingA5Mc2";
 const uint32_t GROUP_NAME_OFFSET = 5;
+
+struct Mc2InitTilingForGe {
+  u32 version;
+  u32 mc2HcommCnt;
+  u32 offset[MAX_CC_TILING_NUM];
+  u8 debugMode;
+  u8 preparePosition;
+  u16 queueNum;
+  u16 commBlockNum;
+  u8 devType;
+  char reserved[17];
+};
+
+struct Mc2CcTilingForGe {
+  u8 skipLocalRankCopy;
+  u8 skipBufferWindowCopy;
+  u8 stepSize;
+  u8 version;
+  char reserved[9];
+  u8 commEngine;
+  u8 srcDataType;
+  u8 dstDataType;
+};
+
+using HcclAllocComResourceByTilingA5Mc2Func = HcclResult (*)(HcclComm, void *, void *, void **);
+
+bool IsA5DeviceType(const DevType devType) {
+#ifdef MACRO_DEV_TYPE_NEW
+  return devType == DevType::DEV_TYPE_950;
+#else
+  return devType == DevType::DEV_TYPE_910_95;
+#endif
+}
+
+HcclAllocComResourceByTilingA5Mc2Func GetA5Mc2AllocFunc() {
+  static HcclAllocComResourceByTilingA5Mc2Func func = nullptr;
+  static bool loaded = false;
+  if (loaded) {
+    return func;
+  }
+
+  loaded = true;
+  void *handle = dlopen(MC2_CLIENT_SO_NAME, RTLD_NOW | RTLD_LOCAL);
+  if (handle == nullptr) {
+    const char *err = dlerror();
+    HCCL_ERROR("GE_MC2_A5_RESOURCE dlopen %s failed, errmsg[%s].", MC2_CLIENT_SO_NAME,
+               (err == nullptr ? "unknown" : err));
+    return nullptr;
+  }
+
+  dlerror();
+  void *symbol = dlsym(handle, MC2_A5_ALLOC_FUNC_NAME);
+  const char *err = dlerror();
+  if (err != nullptr || symbol == nullptr) {
+    HCCL_ERROR("GE_MC2_A5_RESOURCE dlsym %s failed, errmsg[%s].", MC2_A5_ALLOC_FUNC_NAME,
+               (err == nullptr ? "unknown" : err));
+    return nullptr;
+  }
+
+  func = reinterpret_cast<HcclAllocComResourceByTilingA5Mc2Func>(symbol);
+  HCCL_INFO("GE_MC2_A5_RESOURCE load %s from %s success.", MC2_A5_ALLOC_FUNC_NAME, MC2_CLIENT_SO_NAME);
+  return func;
+}
+
+bool ParseMc2CommEngines(const std::string &tilingData, std::vector<u8> &commEngines) {
+  if (tilingData.size() < sizeof(Mc2InitTilingForGe)) {
+    HCCL_WARNING("GE_MC2_A5_RESOURCE tiling size[%zu] smaller than init tiling size[%zu].", tilingData.size(),
+                 sizeof(Mc2InitTilingForGe));
+    return false;
+  }
+
+  const auto *initTiling = reinterpret_cast<const Mc2InitTilingForGe *>(tilingData.data());
+  if (initTiling->version != INIT_TILING_VERSION || initTiling->mc2HcommCnt > MAX_CC_TILING_NUM) {
+    HCCL_WARNING("GE_MC2_A5_RESOURCE invalid init tiling version[%u] or cnt[%u].", initTiling->version,
+                 initTiling->mc2HcommCnt);
+    return false;
+  }
+
+  for (u32 i = 0U; i < initTiling->mc2HcommCnt; ++i) {
+    const u32 offset = initTiling->offset[i];
+    if (offset > tilingData.size() || tilingData.size() - offset < sizeof(Mc2CcTilingForGe)) {
+      HCCL_WARNING("GE_MC2_A5_RESOURCE invalid cc tiling offset[%u], index[%u], tilingSize[%zu].", offset, i,
+                   tilingData.size());
+      return false;
+    }
+    const auto *ccTiling = reinterpret_cast<const Mc2CcTilingForGe *>(tilingData.data() + offset);
+    commEngines.push_back(ccTiling->commEngine);
+  }
+  return true;
+}
+
+std::string FormatCommEngines(const std::vector<u8> &commEngines) {
+  std::ostringstream oss;
+  for (size_t i = 0U; i < commEngines.size(); ++i) {
+    if (i != 0U) {
+      oss << ",";
+    }
+    oss << static_cast<u32>(commEngines[i]);
+  }
+  return oss.str();
+}
+
+bool NeedUseA5AicpuMc2Resource(const DevType devType, const u32 tilingVersion, const std::string &tilingData) {
+  std::vector<u8> commEngines;
+  const bool parsed = (tilingVersion == INIT_TILING_VERSION) && ParseMc2CommEngines(tilingData, commEngines);
+  bool allAicpu = parsed && !commEngines.empty();
+  for (const u8 commEngine : commEngines) {
+    if (commEngine != COMM_ENGINE_AICPU_FOR_MC2) {
+      allAicpu = false;
+      break;
+    }
+  }
+
+  const bool useNewFlow = IsA5DeviceType(devType) && parsed && allAicpu;
+  HCCL_INFO("GE_MC2_A5_RESOURCE dispatch devType[%d], tilingVersion[%u], ccTilingCnt[%zu], commEngines[%s], "
+            "selected[%s].", devType, tilingVersion, commEngines.size(), FormatCommEngines(commEngines).c_str(),
+            (useNewFlow ? "new/asc-devkit-aicpu" : "old/hcomm"));
+  if (IsA5DeviceType(devType) && tilingVersion == INIT_TILING_VERSION && parsed && !allAicpu) {
+    HCCL_INFO("GE_MC2_A5_RESOURCE A5 CCU keep old flow, commEngines[%s].",
+              FormatCommEngines(commEngines).c_str());
+  }
+  return useNewFlow;
+}
+
 bool HcomGetGroupsByOpDesc(const ge::OpDescPtr &opdesc, std::vector<std::string> &groups) {
   std::string group;
   for (const auto& groupName : opdesc->GetAllAttrNames()) {
@@ -116,6 +248,36 @@ void *HcomGetContext(const rtStream_t stream, const void *tilingData, const char
 }
 
 #ifndef OPEN_BUILD_PROJECT
+void *HcomGetA5AicpuContext(const rtStream_t stream, const void *tilingData, const char *groupName) {
+  HcclComm com = nullptr;
+  HcclResult ret = HcomGetCommHandleByGroup(groupName, &com);
+  CHK_PRT_RET(ret != HCCL_SUCCESS || com == nullptr,
+              HCCL_ERROR("[Get][CommHandle]Failed to get hcom commHandle, group[%s] errNo[0x%016llx].", groupName,
+                         HCCL_ERROR_CODE(ret)),
+              nullptr);
+
+  HcclAllocComResourceByTilingA5Mc2Func allocFunc = GetA5Mc2AllocFunc();
+  CHK_PRT_RET(allocFunc == nullptr,
+              HCCL_ERROR("GE_MC2_A5_RESOURCE failed to load asc-devkit A5 MC2 resource allocator."), nullptr);
+
+  void *context = nullptr;
+  ret = allocFunc(com, stream, const_cast<void *>(tilingData), &context);
+  CHK_PRT_RET(ret != HCCL_SUCCESS || context == nullptr,
+              HCCL_ERROR("GE_MC2_A5_RESOURCE failed to create A5 AICPU ComResource by tiling, errNo[0x%016llx].",
+                         HCCL_ERROR_CODE(ret)),
+              nullptr);
+
+  ge::HcomTopoInfo::TopoInfo topoInfo;
+  CHK_PRT_RET(!ge::HcomTopoInfo::Instance().TryGetGroupTopoInfo(groupName, topoInfo),
+              HCCL_ERROR("Failed to get topo info for group %s.", groupName), nullptr);
+
+  HCCL_INFO("Set notify %p to group %s.", topoInfo.notify_handle, groupName);
+  ge::HcomTopoInfo::Instance().SetGroupTopoInfo(groupName, topoInfo);
+
+  HCCL_INFO("GE_MC2_A5_RESOURCE create A5 AICPU context for group %s successfully, address %p.", groupName, context);
+  return context;
+}
+
 void *HcomGetContextV2(const rtStream_t stream, const void *tilingData, const char *groupName) {
   HcclComm com = nullptr;
   HcclResult ret = HcomGetCommHandleByGroup(groupName, &com);
@@ -197,6 +359,12 @@ ge::graphStatus HcomCreateComResourceMC2(const ge::OpDescPtr &opdesc, std::vecto
   std::string tilingData;
   const u32 version = HcomGetTilingVersionByOpDesc(opdesc, tilingData);
   HCCL_INFO("Tiling version of op %s is %u.", opdesc->GetName().c_str(), version);
+#ifndef OPEN_BUILD_PROJECT
+  const DevType devType = HcomGetDeviceType();
+  const bool useA5AicpuResource = NeedUseA5AicpuMc2Resource(devType, version, tilingData);
+#else
+  const bool useA5AicpuResource = false;
+#endif
 
   for (const auto& group : groups) {
     HCCL_INFO("HcomCreateComResourceMC2 group is %s.", group.c_str());
@@ -205,7 +373,13 @@ ge::graphStatus HcomCreateComResourceMC2(const ge::OpDescPtr &opdesc, std::vecto
       contexts.push_back(nullptr);
       continue;
     }
+#ifndef OPEN_BUILD_PROJECT
+    void *context = useA5AicpuResource ?
+        HcomGetA5AicpuContext(stream, reinterpret_cast<const void *>(tilingData.c_str()), group.c_str()) :
+        HcomGetContext(stream, reinterpret_cast<const void *>(tilingData.c_str()), group.c_str());
+#else
     void *context = HcomGetContext(stream, reinterpret_cast<const void *>(tilingData.c_str()), group.c_str());
+#endif
     CHK_PRT_RET(context == nullptr, HCCL_ERROR("Failed to create ComResource by tiling."), ge::GRAPH_FAILED);
     contexts.push_back(context);
   }
