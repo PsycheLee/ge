@@ -3886,9 +3886,9 @@ void TilingLib::GenTopnInitSearchTiling(std::stringstream &ss,
 
 void TilingLib::GenTopnGetTilingFunc(std::stringstream &ss, const ascir::FusedScheduledResult &fused_schedule_result,
                                      const std::string &tiling, int symbol_value_count) const {
-  ss << "static int64_t GetTiling(const GetTilingRequest &request, GetTilingResponse &response) {" << std::endl;
+  ss << "static int64_t GetTopnCandidateSolutions(const GetTilingRequest &request, GetTilingResponse &response) {" << std::endl;
   ss << "  response.candidate_solutions.clear();" << std::endl;
-  ss << "  OP_LOGI(OP_NAME, \"GetTiling enter: topn=%ld, symbol_values.size=%zu, input_configs=%s\", "
+  ss << "  OP_LOGI(OP_NAME, \"GetTopnCandidateSolutions enter: topn=%ld, symbol_values.size=%zu, input_configs=%s\", "
      << "static_cast<long>(request.topn), request.symbol_values.size(), "
      << "request.input_configs == nullptr ? \"null\" : \"present\");" << std::endl;
   ss << "  if (request.topn <= 0) { return -1; }" << std::endl;
@@ -3916,7 +3916,7 @@ void TilingLib::GenTopnGetTilingFunc(std::stringstream &ss, const ascir::FusedSc
   GenTopnSearchTilingSetup(ss, tiling, fused_schedule_result);
   GenTopnCollectCandidates(ss, tiling);
   ss << "  if (is_default_config_request && !found_default_candidate) { return -1; }" << std::endl;
-  ss << "  OP_LOGI(OP_NAME, \"GetTiling collected %zu candidates\", response.candidate_solutions.size());" << std::endl;
+  ss << "  OP_LOGI(OP_NAME, \"GetTopnCandidateSolutions collected %zu candidates\", response.candidate_solutions.size());" << std::endl;
   ss << "  return response.candidate_solutions.empty() ? -1 : 0;" << std::endl;
   ss << "}" << std::endl;
   ss << std::endl;
@@ -4015,7 +4015,7 @@ void TilingLib::GenGenerateTopnSolutionsEntry(std::stringstream &ss,
   ss << "  request.res_limit = res_limit;" << std::endl;
   ss << "  request.topn = topn;" << std::endl;
   ss << "  GetTilingResponse response;" << std::endl;
-  ss << "  if (GetTiling(request, response) != 0) { return -1; }" << std::endl;
+  ss << "  if (GetTopnCandidateSolutions(request, response) != 0) { return -1; }" << std::endl;
   ss << "  SelectTopnCandidateSolutions(response.candidate_solutions, topn);" << std::endl;
   ss << "  if (response.candidate_solutions.empty()) { return -1; }" << std::endl;
   ss << "  OP_LOGI(OP_NAME, \"SelectTopn: %zu solutions after dedup+sort+truncate (topn=%ld)\", "

@@ -2934,7 +2934,7 @@ TEST_F(TestCodegenTiling, GetTilingShouldEnterMainSearchNotForKey) {
   auto tiling_files = this->GenerateForInductor(fused_schedule_result);
   ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
   const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
-  EXPECT_NE(tiling_impl.find("int64_t GetTiling(const GetTilingRequest &request, GetTilingResponse &response)"),
+  EXPECT_NE(tiling_impl.find("int64_t GetTopnCandidateSolutions(const GetTilingRequest &request, GetTilingResponse &response)"),
             std::string::npos);
   // GetTiling must enter ATT main search skeleton via PGOSearchTilingKey (which internally calls
   // SearchAllTilingbyCaseId / ExecutePGOSolver). In codegen UT (no ATT callback), verify PGOSearchTilingKey
@@ -3064,7 +3064,7 @@ TEST_F(TestCodegenTiling, TopnWrapperConstructsRequestAndInvokesGetTiling) {
   // Wrapper should construct request/response objects and invoke GetTiling with them.
   EXPECT_NE(tiling_impl.find("GetTilingRequest request;"), std::string::npos);
   EXPECT_NE(tiling_impl.find("GetTilingResponse response;"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("GetTiling(request, response)"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("GetTopnCandidateSolutions(request, response)"), std::string::npos);
 }
 
 TEST_F(TestCodegenTiling, GetTilingDefaultConfigDetectionExcludesInternalPath) {
