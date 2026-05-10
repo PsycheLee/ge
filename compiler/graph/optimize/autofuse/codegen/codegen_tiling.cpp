@@ -3863,7 +3863,7 @@ void TilingLib::GenTopnInitSearchTiling(std::stringstream &ss,
   ss << "  const ResLimit *limit = (request.res_limit == nullptr || request.res_limit->aiv_num == 0) "
      << "? &g_no_limit_res : request.res_limit;" << std::endl;
   ss << "  if (request.symbol_values.size() != " << symbol_value_count << "ULL) { return -1; }" << std::endl;
-  ss << "  const bool is_default_config_request = "
+  ss << "  const bool is_default_config_request = internal_no_config_path || "
      << "(request.input_configs != nullptr && request.input_configs->size() == 1 && request.input_configs->front().empty());"
      << std::endl;
   ss << std::endl;
@@ -4007,11 +4007,11 @@ void TilingLib::GenGenerateTopnSolutionsEntry(std::stringstream &ss,
   ss << "  GetTilingRequest request;" << std::endl;
   (void)fused_schedule_result;  // symbol_values already captured in pgo_shape_dim
   ss << "  request.symbol_values = {" << pgo_shape_dim.shape_dim_use.str() << "};" << std::endl;
-  ss << "  std::vector<std::map<std::string, std::string>> normalized_configs = input_configs;" << std::endl;
-  ss << "  if (normalized_configs.empty()) {" << std::endl;
-  ss << "    normalized_configs = std::vector<std::map<std::string, std::string>>{{}};" << std::endl;
+  ss << "  if (input_configs.empty()) {" << std::endl;
+  ss << "    request.input_configs = nullptr;" << std::endl;
+  ss << "  } else {" << std::endl;
+  ss << "    request.input_configs = &input_configs;" << std::endl;
   ss << "  }" << std::endl;
-  ss << "  request.input_configs = &normalized_configs;" << std::endl;
   ss << "  request.res_limit = res_limit;" << std::endl;
   ss << "  request.topn = topn;" << std::endl;
   ss << "  GetTilingResponse response;" << std::endl;
@@ -4116,11 +4116,11 @@ std::string TilingLib::GenSearchConfigProtocolForInductor() const {
   std::stringstream ss;
   ss << "// SearchConfig for dual-path PGO: TF builtin and Inductor request configs." << std::endl;
   ss << "struct SearchConfig {" << std::endl;
-  ss << "  bool ub_threshold_enabled = true;" << std::endl;
+  ss << "  bool ub_threshold_enabled = false;" << std::endl;
   ss << "  double ub_threshold = 0.0;" << std::endl;
-  ss << "  bool corenum_threshold_enabled = true;" << std::endl;
+  ss << "  bool corenum_threshold_enabled = false;" << std::endl;
   ss << "  double corenum_threshold = 1.0;" << std::endl;
-  ss << "  bool enable_multicore_ub_tradeoff = true;" << std::endl;
+  ss << "  bool enable_multicore_ub_tradeoff = false;" << std::endl;
   ss << "};" << std::endl;
   ss << std::endl;
   return ss.str();
@@ -4172,8 +4172,6 @@ std::string TilingLib::GenInductorConfigParserForInductor() const {
   ss << std::endl;
   ss << "inline std::vector<SearchConfig> ParseSearchConfigs(" << std::endl;
   ss << "    const std::vector<std::map<std::string, std::string>> &raws) {" << std::endl;
-  ss << "  if (raws.empty()) { return {SearchConfig()};" << std::endl;
-  ss << "  }" << std::endl;
   ss << "  std::vector<SearchConfig> result;" << std::endl;
   ss << "  for (const auto &raw : raws) {" << std::endl;
   ss << "    SearchConfig cfg;" << std::endl;

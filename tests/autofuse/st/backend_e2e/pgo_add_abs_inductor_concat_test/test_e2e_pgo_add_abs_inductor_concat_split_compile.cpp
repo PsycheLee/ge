@@ -316,7 +316,7 @@ TEST_F(TestBackendPgoAddAbsInductorConcatSplitCompile, SplitCompileChainWorks) {
       gen_fn, repr_fn, perf_fn, autofuse_tiling_fn, default_workspace, default_block_dim);
   ASSERT_FALSE(tiling_repr.empty());
 
-  // Public empty-config call path: wrapper normalizes to explicit default-config request.
+  // Public empty-config call path: wrapper maps to internal no-config path, still returns default-first result.
   {
     std::vector<AutofuseTilingData> empty_tiling_datas;
     std::vector<int64_t> empty_workspaces;

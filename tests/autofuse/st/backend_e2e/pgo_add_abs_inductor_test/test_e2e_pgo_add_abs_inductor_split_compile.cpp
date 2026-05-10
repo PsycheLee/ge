@@ -46,6 +46,7 @@ using GenerateTopnSolutionsFn = int64_t (*)(int64_t, int64_t, int64_t,
                                             int64_t, std::vector<AutofuseTilingData> &,
                                             std::vector<int64_t> &, std::vector<int64_t> &, ResLimit *);
 using GetTilingDataReprFn = std::string (*)(const AutofuseTilingData *);
+using GetModeledPerfForTestingFn = double (*)(const AutofuseTilingData *);
 using AutofuseTilingFn = int64_t (*)(uint32_t, uint32_t, uint32_t, AutofuseTilingData *, uint32_t *, uint32_t *,
                                      ResLimit *);
 
@@ -191,7 +192,8 @@ void PrepareInputs(std::string &tiling_def, std::string &host_code, std::string 
 
 void CompileHostAndResolve(const std::string &tiling_def, const std::string &host_code,
                            std::string &host_bin, GenerateTopnSolutionsFn &gen_fn,
-                           GetTilingDataReprFn &repr_fn, AutofuseTilingFn &autofuse_tiling_fn) {
+                           GetTilingDataReprFn &repr_fn, GetModeledPerfForTestingFn &perf_fn,
+                           AutofuseTilingFn &autofuse_tiling_fn) {
   host_bin = OUTPUT_DIR "/pgo_add_abs_inductor_host.so";
   ASSERT_EQ(RunHostCompile(tiling_def, host_code, host_bin), 0);
   ASSERT_TRUE(FileExists(host_bin)) << "host so not found: " << host_bin;
@@ -200,18 +202,21 @@ void CompileHostAndResolve(const std::string &tiling_def, const std::string &hos
   ASSERT_TRUE(host_handle) << "dlopen host failed: " << dlerror();
   gen_fn = reinterpret_cast<GenerateTopnSolutionsFn>(dlsym(host_handle.ptr, "GenerateTopnSolutions"));
   repr_fn = reinterpret_cast<GetTilingDataReprFn>(dlsym(host_handle.ptr, "GetTilingDataRepr"));
+  perf_fn = reinterpret_cast<GetModeledPerfForTestingFn>(dlsym(host_handle.ptr, "GetModeledPerfForTesting"));
   autofuse_tiling_fn = reinterpret_cast<AutofuseTilingFn>(dlsym(host_handle.ptr, "AutofuseTiling"));
   ASSERT_NE(gen_fn, nullptr) << "GenerateTopnSolutions not found";
   ASSERT_NE(repr_fn, nullptr) << "GetTilingDataRepr not found";
+  ASSERT_NE(perf_fn, nullptr) << "GetModeledPerfForTesting not found";
   ASSERT_NE(autofuse_tiling_fn, nullptr) << "AutofuseTiling not found";
 }
 
 void VerifyTopnUniqueness(GenerateTopnSolutionsFn gen_fn, GetTilingDataReprFn repr_fn,
-                          const std::string &default_repr, const ResLimit &res_limit,
+                          GetModeledPerfForTestingFn perf_fn, const std::string &default_repr,
+                          const ResLimit &res_limit,
                           const std::vector<std::map<std::string, std::string>> &input_configs);
 
 std::string GenerateTopnAndRepr(GenerateTopnSolutionsFn gen_fn, GetTilingDataReprFn repr_fn,
-                                AutofuseTilingFn autofuse_tiling_fn) {
+                                GetModeledPerfForTestingFn perf_fn, AutofuseTilingFn autofuse_tiling_fn) {
   std::vector<AutofuseTilingData> tiling_datas;
   std::vector<int64_t> workspaces;
   std::vector<int64_t> block_dims;
@@ -246,13 +251,14 @@ std::string GenerateTopnAndRepr(GenerateTopnSolutionsFn gen_fn, GetTilingDataRep
   EXPECT_EQ(tiling_repr, default_repr);
   EXPECT_NE(tiling_repr.find("AutofuseTilingData{"), std::string::npos);
 
-  // 3. Multi-candidate uniqueness and topn cap
-  VerifyTopnUniqueness(gen_fn, repr_fn, default_repr, res_limit, input_configs);
+  // 3. Multi-candidate uniqueness and modeled_perf ascending sort
+  VerifyTopnUniqueness(gen_fn, repr_fn, perf_fn, default_repr, res_limit, input_configs);
   return tiling_repr;
 }
 
 void VerifyTopnUniqueness(GenerateTopnSolutionsFn gen_fn, GetTilingDataReprFn repr_fn,
-                          const std::string &default_repr, const ResLimit &res_limit,
+                          GetModeledPerfForTestingFn perf_fn, const std::string &default_repr,
+                          const ResLimit &res_limit,
                           const std::vector<std::map<std::string, std::string>> &input_configs) {
   std::vector<AutofuseTilingData> topn_tiling_datas;
   std::vector<int64_t> topn_workspaces;
@@ -279,6 +285,15 @@ void VerifyTopnUniqueness(GenerateTopnSolutionsFn gen_fn, GetTilingDataReprFn re
   std::sort(sorted_reprs.begin(), sorted_reprs.end());
   const auto unique_end = std::unique(sorted_reprs.begin(), sorted_reprs.end());
   EXPECT_EQ(unique_end, sorted_reprs.end());
+
+  std::vector<AutofuseTilingData> sorted_by_perf = topn_tiling_datas;
+  std::sort(sorted_by_perf.begin(), sorted_by_perf.end(), [&](const AutofuseTilingData &lhs,
+                                                             const AutofuseTilingData &rhs) {
+    return perf_fn(&lhs) < perf_fn(&rhs);
+  });
+  for (size_t i = 0; i < sorted_by_perf.size(); ++i) {
+    EXPECT_EQ(repr_fn(&sorted_by_perf[i]), repr_fn(&topn_tiling_datas[i]));
+  }
 }
 
 void CompileAndVerifyKernels(const std::string &tiling_def, const std::string &device_code,
@@ -321,10 +336,11 @@ TEST_F(TestBackendPgoAddAbsInductorSplitCompile, SplitCompileChainWorks) {
   std::string host_bin;
   GenerateTopnSolutionsFn gen_fn = nullptr;
   GetTilingDataReprFn repr_fn = nullptr;
+  GetModeledPerfForTestingFn perf_fn = nullptr;
   AutofuseTilingFn autofuse_tiling_fn = nullptr;
-  CompileHostAndResolve(tiling_def, host_code, host_bin, gen_fn, repr_fn, autofuse_tiling_fn);
+  CompileHostAndResolve(tiling_def, host_code, host_bin, gen_fn, repr_fn, perf_fn, autofuse_tiling_fn);
 
-  std::string tiling_repr = GenerateTopnAndRepr(gen_fn, repr_fn, autofuse_tiling_fn);
+  std::string tiling_repr = GenerateTopnAndRepr(gen_fn, repr_fn, perf_fn, autofuse_tiling_fn);
   ASSERT_FALSE(tiling_repr.empty());
 
   CompileAndVerifyKernels(tiling_def, device_code, tiling_repr);

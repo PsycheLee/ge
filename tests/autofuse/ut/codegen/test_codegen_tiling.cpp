@@ -3042,18 +3042,15 @@ TEST_F(TestCodegenTiling, WrapperBackfillsWorkspaceAndBlockDim) {
 
 // Task 2: Config truth table — request construction & config semantics
 
-TEST_F(TestCodegenTiling, TopnWrapperNormalizesEmptyConfigsToSingleEmptyMap) {
+TEST_F(TestCodegenTiling, TopnWrapperMapsEmptyConfigsToInternalNoConfigPath) {
   auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
   auto tiling_files = this->GenerateForInductor(fused_schedule_result);
   ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
   const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
-  EXPECT_NE(tiling_impl.find("std::vector<std::map<std::string, std::string>> normalized_configs = input_configs;"),
-            std::string::npos);
-  EXPECT_NE(tiling_impl.find("if (normalized_configs.empty()) {"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("normalized_configs = std::vector<std::map<std::string, std::string>>{{}};"),
-            std::string::npos);
-  EXPECT_NE(tiling_impl.find("request.input_configs = &normalized_configs;"), std::string::npos);
-  EXPECT_EQ(tiling_impl.find("request.input_configs = nullptr;"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("if (input_configs.empty()) {"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("request.input_configs = nullptr;"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("request.input_configs = &input_configs;"), std::string::npos);
+  EXPECT_EQ(tiling_impl.find("normalized_configs"), std::string::npos);
 }
 
 TEST_F(TestCodegenTiling, TopnWrapperConstructsRequestAndInvokesGetTiling) {
@@ -3067,18 +3064,17 @@ TEST_F(TestCodegenTiling, TopnWrapperConstructsRequestAndInvokesGetTiling) {
   EXPECT_NE(tiling_impl.find("GetTopnCandidateSolutions(request, response)"), std::string::npos);
 }
 
-TEST_F(TestCodegenTiling, GetTilingDefaultConfigDetectionExcludesInternalPath) {
+TEST_F(TestCodegenTiling, GetTilingDefaultConfigDetectionIncludesInternalPath) {
   auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
   auto tiling_files = this->GenerateForInductor(fused_schedule_result);
   ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
   const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
   EXPECT_NE(tiling_impl.find("const bool internal_no_config_path = (request.input_configs == nullptr);"),
             std::string::npos);
-  EXPECT_NE(tiling_impl.find("const bool is_default_config_request = "), std::string::npos);
-  EXPECT_NE(tiling_impl.find("(request.input_configs != nullptr && request.input_configs->size() == 1 && "
-                             "request.input_configs->front().empty());"),
+  EXPECT_NE(tiling_impl.find("const bool is_default_config_request = internal_no_config_path || "),
             std::string::npos);
-  EXPECT_EQ(tiling_impl.find("is_default_config_request = internal_no_config_path ||"), std::string::npos);
+  EXPECT_NE(tiling_impl.find("(request.input_configs != nullptr && request.input_configs->size() == 1 && "),
+            std::string::npos);
 }
 
 TEST_F(TestCodegenTiling, GetTilingIteratesConfigsInOrder) {
@@ -3106,13 +3102,13 @@ TEST_F(TestCodegenTiling, GetTilingInternalPathOnlyForNullptr) {
   EXPECT_NE(tiling_impl.find("configs.push_back(SearchConfig())"), std::string::npos);
 }
 
-TEST_F(TestCodegenTiling, ParseSearchConfigsReturnsDefaultOnEmpty) {
+TEST_F(TestCodegenTiling, ParseSearchConfigsParsesExplicitConfigsOnly) {
   auto fused_schedule_result = this->GenBasicFusedScheduleResult({ge::Symbol("s0"), ge::Symbol("s1")});
   auto tiling_files = this->GenerateForInductor(fused_schedule_result);
   ASSERT_TRUE(tiling_files.find(codegen::kTilingDefAndConstIdentify) != tiling_files.end());
   const auto &tiling_impl = tiling_files.at(codegen::kTilingDefAndConstIdentify);
-  EXPECT_NE(tiling_impl.find("if (raws.empty()) {"), std::string::npos);
-  EXPECT_NE(tiling_impl.find("return {SearchConfig()};"), std::string::npos);
+  EXPECT_EQ(tiling_impl.find("if (raws.empty()) {"), std::string::npos);
+  EXPECT_EQ(tiling_impl.find("return {SearchConfig()};"), std::string::npos);
 }
 
 TEST_F(TestCodegenTiling, DefaultFlagComesOnlyFromExplicitDefaultConfigRequest) {
