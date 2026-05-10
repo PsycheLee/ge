@@ -21,6 +21,27 @@ DumpConfig& DumpConfig::Instance() {
   return instance;
 }
 
+Status DumpConfig::GlobalInit() {
+  GELOGD("DumpConfig::GlobalInit start");
+
+  // 1. 检测 NPU_COLLECT_PATH 环境变量（优先级最高）
+  const char* npu_collect_path = getenv("NPU_COLLECT_PATH");
+  if (npu_collect_path == nullptr) {
+    npu_collect_path = getenv("NPU_COLLECT_PATH_EXE");
+  }
+
+  if (npu_collect_path != nullptr) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    exception_dump_enabled_ = true;
+    dump_path_ = npu_collect_path;
+    GELOGI("Enable exception dump by NPU_COLLECT_PATH: %s", dump_path_.c_str());
+    return SUCCESS;
+  }
+
+  GELOGD("NPU_COLLECT_PATH not set, no exception dump enabled");
+  return SUCCESS;
+}
+
 bool DumpConfig::IsDataDumpEnabled() const {
   std::lock_guard<std::mutex> lock(mutex_);
   return data_dump_enabled_;
@@ -448,7 +469,16 @@ Status DumpConfig::ParseDumpConfigFromJson(const nlohmann::json& dumpJson) {
   }
   if (!dump_scene_.empty()) {
     exception_dump_enabled_ = true;
-    GELOGI("Exception dump enabled, dump_scene: %s", dump_scene_.c_str());
+    // 如果配置了 dump_scene 但没有配置 dump_path，自动读取 ASCEND_WORK_PATH
+    if (dump_path_.empty()) {
+      const char* ascend_work_path = getenv("ASCEND_WORK_PATH");
+      if (ascend_work_path != nullptr) {
+        dump_path_ = ascend_work_path;
+        GELOGI("Use ASCEND_WORK_PATH as dump path: %s", dump_path_.c_str());
+      }
+    }
+    GELOGI("Exception dump enabled, dump_scene: %s, dump_path: %s",
+           dump_scene_.c_str(), dump_path_.c_str());
   }
   if (dump_debug_ == GE_DUMP_STATUS_ON) {
     overflow_dump_enabled_ = true;

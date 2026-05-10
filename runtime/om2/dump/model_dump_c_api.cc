@@ -43,8 +43,7 @@ int32_t ReportTaskInfo(uint32_t model_id,
                                       void* instance_handle,
                                       const struct Om2TaskInfo* task_info,
                                       const void* extended_attrs,
-                                      size_t extended_attrs_size,
-                                      uint8_t* is_data_dump) {
+                                      size_t extended_attrs_size) {
   // 预留参数
   (void)model_id;
   (void)extended_attrs;
@@ -56,8 +55,22 @@ int32_t ReportTaskInfo(uint32_t model_id,
   }
 
   auto* manager = static_cast<ge::dump::ModelDumpManager*>(instance_handle);
-  // is_data_dump 是出参，由内部判断后返回给调用方
-  return static_cast<int32_t>(manager->AddOm2TaskInfo(*task_info, is_data_dump));
+  return static_cast<int32_t>(manager->AddOm2TaskInfo(*task_info));
+}
+
+int32_t IsDataDumpEnabled(uint32_t model_id,
+                          void* instance_handle,
+                          const char* op_name,
+                          uint8_t* is_data_dump) {
+  (void)model_id;
+
+  if ((instance_handle == nullptr) || (is_data_dump == nullptr)) {
+    GELOGW("ModelDumpManager handle or is_data_dump is null, skip");
+    return PARAM_INVALID;
+  }
+
+  auto* manager = static_cast<ge::dump::ModelDumpManager*>(instance_handle);
+  return static_cast<int32_t>(manager->IsDataDumpEnabled(op_name, is_data_dump));
 }
 
 int32_t GeModelDumpManagerDispatchDumpInfo(uint32_t model_id,
