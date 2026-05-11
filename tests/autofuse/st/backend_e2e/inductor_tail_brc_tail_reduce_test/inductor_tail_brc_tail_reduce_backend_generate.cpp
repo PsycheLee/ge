@@ -30,6 +30,24 @@ constexpr size_t kExpectedKernelSrcCount = 3;
 class TestBackendInductorTailBrcTailReduceE2e : public testing::Test {
 };
 
+void AssertMultiGroupOrMultiImpl(const std::vector<::ascir::ScheduledResult> &graph_results) {
+  ASSERT_FALSE(graph_results.empty());
+  EXPECT_GE(graph_results.size(), 2U);
+  bool has_multi_group_result = false;
+  bool has_multi_impl_group = false;
+  for (const auto &schedule_result : graph_results) {
+    if (schedule_result.schedule_groups.size() > 1U) {
+      has_multi_group_result = true;
+    }
+    for (const auto &schedule_group : schedule_result.schedule_groups) {
+      if (schedule_group.impl_graphs.size() > 1U) {
+        has_multi_impl_group = true;
+      }
+    }
+  }
+  EXPECT_TRUE(has_multi_group_result || has_multi_impl_group);
+}
+
 TEST_F(TestBackendInductorTailBrcTailReduceE2e, InductorTailBrcTailReduceE2eCodegen) {
   auto graph = ascir::ShareGraph::TailBrcTailReduceFusedGraph(3);
   auto parts = splitString(KERNEL_SRC_LIST, ':');
@@ -44,22 +62,7 @@ TEST_F(TestBackendInductorTailBrcTailReduceE2e, InductorTailBrcTailReduceE2eCode
     ASSERT_EQ(optimizer.Optimize(graph, fused_schedule_result), 0);
 
     ASSERT_EQ(fused_schedule_result.node_idx_to_scheduled_results.size(), 1U);
-    const auto &graph_results = fused_schedule_result.node_idx_to_scheduled_results[0];
-    ASSERT_FALSE(graph_results.empty());
-    EXPECT_GE(graph_results.size(), 2U);
-    bool has_multi_group_result = false;
-    bool has_multi_impl_group = false;
-    for (const auto &schedule_result : graph_results) {
-      if (schedule_result.schedule_groups.size() > 1U) {
-        has_multi_group_result = true;
-      }
-      for (const auto &schedule_group : schedule_result.schedule_groups) {
-        if (schedule_group.impl_graphs.size() > 1U) {
-          has_multi_impl_group = true;
-        }
-      }
-    }
-    EXPECT_TRUE(has_multi_group_result || has_multi_impl_group);
+    AssertMultiGroupOrMultiImpl(fused_schedule_result.node_idx_to_scheduled_results[0]);
 
     codegen::CodegenResult result;
     ASSERT_EQ(codegen.GenerateForInductor(fused_schedule_result, result), 0);
