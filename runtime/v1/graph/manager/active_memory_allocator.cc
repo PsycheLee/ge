@@ -42,7 +42,6 @@ std::string GetPgType(size_t pg_type) {
 
 aclrtMemAttr ConvertToMemAttr(rtMemType_t mem_type, size_t page_size) {
   const bool is_1g = (page_size == ge::kDrv1GPageSize);
-  const bool is_2m = (page_size == ge::kDrvPageSize);
 
   switch (mem_type) {
     case RT_MEMORY_HBM:
@@ -50,17 +49,17 @@ aclrtMemAttr ConvertToMemAttr(rtMemType_t mem_type, size_t page_size) {
       if (is_1g) {
         return ACL_HBM_MEM_HUGE1G;
       }
-      return is_2m ? ACL_HBM_MEM_HUGE : ACL_HBM_MEM_NORMAL;
+      return ACL_HBM_MEM_HUGE;
     case RT_MEMORY_DDR:
     case RT_MEMORY_DDR_NC:
-      return is_2m ? ACL_DDR_MEM_HUGE : ACL_DDR_MEM_NORMAL;
+      return ACL_DDR_MEM_HUGE;
     case RT_MEMORY_P2P_HBM:
       if (is_1g) {
         return ACL_HBM_MEM_P2P_HUGE1G;
       }
-      return is_2m ? ACL_HBM_MEM_P2P_HUGE : ACL_HBM_MEM_P2P_NORMAL;
+      return ACL_HBM_MEM_P2P_HUGE;
     case RT_MEMORY_P2P_DDR:
-      return is_2m ? ACL_DDR_MEM_P2P_HUGE : ACL_DDR_MEM_P2P_NORMAL;
+      return ACL_DDR_MEM_P2P_HUGE;
     default:
       return is_1g ? ACL_HBM_MEM_HUGE1G : ACL_HBM_MEM_HUGE;
   }
@@ -80,6 +79,15 @@ size_t GetPgTypeValue(aclrtMemAttr mem_attr) {
       return ge::kDrvMemPropPgType2M;
     default:
       return 0U;
+  }
+}
+
+aclrtMemLocationType GetMemLocationType(aclrtMemAttr mem_attrAttr) {
+  switch (mem_attr) {
+    case ACL_DDR_MEM_P2P_HUGE:
+      return ACL_MEM_LOCATION_TYPE_HOST_NUMA;
+    default:
+      return ACL_MEM_LOCATION_TYPE_DEVICE;
   }
 }
 
@@ -1065,9 +1073,9 @@ Status PhysicalMemoryAllocator::Initialize(size_t page_size, size_t max_page_cou
     page_size_ = page_size;
     prop_.handleType = ACL_MEM_HANDLE_TYPE_NONE;
     prop_.allocationType = ACL_MEM_ALLOCATION_TYPE_PINNED;
-    prop_.location.type = ACL_MEM_LOCATION_TYPE_DEVICE;
     prop_.location.id = device_id_;
     prop_.memAttr = ConvertToMemAttr(memory_type_, page_size);
+    prop_.location.type = GetMemLocationType(prop_.memAttr);
     prop_.reserve = 0U;
     if (max_page_count > physical_memorys_.capacity()) {
       physical_memorys_.reserve(max_page_count);
