@@ -567,4 +567,199 @@ TEST_F(DAGAdapterGEIntegrationTest, NodeCostSetGet) {
   EXPECT_EQ(retrieved_cost.memory_usage, 1024);
 }
 
+// --------------------
+// 场景 G：覆盖率补充测试
+// --------------------
+
+/**
+ * 场景 G1: ToGEStatus 所有状态映射完整性
+ * 验证所有 graphStatus 值都能正确映射到 ge::graphStatus
+ */
+TEST_F(DAGAdapterToGEStatusTest, ToGEStatusAllMappings) {
+  // 测试所有已定义的 graphStatus 值
+  EXPECT_EQ(DAGAdapter::ToGEStatus(graphStatus::SUCCESS), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(DAGAdapter::ToGEStatus(graphStatus::FAILED), ge::GRAPH_FAILED);
+  EXPECT_EQ(DAGAdapter::ToGEStatus(graphStatus::INVALID_NODE), ge::GRAPH_FAILED);
+  EXPECT_EQ(DAGAdapter::ToGEStatus(graphStatus::INVALID_EDGE), ge::GRAPH_FAILED);
+  EXPECT_EQ(DAGAdapter::ToGEStatus(graphStatus::NODE_NOT_FOUND), ge::GE_GRAPH_GRAPH_NODE_NULL);
+  EXPECT_EQ(DAGAdapter::ToGEStatus(graphStatus::DUPLICATE_NODE), ge::GRAPH_FAILED);
+}
+
+/**
+ * 场景 G2: ToGEStatus 边界值测试
+ * 验证超出范围的 graphStatus 值映射为 GRAPH_FAILED
+ */
+TEST_F(DAGAdapterToGEStatusTest, ToGEStatusBoundaryValues) {
+  // 测试边界值和超出范围的值
+  EXPECT_EQ(DAGAdapter::ToGEStatus(static_cast<graphStatus>(-1)), ge::GRAPH_FAILED);
+  EXPECT_EQ(DAGAdapter::ToGEStatus(static_cast<graphStatus>(100)), ge::GRAPH_FAILED);
+  EXPECT_EQ(DAGAdapter::ToGEStatus(static_cast<graphStatus>(255)), ge::GRAPH_FAILED);
+}
+
+/**
+ * 场景 G3: FromGEGraph 多种节点类型测试
+ * 验证不同节点类型的图转换正确
+ */
+TEST_F(DAGAdapterGEIntegrationTest, FromGEGraph_VariousNodeTypes) {
+  auto ge_graph = BuildMultiNodeGraph();
+  ASSERT_NE(ge_graph, nullptr);
+
+  std::shared_ptr<DAGGraph> dag;
+  auto ret = DAGAdapter::FromGEGraph(ge_graph, dag);
+  ASSERT_EQ(ret, ge::GRAPH_SUCCESS);
+  ASSERT_NE(dag, nullptr);
+
+  // 验证各节点类型正确
+  auto data1 = dag->FindNode("data1");
+  ASSERT_NE(data1, nullptr);
+  EXPECT_EQ(data1->GetType(), "Data");
+
+  auto add1 = dag->FindNode("add1");
+  ASSERT_NE(add1, nullptr);
+  EXPECT_EQ(add1->GetType(), "Add");
+
+  auto relu1 = dag->FindNode("relu1");
+  ASSERT_NE(relu1, nullptr);
+  EXPECT_EQ(relu1->GetType(), "Relu");
+}
+
+/**
+ * 场景 G4: FromGEGraph 节点拓扑 ID 连续性验证
+ * 验证节点按拓扑顺序分配 ID，从 0 开始连续递增
+ */
+TEST_F(DAGAdapterGEIntegrationTest, FromGEGraph_TopoIdContinuity) {
+  auto ge_graph = BuildGraphWithControlEdge();
+  ASSERT_NE(ge_graph, nullptr);
+
+  std::shared_ptr<DAGGraph> dag;
+  auto ret = DAGAdapter::FromGEGraph(ge_graph, dag);
+  ASSERT_EQ(ret, ge::GRAPH_SUCCESS);
+  ASSERT_NE(dag, nullptr);
+
+  auto nodes = dag->GetAllNodes();
+  // 验证拓扑 ID 连续
+  for (size_t i = 0; i < nodes.size(); ++i) {
+    EXPECT_EQ(nodes[i]->GetTopoId(), static_cast<int64_t>(i));
+  }
+}
+
+/**
+ * 场景 G5: DAGGraph 边查找验证
+ * 验证 GetAllEdges 返回所有添加的边
+ */
+TEST_F(DAGAdapterGEIntegrationTest, DAGGraph_GetAllEdges) {
+  auto dag = std::make_shared<DAGGraph>("test_dag");
+  auto node1 = dag->AddNode("node1", "Conv");
+  auto node2 = dag->AddNode("node2", "Relu");
+  auto node3 = dag->AddNode("node3", "Pool");
+
+  dag->AddEdge(node1, 0, node2, 0);
+  dag->AddEdge(node2, 0, node3, 0);
+
+  auto edges = dag->GetAllEdges();
+  EXPECT_EQ(edges.size(), 2);
+
+  // 验证边的源和目标节点
+  EXPECT_EQ(edges[0]->GetSrcNode()->GetName(), "node1");
+  EXPECT_EQ(edges[0]->GetDstNode()->GetName(), "node2");
+  EXPECT_EQ(edges[1]->GetSrcNode()->GetName(), "node2");
+  EXPECT_EQ(edges[1]->GetDstNode()->GetName(), "node3");
+}
+
+/**
+ * 场景 G6: DAGGraph 节点删除场景验证（节点不存在）
+ * 验证 FindNode 对不存在节点的处理
+ */
+TEST_F(DAGAdapterGEIntegrationTest, DAGGraph_FindNonExistentNode) {
+  auto dag = std::make_shared<DAGGraph>("test_dag");
+  dag->AddNode("node1", "Conv");
+
+  auto found = dag->FindNode("nonexistent_node");
+  EXPECT_EQ(found, nullptr);
+}
+
+/**
+ * 场景 G7: DAGGraph 边端口值验证
+ * 验证数据边和控制边的端口值正确
+ */
+TEST_F(DAGAdapterGEIntegrationTest, DAGGraph_EdgePortValues) {
+  auto dag = std::make_shared<DAGGraph>("test_dag");
+  auto node1 = dag->AddNode("node1", "Conv");
+  auto node2 = dag->AddNode("node2", "Relu");
+
+  // 数据边（正端口值）
+  dag->AddEdge(node1, 0, node2, 1);
+  auto edges = dag->GetAllEdges();
+  EXPECT_EQ(edges.size(), 1);
+  EXPECT_EQ(edges[0]->GetSrcPort(), 0);
+  EXPECT_EQ(edges[0]->GetDstPort(), 1);
+
+  // 控制边（负端口值）
+  dag->AddEdge(node2, -1, node1, -1);
+  edges = dag->GetAllEdges();
+  EXPECT_EQ(edges.size(), 2);
+  EXPECT_EQ(edges[1]->GetSrcPort(), -1);
+  EXPECT_EQ(edges[1]->GetDstPort(), -1);
+}
+
+/**
+ * 场景 G8: FromGEGraph 空节点列表图
+ * 验证空图转换正确
+ */
+TEST_F(DAGAdapterGEIntegrationTest, FromGEGraph_EmptyNodeList) {
+  auto ge_graph = BuildEmptyGraph();
+  ASSERT_NE(ge_graph, nullptr);
+
+  std::shared_ptr<DAGGraph> dag;
+  auto ret = DAGAdapter::FromGEGraph(ge_graph, dag);
+  ASSERT_EQ(ret, ge::GRAPH_SUCCESS);
+  ASSERT_NE(dag, nullptr);
+  EXPECT_EQ(dag->GetNodeCount(), 0);
+  EXPECT_EQ(dag->GetEdgeCount(), 0);
+}
+
+/**
+ * 场景 G9: DAGGraph 重复边添加验证
+ * 验证添加多条相同边的处理
+ */
+TEST_F(DAGAdapterGEIntegrationTest, DAGGraph_MultipleEdgesSameNodes) {
+  auto dag = std::make_shared<DAGGraph>("test_dag");
+  auto node1 = dag->AddNode("node1", "Conv");
+  auto node2 = dag->AddNode("node2", "Relu");
+
+  // 添加多条边（不同端口）
+  auto ret1 = dag->AddEdge(node1, 0, node2, 0);
+  EXPECT_EQ(ret1, graphStatus::SUCCESS);
+
+  auto ret2 = dag->AddEdge(node1, 1, node2, 1);
+  EXPECT_EQ(ret2, graphStatus::SUCCESS);
+
+  EXPECT_EQ(dag->GetEdgeCount(), 2);
+}
+
+/**
+ * 场景 G10: FromGEGraph 多次转换一致性
+ * 验证多次转换同一图结果一致
+ */
+TEST_F(DAGAdapterGEIntegrationTest, FromGEGraph_MultipleConversions) {
+  auto ge_graph = BuildGraphWithNodes();
+  ASSERT_NE(ge_graph, nullptr);
+
+  // 第一次转换
+  std::shared_ptr<DAGGraph> dag1;
+  auto ret1 = DAGAdapter::FromGEGraph(ge_graph, dag1);
+  ASSERT_EQ(ret1, ge::GRAPH_SUCCESS);
+  ASSERT_NE(dag1, nullptr);
+
+  // 第二次转换
+  std::shared_ptr<DAGGraph> dag2;
+  auto ret2 = DAGAdapter::FromGEGraph(ge_graph, dag2);
+  ASSERT_EQ(ret2, ge::GRAPH_SUCCESS);
+  ASSERT_NE(dag2, nullptr);
+
+  // 验证结果一致
+  EXPECT_EQ(dag1->GetNodeCount(), dag2->GetNodeCount());
+  EXPECT_EQ(dag1->GetEdgeCount(), dag2->GetEdgeCount());
+}
+
 }  // namespace minidag
