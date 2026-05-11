@@ -3461,7 +3461,7 @@ ge::Status TilingCodeGenImpl::GenPGOScheduleGroupSearchEntry(const size_t asc_gr
                                                         const std::map<size_t, std::pair<std::string, std::string>> &graph_info,
                                                         const std::map<std::string, std::set<std::string>> &hardware_map,
                                                         const std::pair<size_t, std::pair<std::string, std::string>> &group_info,
-                                                        const std::string &result_name, uint32_t group_index) {
+                                                        const std::string &result_name) {
   std::string tiling_item_name = group_info.second.second + "_tiling_data";
   tiling_func_.AddLine("  auto &" + tiling_item_name + " = tiling_data." + tiling_item_name + ";");
   const auto &hardware_iter = hardware_map.find(group_info.second.second);
@@ -3514,7 +3514,7 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
   tiling_func_.AddLine("  tiling_data.set_" + tiling_key_prefix + "tiling_key(" + std::to_string(impl_graph_id) + ");");
   for (const auto &group_info : graph_info) {
     std::string result_name = "result" + std::to_string(group_index);
-    GE_ASSERT_SUCCESS(GenPGOScheduleGroupSearchEntry(asc_graph_id, impl_graph_id, graph_info, hardware_map, group_info, result_name, group_index));
+    GE_ASSERT_SUCCESS(GenPGOScheduleGroupSearchEntry(asc_graph_id, impl_graph_id, graph_info, hardware_map, group_info, result_name));
     group_index++;
   }
   tiling_func_.AddLine("  return true;");

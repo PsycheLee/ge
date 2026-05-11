@@ -146,7 +146,7 @@ class TilingCodeGenImpl {
                                             const std::map<size_t, std::pair<std::string, std::string>> &graph_info,
                                             const std::map<std::string, std::set<std::string>> &hardware_map,
                                             const std::pair<size_t, std::pair<std::string, std::string>> &group_info,
-                                            const std::string &result_name, uint32_t group_index);
+                                            const std::string &result_name);
   ge::Status GenPGOGetScheduleResult(const size_t asc_graph_id, const size_t impl_graph_id,
                             const std::map<size_t, std::pair<std::string, std::string>> &graph_info,
                             const std::map<std::string, std::set<std::string>> &hardware_map);
