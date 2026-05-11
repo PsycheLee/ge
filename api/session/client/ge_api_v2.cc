@@ -54,6 +54,7 @@
 #include "exec_runtime/execution_runtime_utils.h"
 #include "base/err_msg.h"
 #include "common/memory/tensor_trans_utils.h"
+#include "graph/operator_factory_impl.h"
 
 namespace {
 constexpr int32_t kMaxStrLen = 128;
@@ -207,7 +208,6 @@ static Status GEInitializeImpl(const std::map<std::string, std::string> &options
   GE_TIMESTAMP_START(GEInitializeAll);
   GELOGT(TRACE_INIT, "GEInitialize start");
   PrintOptionsWithLengthLimit(options, "GEInit option");
-
   {
     std::lock_guard<std::mutex> lock(g_init_options_mutex);
     // 0.check init status
@@ -219,6 +219,7 @@ static Status GEInitializeImpl(const std::map<std::string, std::string> &options
     }
     g_last_init_options = options;
   }
+  OperatorFactoryImpl::ClearRegInfoOnce();
   GE_TIMESTAMP_START(GEAPICheckSupportedGlobalOptions);
   if (GEAPICheckSupportedGlobalOptions(options) != SUCCESS) {
     GELOGW("[Check][Param] Check supported options failed.");
@@ -238,6 +239,9 @@ static Status GEInitializeImpl(const std::map<std::string, std::string> &options
 
   // 4. init OpsProto lib plugin
   GE_ASSERT_GRAPH_SUCCESS(OpLibRegistry::GetInstance().PreProcessForCustomOp());
+  // 先加载RT2的so，确保RT2的so先加载，同名算子原型先注册
+  gert::OppPackageUtils::LoadAllOppPackage();
+  // 再加载RT1的so
   std::string opsproto_path;
   ret = PluginManager::GetOpsProtoPath(opsproto_path);
   if (ret != SUCCESS) {
@@ -256,7 +260,6 @@ static Status GEInitializeImpl(const std::map<std::string, std::string> &options
                          opsproto_path.c_str());
     return FAILED;
   }
-  gert::OppPackageUtils::LoadAllOppPackage();
   GE_ASSERT_SUCCESS(fusion::LoadPassPlugins());
 
   ge::GetContext().Init();
