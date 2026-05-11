@@ -2,7 +2,7 @@ message(STATUS "ASCEND_PATH: ${ASCEND_PATH}")
 message(STATUS "PROJECT_SOURCE_DIR: ${PROJECT_SOURCE_DIR}")
 
 ###########  generate eager style api using generate_es_package.cmake  ######################
-set(CMAKE_CURRENT_BINARY_DIR ../../../../../../build)
+set(CMAKE_CURRENT_BINARY_DIR ${PROJECT_SOURCE_DIR}/build)
 
 message(STATUS "Binary directory: ${CMAKE_CURRENT_BINARY_DIR}")
 
