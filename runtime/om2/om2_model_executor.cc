@@ -465,14 +465,13 @@ class Om2ModelExecutor::Impl {
 
   ge::Status CreateModel(ge::ModelData &model_data, ge::ReadonlyByteBuffer &weight_buf,
                          std::vector<KernelBinInfo> &kernel_bin_info, const Om2ModelLoadArg &load_arg,
-                         uint64_t session_id) {
+                         uint64_t session_id, std::vector<void *> &constants) {
     GE_ASSERT_TRUE(has_model_);
     GE_ASSERT_TRUE(load_arg.device_id >= 0, "[OM2][Check] Invalid device id.");
     device_id_ = load_arg.device_id;
     std::vector<const char *> bin_files(kernel_bin_info.size());
     std::vector<const void *> bin_data(kernel_bin_info.size());
     std::vector<size_t> bin_sizes(kernel_bin_info.size());
-    std::vector<void *> constants;
     void *work_ptr = nullptr;
     for (auto i = 0U; i < kernel_bin_info.size(); ++i) {
       bin_files[i] = kernel_bin_info[i].file.c_str();
@@ -487,6 +486,17 @@ class Om2ModelExecutor::Impl {
                                                   bin_sizes.data(), static_cast<int>(bin_data.size()),
                                                   constants.empty() ? nullptr : constants.data(), work_ptr,
                                                   &session_id_, load_arg.model_id, dump_manager_.get()));
+    return ge::GRAPH_SUCCESS;
+  }
+
+  ge::Status CreateAndLoadModel(ge::ModelData &model_data, ge::ReadonlyByteBuffer &weight_buf,
+                                std::vector<KernelBinInfo> &kernel_bin_info, const Om2ModelLoadArg &load_arg,
+                                uint64_t session_id) {
+    std::vector<void *> constants;
+    GE_ASSERT_SUCCESS(CreateModel(model_data, weight_buf, kernel_bin_info, load_arg, session_id, constants));
+    GE_ASSERT_SUCCESS(InitModelDumpInfo(load_arg));
+    GE_ASSERT_SUCCESS(LoadModel());
+    GE_ASSERT_SUCCESS(DispatchDumpInfo());
     weight_buf.reset(nullptr);
     kernel_bin_info.clear();
     return ge::GRAPH_SUCCESS;
@@ -779,10 +789,7 @@ ge::Status Om2ModelExecutor::Load(ge::ModelData &model_data, const Om2ModelLoadA
   GE_ASSERT_SUCCESS(impl_->LoadSharedObject());
   GE_ASSERT_SUCCESS(impl_->ResolveSymbols());
   GE_ASSERT_SUCCESS(impl_->CreateDumpManager(load_arg));
-  GE_ASSERT_SUCCESS(impl_->CreateModel(model_data, weight_buf, kernel_bin_info, load_arg, session_id));
-  GE_ASSERT_SUCCESS(impl_->InitModelDumpInfo(load_arg));
-  GE_ASSERT_SUCCESS(impl_->LoadModel());
-  GE_ASSERT_SUCCESS(impl_->DispatchDumpInfo());
+  GE_ASSERT_SUCCESS(impl_->CreateAndLoadModel(model_data, weight_buf, kernel_bin_info, load_arg, session_id));
   return ge::SUCCESS;
 }
 
