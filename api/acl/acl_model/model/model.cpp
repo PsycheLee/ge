@@ -779,9 +779,9 @@ static aclError RuntimeV2ModelExecute(const uint32_t modelId, const aclmdlDatase
     }
     for (size_t i = 0UL; i < output->blobs.size(); ++i) {
         if (output->blobs[i].tensorDesc != nullptr) {
-            aclDestroyTensorDescImplOm2(output->blobs[i].tensorDesc);
+            aclDestroyTensorDesc(output->blobs[i].tensorDesc);
         }
-        output->blobs[i].tensorDesc = aclCreateTensorDescImplOm2(ACL_DT_UNDEFINED, 0, nullptr, ACL_FORMAT_UNDEFINED);
+        output->blobs[i].tensorDesc = aclCreateTensorDesc(ACL_DT_UNDEFINED, 0, nullptr, ACL_FORMAT_UNDEFINED);
     }
 
     for (size_t i = 0UL; i < outputTensor.size(); ++i) {
@@ -926,9 +926,9 @@ static aclError ModelExecute(const uint32_t modelId, const aclmdlDataset *const 
     if (dynamicFlag) {
         for (size_t i = 0U; i < output->blobs.size(); ++i) {
             if (output->blobs[i].tensorDesc != nullptr) {
-                aclDestroyTensorDescImplOm2(output->blobs[i].tensorDesc);
+                aclDestroyTensorDesc(output->blobs[i].tensorDesc);
             }
-            output->blobs[i].tensorDesc = aclCreateTensorDescImplOm2(ACL_DT_UNDEFINED, 0, nullptr, ACL_FORMAT_UNDEFINED);
+            output->blobs[i].tensorDesc = aclCreateTensorDesc(ACL_DT_UNDEFINED, 0, nullptr, ACL_FORMAT_UNDEFINED);
         }
     }
     ACL_REQUIRES_LE(outputGeDesc.size(), output->blobs.size());
@@ -2160,7 +2160,7 @@ aclError aclmdlSetDynamicBatchSizeImpl(uint32_t modelId, aclmdlDataset *dataset,
         return ACL_ERROR_INVALID_PARAM;
     }
 
-    const aclDataBuffer *const buf = aclmdlGetDatasetBufferImplOm2(dataset, index);
+    const aclDataBuffer *const buf = aclmdlGetDatasetBuffer(dataset, index);
     if (buf == nullptr) {
         ACL_LOG_INNER_ERROR("[Check][buf]failed to get data buffer by index[%zu], dataset buffer is null", index);
         return ACL_ERROR_INVALID_PARAM;
@@ -2202,7 +2202,7 @@ aclError aclmdlSetDynamicHWSizeImpl(uint32_t modelId, aclmdlDataset *dataset, si
         return ACL_ERROR_INVALID_PARAM;
     }
 
-    aclDataBuffer *const buffer = aclmdlGetDatasetBufferImplOm2(dataset, index);
+    aclDataBuffer *const buffer = aclmdlGetDatasetBuffer(dataset, index);
     if (buffer == nullptr) {
         ACL_LOG_INNER_ERROR("[Check][buffer]get data buffer by index[%zu] failed, dataset buffer cannot be null",
             index);
@@ -2248,7 +2248,7 @@ aclError aclmdlSetInputDynamicDimsImpl(uint32_t modelId, aclmdlDataset *dataset,
 
     ACL_LOG_INFO("start to execute aclmdlSetInputDynamicDims, modelId[%u], index[%zu], dimCount[%zu]",
                  modelId, index, dims->dimCount);
-    aclDataBuffer *const buffer = aclmdlGetDatasetBufferImplOm2(dataset, index);
+    aclDataBuffer *const buffer = aclmdlGetDatasetBuffer(dataset, index);
     ACL_CHECK_WITH_INNER_MESSAGE_AND_RETURN(buffer != nullptr, ACL_ERROR_INVALID_PARAM,
         "[Check][buffer]get data buffer by index[%zu] failed, dataset buffer cannot be null", index);
 

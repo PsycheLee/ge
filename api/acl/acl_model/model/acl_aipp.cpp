@@ -528,7 +528,7 @@ static aclError CheckAippDataIndex(const uint32_t modelId, const size_t idx, con
     } else if (type == ge::DATA_WITHOUT_AIPP) {
         // maybe this is old om when getaipptype interface is unsupported, ensure compatibility
         size_t indexInModel = 0U;
-        const auto mdlRet = aclmdlGetInputIndexByNameImplOm2(modelDesc, ACL_DYNAMIC_AIPP_NAME, &indexInModel);
+        const auto mdlRet = aclmdlGetInputIndexByName(modelDesc, ACL_DYNAMIC_AIPP_NAME, &indexInModel);
         if (mdlRet != ACL_SUCCESS) {
             ACL_LOG_INNER_ERROR("[Get][InputIndex]the model is not a dynamic aipp model, there is no dynamic aipp "
                 "node");
@@ -826,7 +826,7 @@ aclError aclmdlSetInputAIPPImpl(uint32_t modelId,
             std::vector<const char *>({"parameters", "parameters verification failed"}));
         return mdlRet;
     }
-    const aclDataBuffer *const buff = aclmdlGetDatasetBufferImplOm2(dataset, index);
+    const aclDataBuffer *const buff = aclmdlGetDatasetBuffer(dataset, index);
     if (buff == nullptr) {
         ACL_LOG_INNER_ERROR("[Check][Buff]failed to get data buffer by index[%zu]", index);
         return ACL_ERROR_INVALID_PARAM;
