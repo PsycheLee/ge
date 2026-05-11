@@ -85,6 +85,35 @@ Status KernelExTaskCodeBuilder::InitArgsTableBaseInfo(const TaskSemanticContribu
     ++(*context.next_args_table_index);
     *context.next_host_args_offset += Om2ModelUtils::ArgsSizeAlign8(semantic_.args_table_entry->args_size);
   }
+
+
+  uint64_t current_offset = args_table_entry_->host_offset;
+  for (const auto &input_addr : semantic_.input_addrs) {
+    if (input_addr.memory_app == MemoryAppType::kModelIo) {
+      io_addr_refresh_records_.push_back(
+        IoAddrRefreshRecord{static_cast<uint64_t>(input_addr.compile_state_io_addr_offset), current_offset});
+      current_offset += static_cast<uint32_t>(sizeof(uint64_t));
+    }
+    semantic_.ordered_arg_values.push_back(input_addr);
+  }
+  for (const auto &workspace_addr : semantic_.workspace_addrs) {
+    if (workspace_addr.memory_app == MemoryAppType::kModelIo) {
+      io_addr_refresh_records_.push_back(
+        IoAddrRefreshRecord{static_cast<uint64_t>(workspace_addr.compile_state_io_addr_offset), current_offset});
+      current_offset += static_cast<uint32_t>(sizeof(uint64_t));
+    }
+    semantic_.ordered_arg_values.push_back(workspace_addr);
+  }
+  for (const auto &out_addr : semantic_.output_addrs) {
+    if (out_addr.memory_app == MemoryAppType::kModelIo) {
+      io_addr_refresh_records_.push_back(
+        IoAddrRefreshRecord{static_cast<uint64_t>(out_addr.compile_state_io_addr_offset), current_offset});
+      current_offset += static_cast<uint32_t>(sizeof(uint64_t));
+    }
+    semantic_.ordered_arg_values.push_back(out_addr);
+  }
+
+  
   return SUCCESS;
 }
 
