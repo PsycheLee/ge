@@ -18,6 +18,7 @@ class KernelExTaskCodeBuilder : public TaskCodeBuilder {
  public:
   using TaskCodeBuilder::TaskCodeBuilder;
   Status RenderDistribution(std::vector<BodyItem> &items) override;
+  Status Contribute(TaskSemanticContributeContext &context) override;
   Status RenderDistHelper(std::vector<DeclNode *> &items) override;
   int64_t ParseOpIndex(const domi::TaskDef &task_def) override;
 };
