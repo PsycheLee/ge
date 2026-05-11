@@ -17,6 +17,7 @@ Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items)
   return SUCCESS;
 }
 Status KernelExTaskCodeBuilder::Contribute(TaskSemanticContributeContext &context) {
+  (void)context;
   return SUCCESS;
 }
 
