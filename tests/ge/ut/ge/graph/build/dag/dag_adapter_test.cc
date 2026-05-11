@@ -60,6 +60,31 @@ ge::ConstGraphPtr BuildEmptyGraph() {
   auto graph = std::make_shared<ge::Graph>("empty_graph");
   return graph;
 }
+
+// 构建多节点图用于测试复杂场景
+ge::ConstGraphPtr BuildMultiNodeGraph() {
+  auto graph = std::make_shared<ge::Graph>("multi_node_graph");
+
+  ge::Operator data1_op("data1", "Data");
+  ge::Operator data2_op("data2", "Data");
+  ge::Operator add1_op("add1", "Add");
+  ge::Operator relu1_op("relu1", "Relu");
+  ge::Operator netoutput_op("NetOutput", "NetOutput");
+
+  auto data1 = graph->AddNodeByOp(data1_op);
+  auto data2 = graph->AddNodeByOp(data2_op);
+  auto add1 = graph->AddNodeByOp(add1_op);
+  auto relu1 = graph->AddNodeByOp(relu1_op);
+  auto netoutput = graph->AddNodeByOp(netoutput_op);
+
+  // 控制边
+  graph->AddControlEdge(data1, add1);
+  graph->AddControlEdge(data2, add1);
+  graph->AddControlEdge(add1, relu1);
+  graph->AddControlEdge(relu1, netoutput);
+
+  return graph;
+}
 }  // namespace
 
 class DAGAdapterToGEStatusTest : public testing::Test {
@@ -214,6 +239,141 @@ TEST_F(DAGAdapterGEIntegrationTest, FromGEGraph_NodeTypes) {
 }
 
 // --------------------
+// 场景 B：多节点图测试
+// --------------------
+
+/**
+ * 场景 B1: 多节点图节点数量验证
+ * 验证多节点图转换正确
+ */
+TEST_F(DAGAdapterGEIntegrationTest, FromGEGraph_MultiNodeCount) {
+  auto ge_graph = BuildMultiNodeGraph();
+  ASSERT_NE(ge_graph, nullptr);
+
+  std::shared_ptr<DAGGraph> dag;
+  auto ret = DAGAdapter::FromGEGraph(ge_graph, dag);
+  ASSERT_EQ(ret, ge::GRAPH_SUCCESS);
+  ASSERT_NE(dag, nullptr);
+
+  EXPECT_EQ(dag->GetNodeCount(), 5);  // data1, data2, add1, relu1, NetOutput
+}
+
+/**
+ * 场景 B2: 多节点图边数量验证
+ * 验证多节点图控制边转换正确
+ */
+TEST_F(DAGAdapterGEIntegrationTest, FromGEGraph_MultiNodeEdgeCount) {
+  auto ge_graph = BuildMultiNodeGraph();
+  ASSERT_NE(ge_graph, nullptr);
+
+  std::shared_ptr<DAGGraph> dag;
+  auto ret = DAGAdapter::FromGEGraph(ge_graph, dag);
+  ASSERT_EQ(ret, ge::GRAPH_SUCCESS);
+  ASSERT_NE(dag, nullptr);
+
+  EXPECT_EQ(dag->GetEdgeCount(), 4);  // 4 控制边
+}
+
+/**
+ * 场景 B3: 多节点图拓扑序验证
+ * 验证多节点图拓扑序正确
+ */
+TEST_F(DAGAdapterGEIntegrationTest, FromGEGraph_MultiNodeTopoOrder) {
+  auto ge_graph = BuildMultiNodeGraph();
+  ASSERT_NE(ge_graph, nullptr);
+
+  std::shared_ptr<DAGGraph> dag;
+  auto ret = DAGAdapter::FromGEGraph(ge_graph, dag);
+  ASSERT_EQ(ret, ge::GRAPH_SUCCESS);
+  ASSERT_NE(dag, nullptr);
+
+  auto nodes = dag->GetAllNodes();
+  EXPECT_EQ(nodes.size(), 5);
+
+  // 验证所有节点都有正确的 topo_id
+  for (size_t i = 0; i < nodes.size(); ++i) {
+    EXPECT_EQ(nodes[i]->GetTopoId(), static_cast<int64_t>(i));
+  }
+}
+
+// --------------------
+// 场景 C：节点查找和边关系测试
+// --------------------
+
+/**
+ * 场景 C1: 节点输入边数量验证
+ * 验证控制边正确设置后，输入边数量正确
+ */
+TEST_F(DAGAdapterGEIntegrationTest, FromGEGraph_NodeInputEdgeCount) {
+  auto ge_graph = BuildGraphWithControlEdge();
+  ASSERT_NE(ge_graph, nullptr);
+
+  std::shared_ptr<DAGGraph> dag;
+  auto ret = DAGAdapter::FromGEGraph(ge_graph, dag);
+  ASSERT_EQ(ret, ge::GRAPH_SUCCESS);
+  ASSERT_NE(dag, nullptr);
+
+  auto relu1 = dag->FindNode("relu1");
+  ASSERT_NE(relu1, nullptr);
+  EXPECT_EQ(relu1->GetInputCount(), 1);  // data1 -> relu1
+
+  auto netoutput = dag->FindNode("NetOutput");
+  ASSERT_NE(netoutput, nullptr);
+  EXPECT_EQ(netoutput->GetInputCount(), 1);  // add1 -> netoutput
+}
+
+/**
+ * 场景 C2: 节点输出边数量验证
+ * 验证控制边正确设置后，输出边数量正确
+ */
+TEST_F(DAGAdapterGEIntegrationTest, FromGEGraph_NodeOutputEdgeCount) {
+  auto ge_graph = BuildGraphWithControlEdge();
+  ASSERT_NE(ge_graph, nullptr);
+
+  std::shared_ptr<DAGGraph> dag;
+  auto ret = DAGAdapter::FromGEGraph(ge_graph, dag);
+  ASSERT_EQ(ret, ge::GRAPH_SUCCESS);
+  ASSERT_NE(dag, nullptr);
+
+  auto data1 = dag->FindNode("data1");
+  ASSERT_NE(data1, nullptr);
+  EXPECT_EQ(data1->GetOutputCount(), 1);  // data1 -> relu1
+
+  auto add1 = dag->FindNode("add1");
+  ASSERT_NE(add1, nullptr);
+  EXPECT_EQ(add1->GetOutputCount(), 1);  // add1 -> netoutput
+}
+
+/**
+ * 场景 C3: 多节点图节点连接验证
+ * 验证多节点图的节点连接关系
+ */
+TEST_F(DAGAdapterGEIntegrationTest, FromGEGraph_MultiNodeConnections) {
+  auto ge_graph = BuildMultiNodeGraph();
+  ASSERT_NE(ge_graph, nullptr);
+
+  std::shared_ptr<DAGGraph> dag;
+  auto ret = DAGAdapter::FromGEGraph(ge_graph, dag);
+  ASSERT_EQ(ret, ge::GRAPH_SUCCESS);
+  ASSERT_NE(dag, nullptr);
+
+  // add1 有两个输入节点：data1 和 data2
+  auto add1 = dag->FindNode("add1");
+  ASSERT_NE(add1, nullptr);
+  EXPECT_EQ(add1->GetInputCount(), 2);
+
+  auto input_nodes = add1->GetInputNodes();
+  EXPECT_EQ(input_nodes.size(), 2);
+
+  // relu1 有一个输入节点：add1
+  auto relu1 = dag->FindNode("relu1");
+  ASSERT_NE(relu1, nullptr);
+  auto relu_input_nodes = relu1->GetInputNodes();
+  EXPECT_EQ(relu_input_nodes.size(), 1);
+  EXPECT_EQ(relu_input_nodes[0]->GetName(), "add1");
+}
+
+// --------------------
 // 场景 D：边界/异常场景
 // --------------------
 
@@ -263,6 +423,148 @@ TEST_F(DAGAdapterGEIntegrationTest, DAGGraph_AddEdge_NullNode) {
 
   ret = dag->AddEdge(node1, 0, nullptr, 0);
   EXPECT_EQ(ret, graphStatus::INVALID_NODE);
+}
+
+// --------------------
+// 场景 E：边属性验证
+// --------------------
+
+/**
+ * 场景 E1: 控制边端口验证
+ * 验证控制边的端口值都为 -1
+ */
+TEST_F(DAGAdapterGEIntegrationTest, FromGEGraph_ControlEdgePortValues) {
+  auto ge_graph = BuildGraphWithControlEdge();
+  ASSERT_NE(ge_graph, nullptr);
+
+  std::shared_ptr<DAGGraph> dag;
+  auto ret = DAGAdapter::FromGEGraph(ge_graph, dag);
+  ASSERT_EQ(ret, ge::GRAPH_SUCCESS);
+  ASSERT_NE(dag, nullptr);
+
+  auto edges = dag->GetAllEdges();
+  EXPECT_EQ(edges.size(), 2);
+
+  // 控制边的端口值应为 -1
+  for (const auto& edge : edges) {
+    EXPECT_EQ(edge->GetSrcPort(), -1);
+    EXPECT_EQ(edge->GetDstPort(), -1);
+  }
+}
+
+/**
+ * 场景 E2: 边源节点和目标节点验证
+ * 验证边的源节点和目标节点正确
+ */
+TEST_F(DAGAdapterGEIntegrationTest, FromGEGraph_EdgeNodes) {
+  auto ge_graph = BuildGraphWithControlEdge();
+  ASSERT_NE(ge_graph, nullptr);
+
+  std::shared_ptr<DAGGraph> dag;
+  auto ret = DAGAdapter::FromGEGraph(ge_graph, dag);
+  ASSERT_EQ(ret, ge::GRAPH_SUCCESS);
+  ASSERT_NE(dag, nullptr);
+
+  auto edges = dag->GetAllEdges();
+  EXPECT_EQ(edges.size(), 2);
+
+  // 检查边的源节点和目标节点
+  for (const auto& edge : edges) {
+    auto src = edge->GetSrcNode();
+    auto dst = edge->GetDstNode();
+    ASSERT_NE(src, nullptr);
+    ASSERT_NE(dst, nullptr);
+    EXPECT_NE(src->GetName(), dst->GetName());
+  }
+}
+
+/**
+ * 场景 E3: 多节点图边属性验证
+ * 验证多节点图边属性正确
+ */
+TEST_F(DAGAdapterGEIntegrationTest, FromGEGraph_MultiNodeEdgeAttributes) {
+  auto ge_graph = BuildMultiNodeGraph();
+  ASSERT_NE(ge_graph, nullptr);
+
+  std::shared_ptr<DAGGraph> dag;
+  auto ret = DAGAdapter::FromGEGraph(ge_graph, dag);
+  ASSERT_EQ(ret, ge::GRAPH_SUCCESS);
+  ASSERT_NE(dag, nullptr);
+
+  auto edges = dag->GetAllEdges();
+  EXPECT_EQ(edges.size(), 4);
+
+  // 所有边都是控制边，端口为 -1
+  for (const auto& edge : edges) {
+    EXPECT_EQ(edge->GetSrcPort(), -1);
+    EXPECT_EQ(edge->GetDstPort(), -1);
+    EXPECT_NE(edge->GetSrcNode(), nullptr);
+    EXPECT_NE(edge->GetDstNode(), nullptr);
+  }
+}
+
+// --------------------
+// 场景 F：节点属性验证
+// --------------------
+
+/**
+ * 场景 F1: 节点 StreamId 默认值验证
+ * 验证从 GE 图转换后节点 StreamId 为默认值 -1
+ */
+TEST_F(DAGAdapterGEIntegrationTest, FromGEGraph_NodeStreamIdDefault) {
+  auto ge_graph = BuildGraphWithNodes();
+  ASSERT_NE(ge_graph, nullptr);
+
+  std::shared_ptr<DAGGraph> dag;
+  auto ret = DAGAdapter::FromGEGraph(ge_graph, dag);
+  ASSERT_EQ(ret, ge::GRAPH_SUCCESS);
+  ASSERT_NE(dag, nullptr);
+
+  auto nodes = dag->GetAllNodes();
+  for (const auto& node : nodes) {
+    EXPECT_EQ(node->GetStreamId(), INVALID_STREAM_ID);  // 默认值 -1
+  }
+}
+
+/**
+ * 场景 F2: 节点 StreamId 设置验证
+ * 验证节点 StreamId 可以正确设置和读取
+ */
+TEST_F(DAGAdapterGEIntegrationTest, NodeStreamIdSetGet) {
+  auto dag = std::make_shared<DAGGraph>("test_dag");
+  auto node = dag->AddNode("node1", "Conv");
+  ASSERT_NE(node, nullptr);
+
+  EXPECT_EQ(node->GetStreamId(), INVALID_STREAM_ID);
+
+  node->SetStreamId(5);
+  EXPECT_EQ(node->GetStreamId(), 5);
+
+  node->SetStreamId(0);
+  EXPECT_EQ(node->GetStreamId(), 0);
+
+  node->SetStreamId(-1);
+  EXPECT_EQ(node->GetStreamId(), -1);
+}
+
+/**
+ * 场景 F3: 节点 Cost 属性测试
+ * 验证节点 Cost 属性可以正确设置和读取
+ */
+TEST_F(DAGAdapterGEIntegrationTest, NodeCostSetGet) {
+  auto dag = std::make_shared<DAGGraph>("test_dag");
+  auto node = dag->AddNode("node1", "Conv");
+  ASSERT_NE(node, nullptr);
+
+  NodeCost cost;
+  cost.execution_time = 100.0;
+  cost.memory_usage = 1024;
+
+  node->SetCost(cost);
+  const auto& retrieved_cost = node->GetCost();
+
+  EXPECT_EQ(retrieved_cost.execution_time, 100.0);
+  EXPECT_EQ(retrieved_cost.memory_usage, 1024);
 }
 
 }  // namespace minidag

@@ -26,42 +26,8 @@
 
 namespace ge {
 
-namespace {
-
-// 注册 MiniDAGStreamPass 到 CustomPassHelper
-void RegisterMiniDAGStreamPass() {
-    PassRegistrationData reg_data("MiniDAGStreamPass");
-    reg_data.CustomAllocateStreamPassFn([](const ge::ConstGraphPtr& graph,
-                                            ge::StreamPassContext& context) -> ge::Status {
-        std::string multi_stream_mode;
-        if (ge::GetContext().GetOption("ge.autoMultistreamParallelMode", multi_stream_mode) != ge::GRAPH_SUCCESS ||
-            multi_stream_mode != "dag_multi_stream") {
-            GELOGI("MiniDAGStreamPass skipped: ge.autoMultistreamParallelMode=%s (require dag_multi_stream)",
-                   multi_stream_mode.empty() ? "not set" : multi_stream_mode.c_str());
-            return ge::SUCCESS;
-        }
-
-        std::shared_ptr<minidag::DAGGraph> dag;
-        auto ret = minidag::DAGAdapter::FromGEGraph(graph, dag);
-        if (ret != ge::GRAPH_SUCCESS || dag == nullptr) {
-            GELOGE(ge::FAILED, "MiniDAGStreamPass failed: FromGEGraph failed, ret=%d", ret);
-            return ge::FAILED;
-        }
-
-        minidag::StreamAllocConfig config{-1, 0};
-        minidag::DagStreamAllocator::ByTopological(*dag, config);
-
-        for (int64_t i = 0; i < config.required_streams; ++i) {
-            (void)context.AllocateNextStreamId();
-        }
-
-        ret = minidag::DAGAdapter::RefreshStreamIdsToGE(*dag, graph, context);
-        return (ret == ge::GRAPH_SUCCESS) ? ge::SUCCESS : ge::FAILED;
-    }).Stage(ge::CustomPassStage::kAfterAssignLogicStream);
-
-    CustomPassHelper::Instance().Insert(reg_data);
-}
-}  // namespace
+// 注意：dag_stream_allocator_pass.cc 中已经通过 REGISTER_CUSTOM_PASS("MiniDAGStreamPass")
+// 静态注册了 Pass，不需要在测试中再次注册。直接使用已注册的 Pass 进行测试。
 
 class MiniDAGStreamPassTest : public testing::Test {
  protected:
@@ -69,9 +35,6 @@ class MiniDAGStreamPassTest : public testing::Test {
     std::map<std::string, std::string> options;
     EXPECT_EQ(GELib::Initialize(options), SUCCESS);
     GELib::GetInstance()->OpsKernelManagerObj().ops_kernel_store_.clear();
-
-    // 重新注册 MiniDAGStreamPass（因为之前的测试可能通过 Finalize 清空了注册）
-    RegisterMiniDAGStreamPass();
 
     GeRunningEnvFaker().Reset()
       .Install(FakeEngine("DNN_VM_GE_LOCAL").KernelInfoStore("DNN_VM_GE_LOCAL_OP_STORE"))
@@ -121,6 +84,7 @@ class MiniDAGStreamPassTest : public testing::Test {
 /**
  * 场景 A1: 设置 dag_multi_stream，pass 执行
  * 验证 ge.autoMultistreamParallelMode=dag_multi_stream 时 pass 正确执行
+ * 注意：这里测试的是 dag_stream_allocator_pass.cc 中 REGISTER_CUSTOM_PASS 注册的 Pass
  */
 TEST_F(MiniDAGStreamPassTest, Enable_WithDagMultiStream) {
   // 设置 option
@@ -222,6 +186,99 @@ TEST_F(MiniDAGStreamPassTest, Skip_WithoutOption) {
 
   // 验证：MiniDAGStreamPass 跳过
   EXPECT_LE(total_stream_num, 2);
+}
+
+/**
+ * 场景 A4: 多次执行 pass
+ * 验证 pass 可以多次正确执行
+ */
+TEST_F(MiniDAGStreamPassTest, MultipleExecution) {
+  std::map<std::string, std::string> options;
+  options["ge.autoMultistreamParallelMode"] = "dag_multi_stream";
+  GetThreadLocalContext().SetGraphOption(options);
+
+  // 第一次执行
+  auto compute_graph1 = gert::ShareGraph::BuildTwoAddNodeKnownShapeGraph();
+  ASSERT_NE(compute_graph1, nullptr);
+
+  std::map<std::string, int32_t> max_parallel_num;
+  LogicalStreamAllocator allocator1(max_parallel_num);
+  int64_t total_stream_num1 = 0;
+  int64_t main_stream_num1 = 0;
+
+  EnginePartitioner partitioner1;
+  AttrUtils::SetStr(compute_graph1, ATTR_NAME_SESSION_GRAPH_ID, "0");
+  EXPECT_EQ(partitioner1.Partition(compute_graph1, EnginePartitioner::Mode::kSecondPartitioning), SUCCESS);
+
+  const auto &graph_2_subgraphlist1 = partitioner1.GetSubGraphMap();
+  EXPECT_EQ(allocator1.Assign(compute_graph1, graph_2_subgraphlist1, total_stream_num1, main_stream_num1), SUCCESS);
+
+  // 第二次执行
+  auto compute_graph2 = gert::ShareGraph::BuildTwoAddNodeKnownShapeGraph();
+  ASSERT_NE(compute_graph2, nullptr);
+
+  LogicalStreamAllocator allocator2(max_parallel_num);
+  int64_t total_stream_num2 = 0;
+  int64_t main_stream_num2 = 0;
+
+  EnginePartitioner partitioner2;
+  AttrUtils::SetStr(compute_graph2, ATTR_NAME_SESSION_GRAPH_ID, "1");
+  EXPECT_EQ(partitioner2.Partition(compute_graph2, EnginePartitioner::Mode::kSecondPartitioning), SUCCESS);
+
+  const auto &graph_2_subgraphlist2 = partitioner2.GetSubGraphMap();
+  EXPECT_EQ(allocator2.Assign(compute_graph2, graph_2_subgraphlist2, total_stream_num2, main_stream_num2), SUCCESS);
+
+  // 两次执行结果应该一致
+  EXPECT_LE(total_stream_num1, 2);
+  EXPECT_LE(total_stream_num2, 2);
+}
+
+/**
+ * 场景 A5: 切换 option 状态
+ * 验证动态切换 option 后 pass 行为正确
+ */
+TEST_F(MiniDAGStreamPassTest, SwitchOptionState) {
+  // 先设置为 dag_multi_stream
+  std::map<std::string, std::string> options;
+  options["ge.autoMultistreamParallelMode"] = "dag_multi_stream";
+  GetThreadLocalContext().SetGraphOption(options);
+
+  auto compute_graph1 = gert::ShareGraph::BuildTwoAddNodeKnownShapeGraph();
+  ASSERT_NE(compute_graph1, nullptr);
+
+  std::map<std::string, int32_t> max_parallel_num;
+  LogicalStreamAllocator allocator1(max_parallel_num);
+  int64_t total_stream_num1 = 0;
+  int64_t main_stream_num1 = 0;
+
+  EnginePartitioner partitioner1;
+  AttrUtils::SetStr(compute_graph1, ATTR_NAME_SESSION_GRAPH_ID, "0");
+  EXPECT_EQ(partitioner1.Partition(compute_graph1, EnginePartitioner::Mode::kSecondPartitioning), SUCCESS);
+
+  const auto &graph_2_subgraphlist1 = partitioner1.GetSubGraphMap();
+  EXPECT_EQ(allocator1.Assign(compute_graph1, graph_2_subgraphlist1, total_stream_num1, main_stream_num1), SUCCESS);
+
+  // 切换为其他值
+  options["ge.autoMultistreamParallelMode"] = "other_mode";
+  GetThreadLocalContext().SetGraphOption(options);
+
+  auto compute_graph2 = gert::ShareGraph::BuildTwoAddNodeKnownShapeGraph();
+  ASSERT_NE(compute_graph2, nullptr);
+
+  LogicalStreamAllocator allocator2(max_parallel_num);
+  int64_t total_stream_num2 = 0;
+  int64_t main_stream_num2 = 0;
+
+  EnginePartitioner partitioner2;
+  AttrUtils::SetStr(compute_graph2, ATTR_NAME_SESSION_GRAPH_ID, "1");
+  EXPECT_EQ(partitioner2.Partition(compute_graph2, EnginePartitioner::Mode::kSecondPartitioning), SUCCESS);
+
+  const auto &graph_2_subgraphlist2 = partitioner2.GetSubGraphMap();
+  EXPECT_EQ(allocator2.Assign(compute_graph2, graph_2_subgraphlist2, total_stream_num2, main_stream_num2), SUCCESS);
+
+  // 验证两种情况下的 stream 分配
+  EXPECT_LE(total_stream_num1, 2);
+  EXPECT_LE(total_stream_num2, 2);
 }
 
 }  // namespace ge

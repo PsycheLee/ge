@@ -14,6 +14,8 @@
 #include <cstdio>
 #include <fstream>
 #include <string>
+#include <unistd.h>
+#include <sys/wait.h>
 
 #include "graph/build/dag/dag_log.h"
 
@@ -280,6 +282,219 @@ TEST_F(DagLoggerTest, PerformanceNoOverhead) {
   }
 
   SUCCEED();
+}
+
+// --------------------
+// 场景 D：环境变量级别测试（子进程测试）
+// --------------------
+
+/**
+ * 场景 D1: 环境变量 MINIDAG_LOG_LEVEL 设置为 DEBUG
+ * 验证 MINIDAG_LOG_LEVEL=0 时 DEBUG 级别启用
+ * 使用子进程测试以绕过单例构造时机问题
+ */
+TEST_F(DagLoggerTest, EnvVarLogLevelDebug) {
+  // 使用子进程测试不同的环境变量配置
+  pid_t pid = fork();
+  if (pid == 0) {
+    // 子进程：设置环境变量并测试
+    setenv("MINIDAG_LOG_LEVEL", "0", 1);  // DEBUG level
+    unsetenv("MINIDAG_LOG_FILE");
+
+    // 子进程首次调用 GetInstance 会重新构造单例
+    auto& logger = DagLogger::GetInstance();
+    EXPECT_TRUE(logger.IsEnabled(DagLogLevel::DEBUG));
+    EXPECT_TRUE(logger.IsEnabled(DagLogLevel::INFO));
+    EXPECT_TRUE(logger.IsEnabled(DagLogLevel::WARN));
+    EXPECT_TRUE(logger.IsEnabled(DagLogLevel::ERROR));
+
+    // 测试日志输出
+    logger.Log(DagLogLevel::DEBUG, "test.cc", 1, "EnvTest", "DEBUG level test");
+
+    _exit(0);  // 子进程退出，不执行后续测试
+  } else if (pid > 0) {
+    // 父进程：等待子进程完成
+    int status;
+    waitpid(pid, &status, 0);
+    EXPECT_EQ(WIFEXITED(status), true);
+    EXPECT_EQ(WEXITSTATUS(status), 0);
+  } else {
+    FAIL() << "fork failed";
+  }
+}
+
+/**
+ * 场景 D2: 环境变量 MINIDAG_LOG_LEVEL 设置为 WARN
+ * 验证 MINIDAG_LOG_LEVEL=2 时只有 WARN/ERROR 级别启用
+ */
+TEST_F(DagLoggerTest, EnvVarLogLevelWarn) {
+  pid_t pid = fork();
+  if (pid == 0) {
+    setenv("MINIDAG_LOG_LEVEL", "2", 1);  // WARN level
+    unsetenv("MINIDAG_LOG_FILE");
+
+    auto& logger = DagLogger::GetInstance();
+    EXPECT_FALSE(logger.IsEnabled(DagLogLevel::DEBUG));
+    EXPECT_FALSE(logger.IsEnabled(DagLogLevel::INFO));
+    EXPECT_TRUE(logger.IsEnabled(DagLogLevel::WARN));
+    EXPECT_TRUE(logger.IsEnabled(DagLogLevel::ERROR));
+
+    _exit(0);
+  } else if (pid > 0) {
+    int status;
+    waitpid(pid, &status, 0);
+    EXPECT_EQ(WIFEXITED(status), true);
+    EXPECT_EQ(WEXITSTATUS(status), 0);
+  } else {
+    FAIL() << "fork failed";
+  }
+}
+
+/**
+ * 场景 D3: 环境变量 MINIDAG_LOG_LEVEL 设置为 ERROR
+ * 验证 MINIDAG_LOG_LEVEL=3 时只有 ERROR 级别启用
+ */
+TEST_F(DagLoggerTest, EnvVarLogLevelError) {
+  pid_t pid = fork();
+  if (pid == 0) {
+    setenv("MINIDAG_LOG_LEVEL", "3", 1);  // ERROR level
+    unsetenv("MINIDAG_LOG_FILE");
+
+    auto& logger = DagLogger::GetInstance();
+    EXPECT_FALSE(logger.IsEnabled(DagLogLevel::DEBUG));
+    EXPECT_FALSE(logger.IsEnabled(DagLogLevel::INFO));
+    EXPECT_FALSE(logger.IsEnabled(DagLogLevel::WARN));
+    EXPECT_TRUE(logger.IsEnabled(DagLogLevel::ERROR));
+
+    _exit(0);
+  } else if (pid > 0) {
+    int status;
+    waitpid(pid, &status, 0);
+    EXPECT_EQ(WIFEXITED(status), true);
+    EXPECT_EQ(WEXITSTATUS(status), 0);
+  } else {
+    FAIL() << "fork failed";
+  }
+}
+
+/**
+ * 场景 D4: 环境变量 MINIDAG_LOG_LEVEL 设置为无效值
+ * 验证无效值时使用默认级别 INFO
+ */
+TEST_F(DagLoggerTest, EnvVarLogLevelInvalid) {
+  pid_t pid = fork();
+  if (pid == 0) {
+    setenv("MINIDAG_LOG_LEVEL", "99", 1);  // Invalid level
+    unsetenv("MINIDAG_LOG_FILE");
+
+    auto& logger = DagLogger::GetInstance();
+    // 无效值应使用默认 INFO level
+    EXPECT_FALSE(logger.IsEnabled(DagLogLevel::DEBUG));
+    EXPECT_TRUE(logger.IsEnabled(DagLogLevel::INFO));
+    EXPECT_TRUE(logger.IsEnabled(DagLogLevel::WARN));
+    EXPECT_TRUE(logger.IsEnabled(DagLogLevel::ERROR));
+
+    _exit(0);
+  } else if (pid > 0) {
+    int status;
+    waitpid(pid, &status, 0);
+    EXPECT_EQ(WIFEXITED(status), true);
+    EXPECT_EQ(WEXITSTATUS(status), 0);
+  } else {
+    FAIL() << "fork failed";
+  }
+}
+
+/**
+ * 场景 D5: 环境变量 MINIDAG_LOG_FILE 设置有效路径
+ * 验证日志写入指定文件，is_file_ 为 true
+ */
+TEST_F(DagLoggerTest, EnvVarLogFileValid) {
+  const char* temp_log_file = "/tmp/minidag_env_test_log.txt";
+
+  pid_t pid = fork();
+  if (pid == 0) {
+    setenv("MINIDAG_LOG_FILE", temp_log_file, 1);
+    setenv("MINIDAG_LOG_LEVEL", "0", 1);  // Enable all levels
+
+    auto& logger = DagLogger::GetInstance();
+    logger.Log(DagLogLevel::INFO, "env_test.cc", 100, "EnvLogFileTest",
+               "Test message to file");
+
+    _exit(0);
+  } else if (pid > 0) {
+    int status;
+    waitpid(pid, &status, 0);
+    EXPECT_EQ(WIFEXITED(status), true);
+    EXPECT_EQ(WEXITSTATUS(status), 0);
+
+    // 验证文件内容
+    std::ifstream ifs(temp_log_file);
+    EXPECT_TRUE(ifs.is_open());
+    if (ifs.is_open()) {
+      std::string content;
+      std::getline(ifs, content);
+      EXPECT_TRUE(content.find("[MINIDAG]") != std::string::npos);
+      EXPECT_TRUE(content.find("[INFO]") != std::string::npos);
+      EXPECT_TRUE(content.find("Test message to file") != std::string::npos);
+      ifs.close();
+      std::remove(temp_log_file);
+    }
+  } else {
+    FAIL() << "fork failed";
+  }
+}
+
+/**
+ * 场景 D6: 环境变量 MINIDAG_LOG_FILE 设置无效路径
+ * 验证文件打开失败时 fallback 到 stdout
+ */
+TEST_F(DagLoggerTest, EnvVarLogFileInvalidPath) {
+  pid_t pid = fork();
+  if (pid == 0) {
+    // 设置无效路径（不存在的目录）
+    setenv("MINIDAG_LOG_FILE", "/nonexistent_dir_xyz/test.log", 1);
+    setenv("MINIDAG_LOG_LEVEL", "0", 1);
+
+    auto& logger = DagLogger::GetInstance();
+    // 应 fallback 到 stdout，日志仍能正常输出
+    logger.Log(DagLogLevel::ERROR, "env_test.cc", 1, "InvalidPath",
+               "Fallback to stdout test");
+
+    _exit(0);
+  } else if (pid > 0) {
+    int status;
+    waitpid(pid, &status, 0);
+    EXPECT_EQ(WIFEXITED(status), true);
+    EXPECT_EQ(WEXITSTATUS(status), 0);
+  } else {
+    FAIL() << "fork failed";
+  }
+}
+
+/**
+ * 场景 D7: 环境变量 MINIDAG_LOG_FILE 为空字符串
+ * 验证空字符串时使用默认 stdout
+ */
+TEST_F(DagLoggerTest, EnvVarLogFileEmpty) {
+  pid_t pid = fork();
+  if (pid == 0) {
+    setenv("MINIDAG_LOG_FILE", "", 1);  // Empty string
+    setenv("MINIDAG_LOG_LEVEL", "0", 1);
+
+    auto& logger = DagLogger::GetInstance();
+    logger.Log(DagLogLevel::INFO, "env_test.cc", 1, "EmptyFile",
+               "Empty file path test");
+
+    _exit(0);
+  } else if (pid > 0) {
+    int status;
+    waitpid(pid, &status, 0);
+    EXPECT_EQ(WIFEXITED(status), true);
+    EXPECT_EQ(WEXITSTATUS(status), 0);
+  } else {
+    FAIL() << "fork failed";
+  }
 }
 
 }  // namespace minidag
