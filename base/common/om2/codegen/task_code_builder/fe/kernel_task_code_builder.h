@@ -102,6 +102,13 @@ class KernelTaskCodeBuilder : public TaskCodeBuilder {
   Status AppendOrderedArgsByFormat(const TaskSemanticContributeContext &context, const ArgsFormatInfo &args_format_holder,
                                    std::vector<ArgDesc> &dynamic_args_desc,
                                    std::vector<size_t> &level1_desc_indices);
+  void AppendOrderedDescArg(const TaskSemanticContributeContext &context, const ArgDesc &arg_format,
+                            std::vector<ArgDesc> &dynamic_args_desc, std::vector<size_t> &level1_desc_indices);
+  void AppendOrderedFftsAddrArg(const TaskSemanticContributeContext &context);
+  void AppendOrderedEventAddrArg(const TaskSemanticContributeContext &context,
+                                 const ArgDesc &arg_format, uint32_t &event_addr_index);
+  void AppendOrderedOverflowAddrArg(const TaskSemanticContributeContext &context);
+  void AppendOrderedTilingArg(const TaskSemanticContributeContext &context);
   Status AppendShapeInfoOrderedArgs(const TaskSemanticContributeContext &context,
                                     const ArgsFormatInfo &args_format_holder,
                                     const std::vector<ArgDesc> &dynamic_args_desc,
@@ -116,6 +123,10 @@ class KernelTaskCodeBuilder : public TaskCodeBuilder {
   Status BuildAddrGenInfoForShapeInfoBuffer(const AddrSemantic &semantic, RenderedAddrInfo &addr_gen_info) const;
   Status BuildAddrGenInfoForLevel1DescPtr(const AddrSemantic &semantic,
                                                            RenderedAddrInfo &addr_gen_info) const;
+  Status BuildAddrGenInfoForInstance(const AddrSemantic &semantic, RenderedAddrInfo &addr_gen_info) const;
+  Status BuildAddrGenInfoForFftsAddr(const AddrSemantic &semantic, RenderedAddrInfo &addr_gen_info) const;
+  Status BuildAddrGenInfoForEventAddr(const AddrSemantic &semantic, RenderedAddrInfo &addr_gen_info) const;
+  Status BuildAddrGenInfoForTiling(const AddrSemantic &semantic, RenderedAddrInfo &addr_gen_info) const;
   Status CheckTaskSupport() const;
   Status GetKernelTaskMeta(const domi::TaskDef &task_def, domi::KernelContext &kernel_context,
                            uint32_t &args_size, uint32_t &kernel_type) const;

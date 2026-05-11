@@ -25,14 +25,7 @@ Status MemcpyAsyncTaskCodeBuilder::Contribute(TaskSemanticContributeContext &con
   GE_ASSERT_NOTNULL(context.op_index_to_count_map);
   const domi::MemcpyAsyncDef &memcpy_async = context.task_def.memcpy_async();
 
-  auto it = context.op_index_to_count_map->find(header_.op_index);
-  if (it == context.op_index_to_count_map->end()) {
-    internal_index_ = 0;
-    (*context.op_index_to_count_map)[header_.op_index] = 1;
-  } else {
-    internal_index_ = it->second;
-    ++(*context.op_index_to_count_map)[header_.op_index];
-  }
+  ResolveInternalIndex(context);
 
   uint64_t logical_src_mem_type = 0U;
   uint64_t logical_dst_mem_type = 0U;
@@ -40,43 +33,15 @@ Status MemcpyAsyncTaskCodeBuilder::Contribute(TaskSemanticContributeContext &con
                                                 logical_src_mem_type, input_addr_node_, true, internal_index_));
   GE_ASSERT_SUCCESS(Om2ModelUtils::GetRtAddress(context, static_cast<uintptr_t>(memcpy_async.dst()),
                                                 logical_dst_mem_type, output_addr_node_, false, internal_index_));
-  for (auto &item : context.model_io->entries) {
-    if (item.memory_offset == input_addr_node_.mem_offset || item.memory_offset == output_addr_node_.mem_offset) {
-      io_refresh_ = true;
-      GELOGI("memcpy async is linked to io. input offset[%ld], output offset[%ld]", input_addr_node_.mem_offset,
-             output_addr_node_.mem_offset);
-      break;
-    }
-  }
+
+  CheckIoRefresh(context);
 
   dst_max_ = memcpy_async.dst_max();
   count_ = memcpy_async.count();
   kind_ = memcpy_async.kind();
 
   if (io_refresh_) {
-    uint64_t addr_offset = *context.next_host_args_offset;
-    if (input_addr_node_.memory_app == MemoryAppType::kModelIo) {
-      io_addr_refresh_records_.push_back(
-            IoAddrRefreshRecord{static_cast<uint64_t>(input_addr_node_.compile_state_io_addr_offset), addr_offset});
-      GELOGI("[OM2]append input addr offset map: compile offset[%lu], args info offset[%lu]",
-             static_cast<uint64_t>(input_addr_node_.compile_state_io_addr_offset), addr_offset);
-    }
-    if (output_addr_node_.memory_app == MemoryAppType::kModelIo) {
-      io_addr_refresh_records_.push_back(
-            IoAddrRefreshRecord{static_cast<uint64_t>(output_addr_node_.compile_state_io_addr_offset),
-                                addr_offset + sizeof(uint64_t)});
-      GELOGI("[OM2]append output addr offset map: compile offset[%lu], args info offset[%lu]",
-             static_cast<uint64_t>(output_addr_node_.compile_state_io_addr_offset), addr_offset + sizeof(uint64_t));
-    }
-
-    entry_.emplace();
-    entry_->table_index = *context.next_args_table_index;
-    entry_->args_size = ioAddrArgSize;
-    entry_->host_offset = *context.next_host_args_offset;
-    args_table_entry_ = &(*entry_);
-    ++(*context.next_args_table_index);
-    *context.next_host_args_offset += Om2ModelUtils::ArgsSizeAlign8(entry_->args_size);
-
+    SetupIoAddrRefresh(context);
     kind_ = RT_MEMCPY_ADDR_DEVICE_TO_DEVICE;
   }
   GE_ASSERT_TRUE(header_.stream_id < context.runtime->stream_num,
@@ -86,6 +51,53 @@ Status MemcpyAsyncTaskCodeBuilder::Contribute(TaskSemanticContributeContext &con
          context.op_desc->GetName().c_str(), dst_max_, count_, kind_, header_.stream_id);
   GELOGI("op_index %u, op_id %" PRId64, memcpy_async.op_index(), context.op_desc->GetId());
   return SUCCESS;
+}
+
+void MemcpyAsyncTaskCodeBuilder::ResolveInternalIndex(TaskSemanticContributeContext &context) {
+  auto it = context.op_index_to_count_map->find(header_.op_index);
+  if (it == context.op_index_to_count_map->end()) {
+    internal_index_ = 0;
+    (*context.op_index_to_count_map)[header_.op_index] = 1;
+  } else {
+    internal_index_ = it->second;
+    ++(*context.op_index_to_count_map)[header_.op_index];
+  }
+}
+
+void MemcpyAsyncTaskCodeBuilder::CheckIoRefresh(TaskSemanticContributeContext &context) {
+  for (auto &item : context.model_io->entries) {
+    if (item.memory_offset == input_addr_node_.mem_offset || item.memory_offset == output_addr_node_.mem_offset) {
+      io_refresh_ = true;
+      GELOGI("memcpy async is linked to io. input offset[%ld], output offset[%ld]", input_addr_node_.mem_offset,
+             output_addr_node_.mem_offset);
+      break;
+    }
+  }
+}
+
+void MemcpyAsyncTaskCodeBuilder::SetupIoAddrRefresh(TaskSemanticContributeContext &context) {
+  const uint64_t addr_offset = *context.next_host_args_offset;
+  if (input_addr_node_.memory_app == MemoryAppType::kModelIo) {
+    io_addr_refresh_records_.push_back(
+          IoAddrRefreshRecord{static_cast<uint64_t>(input_addr_node_.compile_state_io_addr_offset), addr_offset});
+    GELOGI("[OM2]append input addr offset map: compile offset[%lu], args info offset[%lu]",
+           static_cast<uint64_t>(input_addr_node_.compile_state_io_addr_offset), addr_offset);
+  }
+  if (output_addr_node_.memory_app == MemoryAppType::kModelIo) {
+    io_addr_refresh_records_.push_back(
+          IoAddrRefreshRecord{static_cast<uint64_t>(output_addr_node_.compile_state_io_addr_offset),
+                              addr_offset + sizeof(uint64_t)});
+    GELOGI("[OM2]append output addr offset map: compile offset[%lu], args info offset[%lu]",
+           static_cast<uint64_t>(output_addr_node_.compile_state_io_addr_offset), addr_offset + sizeof(uint64_t));
+  }
+
+  entry_.emplace();
+  entry_->table_index = *context.next_args_table_index;
+  entry_->args_size = ioAddrArgSize;
+  entry_->host_offset = *context.next_host_args_offset;
+  args_table_entry_ = &(*entry_);
+  ++(*context.next_args_table_index);
+  *context.next_host_args_offset += Om2ModelUtils::ArgsSizeAlign8(entry_->args_size);
 }
 
 Status MemcpyAsyncTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items) {

@@ -85,6 +85,21 @@ class Om2ModelUtils {
                 const std::vector<int64_t> &v_output_offset, size_t index);
   static Status GetRtInputAddress(const TaskSemanticContributeContext &context,
                                   const int64_t logical_offset, AddrSemantic &addr_node, uint32_t index);
+  static Status GetRtOutputAddress(const TaskSemanticContributeContext &context,
+                                   const int64_t logical_offset, AddrSemantic &addr_node, uint32_t index);
+  static Status GetRtFmAddress(const TaskSemanticContributeContext &context,
+                               const int64_t logical_offset, uint64_t &mem_type,
+                               AddrSemantic &addr_node, bool is_input, uint32_t index);
+  static Status GetRtWeightAddress(const TaskSemanticContributeContext &context,
+                                   const int64_t logical_offset, uint64_t &mem_type,
+                                   AddrSemantic &addr_node, uint32_t index);
+  static Status GetRtVarAddress(const TaskSemanticContributeContext &context,
+                                const uintptr_t logic_addr, uint64_t &mem_type,
+                                AddrSemantic &addr_node);
+  static Status GetRtUnknownAddress(const TaskSemanticContributeContext &context,
+                                    const uintptr_t logic_addr, uint64_t &mem_type);
+  static Status GetRtEmptyAddress(const TaskSemanticContributeContext &context,
+                                  AddrSemantic &addr_node, bool is_input, uint32_t index);
   static Status CollectWorkspaceMemAttrs(const ConstOpDescPtr &op_desc, WorkspaceMemAttrs &attrs);
   static Status ConstructWorkspaceAddr(const TaskSemanticContributeContext &context,
                                        const WorkspaceMemAttrs &attrs,

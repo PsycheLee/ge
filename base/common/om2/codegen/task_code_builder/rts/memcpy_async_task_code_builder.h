@@ -23,6 +23,10 @@ class MemcpyAsyncTaskCodeBuilder : public TaskCodeBuilder {
   int64_t ParseOpIndex(const domi::TaskDef &task_def) override;
 
  private:
+  void ResolveInternalIndex(TaskSemanticContributeContext &context);
+  void CheckIoRefresh(TaskSemanticContributeContext &context);
+  void SetupIoAddrRefresh(TaskSemanticContributeContext &context);
+
   AddrSemantic input_addr_node_;
   AddrSemantic output_addr_node_;
   uint64_t dst_max_{0U};

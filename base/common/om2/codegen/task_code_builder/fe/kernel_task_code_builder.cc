@@ -722,17 +722,7 @@ Status KernelTaskCodeBuilder::BuildAddrGenInfoFromSemantic(const AddrSemantic &s
     case AddrValueKind::kInputInstance:
     case AddrValueKind::kOutputInstance:
     case AddrValueKind::kWorkspace:
-      GE_ASSERT_TRUE(!semantic.symbol_hint.empty(), "[OM2] Addr semantic symbol hint is empty.");
-      if (semantic.is_reused_from_upstream) {
-        return SUCCESS;
-      }
-      {
-        auto &base_ptr = (semantic.memory_type == (kSessionScopeMemoryMask | RT_MEMORY_HBM))
-                             ? session_scope_mem_ptr_ : total_dev_mem_ptr_;
-        addr_gen_info.nodes.emplace_back(
-            ast_.VarDecl("auto", semantic.symbol_hint, GetAddr(base_ptr, semantic.mem_offset)));
-      }
-      return SUCCESS;
+      return BuildAddrGenInfoForInstance(semantic, addr_gen_info);
     case AddrValueKind::kOptionalEmpty:
       GE_ASSERT_TRUE(!semantic.symbol_hint.empty(), "[OM2] Optional addr symbol hint is empty.");
       addr_gen_info.nodes.emplace_back(ast_.VarDecl("auto", semantic.symbol_hint, nullptr));
@@ -745,46 +735,18 @@ Status KernelTaskCodeBuilder::BuildAddrGenInfoFromSemantic(const AddrSemantic &s
       GE_ASSERT_TRUE(!semantic.symbol_hint.empty(), "[OM2] Custom value symbol hint is empty.");
       addr_gen_info.nodes.emplace_back(ast_.VarDecl("auto", semantic.symbol_hint, ast_.UInt(semantic.custom_value)));
       return SUCCESS;
-    case AddrValueKind::kLevel1DescPtr: {
+    case AddrValueKind::kLevel1DescPtr:
       return BuildAddrGenInfoForLevel1DescPtr(semantic, addr_gen_info);
-    }
     case AddrValueKind::kShapeInfoBuffer:
       return BuildAddrGenInfoForShapeInfoBuffer(semantic, addr_gen_info);
-    case AddrValueKind::kFftsAddr: {
-      auto hardware_sync_addr = ast_.Var("void *", semantic.symbol_hint);
-      addr_gen_info.nodes.emplace_back(ast_.VarDecl(hardware_sync_addr, nullptr));
-      addr_gen_info.nodes.emplace_back(ChkStatus(AclrtGetHardwareSyncAddr(hardware_sync_addr.Addr())));
+    case AddrValueKind::kFftsAddr:
+      return BuildAddrGenInfoForFftsAddr(semantic, addr_gen_info);
+    case AddrValueKind::kEventAddr:
+      return BuildAddrGenInfoForEventAddr(semantic, addr_gen_info);
+    case AddrValueKind::kOverflowAddr:
       return SUCCESS;
-    }
-    case AddrValueKind::kEventAddr: {
-      auto event_addr_op = ast_.Var("void *", semantic.symbol_hint);
-      addr_gen_info.nodes.emplace_back(ast_.VarDecl(event_addr_op, nullptr));
-      addr_gen_info.nodes.emplace_back(ChkStatus(ast_.Call("GetEventIdAddr",
-                                                           {event_addr_op.Addr(), mem_event_id_mem_map_,
-                                                            semantic.event_id, dev_dynamic_mem_ptrs_})));
-      return SUCCESS;
-    }
-    case AddrValueKind::kOverflowAddr: {
-      return SUCCESS;
-    }
-    case AddrValueKind::kTiling: {
-      vector<uint8_t> tiling_data;
-      tiling_data.assign(tiling_data_.begin(), tiling_data_.end());
-      const std::string tiling_data_str = SerializeBytesToOctalString(tiling_data);
-      auto tiling_data_str_var = ast_.Var("const char *", semantic.symbol_hint + "_str");
-      auto tiling_data_addr_var = ast_.Var("void *", semantic.symbol_hint);
-      addr_gen_info.nodes.emplace_back(ast_.VarDecl(tiling_data_str_var, Arg::StringLiteral(tiling_data_str)));
-      
-      addr_gen_info.nodes.emplace_back(ast_.VarDecl(tiling_data_addr_var, nullptr));
-      addr_gen_info.nodes.emplace_back(ChkStatus(ast_.Call("MallocDeviceMemory",
-                                                           {tiling_data_addr_var, tiling_data_.size(), 2,
-                                                            dev_dynamic_mem_ptrs_})));
-      addr_gen_info.nodes.emplace_back(ChkStatus(AclrtMemcpy(tiling_data_addr_var, tiling_data_.size(),
-                                                             tiling_data_str_var, tiling_data_.size(),
-                                                             "ACL_MEMCPY_HOST_TO_DEVICE")));
-      
-      return SUCCESS;
-    }
+    case AddrValueKind::kTiling:
+      return BuildAddrGenInfoForTiling(semantic, addr_gen_info);
     default:
       REPORT_INNER_ERR_MSG("E19999", "Unsupported addr semantic kind %d in render stage.",
                            static_cast<int32_t>(semantic.kind));
@@ -792,6 +754,55 @@ Status KernelTaskCodeBuilder::BuildAddrGenInfoFromSemantic(const AddrSemantic &s
              static_cast<int32_t>(semantic.kind));
       return FAILED;
   }
+}
+
+Status KernelTaskCodeBuilder::BuildAddrGenInfoForInstance(const AddrSemantic &semantic,
+                                                          RenderedAddrInfo &addr_gen_info) const {
+  GE_ASSERT_TRUE(!semantic.symbol_hint.empty(), "[OM2] Addr semantic symbol hint is empty.");
+  if (semantic.is_reused_from_upstream) {
+    return SUCCESS;
+  }
+  auto &base_ptr = (semantic.memory_type == (kSessionScopeMemoryMask | RT_MEMORY_HBM))
+                       ? session_scope_mem_ptr_ : total_dev_mem_ptr_;
+  addr_gen_info.nodes.emplace_back(
+      ast_.VarDecl("auto", semantic.symbol_hint, GetAddr(base_ptr, semantic.mem_offset)));
+  return SUCCESS;
+}
+
+Status KernelTaskCodeBuilder::BuildAddrGenInfoForFftsAddr(const AddrSemantic &semantic,
+                                                          RenderedAddrInfo &addr_gen_info) const {
+  auto hardware_sync_addr = ast_.Var("void *", semantic.symbol_hint);
+  addr_gen_info.nodes.emplace_back(ast_.VarDecl(hardware_sync_addr, nullptr));
+  addr_gen_info.nodes.emplace_back(ChkStatus(AclrtGetHardwareSyncAddr(hardware_sync_addr.Addr())));
+  return SUCCESS;
+}
+
+Status KernelTaskCodeBuilder::BuildAddrGenInfoForEventAddr(const AddrSemantic &semantic,
+                                                           RenderedAddrInfo &addr_gen_info) const {
+  auto event_addr_op = ast_.Var("void *", semantic.symbol_hint);
+  addr_gen_info.nodes.emplace_back(ast_.VarDecl(event_addr_op, nullptr));
+  addr_gen_info.nodes.emplace_back(ChkStatus(ast_.Call("GetEventIdAddr",
+                                                       {event_addr_op.Addr(), mem_event_id_mem_map_,
+                                                        semantic.event_id, dev_dynamic_mem_ptrs_})));
+  return SUCCESS;
+}
+
+Status KernelTaskCodeBuilder::BuildAddrGenInfoForTiling(const AddrSemantic &semantic,
+                                                        RenderedAddrInfo &addr_gen_info) const {
+  vector<uint8_t> tiling_data;
+  tiling_data.assign(tiling_data_.begin(), tiling_data_.end());
+  const std::string tiling_data_str = SerializeBytesToOctalString(tiling_data);
+  auto tiling_data_str_var = ast_.Var("const char *", semantic.symbol_hint + "_str");
+  auto tiling_data_addr_var = ast_.Var("void *", semantic.symbol_hint);
+  addr_gen_info.nodes.emplace_back(ast_.VarDecl(tiling_data_str_var, Arg::StringLiteral(tiling_data_str)));
+  addr_gen_info.nodes.emplace_back(ast_.VarDecl(tiling_data_addr_var, nullptr));
+  addr_gen_info.nodes.emplace_back(ChkStatus(ast_.Call("MallocDeviceMemory",
+                                                       {tiling_data_addr_var, tiling_data_.size(), 2,
+                                                        dev_dynamic_mem_ptrs_})));
+  addr_gen_info.nodes.emplace_back(ChkStatus(AclrtMemcpy(tiling_data_addr_var, tiling_data_.size(),
+                                                         tiling_data_str_var, tiling_data_.size(),
+                                                         "ACL_MEMCPY_HOST_TO_DEVICE")));
+  return SUCCESS;
 }
 
 Status KernelTaskCodeBuilder::BuildAddrGenInfoForLevel1DescPtr(const AddrSemantic &semantic,
@@ -1351,50 +1362,21 @@ Status KernelTaskCodeBuilder::AppendOrderedArgsByFormat(
         AppendOrderedCustomValue(context, *(PtrToPtr<uint8_t, uint64_t>(arg_format.reserved)));
         break;
       case AddrType::INPUT_DESC:
-      case AddrType::OUTPUT_DESC: {
-        const size_t dynamic_idx = dynamic_args_desc.size();
-        dynamic_args_desc.push_back(arg_format);
-        level1_desc_indices.push_back(semantic_.ordered_arg_values.size());
-        AddrSemantic level1_desc_ptr;
-        level1_desc_ptr.kind = AddrValueKind::kLevel1DescPtr;
-        level1_desc_ptr.symbol_hint =
-            "op" + std::to_string(context.op_index) + "_io_desc" + std::to_string(dynamic_idx);
-        AppendOrderedArgValue(level1_desc_ptr);
+      case AddrType::OUTPUT_DESC:
+        AppendOrderedDescArg(context, arg_format, dynamic_args_desc, level1_desc_indices);
         break;
-      }
-      case AddrType::FFTS_ADDR: {
-        AddrSemantic ffts_addr_semantic;
-        ffts_addr_semantic.kind = AddrValueKind::kFftsAddr;
-        ffts_addr_semantic.symbol_hint = "op" + std::to_string(context.op_index) + "_hardware_sync_addr_";
-        AppendOrderedArgValue(ffts_addr_semantic);
+      case AddrType::FFTS_ADDR:
+        AppendOrderedFftsAddrArg(context);
         break;
-      }
-      case AddrType::EVENT_ADDR: {
-        AddrSemantic event_addr_semantic;
-        event_addr_semantic.kind = AddrValueKind::kEventAddr;
-        event_addr_semantic.event_id = static_cast<uint32_t>(arg_format.ir_idx);
-        event_addr_semantic.symbol_hint = "op" + std::to_string(context.op_index) + "_event_desc" +
-                                          std::to_string(event_addr_index);
-        event_addr_index++;
-        AppendOrderedArgValue(event_addr_semantic);
+      case AddrType::EVENT_ADDR:
+        AppendOrderedEventAddrArg(context, arg_format, event_addr_index);
         break;
-      }
-      case AddrType::OVERFLOW_ADDR: {
-        if (AttrUtils::HasAttr(context.op_desc, GLOBALWORKSPACE_TYPE)) {
-          AddrSemantic overflow_addr_semantic;
-          overflow_addr_semantic.kind = AddrValueKind::kOverflowAddr;
-          overflow_addr_semantic.symbol_hint = "overflow_addr_";
-          AppendOrderedArgValue(overflow_addr_semantic);
-        }
+      case AddrType::OVERFLOW_ADDR:
+        AppendOrderedOverflowAddrArg(context);
         break;
-      }
-      case AddrType::TILING: {
-        AddrSemantic tiling_semantic;
-        tiling_semantic.kind = AddrValueKind::kTiling;
-        tiling_semantic.symbol_hint = "op" + std::to_string(context.op_index) + "_tiling";
-        AppendOrderedArgValue(tiling_semantic);
+      case AddrType::TILING:
+        AppendOrderedTilingArg(context);
         break;
-      }
       default:
         REPORT_INNER_ERR_MSG("E19999", "Args Format type %d is currently not supported.",
                              static_cast<int32_t>(arg_format.addr_type));
@@ -1404,6 +1386,56 @@ Status KernelTaskCodeBuilder::AppendOrderedArgsByFormat(
     }
   }
   return SUCCESS;
+}
+
+void KernelTaskCodeBuilder::AppendOrderedDescArg(const TaskSemanticContributeContext &context,
+                                                 const ArgDesc &arg_format,
+                                                 std::vector<ArgDesc> &dynamic_args_desc,
+                                                 std::vector<size_t> &level1_desc_indices) {
+  const size_t dynamic_idx = dynamic_args_desc.size();
+  dynamic_args_desc.push_back(arg_format);
+  level1_desc_indices.push_back(semantic_.ordered_arg_values.size());
+  AddrSemantic level1_desc_ptr;
+  level1_desc_ptr.kind = AddrValueKind::kLevel1DescPtr;
+  level1_desc_ptr.symbol_hint =
+      "op" + std::to_string(context.op_index) + "_io_desc" + std::to_string(dynamic_idx);
+  AppendOrderedArgValue(level1_desc_ptr);
+}
+
+void KernelTaskCodeBuilder::AppendOrderedFftsAddrArg(const TaskSemanticContributeContext &context) {
+  AddrSemantic ffts_addr_semantic;
+  ffts_addr_semantic.kind = AddrValueKind::kFftsAddr;
+  ffts_addr_semantic.symbol_hint = "op" + std::to_string(context.op_index) + "_hardware_sync_addr_";
+  AppendOrderedArgValue(ffts_addr_semantic);
+}
+
+void KernelTaskCodeBuilder::AppendOrderedEventAddrArg(const TaskSemanticContributeContext &context,
+                                                      const ArgDesc &arg_format,
+                                                      uint32_t &event_addr_index) {
+  AddrSemantic event_addr_semantic;
+  event_addr_semantic.kind = AddrValueKind::kEventAddr;
+  event_addr_semantic.event_id = static_cast<uint32_t>(arg_format.ir_idx);
+  event_addr_semantic.symbol_hint = "op" + std::to_string(context.op_index) + "_event_desc" +
+                                    std::to_string(event_addr_index);
+  event_addr_index++;
+  AppendOrderedArgValue(event_addr_semantic);
+}
+
+void KernelTaskCodeBuilder::AppendOrderedOverflowAddrArg(const TaskSemanticContributeContext &context) {
+  if (!AttrUtils::HasAttr(context.op_desc, GLOBALWORKSPACE_TYPE)) {
+    return;
+  }
+  AddrSemantic overflow_addr_semantic;
+  overflow_addr_semantic.kind = AddrValueKind::kOverflowAddr;
+  overflow_addr_semantic.symbol_hint = "overflow_addr_";
+  AppendOrderedArgValue(overflow_addr_semantic);
+}
+
+void KernelTaskCodeBuilder::AppendOrderedTilingArg(const TaskSemanticContributeContext &context) {
+  AddrSemantic tiling_semantic;
+  tiling_semantic.kind = AddrValueKind::kTiling;
+  tiling_semantic.symbol_hint = "op" + std::to_string(context.op_index) + "_tiling";
+  AppendOrderedArgValue(tiling_semantic);
 }
 
 Status KernelTaskCodeBuilder::AppendShapeInfoOrderedArgs(

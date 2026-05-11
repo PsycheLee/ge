@@ -38,19 +38,11 @@ Status MemcpyAddrAsyncTaskCodeBuilder::Contribute(TaskSemanticContributeContext 
   GE_ASSERT_NOTNULL(context.op_index_to_count_map);
   const domi::MemcpyAsyncDef &memcpy_async = context.task_def.memcpy_async();
 
-  auto it = context.op_index_to_count_map->find(header_.op_index);
-  if (it == context.op_index_to_count_map->end()) {
-    internal_index_ = 0;
-    (*context.op_index_to_count_map)[header_.op_index] = 1;
-  } else {
-    internal_index_ = it->second;
-    ++(*context.op_index_to_count_map)[header_.op_index];
-  }
+  ResolveInternalIndex(context);
 
   args_format_str_ = memcpy_async.args_format().empty() ?
                       "{}{}{i_instance0*}{o_instance0*}" :
                       memcpy_async.args_format();
-
   GE_ASSERT_SUCCESS(ArgsFormatDesc::Parse(context.op_desc, args_format_str_, arg_descs_));
 
   uint64_t logical_src_mem_type = 0U;
@@ -62,6 +54,35 @@ Status MemcpyAddrAsyncTaskCodeBuilder::Contribute(TaskSemanticContributeContext 
   GE_ASSERT_SUCCESS(Om2ModelUtils::GetRtAddress(context, static_cast<uintptr_t>(memcpy_async.dst()),
                                                 logical_dst_mem_type, dst_addr_node, false, internal_index_));
 
+  GE_ASSERT_SUCCESS(CalcArgSizes(context));
+
+  dst_max_ = memcpy_async.dst_max();
+  count_ = memcpy_async.count();
+  kind_ = memcpy_async.kind();
+
+  GE_ASSERT_SUCCESS(BuildOrderedArgs(context, src_addr_node, dst_addr_node));
+
+  GE_ASSERT_TRUE(header_.stream_id < context.runtime->stream_num,
+                 "[OM2][Check][Param] stream list size:%u, cur:%u!", context.runtime->stream_num, header_.stream_id);
+  GELOGI("Memcpy Addr Async Task Codegen: op[%s], dst max[%" PRIu64 "], count[%" PRIu64
+         "], kind[%u], stream id[%u].",
+         context.op_desc->GetName().c_str(), dst_max_, count_, kind_, header_.stream_id);
+  GELOGI("op_index %u, op_id %" PRId64, memcpy_async.op_index(), context.op_desc->GetId());
+  return SUCCESS;
+}
+
+void MemcpyAddrAsyncTaskCodeBuilder::ResolveInternalIndex(TaskSemanticContributeContext &context) {
+  auto it = context.op_index_to_count_map->find(header_.op_index);
+  if (it == context.op_index_to_count_map->end()) {
+    internal_index_ = 0;
+    (*context.op_index_to_count_map)[header_.op_index] = 1;
+  } else {
+    internal_index_ = it->second;
+    ++(*context.op_index_to_count_map)[header_.op_index];
+  }
+}
+
+Status MemcpyAddrAsyncTaskCodeBuilder::CalcArgSizes(const TaskSemanticContributeContext &context) {
   args_size_ = 0U;
   arg_sizes_.clear();
   for (const auto &arg_desc : arg_descs_) {
@@ -70,15 +91,15 @@ Status MemcpyAddrAsyncTaskCodeBuilder::Contribute(TaskSemanticContributeContext 
     args_size_ += arg_size;
     arg_sizes_.push_back(arg_size);
   }
+  return SUCCESS;
+}
 
-  uint64_t current_host_offset = *context.next_host_args_offset;
+Status MemcpyAddrAsyncTaskCodeBuilder::BuildOrderedArgs(TaskSemanticContributeContext &context,
+                                                        const AddrSemantic &src_addr_node,
+                                                        const AddrSemantic &dst_addr_node) {
+  const uint64_t current_host_offset = *context.next_host_args_offset;
   align_offset_ = (current_host_offset + kAlignment - 1) / kAlignment * kAlignment - current_host_offset;
 
-  dst_max_ = memcpy_async.dst_max();
-  count_ = memcpy_async.count();
-  kind_ = memcpy_async.kind();
-
-  // 此处假设RTS提供的args_format中输入与输出字段相邻排布，中间不能有其他字段
   // 首个IO地址的偏移量将被记录，其与align_offset之和作为后续地址刷新的总偏移
   // + ------------ + --------- + ------- + --- +
   // | align_offset | io_offset | src|dst | ... |
@@ -94,10 +115,8 @@ Status MemcpyAddrAsyncTaskCodeBuilder::Contribute(TaskSemanticContributeContext 
       io_encountered = true;
     }
     if (arg_desc.addr_type == AddrType::INPUT_INSTANCE) {
-      src_addr_node.kind = AddrValueKind::kInputInstance;
       AppendOrderedArgValue(src_addr_node, current_host_offset + align_offset_ + io_offset);
     } else if (arg_desc.addr_type == AddrType::OUTPUT_INSTANCE) {
-      dst_addr_node.kind = AddrValueKind::kOutputInstance;
       AppendOrderedArgValue(dst_addr_node, current_host_offset + align_offset_ + io_offset);
     }
     GE_ASSERT_SUCCESS(ArgsFormatDesc::GetArgSize(context.op_desc, arg_desc, io_offset));
@@ -109,13 +128,6 @@ Status MemcpyAddrAsyncTaskCodeBuilder::Contribute(TaskSemanticContributeContext 
   args_table_entry_ = &entry_;
   ++(*context.next_args_table_index);
   *context.next_host_args_offset += Om2ModelUtils::ArgsSizeAlign8(entry_.args_size);
-
-  GE_ASSERT_TRUE(header_.stream_id < context.runtime->stream_num,
-                 "[OM2][Check][Param] stream list size:%u, cur:%u!", context.runtime->stream_num, header_.stream_id);
-  GELOGI("Memcpy Addr Async Task Codegen: op[%s], dst max[%" PRIu64 "], count[%" PRIu64
-         "], kind[%u], stream id[%u].",
-         context.op_desc->GetName().c_str(), dst_max_, count_, kind_, header_.stream_id);
-  GELOGI("op_index %u, op_id %" PRId64, memcpy_async.op_index(), context.op_desc->GetId());
   return SUCCESS;
 }
 
@@ -123,20 +135,7 @@ Status MemcpyAddrAsyncTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> 
   items.push_back(ast_.Comment("============================= " + header_.op_name + " ==============================="));
 
   std::vector<Arg> args_vars;
-  for (const auto &semantic : ordered_arg_values_) {
-    switch (semantic.kind) {
-      case AddrValueKind::kInputInstance:
-      case AddrValueKind::kOutputInstance:
-        if (!semantic.is_reused_from_upstream) {
-          items.push_back(ast_.VarDecl("auto", semantic.symbol_hint, GetAddr(total_dev_mem_ptr_,
-                                                                             semantic.mem_offset)));
-        }
-        args_vars.emplace_back(ast_.Var("auto", semantic.symbol_hint));
-        break;
-      default:
-        break;
-    }
-  }
+  CollectIoAddrVars(items, args_vars);
 
   const std::string ioaddr_var_name = "op" + std::to_string(header_.op_index) +
                                       "_iow_addr" + std::to_string(internal_index_);
@@ -161,10 +160,33 @@ Status MemcpyAddrAsyncTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> 
       args_size_,
       "ACL_MEMCPY_DEVICE_TO_HOST")));
   // 与 TaskInfo::Distribute() 对称：回拷后遍历 arg_descs_ 写入 CUSTOM_VALUE
+  RenderCustomValueWriteback(items);
+  return SUCCESS;
+}
+
+void MemcpyAddrAsyncTaskCodeBuilder::CollectIoAddrVars(std::vector<BodyItem> &items,
+                                                       std::vector<Arg> &args_vars) {
+  for (const auto &semantic : ordered_arg_values_) {
+    switch (semantic.kind) {
+      case AddrValueKind::kInputInstance:
+      case AddrValueKind::kOutputInstance:
+        if (!semantic.is_reused_from_upstream) {
+          items.push_back(ast_.VarDecl("auto", semantic.symbol_hint, GetAddr(total_dev_mem_ptr_,
+                                                                             semantic.mem_offset)));
+        }
+        args_vars.emplace_back(ast_.Var("auto", semantic.symbol_hint));
+        break;
+      default:
+        break;
+    }
+  }
+}
+
+void MemcpyAddrAsyncTaskCodeBuilder::RenderCustomValueWriteback(std::vector<BodyItem> &items) {
   size_t host_offset = align_offset_;
   for (size_t i = 0; i < arg_descs_.size(); ++i) {
     if (arg_descs_[i].addr_type == AddrType::CUSTOM_VALUE) {
-      uint64_t value = *reinterpret_cast<const uint64_t *>(arg_descs_[i].reserved);
+      const uint64_t value = *reinterpret_cast<const uint64_t *>(arg_descs_[i].reserved);
       auto host_base = args_table_.Attr("GetArgsInfo")(static_cast<int64_t>(entry_.table_index)).Arrow("host_addr");
       if (arg_descs_[i].ir_idx == static_cast<int32_t>(ArgsFormatWidth::BIT32)) {
         auto target_ptr = ast_.ReinterpretCast("uint32_t *", host_base + host_offset);
@@ -176,7 +198,6 @@ Status MemcpyAddrAsyncTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> 
     }
     host_offset += arg_sizes_[i];
   }
-  return SUCCESS;
 }
 
 Status MemcpyAddrAsyncTaskCodeBuilder::RenderDistHelper(std::vector<DeclNode *> &items) {
