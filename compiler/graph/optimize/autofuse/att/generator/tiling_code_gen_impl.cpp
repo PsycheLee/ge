@@ -3471,6 +3471,10 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
                  mi.reuse_schedule_group->IsReuseGroup(mi.schedule_group_ident) &&
                  mi.schedule_group_ident.GetGroupPrefix() == group_info.second.first;
         });
+    if (config_.is_inductor_scene && is_reuse) {
+      group_index++;
+      continue;
+    }
     if (is_reuse) {
       tiling_func_.AddLine("  auto " + result_name + " = " +
                            GenPGOReuseGroupProfile(group_info.second.first,
@@ -4273,7 +4277,7 @@ ge::Status TilingCodeGenImpl::ValidateGroupModeForceTilingCase(
    GELOGD("Generate tiling code for %s of %s reuse_ident is %s.", cur_ident.GetGroupPrefix().c_str(),
           op_name_.c_str(), tiling_model_info_[0].reuse_schedule_group->reuse_group_ident.GetGroupPrefix().c_str());
    if (tiling_model_info_[0].reuse_schedule_group->IsReuseGroup(cur_ident)) {
-     if (config_.enable_autofuse_pgo || config_.is_inductor_scene) {
+     if (config_.enable_autofuse_pgo) {
         GE_ASSERT_SUCCESS(GenPGOReuseGroupTilingWrapper(), "Generate func call entrance failed.");
      }
      return GenReuseGroupTilingWrapper(tiling_res);
