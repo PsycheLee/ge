@@ -187,7 +187,9 @@ class BroadcastAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return "BroadcastExtend";
   }
   [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
-    return {std::string("broadcast") + std::string("_reg_base.h"), "duplicate.h"};
+    return {std::string("broadcast_gather_impl") + std::string("_reg_base.h"),
+            std::string("broadcast_impl") + std::string("_reg_base.h"),
+            std::string("broadcast") + std::string("_reg_base.h"), "duplicate.h"};
   }
   // 返回api call类的名称
   [[nodiscard]] std::string GetMicroApiCallName() const override {

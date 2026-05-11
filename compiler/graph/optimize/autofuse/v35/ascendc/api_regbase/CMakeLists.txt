@@ -2,6 +2,8 @@ set(ascendc_api_regbase_extend_src
         concat.h
         datacopy.h
         broadcast.h
+        broadcast_impl.h
+        broadcast_gather_impl.h
         datacopy_nddma.h
         gather.h
         clipbyvalue.h
