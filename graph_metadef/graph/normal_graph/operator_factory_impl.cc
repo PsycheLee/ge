@@ -11,6 +11,7 @@
 #include "graph/operator_factory_impl.h"
 
 #include <algorithm>
+#include <mutex>
 
 #ifdef __linux__
 #include <dlfcn.h>
@@ -497,5 +498,22 @@ CustomOpInferDataTypeFunc OperatorFactoryImpl::GetCustomOpInferDataTypeFunc() {
 
 void OperatorFactoryImpl::ReleaseRegInfo() {
   ReleaseOpsRegInfo();
+}
+
+void OperatorFactoryImpl::ClearRegInfoOnce() {
+  static std::once_flag flag;
+  std::call_once(flag, [&]() {
+    GELOGI("clear register info start.");
+    if (operator_creators_v2_ != nullptr) {
+      operator_creators_v2_->clear();
+      GELOGI("clear register info v2.");
+    }
+    GELOGI("clear register info xxx.");
+    if (operator_creators_ != nullptr) {
+      operator_creators_->clear();
+      GELOGI("clear register info v1.");
+    }
+    GELOGI("clear register info success.");
+  });
 }
 }  // namespace ge
