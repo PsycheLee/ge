@@ -131,7 +131,7 @@ target_link_libraries(rts_engine PRIVATE
 
 install(TARGETS rts_engine ${INSTALL_OPTIONAL}
     EXPORT rts_engine-targets
-    LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}
+    LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR} COMPONENT ge-compiler
 )
 
 #------------------------- rts_engine_atc -------------------------
@@ -166,7 +166,6 @@ target_link_libraries(rts_engine_atc PRIVATE
     $<BUILD_INTERFACE:mmpa_headers>
     $<BUILD_INTERFACE:msprof_headers>
     $<BUILD_INTERFACE:slog_headers>
-    $<BUILD_INTERFACE:tsch_headers>
     $<BUILD_INTERFACE:runtime_headers>
     $<BUILD_INTERFACE:cce_headers>
     $<BUILD_INTERFACE:atrace_headers>
@@ -186,7 +185,7 @@ set_target_properties(rts_engine_atc PROPERTIES
 )
 
 install(TARGETS rts_engine_atc
-          LIBRARY DESTINATION lib/atclib ${INSTALL_OPTIONAL}
+          LIBRARY DESTINATION lib/atclib ${INSTALL_OPTIONAL} COMPONENT ge-compiler
         )
 
 ############ librts_kernel_builder.a ############
@@ -211,7 +210,6 @@ target_compile_options(rts_kernel_builder_host_static PRIVATE
 
 target_link_libraries(rts_kernel_builder_host_static PRIVATE
         $<BUILD_INTERFACE:intf_pub>
-        $<BUILD_INTERFACE:tsch_headers>
         $<BUILD_INTERFACE:runtime_headers> $<BUILD_INTERFACE:cce_headers> graph
         register
         ascend_protobuf

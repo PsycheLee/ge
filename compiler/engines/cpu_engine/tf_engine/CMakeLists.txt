@@ -113,13 +113,13 @@ target_compile_options(aicpu_tf_engine PRIVATE
 
 install(TARGETS aicpu_tf_engine ${INSTALL_OPTIONAL}
     EXPORT aicpu_tf_engine-targets
-    LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}
-    RUNTIME DESTINATION ${INSTALL_RUNTIME_DIR}
+    LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR} COMPONENT ge-compiler
+    RUNTIME DESTINATION ${INSTALL_RUNTIME_DIR} COMPONENT ge-compiler
 )
 
 set(json_src_path   ${CMAKE_CURRENT_SOURCE_DIR}/config/ir2tf/ir2tf_op_mapping_lib.json)
 
 install(FILES ${json_src_path}
-    DESTINATION ${INSTALL_LIBRARY_DIR}
+    DESTINATION ${INSTALL_LIBRARY_DIR} COMPONENT ge-compiler
     ${INSTALL_OPTIONAL}
 )
