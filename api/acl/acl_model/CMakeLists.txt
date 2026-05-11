@@ -49,6 +49,7 @@ target_include_directories(acl_mdl_impl PRIVATE
     ${ASCEND_INSTALL_PATH}/pkg_inc/runtime/runtime
 
     ${TOP_DIR}/air/inc/external
+    ${TOP_DIR}/air/inc/external/acl
     ${TOP_DIR}/runtime/include/external
     ${TOP_DIR}/runtime/include/external/acl
 )
@@ -211,6 +212,8 @@ target_include_directories(acl_mdl PRIVATE
     ${AIR_CODE_DIR}/inc/external
     ${AIR_CODE_DIR}/inc/external/acl
     ${AIR_CODE_DIR}/inc/graph_metadef/external
+    ${AIR_CODE_DIR}/inc/framework
+    ${AIR_CODE_DIR}/base/metadef/pkg_inc
 
     ${ASCEND_INSTALL_PATH}/pkg_inc/base
     ${ASCEND_INSTALL_PATH}/pkg_inc/profiling
@@ -219,6 +222,9 @@ target_include_directories(acl_mdl PRIVATE
     ${ASCEND_INSTALL_PATH}/include
     ${ASCEND_INSTALL_PATH}/include/external
     ${ASCEND_INSTALL_PATH}/include/acl
+    ${ASCEND_INSTALL_PATH}/pkg_inc
+    ${ASCEND_INSTALL_PATH}/pkg_inc/runtime
+    ${ASCEND_INSTALL_PATH}/pkg_inc/runtime/runtime
 
     ${TOP_DIR}/air/inc
     ${TOP_DIR}/air/inc/framework
@@ -231,12 +237,8 @@ target_include_directories(acl_mdl PRIVATE
     ${TOP_DIR}/runtime/include/external/acl
     ${TOP_DIR}/metadef/inc
     ${TOP_DIR}/metadef/inc/external
-
-    ${AIR_CODE_DIR}/inc/framework
-    ${AIR_CODE_DIR}/base/metadef/pkg_inc
-    ${ASCEND_INSTALL_PATH}/pkg_inc
-    ${ASCEND_INSTALL_PATH}/pkg_inc/runtime
-    ${ASCEND_INSTALL_PATH}/pkg_inc/runtime/runtime
+    ${TOP_DIR}/metadef/pkg_inc
+    ${TOP_DIR}/abl/libc_sec/include
 )
 
 target_compile_options(acl_mdl PRIVATE
