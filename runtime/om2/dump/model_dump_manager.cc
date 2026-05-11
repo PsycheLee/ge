@@ -121,13 +121,22 @@ Status ModelDumpManager::AddOm2TaskInfo(const Om2TaskInfo& task_info) {
 Status ModelDumpManager::DispatchDumpInfo() {
   GELOGD("DispatchDumpInfo: model_id=%u", model_id_);
 
+  // 三种 Dump 互斥，优先级：Exception > Overflow > Data
+  if (DumpConfig::Instance().IsExceptionDumpEnabled()) {
+    GELOGD("Exception dump enabled, skip data dump dispatch");
+    return SUCCESS;
+  }
+
+  if (DumpConfig::Instance().IsOverflowDumpEnabled()) {
+    GELOGD("Overflow dump enabled, skip data dump dispatch");
+    return SUCCESS;
+  }
+
   // Data Dump：构建 OpMapping Proto 并下发到 AICPU
   if (DumpConfig::Instance().IsDataDumpEnabled()) {
     return data_dump_impl_->BuildAndLoadOpMappingInfo(model_info_);
   }
 
-  // Exception Dump：信息已在内存中，不需要额外下发
-  // Overflow Dump：已在 SetModelDumpInfo 中完成注册
   return SUCCESS;
 }
 
