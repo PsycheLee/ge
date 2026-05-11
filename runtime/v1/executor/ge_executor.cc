@@ -43,6 +43,7 @@
 #include "framework/runtime/model_rt_var_manager.h"
 #include "common/dump/dump_manager.h"
 #include "common/dump/dump_callback.h"
+#include "graph/operator_factory_impl.h"
 
 namespace {
 constexpr size_t kDynamicBatchSizeVecSize = 1U;
@@ -271,9 +272,10 @@ Status GeExecutor::Initialize(const std::map<std::string, std::string> &options)
     return SUCCESS;
   }
 
+  OperatorFactoryImpl::ClearRegInfoOnce();
+
   GELOGI("Init GeExecutor begin.");
   GE_ASSERT_GRAPH_SUCCESS(OpLibRegistry::GetInstance().PreProcessForCustomOp());
-  OpTilingManager::GetInstance().LoadSo();
 
   const std::string path_base = GetModelPath();
   const Status init_hostcpu_engine_status = HostCpuEngine::GetInstance().Initialize(path_base);
@@ -289,8 +291,11 @@ Status GeExecutor::Initialize(const std::map<std::string, std::string> &options)
   }
 
   GE_CHK_STATUS_RET_NOLOG(OpsKernelExecutorManager::GetInstance().Initialize(options));
-  InitOpsProtoManager();
+  // 先加载RT2的so，确保RT2的so先加载，同名算子原型先注册
   gert::OppPackageUtils::LoadAllOppPackage();
+  OpTilingManager::GetInstance().LoadSo();
+  // 再加载RT1的so
+  InitOpsProtoManager();
 
   GE_CHK_STATUS_RET(HostMemManager::Instance().Initialize());
 
@@ -319,7 +324,8 @@ Status GeExecutor::Initialize(const std::map<std::string, std::string> &options)
   GE_ASSERT_SUCCESS(RegErrorTrackingCallBack());
 
   ProfilingProperties::Instance().SetExecuteProfiling(options);
-
+  // 将备份的注册信息低优先级merge到当前map
+  OperatorFactoryImpl::MergeBackupCreators();
   is_inited_.store(true);
   GELOGI("Init GeExecutor over.");
   return SUCCESS;
