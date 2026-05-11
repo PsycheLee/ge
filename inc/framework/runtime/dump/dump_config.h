@@ -82,13 +82,11 @@ class DumpConfig {
 
   // 开关
   bool IsDataDumpEnabled() const;
-  bool IsExceptionDumpEnabled() const;       // L1 Exception Dump
-  bool IsLiteExceptionDumpEnabled() const;   // L0 Lite Exception Dump
+  bool IsExceptionDumpEnabled() const;
   bool IsOverflowDumpEnabled() const;
 
   void SetDataDumpEnabled(bool enabled);
   void SetExceptionDumpEnabled(bool enabled);
-  void SetLiteExceptionDumpEnabled(bool enabled);
   void SetOverflowDumpEnabled(bool enabled);
 
   // 配置项
@@ -106,9 +104,6 @@ class DumpConfig {
 
   // 重置配置
   void Reset();
-
-  // 全局初始化：检测 NPU_COLLECT_PATH 环境变量
-  Status GlobalInit();
 
   // 新增：完整配置解析与校验
   Status ParseAndValidate(const char* dumpData, int32_t size);
@@ -169,8 +164,7 @@ class DumpConfig {
   mutable std::mutex mutex_;
 
   bool data_dump_enabled_ = false;
-  bool exception_dump_enabled_ = false;      // L1 Exception Dump
-  bool lite_exception_dump_enabled_ = false; // L0 Lite Exception Dump
+  bool exception_dump_enabled_ = false;
   bool overflow_dump_enabled_ = false;
 
   std::string dump_path_;
