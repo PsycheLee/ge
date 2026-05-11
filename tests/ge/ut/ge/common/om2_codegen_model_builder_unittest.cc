@@ -1012,7 +1012,8 @@ TEST_F(Om2CodegenModelBuilderUt, RenderDistribution_UsesSemanticLaunchAndArgs_Ai
   EXPECT_NE(code.find("ReportLaunchedOm2Task(\"add1\", \"Add\", 2U, "
                       "reinterpret_cast<uintptr_t>(args_table_.GetArgsInfo(0)->dev_addr), "
                       "args_table_.GetArgsInfo(0)->size, {{&op2_input0, 0U}, {&op2_input1, 8U}}, "
-                      "{{&op2_output0, 16U}}, 0U, stream_list_[0], model_id_, instance_handle_)"),
+                      "{{&op2_output0, 16U}}, {PtrToU64(op2_ws0)}, {64U}, 0U, "
+                      "stream_list_[0], model_id_, instance_handle_)"),
             std::string::npos);
   EXPECT_NE(code.find("args_table_.GetArgsInfo(" +
                           std::to_string(kernel_task.args_table_entry->table_index) + ")"),
@@ -1047,7 +1048,8 @@ TEST_F(Om2CodegenModelBuilderUt, RenderDistribution_UsesConstInputTensor_Aicore_
   EXPECT_NE(code.find("ReportLaunchedOm2Task(\"add1\", \"Add\", 2U, "
                       "reinterpret_cast<uintptr_t>(args_table_.GetArgsInfo(0)->dev_addr), "
                       "args_table_.GetArgsInfo(0)->size, {{&const_0, 0U}, {&op2_input1, 8U}}, "
-                      "{{&op2_output0, 16U}}, 0U, stream_list_[0], model_id_, instance_handle_)"),
+                      "{{&op2_output0, 16U}}, {PtrToU64(op2_ws0)}, {64U}, 0U, "
+                      "stream_list_[0], model_id_, instance_handle_)"),
             std::string::npos);
 }
 

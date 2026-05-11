@@ -716,6 +716,24 @@ Expr *KernelTaskCodeBuilder::BuildTaskIoEntries(const std::vector<AddrSemantic> 
   return ast_.InitList(entries);
 }
 
+Expr *KernelTaskCodeBuilder::BuildWorkspaceAddrs(const std::vector<AddrSemantic> &addrs) const {
+  std::vector<Arg> entries;
+  entries.reserve(addrs.size());
+  for (const auto &addr : addrs) {
+    entries.emplace_back(ast_.Call("PtrToU64", {ast_.Var("auto", addr.symbol_hint)}));
+  }
+  return ast_.InitList(entries);
+}
+
+Expr *KernelTaskCodeBuilder::BuildWorkspaceSizes(const std::vector<AddrSemantic> &addrs) const {
+  std::vector<Arg> entries;
+  entries.reserve(addrs.size());
+  for (const auto &addr : addrs) {
+    entries.emplace_back(std::to_string(addr.byte_size) + "U");
+  }
+  return ast_.InitList(entries);
+}
+
 ExprRef KernelTaskCodeBuilder::BuildReportLaunchedTaskCall() const {
   const auto table_index = static_cast<int64_t>(semantic_.args_table_entry->table_index);
   auto args_info = args_table_.Attr("GetArgsInfo")(table_index);
@@ -727,6 +745,8 @@ ExprRef KernelTaskCodeBuilder::BuildReportLaunchedTaskCall() const {
       args_info.Arrow("size"),
       BuildTaskIoEntries(semantic_.input_addrs),
       BuildTaskIoEntries(semantic_.output_addrs),
+      BuildWorkspaceAddrs(semantic_.workspace_addrs),
+      BuildWorkspaceSizes(semantic_.workspace_addrs),
       ast_.UInt(static_cast<uint32_t>(semantic_.task_type)),
       stream_list_[static_cast<int64_t>(semantic_.launch.stream_id)],
       model_id_,
