@@ -17,7 +17,6 @@
 
 - 已 source CANN 环境（`source ${ASCEND_PATH}/set_env.sh`）
 - 可导入 GE Python 包（含 `ge.graph`、`ge.passes` 及 pass 加载链路）
-- **不要**与 C++ 同名 pass 同时加载：本样例注册名为 `PythonConvTransFormatPass`；验证 Python 路径时请勿安装或启用 C++ 的 `modify_conv_data_format_pass.so`，以免重复优化或冲突。
 
 ## 使用方式
 

@@ -66,19 +66,14 @@ class PythonFuseMatMulAndAddPass(PatternFusionPass):
         _require_es_apis()
 
         pattern_builder0 = GraphBuilder("pattern0")
-        a0 = pattern_builder0.create_input(0)
-        b0 = pattern_builder0.create_input(1)
-        c0 = pattern_builder0.create_input(2)
-        matmul0 = MatMul(a0, b0)
-        add0 = Add(matmul0, c0)
+        a0, b0, c0 = pattern_builder0.create_inputs(3)
+        add0 = MatMul(a0, b0) + c0
+
         pat0 = create_pattern(pattern_builder0.build_and_reset([add0]))
 
         pattern_builder1 = GraphBuilder("pattern1")
-        a1 = pattern_builder1.create_input(0)
-        b1 = pattern_builder1.create_input(1)
-        c1 = pattern_builder1.create_input(2)
-        matmul1 = BatchMatMulV2(a1, b1)
-        add1 = Add(matmul1, c1)
+        a1, b1, c1 = pattern_builder1.create_inputs(3)
+        add1 = BatchMatMulV2(a1, b1) + c1
         pat1 = create_pattern(pattern_builder1.build_and_reset([add1]))
 
         return [pat0, pat1]
@@ -90,9 +85,7 @@ class PythonFuseMatMulAndAddPass(PatternFusionPass):
         print("Define replacement for FuseMatMulAndAddPass")
         _require_es_apis()
         replace_builder = GraphBuilder("replacement")
-        r_a = replace_builder.create_input(0)
-        r_b = replace_builder.create_input(1)
-        r_c = replace_builder.create_input(2)
+        r_a, r_b, r_c = replace_builder.create_inputs(3)
         alpha_const = replace_builder.create_scalar_float(1.0)
         beta_const = replace_builder.create_scalar_float(1.0)
         gemm = GEMM(r_a, r_b, r_c, alpha_const, beta_const)
@@ -102,4 +95,4 @@ class PythonFuseMatMulAndAddPass(PatternFusionPass):
 if __name__ == "__main__":
     print("PythonFuseMatMulAndAddPass 已注册。")
     print("请通过 ASCEND_GE_PY_PASS_PATH 指向本文件，例如：")
-    print("  export ASCEND_GE_PY_PASS_PATH=$(pwd)/src/test_python_pass.py")
+    print("  export ASCEND_GE_PY_PASS_PATH=$(pwd)/src/python_fuse_matmul_add_pass.py")

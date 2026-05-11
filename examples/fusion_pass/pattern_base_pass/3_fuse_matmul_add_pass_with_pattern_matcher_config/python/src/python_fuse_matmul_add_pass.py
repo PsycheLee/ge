@@ -62,11 +62,10 @@ class PythonMatmulAddFusionPass(PatternFusionPass):
         _require_es_apis()
 
         graph_builder = GraphBuilder("pattern")
-        x = graph_builder.create_input(0)
-        y = graph_builder.create_input(1)
+        x, y = graph_builder.create_inputs(2)
         z = graph_builder.create_const_float([0.1, 0.1, 0.1, 0.1], [2, 2])
-        matmul = MatMul(x, y, None, transpose_x1=False, transpose_x2=False)
-        add = Add(matmul, z)
+        add = MatMul(x, y, None, transpose_x1=False, transpose_x2=False) + z
+
         return [create_pattern(graph_builder.build_and_reset([add]))]
 
     def replacement(self, match_result):
@@ -74,8 +73,7 @@ class PythonMatmulAddFusionPass(PatternFusionPass):
         _require_es_apis()
 
         replace_graph_builder = GraphBuilder("replacement")
-        r_a = replace_graph_builder.create_input(0)
-        r_b = replace_graph_builder.create_input(1)
+        r_a, r_b = replace_graph_builder.create_inputs(2)
         r_c = replace_graph_builder.create_const_float([0.1, 0.1, 0.1, 0.1], [2, 2])
         alpha_const = replace_graph_builder.create_scalar_float(1.0)
         beta_const = replace_graph_builder.create_scalar_float(1.0)

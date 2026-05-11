@@ -2,8 +2,8 @@
 
 ## 功能描述
 
-本目录提供 [src/python_fuse_matmul_add_pass.py](./src/python_fuse_matmul_add_pass.py)，
-演示如何使用纯 Python 编写 `PatternFusionPass`，并复现 C++ `MatmulAddFusionPass` 的匹配配置行为：
+本目录提供 `pattern_base_pass/3_fuse_matmul_add_pass_with_pattern_matcher_config` 的 **纯 Python** 版本示例，逻辑与 C++ [`FuseMatMulAndAddPass`](../cpp/src/fuse_matmul_add_pass.cpp) 一致。
+
 
 - 在构造函数中启用：
   - `PatternMatcherConfigBuilder().enable_const_value_match()`
@@ -12,30 +12,26 @@
 - `Replacement` 定义 `GEMM(x, y, Const, alpha=1, beta=1)`。
 - 注册阶段为 `PassStage.BEFORE_INFER_SHAPE`。
 
-该 sample 对应 [C++ 版本样例](../cpp/src/fuse_matmul_add_pass.cpp)，
-使用方式是：
 
-- Python pass 文件通过 `ASCEND_GE_PY_PASS_PATH` 被 GE 编译流程发现
-- 数据准备、ATC 离线编译、在线推理步骤继续复用 [C++ 版本 README](../cpp/README.md) 中已有流程
+## 前置条件
 
-## 环境要求
-
+- 已 source CANN 环境（`source ${ASCEND_PATH}/set_env.sh`）
 - 临时要求：**run 包编译时使用的 Python 版本，需要与执行 sample 的 Python 版本保持一致**
-- CANN 软件包安装请参考 [环境准备](../../../../../docs/build.md#1-环境准备)
-- 环境变量设置请参考 [C++ 版本 README 的程序编译](../cpp/README.md#section6645633456813)
-- 已安装图编译流程相关 Python 依赖：`attrs`、`decorator`、`sympy`、`numpy`、`psutil`、`scipy`
+- 环境变量设置请参考 [C++ 版本 README 的程序编译](../cpp/README.md#程序编译a-namesection6645633456813a)
+- 可导入 GE Python 包（含 `ge.passes` 与 pass 加载链路）
 
 run 包已包含 GE Python 运行时所需的 `ge_py` wheel，本节不需要再单独安装 `ge_py-*.whl`。
 
 ## 使用方式
 
-1. 设置 Python pass 插件路径：
+1. 通过环境变量让 GE 在编译期加载该 Python pass（在 `3_fuse_matmul_add_pass_with_pattern_matcher_config/python` 目录下时）：
 
 ```bash
 export ASCEND_GE_PY_PASS_PATH=$PWD/python/src/python_fuse_matmul_add_pass.py
 ```
 
-2. 复用 [README](../cpp/README.md) 中的模型生成、ATC 或在线推理步骤执行编译。
+2. 复用 [C++ pass 样例 程序运行](../cpp/README.md#程序运行a-namesection4524573456563512a) 中的模型生成、ATC 离线编译或在线推理步骤。
+
 
 3. 说明：
 
