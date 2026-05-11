@@ -74,6 +74,9 @@ struct Om2TaskInfo {
     uint32_t task_type;
     void* stream;                // rtStream_t
     uint32_t is_raw_address;
+
+    // L0 Exception Dump
+    const uint64_t* l0_dump_list;     // L0 dump 标记数组
 };
 
 // ============ 弱符号接口 ============
