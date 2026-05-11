@@ -24,11 +24,12 @@ class KernelExTaskCodeBuilder : public TaskCodeBuilder {
   int64_t ParseOpIndex(const domi::TaskDef &task_def) override;
 
 private:
-  std::string SerializeBytesToOctalString(const std::vector<uint8_t> &buffer) const;
-  Status InitLaunchBaseInfo(const TaskSemanticContributeContext &context);
-  Status InitTaskExtInfo(const std::string &ext_info, const OpDescPtr &op_desc);
-  Status InitTaskExBaseInfo(const TaskSemanticContributeContext &context);
-  Status InitArgsTableBaseInfo(const TaskSemanticContributeContext &context, uint32_t mem_size);
+  static std::string SerializeBytesToOctalString(const std::vector<uint8_t> &buffer);
+  Status InitIowAddrRefreshInfo(uint64_t current_offset);
+  Status InitLaunchInfo(const TaskSemanticContributeContext &context);
+  Status InitTaskExtInfo(const TaskSemanticContributeContext &context);
+  Status InitTaskExInfo(const TaskSemanticContributeContext &context);
+  Status InitArgsTableInfo(const TaskSemanticContributeContext &context);
   Expr *BuildLaunchConfigExpr(const LaunchConfigSemantic &launch_config) const;
   VarRef AppendLaunchConfigSetup(size_t op_index, std::vector<BodyItem> &items) const;
   FunctionDef *BuildAssembleTfAicpuArgs() const;

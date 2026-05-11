@@ -21,9 +21,11 @@ namespace ge {
 namespace {
 const std::string kAttrAicpuAllshape = "_AllShape";
 const std::string kTfSessionTask = "TfSessionTask";
+const int64_t kOffset = 8;
+const int32_t kWidthPerChar = 3;
 }
 
-std::string KernelExTaskCodeBuilder::SerializeBytesToOctalString(const std::vector<uint8_t> &buffer) const {
+std::string KernelExTaskCodeBuilder::SerializeBytesToOctalString(const std::vector<uint8_t> &buffer) {
   std::ostringstream code_stream;
   for (size_t i = 0; i < buffer.size(); ++i) {
     code_stream << "\\";
@@ -52,20 +54,22 @@ VarRef KernelExTaskCodeBuilder::AppendLaunchConfigSetup(size_t op_index, std::ve
   return cfg_holder;
 }
 
-Status KernelExTaskCodeBuilder::InitLaunchBaseInfo(const TaskSemanticContributeContext &context) {
+Status KernelExTaskCodeBuilder::InitLaunchInfo(const TaskSemanticContributeContext &context) {
   GE_ASSERT_NOTNULL(context.func_handle_indices);
   semantic_.launch.stream_id = context.task_def.stream_id();
   semantic_.launch.block_dim = 1U;
   const auto func_handle_it = context.func_handle_indices->find(context.op_desc->GetType());
-  GE_ASSERT_TRUE(func_handle_it != context.func_handle_indices->end(), "[OM2] func handle not found, key: %s", context.op_desc->GetType().c_str());
+  GE_ASSERT_TRUE(func_handle_it != context.func_handle_indices->end(),
+    "[OM2] func handle not found, key: %s", context.op_desc->GetType().c_str());
   semantic_.launch.func_handle_index = func_handle_it->second;
   const auto session_func_handle_it = context.func_handle_indices->find(kTfSessionTask);
-  GE_ASSERT_TRUE(session_func_handle_it != context.func_handle_indices->end(), "[OM2] tf session func handle not found");
+  GE_ASSERT_TRUE(session_func_handle_it != context.func_handle_indices->end(),
+    "[OM2] tf session func handle not found");
   semantic_.launch.tf_session_func_handle_index = session_func_handle_it->second;
   return SUCCESS;
 }
 
-Status KernelExTaskCodeBuilder::InitTaskExBaseInfo(const TaskSemanticContributeContext &context) {
+Status KernelExTaskCodeBuilder::InitTaskExInfo(const TaskSemanticContributeContext &context) {
   task_def_kernel_ex_args_ = context.task_def.kernel_ex().args();
   task_def_kernel_ex_args_size_ = context.task_def.kernel_ex().args().size();
   task_def_kernel_ex_task_info_ = context.task_def.kernel_ex().task_info();
@@ -75,19 +79,7 @@ Status KernelExTaskCodeBuilder::InitTaskExBaseInfo(const TaskSemanticContributeC
   return SUCCESS;
 }
 
-Status KernelExTaskCodeBuilder::InitArgsTableBaseInfo(const TaskSemanticContributeContext &context, uint32_t mem_size) {
-  semantic_.args_table_entry.emplace();
-  semantic_.args_table_entry->table_index = *context.next_args_table_index;
-  semantic_.args_table_entry->host_offset = *context.next_host_args_offset;
-  semantic_.args_table_entry->args_size = static_cast<int64_t>(mem_size) + 8;
-  args_table_entry_ = &(*semantic_.args_table_entry);
-  if (semantic_.args_table_entry.has_value()) {
-    ++(*context.next_args_table_index);
-    *context.next_host_args_offset += Om2ModelUtils::ArgsSizeAlign8(semantic_.args_table_entry->args_size);
-  }
-
-
-  uint64_t current_offset = args_table_entry_->host_offset;
+Status KernelExTaskCodeBuilder::InitIowAddrRefreshInfo(uint64_t current_offset) {
   for (const auto &input_addr : semantic_.input_addrs) {
     if (input_addr.memory_app == MemoryAppType::kModelIo) {
       io_addr_refresh_records_.push_back(
@@ -95,14 +87,6 @@ Status KernelExTaskCodeBuilder::InitArgsTableBaseInfo(const TaskSemanticContribu
       current_offset += static_cast<uint32_t>(sizeof(uint64_t));
     }
     semantic_.ordered_arg_values.push_back(input_addr);
-  }
-  for (const auto &workspace_addr : semantic_.workspace_addrs) {
-    if (workspace_addr.memory_app == MemoryAppType::kModelIo) {
-      io_addr_refresh_records_.push_back(
-        IoAddrRefreshRecord{static_cast<uint64_t>(workspace_addr.compile_state_io_addr_offset), current_offset});
-      current_offset += static_cast<uint32_t>(sizeof(uint64_t));
-    }
-    semantic_.ordered_arg_values.push_back(workspace_addr);
   }
   for (const auto &out_addr : semantic_.output_addrs) {
     if (out_addr.memory_app == MemoryAppType::kModelIo) {
@@ -112,51 +96,92 @@ Status KernelExTaskCodeBuilder::InitArgsTableBaseInfo(const TaskSemanticContribu
     }
     semantic_.ordered_arg_values.push_back(out_addr);
   }
-
-
   return SUCCESS;
 }
 
-Status KernelExTaskCodeBuilder::InitTaskExtInfo(const std::string &ext_info, const OpDescPtr &op_desc) {
+Status KernelExTaskCodeBuilder::InitArgsTableInfo(const TaskSemanticContributeContext &context) {
+  const size_t inputs_size = context.op_desc->GetInputsSize();
+  const size_t outputs_size = context.op_desc->GetOutputsSize();
+  REQUIRE_COMPAT_UINT32(sizeof(uint64_t) * (inputs_size + outputs_size));
+  uint32_t mem_size = static_cast<uint32_t>(sizeof(uint64_t) * (inputs_size + outputs_size));
+  const uint32_t mem_size_t =
+    static_cast<uint32_t>(sizeof(uint64_t) * (semantic_.input_addrs.size() + semantic_.output_addrs.size()));
+  GELOGD("[OM2] mem_size %u, inputs_size %zu, outputs_size %zu, input_data_addrs size %zu, output_data_addrs size %zu.",
+    mem_size, inputs_size, outputs_size, semantic_.input_addrs.size(), semantic_.output_addrs.size());
+  mem_size = (mem_size > mem_size_t) ? mem_size :mem_size_t;
+  int32_t deploy_type_flag = static_cast<int32_t>(RT_KERNEL_DEVICE_FIRST);
+  const auto &ext_info = context.task_def.kernel_ex().kernel_ext_info();
+  if (!ext_info.empty()) {
+    int32_t unknown_shape_type_val = 0;
+    (void)AttrUtils::GetInt(context.op_desc, ATTR_NAME_UNKNOWN_SHAPE_TYPE, unknown_shape_type_val);
+    const auto unknown_type = static_cast<UnknowShapeOpType>(unknown_shape_type_val);
+    const uint32_t num_inputs = static_cast<uint32_t>(context.op_desc->GetInputsSize());
+    const uint32_t num_outputs = static_cast<uint32_t>(context.op_desc->GetOutputsSize());
+    om2::Om2AicpuExtInfoHandler ext_handle(context.op_desc->GetName(), num_inputs, num_outputs, unknown_type);
+    GE_CHK_STATUS_RET(ext_handle.Parse(ext_info), "[OM2]Parse kernel ext info failed, ext_info_size: %zu", ext_info.size());
+    deploy_type_flag = ext_handle.GetDeployTypeFlag();
+  }
+  GELOGI("kernel task name %s, args_size %u, args_size_t %u, deploy_type_flag %d", context.op_desc->GetName().c_str(),
+    mem_size, mem_size_t, deploy_type_flag);
+  semantic_.args_table_entry.emplace();
+  semantic_.args_table_entry->table_index = *context.next_args_table_index;
+  semantic_.args_table_entry->host_offset = *context.next_host_args_offset;
+  semantic_.args_table_entry->args_size = static_cast<int64_t>(mem_size) + kOffset;
+  args_table_entry_ = &(*semantic_.args_table_entry);
+  if (semantic_.args_table_entry.has_value()) {
+    ++(*context.next_args_table_index);
+    *context.next_host_args_offset += Om2ModelUtils::ArgsSizeAlign8(semantic_.args_table_entry->args_size);
+  }
+  uint64_t current_offset = args_table_entry_->host_offset;
+  GE_ASSERT_SUCCESS(InitIowAddrRefreshInfo(current_offset));
+  return SUCCESS;
+}
+
+Status KernelExTaskCodeBuilder::InitTaskExtInfo(const TaskSemanticContributeContext &context) {
+  const auto &ext_info = context.task_def.kernel_ex().kernel_ext_info();
   if (ext_info.empty()) {
     return SUCCESS;
   }
   int32_t unknown_shape_type_val = 0;
-  (void)AttrUtils::GetInt(op_desc, ATTR_NAME_UNKNOWN_SHAPE_TYPE, unknown_shape_type_val);
+  (void)AttrUtils::GetInt(context.op_desc, ATTR_NAME_UNKNOWN_SHAPE_TYPE, unknown_shape_type_val);
   const auto unknown_type = static_cast<UnknowShapeOpType>(unknown_shape_type_val);
-  const uint32_t num_inputs = static_cast<uint32_t>(op_desc->GetInputsSize());
-  const uint32_t num_outputs = static_cast<uint32_t>(op_desc->GetOutputsSize());
-  om2::Om2AicpuExtInfoHandler ext_handle(op_desc->GetName(), num_inputs, num_outputs, unknown_type);
+  const uint32_t num_inputs = static_cast<uint32_t>(context.op_desc->GetInputsSize());
+  const uint32_t num_outputs = static_cast<uint32_t>(context.op_desc->GetOutputsSize());
+  om2::Om2AicpuExtInfoHandler ext_handle(context.op_desc->GetName(), num_inputs, num_outputs, unknown_type);
   GE_CHK_STATUS_RET(ext_handle.Parse(ext_info), "[OM2][Parse][KernelExtInfo] failed, ext_info_size: %zu", ext_info.size());
   GE_CHK_STATUS_RET(ext_handle.UpdateExecuteMode(false), "[OM2][Update][ExecuteMode] failed.");
   deploy_type_flag_ = ext_handle.GetDeployTypeFlag();
   mem_type_ = ext_handle.GetMemType();
   memcpy_kind_ = ext_handle.GetMemcpyKind();
   bool all_shape = false;
-  (void)AttrUtils::GetBool(op_desc, kAttrAicpuAllshape, all_shape);
+  (void)AttrUtils::GetBool(context.op_desc, kAttrAicpuAllshape, all_shape);
   if (all_shape) {
     GELOGD("[OM2]Aicpu all_shape kernel need to update io shape.");
     for (uint32_t i = 0U; i < num_inputs; i++) {
-      const auto input_desc = op_desc->MutableInputDesc(i);
+      const auto input_desc = context.op_desc->MutableInputDesc(i);
       GE_CHECK_NOTNULL(input_desc);
       GE_CHK_STATUS_RET(ext_handle.UpdateInputShapeAndType(i, *input_desc),
                         "[OM2][Call][UpdateInputShapeAndType] Input[%u] update input shape failed, op:%s.",
-                        i, op_desc->GetName().c_str());
+                        i, context.op_desc->GetName().c_str());
     }
     if (unknown_type != DEPEND_COMPUTE) {
       for (uint32_t i = 0U; i < num_outputs; ++i) {
-        const auto output_desc = op_desc->MutableOutputDesc(i);
+        const auto output_desc = context.op_desc->MutableOutputDesc(i);
         GE_CHECK_NOTNULL(output_desc);
         GE_CHK_STATUS_RET(ext_handle.UpdateOutputShapeAndType(i, *output_desc),
                           "[OM2][Call][UpdateOutputShapeAndType] Output[%u] update output shape failed, op:%s.",
-                          i, op_desc->GetName().c_str());
+                          i, context.op_desc->GetName().c_str());
       }
     }
   }
   ext_info_len_ = ext_handle.GetExtInfoLen();
   ext_info_ = ext_handle.GetExtInfo();
   ext_info_buffer_.resize(ext_info_len_);
-  memcpy_s(ext_info_buffer_.data(), ext_info_buffer_.size(),  ext_info_, ext_info_len_);
+  if (memcpy_s(ext_info_buffer_.data(), ext_info_buffer_.size(),  ext_info_, ext_info_len_) != EOK) {
+    GELOGE(FAILED, "[OM2]Failed to copy ext info", context.op_desc->GetName().c_str());
+    REPORT_INNER_ERR_MSG("E19999", "[OM2]Failed to copy ext info.",context.op_desc->GetName().c_str());
+    return FAILED;
+  }
   return SUCCESS;
 }
 
@@ -310,40 +335,16 @@ FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuExSessionIdInfo() cons
 
 Status KernelExTaskCodeBuilder::Contribute(TaskSemanticContributeContext &context) {
   GE_ASSERT_SUCCESS(TaskCodeBuilder::Contribute(context));
-  semantic_.task_type = context.task_type;
   GE_ASSERT_NOTNULL(context.next_args_table_index);
   GE_ASSERT_NOTNULL(context.next_host_args_offset);
-  const auto &kernel_ex_def =  context.task_def.kernel_ex();
   GE_ASSERT_NOTNULL(context.op_desc);
+  semantic_.task_type = context.task_type;
   GE_ASSERT_SUCCESS(Om2ModelUtils::ResolveInputAddrs(context, semantic_.input_addrs));
   GE_ASSERT_SUCCESS(Om2ModelUtils::ResolveOutputAddrs(context, false, semantic_.output_addrs));
-
-  const size_t inputs_size = context.op_desc->GetInputsSize();
-  const size_t outputs_size = context.op_desc->GetOutputsSize();
-  REQUIRE_COMPAT_UINT32(sizeof(uint64_t) * (inputs_size + outputs_size));
-  uint32_t mem_size = static_cast<uint32_t>(sizeof(uint64_t) * (inputs_size + outputs_size));
-  const uint32_t mem_size_t = static_cast<uint32_t>(sizeof(uint64_t) * (semantic_.input_addrs.size() + semantic_.output_addrs.size()));
-  GELOGD("[OM2] mem_size %u, inputs_size %zu, outputs_size %zu, input_data_addrs size %zu, output_data_addrs size %zu.",
-    mem_size, inputs_size, outputs_size, semantic_.input_addrs.size(), semantic_.output_addrs.size());
-  mem_size = (mem_size > mem_size_t) ? mem_size :mem_size_t;
-  int32_t deploy_type_flag = static_cast<int32_t>(RT_KERNEL_DEVICE_FIRST);
-  const auto &ext_info = kernel_ex_def.kernel_ext_info();
-  if (!ext_info.empty()) {
-    int32_t unknown_shape_type_val = 0;
-    (void)AttrUtils::GetInt(context.op_desc, ATTR_NAME_UNKNOWN_SHAPE_TYPE, unknown_shape_type_val);
-    const auto unknown_type = static_cast<UnknowShapeOpType>(unknown_shape_type_val);
-    const uint32_t num_inputs = static_cast<uint32_t>(context.op_desc->GetInputsSize());
-    const uint32_t num_outputs = static_cast<uint32_t>(context.op_desc->GetOutputsSize());
-    om2::Om2AicpuExtInfoHandler ext_handle(context.op_desc->GetName(), num_inputs, num_outputs, unknown_type);
-    GE_CHK_STATUS_RET(ext_handle.Parse(ext_info), "[OM2][Parse][KernelExtInfo] failed, ext_info_size: %zu", ext_info.size());
-    deploy_type_flag = ext_handle.GetDeployTypeFlag();
-  }
-  GELOGI("kernel task name %s, args_size %u, args_size_t %u, deploy_type_flag %d", context.op_desc->GetName().c_str(),
-    mem_size, mem_size_t, deploy_type_flag);
-  GE_ASSERT_SUCCESS(InitArgsTableBaseInfo(context, mem_size));
-  GE_ASSERT_SUCCESS(InitTaskExBaseInfo(context));
-  GE_ASSERT_SUCCESS(InitTaskExtInfo(ext_info, context.op_desc));
-  GE_ASSERT_SUCCESS(InitLaunchBaseInfo(context));
+  GE_ASSERT_SUCCESS(InitArgsTableInfo(context));
+  GE_ASSERT_SUCCESS(InitTaskExInfo(context));
+  GE_ASSERT_SUCCESS(InitTaskExtInfo(context));
+  GE_ASSERT_SUCCESS(InitLaunchInfo(context));
   return SUCCESS;
 }
 
