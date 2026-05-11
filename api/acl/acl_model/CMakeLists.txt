@@ -134,24 +134,32 @@ target_include_directories(acl_mdl_impl_om2 PRIVATE
     ${AIR_CODE_DIR}/inc/external/acl
     ${AIR_CODE_DIR}/inc/graph_metadef
     ${AIR_CODE_DIR}/inc/graph_metadef/external
+    ${AIR_CODE_DIR}/base/metadef/pkg_inc
+    ${AIR_CODE_DIR}/inc/framework
 
+    ${ASCEND_INSTALL_PATH}/pkg_inc
     ${ASCEND_INSTALL_PATH}/pkg_inc/base
     ${ASCEND_INSTALL_PATH}/pkg_inc/profiling
     ${ASCEND_INSTALL_PATH}/pkg_inc/common
+    ${ASCEND_INSTALL_PATH}/pkg_inc/runtime
+    ${ASCEND_INSTALL_PATH}/pkg_inc/runtime/runtime
     ${ASCEND_INSTALL_PATH}/include/prof
-
-    ${AIR_CODE_DIR}/inc/framework
     ${ASCEND_INSTALL_PATH}/include
     ${ASCEND_INSTALL_PATH}/include/acl
     ${ASCEND_INSTALL_PATH}/include/external
     ${ASCEND_INSTALL_PATH}/include/external/ge_common
-    ${AIR_CODE_DIR}/base/metadef/pkg_inc
-    ${ASCEND_INSTALL_PATH}/pkg_inc
-    ${ASCEND_INSTALL_PATH}/pkg_inc/runtime
-    ${ASCEND_INSTALL_PATH}/pkg_inc/runtime/runtime
 
+
+    ${TOP_DIR}/air/inc
+    ${TOP_DIR}/air/inc/framework
     ${TOP_DIR}/air/inc/external
     ${TOP_DIR}/air/inc/external/acl
+    ${TOP_DIR}/air/inc/graph_metadef
+    ${TOP_DIR}/air/inc/graph_metadef/external
+    ${TOP_DIR}/air/inc/graph_metadef/graph
+    ${TOP_DIR}/metadef/inc
+    ${TOP_DIR}/metadef/pkg_inc
+    ${TOP_DIR}/metadef/external
     ${TOP_DIR}/runtime/include/external
     ${TOP_DIR}/runtime/include/external/acl
     ${TOP_DIR}/abl/libc_sec/include
@@ -166,7 +174,6 @@ target_compile_definitions(acl_mdl_impl_om2 PRIVATE
     $<IF:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>,OS_TYPE=WIN,OS_TYPE=0>
     FUNC_VISIBILITY
     google=ascend_private
-    acl_mdl_impl_om2_EXPORTS
 )
 
 target_link_options(acl_mdl_impl_om2 PRIVATE
@@ -184,12 +191,6 @@ target_link_libraries(acl_mdl_impl_om2 PRIVATE
     -Wl,--whole-archive
     -Wl,--no-whole-archive
     -Wl,--no-as-needed
-    acl_mdl_impl
-    gert
-    ge_executor_shared
-    ge_common_base
-    graph_base
-    graph
     om2_executor
     -Wl,--as-needed
     $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
@@ -275,10 +276,11 @@ target_link_libraries(acl_mdl PRIVATE
     $<$<NOT:$<BOOL:${ENABLE_OPEN_SRC}>>:$<BUILD_INTERFACE:mmpa_headers>>
     $<$<NOT:$<BOOL:${ENABLE_OPEN_SRC}>>:$<BUILD_INTERFACE:runtime_headers>>
     -Wl,--whole-archive
-    acl_mdl_impl
-    acl_mdl_impl_om2
     -Wl,--no-whole-archive
     -Wl,--no-as-needed
+
+    acl_mdl_impl
+    acl_mdl_impl_om2
     -Wl,--as-needed
     $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
     -ldl
