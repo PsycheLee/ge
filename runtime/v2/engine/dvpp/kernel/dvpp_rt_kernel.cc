@@ -44,6 +44,7 @@ static int32_t (*dvppCalcOpWorkspaceMemSizeFunPtr)(gert::DvppContext*, size_t&) 
 static int32_t (*dvppStarsBatchTaskLaunchFunPtr)(void *, const uint32_t, void *) = nullptr;
 static int32_t (*dvppStarsMultipleTaskLaunchFunPtr)(void *, const uint32_t, void *) = nullptr;
 static void (*dvppFreeSqeReadOnlyMemFunPtr)(void *) = nullptr;
+static bool isFirstCall = false;
 
 template <class T>
 static inline void DvppRtKernelLoadFunc(void * const handle, T& funPtr, const std::string& funName)
@@ -221,6 +222,12 @@ static int32_t StarTaskLaunch(KernelContext* context, DvppSqeInfo &sqeInfo, cons
 
 ge::graphStatus GenerateSqeAndLaunchTask(KernelContext* context)
 {
+    if (isFirstCall) {
+        GELOGW("The DVPP graph op IR was deprecated in December 2025 and has been replaced by the Dvpp op API." 
+            "We apologize for any inconvenience caused and appreciate your timely migration to the new interface.");
+        isFirstCall = false;
+    }
+
     GELOGD("enter dvpp runtime kernel.");
     if (context == nullptr) {
         GELOGE(ge::FAILED, "param context is null");
@@ -290,6 +297,12 @@ ge::graphStatus CreateCalcWorkspaceSizeOutputs(const ge::FastNode* node, KernelC
 
 ge::graphStatus CalcOpWorkSpaceSize(KernelContext *context)
 {
+    if (isFirstCall) {
+        GELOGW("The DVPP graph op IR was deprecated in December 2025 and has been replaced by the Dvpp op API." 
+            "We apologize for any inconvenience caused and appreciate your timely migration to the new interface.");
+        isFirstCall = false;
+    }
+
     const auto dvppKernelContext = reinterpret_cast<DvppContext *>(context);
     const std::string opType = dvppKernelContext->GetNodeType();
     auto workspaceSizes = context->GetOutputPointer<gert::ContinuousVector>(0);
