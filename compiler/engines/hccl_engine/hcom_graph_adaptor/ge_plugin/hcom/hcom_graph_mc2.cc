@@ -19,8 +19,15 @@
 #include "hcom_graph_optimizer.h"
 #include "hcom_acl_adapter.h"
 
+#ifndef OPEN_BUILD_PROJECT
+#include "acl/acl_rt.h"
+#endif
 #include <dlfcn.h>
+#include <mutex>
 #include <sstream>
+#include <string>
+#include <unordered_map>
+#include <vector>
 
 namespace hccl {
 static constexpr u32 NEW_TILING_VERSION = 2U;
@@ -55,6 +62,137 @@ struct Mc2CcTilingForGe {
 };
 
 using HcclAllocComResourceByTilingA5Mc2Func = HcclResult (*)(HcclComm, void *, void *, void **);
+
+#ifndef OPEN_BUILD_PROJECT
+struct A5AicpuGraphSyncResource {
+  s32 devId = -1;
+  std::string groupName;
+  aclrtNotify notify = nullptr;
+};
+
+std::mutex g_a5AicpuGraphSyncMutex;
+std::unordered_map<std::string, A5AicpuGraphSyncResource> g_a5AicpuGraphSyncResources;
+
+std::string MakeA5AicpuGraphSyncKey(s32 devId, const char *groupName) {
+  return std::to_string(devId) + ":" + groupName;
+}
+
+void DestroyA5AicpuGraphNotify(const A5AicpuGraphSyncResource &resource) {
+  if (resource.notify == nullptr) {
+    return;
+  }
+
+  const aclError aclRet = aclrtDestroyNotify(resource.notify);
+  if (aclRet != ACL_SUCCESS) {
+    HCCL_WARNING("GE_MC2_A5_RESOURCE destroy graph notify failed, group %s, devId[%d], notify[%p], "
+                 "aclRet[%d].",
+                 resource.groupName.c_str(), resource.devId, resource.notify, aclRet);
+  } else {
+    HCCL_INFO("GE_MC2_A5_RESOURCE release graph sync resource success, group %s, devId[%d], notify[%p].",
+              resource.groupName.c_str(), resource.devId, resource.notify);
+  }
+}
+
+void ReleaseA5AicpuGraphSyncResourceByKey(s32 devId, const char *groupName) {
+  if (groupName == nullptr) {
+    return;
+  }
+
+  A5AicpuGraphSyncResource resource;
+  bool found = false;
+  {
+    const std::lock_guard<std::mutex> lock(g_a5AicpuGraphSyncMutex);
+    auto iter = g_a5AicpuGraphSyncResources.find(MakeA5AicpuGraphSyncKey(devId, groupName));
+    if (iter != g_a5AicpuGraphSyncResources.end()) {
+      resource = iter->second;
+      g_a5AicpuGraphSyncResources.erase(iter);
+      found = true;
+    }
+  }
+
+  if (found) {
+    ge::HcomTopoInfo::Instance().UnsetGroupOrderedStream(devId, groupName);
+    DestroyA5AicpuGraphNotify(resource);
+  }
+}
+
+HcclResult GetOrCreateA5AicpuGraphNotify(s32 devId, const char *groupName, void **notifyHandle, bool &created) {
+  CHK_PTR_NULL(groupName);
+  CHK_PTR_NULL(notifyHandle);
+  created = false;
+
+  const std::string key = MakeA5AicpuGraphSyncKey(devId, groupName);
+  {
+    const std::lock_guard<std::mutex> lock(g_a5AicpuGraphSyncMutex);
+    auto iter = g_a5AicpuGraphSyncResources.find(key);
+    if (iter != g_a5AicpuGraphSyncResources.end()) {
+      *notifyHandle = iter->second.notify;
+      return HCCL_SUCCESS;
+    }
+  }
+
+  aclrtNotify notify = nullptr;
+  const aclError aclRet = aclrtCreateNotify(&notify, static_cast<uint32_t>(ACL_NOTIFY_DEFAULT));
+  CHK_PRT_RET(aclRet != ACL_SUCCESS || notify == nullptr,
+              HCCL_ERROR("GE_MC2_A5_RESOURCE failed to create graph notify, group %s, devId[%d], "
+                         "aclRet[%d], notify[%p].",
+                         groupName, devId, aclRet, notify),
+              HCCL_E_RUNTIME);
+
+  {
+    const std::lock_guard<std::mutex> lock(g_a5AicpuGraphSyncMutex);
+    auto iter = g_a5AicpuGraphSyncResources.find(key);
+    if (iter != g_a5AicpuGraphSyncResources.end()) {
+      *notifyHandle = iter->second.notify;
+    } else {
+      A5AicpuGraphSyncResource resource;
+      resource.devId = devId;
+      resource.groupName = groupName;
+      resource.notify = notify;
+      g_a5AicpuGraphSyncResources.emplace(key, resource);
+      *notifyHandle = notify;
+      created = true;
+      notify = nullptr;
+    }
+  }
+
+  if (notify != nullptr) {
+    const aclError destroyRet = aclrtDestroyNotify(notify);
+    HCCL_INFO("GE_MC2_A5_RESOURCE destroy duplicated graph notify, group %s, devId[%d], "
+              "notify[%p], aclRet[%d].",
+              groupName, devId, notify, destroyRet);
+  }
+  return HCCL_SUCCESS;
+}
+#endif
+
+void ReleaseA5AicpuGraphSyncResource(const char *groupName) {
+#ifndef OPEN_BUILD_PROJECT
+  if (groupName == nullptr) {
+    return;
+  }
+
+  std::vector<A5AicpuGraphSyncResource> resources;
+  {
+    const std::lock_guard<std::mutex> lock(g_a5AicpuGraphSyncMutex);
+    for (auto iter = g_a5AicpuGraphSyncResources.begin(); iter != g_a5AicpuGraphSyncResources.end();) {
+      if (iter->second.groupName == groupName) {
+        resources.emplace_back(iter->second);
+        iter = g_a5AicpuGraphSyncResources.erase(iter);
+      } else {
+        ++iter;
+      }
+    }
+  }
+
+  for (const auto &resource : resources) {
+    ge::HcomTopoInfo::Instance().UnsetGroupOrderedStream(resource.devId, groupName);
+    DestroyA5AicpuGraphNotify(resource);
+  }
+#else
+  (void)groupName;
+#endif
+}
 
 bool IsA5DeviceType(const DevType devType) {
 #ifdef MACRO_DEV_TYPE_NEW
@@ -281,28 +419,41 @@ void *HcomGetA5AicpuContext(const rtStream_t stream, const void *tilingData, con
   s32 devId = -1;
   CHK_PRT_RET(hrtGetDeviceRefresh(&devId) != HCCL_SUCCESS,
               HCCL_ERROR("GE_MC2_A5_RESOURCE failed to get device id for group %s.", groupName), nullptr);
-  uint32_t geRet = ge::HcomTopoInfo::Instance().SetGroupOrderedStream(devId, groupName, opstream);
-  CHK_PRT_RET(geRet != ge::GRAPH_SUCCESS,
-              HCCL_ERROR("GE_MC2_A5_RESOURCE failed to set ordered stream for group %s, devId[%d], opstream[%p].",
-                         groupName, devId, opstream),
+
+  void *graphNotify = nullptr;
+  bool graphNotifyCreated = false;
+  ret = GetOrCreateA5AicpuGraphNotify(devId, groupName, &graphNotify, graphNotifyCreated);
+  CHK_PRT_RET(ret != HCCL_SUCCESS || graphNotify == nullptr,
+              HCCL_ERROR("GE_MC2_A5_RESOURCE failed to get graph notify for group %s, devId[%d], "
+                         "errNo[0x%016llx], notify[%p].",
+                         groupName, devId, HCCL_ERROR_CODE(ret), graphNotify),
               nullptr);
+
+  uint32_t geRet = ge::HcomTopoInfo::Instance().SetGroupOrderedStream(devId, groupName, opstream);
+  if (geRet != ge::GRAPH_SUCCESS) {
+    if (graphNotifyCreated) {
+      ReleaseA5AicpuGraphSyncResourceByKey(devId, groupName);
+    }
+    HCCL_ERROR("GE_MC2_A5_RESOURCE failed to set ordered stream for group %s, devId[%d], opstream[%p].",
+               groupName, devId, opstream);
+    return nullptr;
+  }
 
   ge::HcomTopoInfo::TopoInfo topoInfo;
-  CHK_PRT_RET(!ge::HcomTopoInfo::Instance().TryGetGroupTopoInfo(groupName, topoInfo),
-              HCCL_ERROR("Failed to get topo info for group %s.", groupName), nullptr);
+  if (!ge::HcomTopoInfo::Instance().TryGetGroupTopoInfo(groupName, topoInfo)) {
+    if (graphNotifyCreated) {
+      ReleaseA5AicpuGraphSyncResourceByKey(devId, groupName);
+    }
+    HCCL_ERROR("GE_MC2_A5_RESOURCE failed to get topo info for group %s.", groupName);
+    return nullptr;
+  }
 
-  ret = HcomGetAicpuOpStreamNotify(groupName, &opstream, 1, &topoInfo.notify_handle);
-  CHK_PRT_RET(ret != HCCL_SUCCESS,
-              HCCL_ERROR("GE_MC2_A5_RESOURCE failed to get AICPU op stream notify for group %s, "
-                         "errNo[0x%016llx].",
-                         groupName, HCCL_ERROR_CODE(ret)),
-              nullptr);
-
+  topoInfo.notify_handle = graphNotify;
   ge::HcomTopoInfo::Instance().SetGroupTopoInfo(groupName, topoInfo);
 
   HCCL_INFO("GE_MC2_A5_RESOURCE prepare graph aicpu stream notify success, group %s, streamMode[%llu], "
             "opstream %p, notify %p, context %p.",
-            groupName, static_cast<unsigned long long>(streamMode), opstream, topoInfo.notify_handle, context);
+            groupName, static_cast<unsigned long long>(streamMode), opstream, graphNotify, context);
   return context;
 }
 
