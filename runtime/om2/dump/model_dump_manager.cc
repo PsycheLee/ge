@@ -25,11 +25,6 @@ namespace dump {
 Status ModelDumpManager::GlobalInit() {
   GELOGD("ModelDumpManager::GlobalInit start");
   DumpConfig::Instance().Reset();
-  Status ret = DumpConfig::Instance().GlobalInit();
-  if (ret != SUCCESS) {
-    GELOGE(ret, "DumpConfig GlobalInit failed");
-    return ret;
-  }
   return DumpCallbackManager::GlobalInit();
 }
 
@@ -115,15 +110,6 @@ Status ModelDumpManager::AddOm2TaskInfo(const Om2TaskInfo& task_info) {
       return ret;
     }
   }
-
-  // TODO: L0 Lite Exception Dump 后续讨论是否支持
-  // if (DumpConfig::Instance().IsLiteExceptionDumpEnabled() && task_info.l0_dump_list != nullptr) {
-  //   Status ret = exception_impl_->ReportL0ExceptionDumpInfo(task_info);
-  //   if (ret != SUCCESS) {
-  //     GELOGE(ret, "Report L0 exception dump info failed, op_name=%s", op_name);
-  //     return ret;
-  //   }
-  // }
 
   return SUCCESS;
 }
