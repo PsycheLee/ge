@@ -12,6 +12,8 @@
 #include "common/om2/codegen/ast/ast_context.h"
 #include "common/om2/codegen/program_generator.h"
 #include "common/om2/codegen/om2_codegen_model_builder.h"
+#include "common/om2/codegen/om2_model_utils.h"
+#include "register/op_tiling_info.h"
 #include "framework/common/taskdown_common.h"
 #include "ge_runtime_stub/include/common/share_graph.h"
 #include "ge_runtime_stub/include/faker/ge_model_builder.h"
@@ -2248,6 +2250,171 @@ TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSourceForDsa_Ok) {
   EXPECT_NE(outputs[GeneratedFileIndex::kResourcesFile].find("aclrtFree"), std::string::npos);
   // Session scope memory base pointer should be in Om2Model class
   EXPECT_NE(outputs[GeneratedFileIndex::kInterfaceHeaderFile].find("session_scope_mem_ptr_"), std::string::npos);
+}
+
+struct GetRtAddressTestContext {
+  OpDescPtr op_desc;
+  RuntimeResourceSemantic runtime;
+  ModelIoSemantic model_io;
+  std::unordered_map<int64_t, std::string> weight_offset_to_varname;
+  std::unordered_map<int64_t, std::string> fileconst_output_offset_to_varname;
+  std::unordered_map<int64_t, OpInputEdges> op_id_to_input_edges;
+  domi::TaskDef task_def;
+  std::unique_ptr<TaskSemanticContributeContext> context;
+
+  GetRtAddressTestContext() {
+    op_desc = std::make_shared<OpDesc>("test_op", "TestOp");
+    GeTensorDesc tensor_desc;
+    op_desc->AddInputDesc(tensor_desc);
+    op_desc->AddOutputDesc(tensor_desc);
+    op_desc->SetInputOffset({1024});
+    op_desc->SetOutputOffset({2048});
+    runtime.logic_mem_base = 0x1000U;
+    runtime.total_mem_size = 0x2000U;
+    runtime.logic_weight_base = 0x5000U;
+    runtime.total_weight_size = 0x1000U;
+    runtime.var_size = 0U;
+    OpInputEdges edges;
+    edges.input_op_ids = {kInvalidOpId};
+    edges.input_anchor_indices = {kInvalidAnchorIndex};
+    edges.output_var_names = {"op0_output0"};
+    op_id_to_input_edges[op_desc->GetId()] = edges;
+    context = std::make_unique<TaskSemanticContributeContext>(TaskSemanticContributeContext{
+        ModelTaskType::MODEL_TASK_KERNEL, task_def, 0, op_desc,
+        &runtime, &model_io, nullptr,
+        &weight_offset_to_varname, &fileconst_output_offset_to_varname,
+        &op_id_to_input_edges, nullptr, nullptr, nullptr, nullptr});
+  }
+};
+
+TEST_F(ProgramGeneratorUt, GetRtAddress_Placeholder_ReturnsSuccess) {
+  GetRtAddressTestContext ctx;
+  AddrSemantic addr_node;
+  uint64_t mem_type = 0U;
+  EXPECT_EQ(Om2ModelUtils::GetRtAddress(*ctx.context, std::numeric_limits<uintptr_t>::max(),
+                                        mem_type, addr_node, true, 0U), SUCCESS);
+}
+
+TEST_F(ProgramGeneratorUt, GetRtAddress_InMemRange_SetsFmMemType) {
+  GetRtAddressTestContext ctx;
+  const uintptr_t logic_addr = ctx.runtime.logic_mem_base + 1024U;
+  AddrSemantic addr_node;
+  uint64_t mem_type = 0U;
+  EXPECT_EQ(Om2ModelUtils::GetRtAddress(*ctx.context, logic_addr, mem_type, addr_node, false, 0U), SUCCESS);
+  EXPECT_EQ(mem_type, kFmMemType);
+  EXPECT_EQ(addr_node.kind, AddrValueKind::kOutputInstance);
+  EXPECT_EQ(addr_node.mem_offset, static_cast<int64_t>(1024U));
+}
+
+TEST_F(ProgramGeneratorUt, GetRtAddress_InWeightRange_SetsWeightMemType) {
+  GetRtAddressTestContext ctx;
+  ctx.weight_offset_to_varname[256] = "weight_256";
+  const uintptr_t logic_addr = ctx.runtime.logic_weight_base + 256U;
+  AddrSemantic addr_node;
+  uint64_t mem_type = 0U;
+  EXPECT_EQ(Om2ModelUtils::GetRtAddress(*ctx.context, logic_addr, mem_type, addr_node, true, 0U), SUCCESS);
+  EXPECT_EQ(mem_type, kWeightMemType);
+  EXPECT_EQ(addr_node.kind, AddrValueKind::kConstTensor);
+  EXPECT_EQ(addr_node.mem_offset, 256);
+  EXPECT_TRUE(addr_node.is_reused_from_upstream);
+}
+
+TEST_F(ProgramGeneratorUt, GetRtAddress_ZeroAddr_SetsEmptyAddr) {
+  GetRtAddressTestContext ctx;
+  AddrSemantic addr_node;
+  uint64_t mem_type = 0U;
+  EXPECT_EQ(Om2ModelUtils::GetRtAddress(*ctx.context, 0U, mem_type, addr_node, true, 0U), SUCCESS);
+  EXPECT_EQ(addr_node.kind, AddrValueKind::kEmptyAddr);
+}
+
+TEST_F(ProgramGeneratorUt, GetRtAddress_InvalidAddr_ReturnsParamInvalid) {
+  GetRtAddressTestContext ctx;
+  AddrSemantic addr_node;
+  uint64_t mem_type = 0U;
+  EXPECT_NE(Om2ModelUtils::GetRtAddress(*ctx.context, 0xFFFF0000U, mem_type, addr_node, true, 0U), SUCCESS);
+}
+
+GeRootModelPtr CreateGeRootModelWithAicoreTilingOp() {
+  auto graph = gert::ShareGraph::AicoreStaticGraph();
+  graph->TopologicalSorting();
+  for (const auto &node : graph->GetDirectNode()) {
+    auto op_desc = node->GetOpDesc();
+    if ((op_desc != nullptr) && (op_desc->GetType() == "Add")) {
+      op_desc->AppendIrInput("x1", kIrInputRequired);
+      op_desc->AppendIrInput("x2", kIrInputRequired);
+      op_desc->AppendIrOutput("y", kIrOutputRequired);
+    }
+  }
+  gert::GeModelBuilder builder(graph);
+  auto ge_root_model =
+      builder
+          .AddTaskDef("Add",
+                      gert::AiCoreTaskDefFaker("add_stub").ArgsFormat("{i_desc0}{i_desc1}{o_desc0}{event_addr}{ffts_addr}{overflow_addr}{t}"))
+          .FakeTbeBin({"Add"})
+          .BuildGeRootModel();
+  auto &compute_graph = ge_root_model->GetRootGraph();
+
+  compute_graph->SetGraphUnknownFlag(false);
+  for (const auto &node : compute_graph->GetDirectNode()) {
+    auto op_desc = node->GetOpDesc();
+    if (op_desc == nullptr) {
+      return nullptr;
+    }
+    if ((op_desc->GetType() == DATA)) {
+      op_desc->SetOutputOffset({1024});
+    } else if (op_desc->GetType() == NETOUTPUT) {
+      op_desc->SetInputOffset({3072});
+    } else {
+      (void)AttrUtils::SetBool(op_desc, GLOBALWORKSPACE_TYPE, true);
+      op_desc->SetInputOffset(std::vector<int64_t>(op_desc->GetInputsSize(), 1024));
+      op_desc->SetOutputOffset(std::vector<int64_t>(op_desc->GetOutputsSize(), 1024));
+      op_desc->SetWorkspaceBytes(std::vector<int64_t>(1, 64));
+      op_desc->SetWorkspace(std::vector<int64_t>(1, 0));
+    }
+  }
+
+  const auto ge_model = ge_root_model->GetSubgraphInstanceNameToModel().begin()->second;
+  // Set ATTR_NAME_OP_RUN_INFO on both root graph and ge_model graph nodes
+  // so CopyTilingDataIfNeeded enters run_info != nullptr branch
+  auto set_tiling_on_graph = [](const ComputeGraphPtr &g) {
+    for (const auto &node : g->GetAllNodes()) {
+      auto op_desc = node->GetOpDesc();
+      if ((op_desc != nullptr) && (op_desc->GetType() != DATA) && (op_desc->GetType() != NETOUTPUT)) {
+        auto run_info = std::make_shared<optiling::utils::OpRunInfo>(8, false, 0);
+        const std::string tiling_str = "test_tiling_data";
+        run_info->AddTilingData(tiling_str.c_str(), tiling_str.size());
+        (void)op_desc->SetExtAttr(ATTR_NAME_OP_RUN_INFO, run_info);
+      }
+    }
+  };
+  set_tiling_on_graph(compute_graph);
+  const auto model_graph = ge_model->GetGraph();
+  if (model_graph != nullptr) {
+    set_tiling_on_graph(model_graph);
+  }
+
+  std::vector<uint64_t> weights_value(64, 1024);
+  const size_t weight_size = weights_value.size() * sizeof(uint64_t);
+  ge_model->SetWeight(Buffer::CopyFrom(reinterpret_cast<uint8_t *>(weights_value.data()), weight_size));
+
+  (void)AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 2048);
+  (void)AttrUtils::SetInt(ge_model, ATTR_MODEL_WEIGHT_SIZE, weight_size);
+  (void)AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 1);
+
+  return ge_root_model;
+}
+
+TEST_F(ProgramGeneratorUt, CopyTilingDataIfNeeded_RunInfoNotNull_SetsTilingData) {
+  GeRootModelPtr ge_root_model = CreateGeRootModelWithAicoreTilingOp();
+  auto generator = CreateProgramGenerator(ge_root_model);
+  std::map<GeneratedFileIndex, std::string> outputs;
+  ASSERT_EQ(GenerateProgramFiles(generator, outputs), SUCCESS);
+
+  const auto &load_run = outputs[GeneratedFileIndex::kLoadingAndRunningFile];
+  // CopyTilingDataIfNeeded enters run_info != nullptr branch, has_tiling_ is set,
+  // tiling data variable and memcpy should be generated
+  EXPECT_NE(load_run.find("_tiling"), std::string::npos);
+  EXPECT_NE(load_run.find("ACL_MEMCPY_HOST_TO_DEVICE"), std::string::npos);
 }
 
 } // namespace
