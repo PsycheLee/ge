@@ -197,7 +197,6 @@ ge::graphStatus DAGAdapter::RefreshStreamIdsToGE(
     const DAGGraph &dag,
     const ge::ConstGraphPtr &ge_graph,
     ge::StreamPassContext &context) {
-
   if (ge_graph == nullptr) {
     GE_LOGE("RefreshStreamIdsToGE failed: ge_graph is null");
     return ge::GRAPH_FAILED;
@@ -211,7 +210,6 @@ ge::graphStatus DAGAdapter::RefreshStreamIdsToGE(
     // 通过节点名称查找GE GNode
     ge::AscendString node_name(dag_node->GetName().c_str());
     auto gnode = ge_graph->FindNodeByName(node_name);
-
     if (gnode == nullptr) {
       GELOGD("Node not found in GE graph: %s", dag_node->GetName().c_str());
       ++skip_count;

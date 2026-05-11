@@ -23,7 +23,7 @@ REGISTER_CUSTOM_PASS("MiniDAGStreamPass")
             return ge::FAILED;
         }
 
-        // TODO: 当前 ByTopological 为空实现，后续可替换为实际算法
+        // 当前 ByTopological 为空实现，后续可替换为实际算法
         minidag::StreamAllocConfig config{-1, 0};
         minidag::DagStreamAllocator::ByTopological(*dag, config);
 
