@@ -668,9 +668,15 @@ Status CheckIfDynamicBatchScene(const NodePtr &data_node, bool &is_dynamic_batch
   std::string related_node_name;
   if (AttrUtils::GetStr(data_node->GetOpDesc(), kMbatchSwitchnName, related_node_name)) {
     if (related_node_name.empty()) {
+<<<<<<< Updated upstream
       REPORT_INNER_ERR_MSG("E19999", "The data node %s has switch node flag, but the value is empty",
                          data_node->GetName().c_str());
       GELOGE(INTERNAL_ERROR, "[Check][Param] The data node %s has switch node flag, but the value is empty",
+=======
+      REPORT_INNER_ERR_MSG("E19999", "The data node %s has SwitchN node flag, but the value is empty",
+                         data_node->GetName().c_str());
+      GELOGE(INTERNAL_ERROR, "[Check][Param] The data node %s has SwitchN node flag, but the value is empty",
+>>>>>>> Stashed changes
              data_node->GetName().c_str());
       return INTERNAL_ERROR;
     }
@@ -685,9 +691,15 @@ Status CheckIfDynamicBatchScene(const NodePtr &data_node, bool &is_dynamic_batch
     }
 
     if (mbatch_case_node == nullptr) {
+<<<<<<< Updated upstream
       REPORT_INNER_ERR_MSG("E19999", "The data node %s has switch node %s, but cannot find it on the graph",
                          data_node->GetName().c_str(), related_node_name.c_str());
       GELOGE(INTERNAL_ERROR, "[Check][Param] The data node %s has switch node %s, but cannot find it on the graph",
+=======
+      REPORT_INNER_ERR_MSG("E19999", "The data node %s has SwitchN node %s, but cannot find it on the graph",
+                         data_node->GetName().c_str(), related_node_name.c_str());
+      GELOGE(INTERNAL_ERROR, "[Check][Param] The data node %s has SwitchN node %s, but cannot find it on the graph",
+>>>>>>> Stashed changes
              data_node->GetName().c_str(), related_node_name.c_str());
       return INTERNAL_ERROR;
     }
@@ -1968,7 +1980,7 @@ Status GraphPrepare::UpdateDataNetOutputByStorageFormat() const {
     }
 
     if (node_ptr->GetType() == CONSTPLACEHOLDER) {
-      GE_ASSERT_SUCCESS(UpdateConstPlaceHolderByStorageFormat(node_ptr), "Update %s by storaged format failed.",
+      GE_ASSERT_SUCCESS(UpdateConstPlaceHolderByStorageFormat(node_ptr), "Update %s by storage format failed.",
                         node_ptr->GetName().c_str());
     }
   }

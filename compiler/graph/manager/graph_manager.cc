@@ -650,7 +650,11 @@ Status GraphManager::CheckRepeatAdd(uint32_t graph_id, bool &is_added) {
   // previous thread owns same graph_id has been in the middle of the AddGraph procession
   if (count > 1 && GetAddGraphCondition(graph_id) == kStartAdd) {
     std::unique_lock<std::mutex> lock(add_graph_mutex_);
+<<<<<<< Updated upstream
     GELOGD("waiting for build end of previous thread.");
+=======
+    GELOGD("Waiting for build end of previous thread.");
+>>>>>>> Stashed changes
     while (GetAddGraphCondition(graph_id) != kDoneAdded) {
       add_graph_cv_.wait(lock);
     }
@@ -819,7 +823,11 @@ Status GraphManager::CheckGraphExisted(const GraphId &graph_id, bool &is_added) 
   }
   // In multi-thread scenario, former thread owns same graph_id has been
   // in the middle of the AddGraph procession while following threads have to wait until
+<<<<<<< Updated upstream
   // done adding graph of the former graph, avoiding repetitively adding same graph.
+=======
+  // done adding graph of the former graph, avoiding repeatedly adding same graph.
+>>>>>>> Stashed changes
   is_added = false;
   if (CheckRepeatAdd(graph_id, is_added) != SUCCESS) {
     GELOGE(INTERNAL_ERROR, "[Check][RepeatAdd] for graph[id:%u] failed.", graph_id);
@@ -1567,7 +1575,11 @@ Status GraphManager::SubexpressionMigration(ComputeGraphPtr &compute_graph) cons
 
 Status GraphManager::StartForRunGraph(const GraphNodePtr &graph_node, const std::vector<GeTensor> &inputs,
                                       GeRootModelPtr &ge_root_model, uint64_t session_id, const aclrtStream stream) {
+<<<<<<< Updated upstream
   // it will not execute graph preprocess, optimize, partition, build if the graph has built successful.
+=======
+  // it will not execute graph pre-process, optimize, partition, build if the graph has built successful.
+>>>>>>> Stashed changes
   GE_CHECK_NOTNULL(graph_node);
   GE_CHECK_NOTNULL(graph_node->GetGraph());
   Status ret = SUCCESS;
@@ -1590,7 +1602,7 @@ Status GraphManager::StartForRunGraph(const GraphNodePtr &graph_node, const std:
     bool is_enable_autofuse = GetAutofuseFlagValue(kAutoFuseEnableOption) == "true";
     // Adapt to offline compile autofuse scenarios
     if (is_enable_autofuse && inputs.empty()) {
-      // static scence & dynamic atc scene
+      // static scene & dynamic atc scene
       GE_ASSERT_SUCCESS(ConstructInputTensors(compute_graph_ptr, hint_shape, ge_tensor_inputs),
                         "Construct model input tensor desc failed, maybe the input tensor desc is invalid.");
     } else if (is_enable_autofuse && !inputs.empty()){
@@ -3739,9 +3751,15 @@ void GraphManager::PreRunThreadV2() {
       GELOGE(INTERNAL_ERROR, "[Get][GraphCount] failed, graph id:%u.", graph_id);
       return;
     }
+<<<<<<< Updated upstream
     // Avoid repetitively prerun for graphs owns same graph_id in online inference concurrency
     if (count > 1 && graph_node->GetBuildFlag()) {
       GELOGD("Avoid repetitively prerun, graph_id:%u.", graph_id);
+=======
+    // Avoid repeatedly pre-run for graphs owns same graph_id in online inference concurrency
+    if (count > 1 && graph_node->GetBuildFlag()) {
+      GELOGD("Avoid repeatedly pre-run, graph_id:%u.", graph_id);
+>>>>>>> Stashed changes
       // In online inference concurrency scenario, graph_node is allowed to be locked for 'count' times
       graph_node->SetSemSize(count);
       graph_node->Lock();
@@ -3752,7 +3770,11 @@ void GraphManager::PreRunThreadV2() {
 
     GetThreadLocalContext() = args->context;
     UpdateLocalOmgContext(graph_id);
+<<<<<<< Updated upstream
     // Cannot be put ahead of the repetitively prerun judgement
+=======
+    // Cannot be put ahead of the repeatedly pre-run judgement
+>>>>>>> Stashed changes
     graph_node->Lock();
 
     if (graph_node->GetRunFlag()) {
@@ -4902,7 +4924,7 @@ Status GraphManager::UpdateRefreshableFeatureMemoryBase(uint32_t graph_id, const
     GE_ASSERT_SUCCESS(executor_->UpdateFeatureMemoryBase(graph_node, PtrToValue(memory), size), "update mem failed.");
   } else {
     if ((queryed.first != nullptr) && !is_refreshable) {
-      GELOGE(GE_GRAPH_REPEAT_OPERATION, "[Check][Memory] Refreshable reature memory base has been set, graph_id:%u.",
+      GELOGE(GE_GRAPH_REPEAT_OPERATION, "[Check][Memory] Refreshable feature memory base has been set, graph_id:%u.",
              graph_id);
       return GE_GRAPH_REPEAT_OPERATION;
     }
