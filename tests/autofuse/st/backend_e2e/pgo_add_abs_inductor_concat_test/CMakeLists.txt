@@ -22,8 +22,16 @@ add_test(NAME pgo_add_abs_inductor_concat_test_codegen
 set_tests_properties(pgo_add_abs_inductor_concat_test_codegen PROPERTIES LABELS "st;build_backend_test1;pgo_add_abs_inductor_concat_test_codegen")
 
 file(MAKE_DIRECTORY ${PGO_ADD_ABS_INDUCTOR_CONCAT_OUTPUT_DIR})
+add_custom_command(
+    OUTPUT ${PGO_ADD_ABS_INDUCTOR_CONCAT_TILING_DEF} ${PGO_ADD_ABS_INDUCTOR_CONCAT_HOST_CODE} ${PGO_ADD_ABS_INDUCTOR_CONCAT_DEVICE_CODE}
+    COMMAND $<TARGET_FILE:pgo_add_abs_inductor_concat_test_codegen>
+            --gtest_output=xml:${CMAKE_INSTALL_PREFIX}/report/st/pgo_add_abs_inductor_concat_test_codegen.xml
+    DEPENDS pgo_add_abs_inductor_concat_test_codegen
+    VERBATIM)
+add_custom_target(pgo_add_abs_inductor_concat_test_codegen_outputs
+    DEPENDS ${PGO_ADD_ABS_INDUCTOR_CONCAT_TILING_DEF} ${PGO_ADD_ABS_INDUCTOR_CONCAT_HOST_CODE} ${PGO_ADD_ABS_INDUCTOR_CONCAT_DEVICE_CODE})
 add_executable(pgo_add_abs_inductor_concat_test_e2e test_e2e_pgo_add_abs_inductor_concat_split_compile.cpp)
-add_dependencies(pgo_add_abs_inductor_concat_test_e2e pgo_add_abs_inductor_concat_test_codegen)
+add_dependencies(pgo_add_abs_inductor_concat_test_e2e pgo_add_abs_inductor_concat_test_codegen_outputs)
 target_link_libraries(pgo_add_abs_inductor_concat_test_e2e dl GTest::gtest GTest::gtest_main unified_dlog)
 target_include_directories(pgo_add_abs_inductor_concat_test_e2e PRIVATE ${PGO_ADD_ABS_INDUCTOR_CONCAT_WORKDIR})
 target_compile_definitions(pgo_add_abs_inductor_concat_test_e2e PRIVATE

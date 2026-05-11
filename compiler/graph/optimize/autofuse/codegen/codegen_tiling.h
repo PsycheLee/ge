@@ -151,7 +151,8 @@ struct CompileInfo {
                                        const ::ascir::FusedScheduledResult &fused_schedule_result,
                                        const std::string &tiling, const codegen::PgoShapeStringStream &pgo_shape_dim) const;
     std::string GenCandidateSolutionProtocolForInductor(const std::string &tiling) const;
-    std::string GenTopnSelectorHelpersForInductor(const std::string &tiling) const;
+    void GenDeduplicateCandidateSolutions(std::stringstream &ss) const;
+    std::string GenTopnSelectorHelpersForInductor() const;
     std::string GenSearchConfigProtocolForInductor() const;
     std::string GenBuiltinTfPgoConfigsForInductor() const;
     std::string GenInductorConfigParserForInductor() const;
@@ -163,7 +164,6 @@ struct CompileInfo {
     void GenGroupPerfForScheduleResult(std::stringstream &ss, size_t asc_graph_id, size_t result_id,
                                        const ::ascir::ScheduledResult &sched_result) const;
     std::string GenUpdateCurPerfAndBlockByGroupHelper() const;
-    std::string GenAppendCandidateSolutionForInductor(const std::string &tiling) const;
     void GenReprScheduleGroupFields(std::stringstream &ss, const ::ascir::ScheduleGroup &sg,
                                     const std::string &field_prefix, const std::string &emit_fn,
                                     const std::string &indent, bool emit_first_arg) const;

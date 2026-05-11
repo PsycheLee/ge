@@ -1218,7 +1218,13 @@ std::string AxesReorderSolverGen::GenSolverRunInvoke(const std::string &class_na
     codes += GenPGOSolverRunCode(class_name, high_perf_val, enable_equal_order_arg);
   }
 
-  std::string run_args = enable_multicore_ub_tradeoff + ", " + enable_block_loop_trade_off_by_perf + ", " +
+  std::string run_multicore_ub_tradeoff = enable_multicore_ub_tradeoff;
+  std::string run_block_loop_trade_off_by_perf = enable_block_loop_trade_off_by_perf;
+  if (enable_autofuse_pgo_ || is_inductor_scene_) {
+    run_multicore_ub_tradeoff = "runtime_enable_multicore_ub_tradeoff";
+    run_block_loop_trade_off_by_perf = "runtime_enable_block_loop_trade_off_by_perf";
+  }
+  std::string run_args = run_multicore_ub_tradeoff + ", " + run_block_loop_trade_off_by_perf + ", " +
                          high_perf_val + enable_equal_order_arg;
   codes += "    if (!solver.Run(" + run_args + ")) {\n";
   GELOGI(
@@ -1340,6 +1346,13 @@ std::string AxesReorderSolverGen::GenSolverFuncImpl() {
   }
   // Override solver input thresholds from pending_search_cfg_ (set by ExecutePGOSolver)
   if (enable_autofuse_pgo_ || is_inductor_scene_) {
+    const ge::char_t *runtime_enable_multicore_ub_tradeoff =
+        (NeedUBMultiCoreBalance() && (enable_multicore_ub_tradeoff_ || tiling_schedule_config_.trade_off_config.is_enable))
+            ? "true"
+            : "false";
+    codes += "    bool runtime_enable_multicore_ub_tradeoff = ";
+    codes += runtime_enable_multicore_ub_tradeoff;
+    codes += ";\n";
     codes += "    if (pending_search_cfg_ != nullptr) {\n";
     codes += "      if (pending_search_cfg_->ub_threshold_enabled) {\n";
     codes += "        input.ub_threshold = pending_search_cfg_->ub_threshold;\n";
@@ -1347,7 +1360,11 @@ std::string AxesReorderSolverGen::GenSolverFuncImpl() {
     codes += "      if (pending_search_cfg_->corenum_threshold_enabled) {\n";
     codes += "        input.corenum_threshold = pending_search_cfg_->corenum_threshold;\n";
     codes += "      }\n";
+    codes += "      runtime_enable_multicore_ub_tradeoff = pending_search_cfg_->enable_multicore_ub_tradeoff;\n";
     codes += "    }\n";
+    codes += "    const bool runtime_enable_block_loop_trade_off_by_perf = ";
+    codes += IsEnableBlockLoopTradeOffByPerf();
+    codes += " && !runtime_enable_multicore_ub_tradeoff;\n";
   }
   codes += "    " + class_name + " solver(input);\n";
   codes += GenSolverRunInvoke(class_name);
