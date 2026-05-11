@@ -113,7 +113,7 @@ Status KernelExTaskCodeBuilder::InitArgsTableBaseInfo(const TaskSemanticContribu
     semantic_.ordered_arg_values.push_back(out_addr);
   }
 
-  
+
   return SUCCESS;
 }
 
@@ -351,6 +351,19 @@ Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items)
   GELOGD("[OM2] start to generate kernel ex task distribute code.");
   const auto op_index = header_.op_index;
   items.emplace_back(ast_.Comment("============================= " + header_.op_name + " ==============================="));
+  for (const auto &input_addr : semantic_.input_addrs) {
+    items.push_back(ast_.VarDecl("auto", input_addr.symbol_hint,
+                                 GetAddr(total_dev_mem_ptr_, input_addr.mem_offset)));
+  }
+  for (const auto &workspace_addr : semantic_.workspace_addrs) {
+    items.push_back(ast_.VarDecl("auto", workspace_addr.symbol_hint,
+                                 GetAddr(total_dev_mem_ptr_, workspace_addr.mem_offset)));
+  }
+  for (const auto &output_addr : semantic_.output_addrs) {
+    items.push_back(ast_.VarDecl("auto", output_addr.symbol_hint,
+                                 GetAddr(total_dev_mem_ptr_, output_addr.mem_offset)));
+  }
+  
   auto args_var = ast_.Var("std::vector<uint8_t>", "op" + std::to_string(op_index) + "_args");
   items.emplace_back(ast_.VarDecl(args_var));
   items.emplace_back(args_var.Resize(sizeof(STR_FWK_OP_KERNEL)));
