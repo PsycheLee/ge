@@ -4,7 +4,7 @@
 
 - **Pattern 0**：`MatMul(a, b)` → `Add(..., c)`，图输入 `0/1/2` 对应 `a/b/c`；在模式图上按序 `capture_tensor`：**MatMul 输出**、**Add 输出**（与 C++ `CaptureTensor` 顺序一致）
 - **Pattern 1**：`BatchMatMulV2(a, b)` → `Add(..., c)`，同上三输入拓扑及相同 `capture_tensor` 顺序
-- **MeetRequirements**：由于当前TensorDesc 暂未开放，此处直接返回True
+- **MeetRequirements**：对匹配到的 **Add** 的两路输入做 **FP32（`DT_FLOAT`）** 校验；不满足时打印 `Only support Add inputs are fp32` 并返回 `False`（与 C++ 行为一致；Python 侧 dtype 解析方式见下文说明）
 - **Replacement**：`GEMM(r_a, r_b, r_c, alpha=1, beta=1, transpose_a, transpose_b)`（标量 `1.0` 对齐 C++ `CreateScalar(1)`）；`transpose_a` / `transpose_b` 由匹配到的 MatMul / BatchMatMul 节点属性推导（优先 `transpose_x1` / `transpose_x2`，`BatchMatMulV2` 可回退 `adj_x1` / `adj_x2`）
 - 继承 **`PatternFusionPass`**，实现 `patterns()` / `meet_requirements()` / `replacement()`；阶段为 **`BeforeInferShape`**
 - 注册名 **`PythonFuseMatMulAndAddCaptureTensorPass`**，与 C++ 注册名及示例 1 的 **`PythonFuseMatMulAndAddPass`** 区分，避免同进程重复注册冲突
@@ -38,15 +38,17 @@ export ASCEND_GE_PY_PASS_PATH=$PWD/src/python_fuse_matmul_add_capture_tensor_pas
 环境准备见 [构建说明](../../../../../docs/build.md)。
 
 ## 预期现象
-
 与 C++ capture tensor 样例类似，在 pattern / MeetRequirements / replacement 被调用时可看到：
-
 ```text
 Define pattern for FuseMatMulAndAddPass in capture tensor sample
 Define MeetRequirements for FuseMatMulAndAddPass in capture tensor sample
-TensorDesc 暂未开放，此处直接返回True
 Define replacement for FuseMatMulAndAddPass in capture tensor sample
 ```
+使用 `data/torch_forward_2.py`（非 FP32 输入等场景）时，在 `MeetRequirements` 阶段可看到：
+```text
+Only support Add inputs are fp32
+```
+（`Define replacement` 仅在通过 `MeetRequirements` 且生成替换图时出现。）
 
 
 直接运行 `python src/python_fuse_matmul_add_capture_tensor_pass.py` 只会打印注册提示，**不会**触发 GE 编译流程中的 pass 执行。
