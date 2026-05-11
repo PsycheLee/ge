@@ -266,14 +266,15 @@ static void InitOpsProtoManager() {
 GeExecutor::GeExecutor() {}
 
 Status GeExecutor::Initialize(const std::map<std::string, std::string> &options) {
+  GELOGI("[jikai] GeExecutor initial.");
   if (is_inited_) {
     GELOGW("Already initialized, no need to be initialized again.");
+    GELOGI("[jikai] GeExecutor finish.");
     return SUCCESS;
   }
 
   GELOGI("Init GeExecutor begin.");
   GE_ASSERT_GRAPH_SUCCESS(OpLibRegistry::GetInstance().PreProcessForCustomOp());
-  OpTilingManager::GetInstance().LoadSo();
 
   const std::string path_base = GetModelPath();
   const Status init_hostcpu_engine_status = HostCpuEngine::GetInstance().Initialize(path_base);
@@ -289,9 +290,15 @@ Status GeExecutor::Initialize(const std::map<std::string, std::string> &options)
   }
 
   GE_CHK_STATUS_RET_NOLOG(OpsKernelExecutorManager::GetInstance().Initialize(options));
-  InitOpsProtoManager();
+  // 先加载RT2的so
+  GELOGI("[jikai] GeExecutor load RT2 start.");
   gert::OppPackageUtils::LoadAllOppPackage();
-
+  OpTilingManager::GetInstance().LoadSo();
+  GELOGI("[jikai] GeExecutor load RT2 finish.");
+  // 再加载RT1的so
+  GELOGI("[jikai] GeExecutor load RT1 start.");
+  InitOpsProtoManager();
+  GELOGI("[jikai] GeExecutor load RT1 finish.");
   GE_CHK_STATUS_RET(HostMemManager::Instance().Initialize());
 
   const std::vector<rtMemType_t> mem_type{RT_MEMORY_HBM, RT_MEMORY_P2P_DDR};
@@ -322,6 +329,7 @@ Status GeExecutor::Initialize(const std::map<std::string, std::string> &options)
 
   is_inited_.store(true);
   GELOGI("Init GeExecutor over.");
+  GELOGI("[jikai] GeExecutor finish.");
   return SUCCESS;
 }
 
