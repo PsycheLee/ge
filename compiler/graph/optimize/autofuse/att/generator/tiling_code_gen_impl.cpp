@@ -3396,23 +3396,47 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResultPerGroup(const size_t asc_g
   tiling_func_.AddLine("      workspace_map.insert(workspace_map_filter_use.begin(), workspace_map_filter_use.end());");
   auto current_group_iter = graph_info.find(group_info.first);
   GE_ASSERT_TRUE(current_group_iter != graph_info.end(), "Current graph id not found in graph info.");
-  for (auto group_iter = std::next(current_group_iter); group_iter != graph_info.end(); ++group_iter) {
-    const auto &hardware_iter = hardware_map.find(group_iter->second.second);
-    if (hardware_iter != hardware_map.cend()) {
-      GenSetHardwareCodes(std::string("    tiling_data.") + group_iter->second.second, hardware_iter->second);
-    } else {
-      GELOGW("Hardware info not found for group %s.", group_iter->second.second.c_str());
+  if (config_.is_inductor_scene) {
+    for (const auto &group_iter : graph_info) {
+      if (group_iter.first == group_info.first) {
+        continue;
+      }
+      const auto &hardware_iter = hardware_map.find(group_iter.second.second);
+      if (hardware_iter != hardware_map.cend()) {
+        GenSetHardwareCodes(std::string("    tiling_data.") + group_iter.second.second, hardware_iter->second);
+      } else {
+        GELOGW("Hardware info not found for group %s.", group_iter.second.second.c_str());
+      }
+      auto [input_vars_set_code, need_update_second_group_input_vars] =
+          ProcessVarRelationsStatement(graph_info, var_relations_[asc_graph_id][impl_graph_id], group_iter.first, "      tiling_data.");
+      if (need_update_second_group_input_vars) {
+        tiling_func_.AddLine(input_vars_set_code);
+      }
+      tiling_func_.AddLine("      has_solution = " + group_iter.second.first + "::GetTiling(tiling_data." + group_iter.second.second + "_tiling_data, workspace_map, -1);");
+      tiling_func_.AddLine("      if (!has_solution) {");
+      tiling_func_.AddLine("        OP_LOGI(OP_NAME, \"No solution for " + group_info.second.second + " at " + group_iter.second.second + "\");");
+      tiling_func_.AddLine("        continue;");
+      tiling_func_.AddLine("      }");
     }
-    auto [input_vars_set_code, need_update_second_group_input_vars] =
-        ProcessVarRelationsStatement(graph_info, var_relations_[asc_graph_id][impl_graph_id], group_iter->first, "      tiling_data.");
-    if (need_update_second_group_input_vars) {
-      tiling_func_.AddLine(input_vars_set_code);
+  } else {
+    for (auto group_iter = std::next(current_group_iter); group_iter != graph_info.end(); ++group_iter) {
+      const auto &hardware_iter = hardware_map.find(group_iter->second.second);
+      if (hardware_iter != hardware_map.cend()) {
+        GenSetHardwareCodes(std::string("    tiling_data.") + group_iter->second.second, hardware_iter->second);
+      } else {
+        GELOGW("Hardware info not found for group %s.", group_iter->second.second.c_str());
+      }
+      auto [input_vars_set_code, need_update_second_group_input_vars] =
+          ProcessVarRelationsStatement(graph_info, var_relations_[asc_graph_id][impl_graph_id], group_iter->first, "      tiling_data.");
+      if (need_update_second_group_input_vars) {
+        tiling_func_.AddLine(input_vars_set_code);
+      }
+      tiling_func_.AddLine("      has_solution = " + group_iter->second.first + "::GetTiling(tiling_data." + group_iter->second.second + "_tiling_data, workspace_map, -1);");
+      tiling_func_.AddLine("      if (!has_solution) {");
+      tiling_func_.AddLine("        OP_LOGI(OP_NAME, \"No solution for " + group_info.second.second + " at " + group_iter->second.second + "\");");
+      tiling_func_.AddLine("        continue;");
+      tiling_func_.AddLine("      }");
     }
-    tiling_func_.AddLine("      has_solution = " + group_iter->second.first + "::GetTiling(tiling_data." + group_iter->second.second + "_tiling_data, workspace_map, -1);");
-    tiling_func_.AddLine("      if (!has_solution) {");
-    tiling_func_.AddLine("        OP_LOGI(OP_NAME, \"No solution for " + group_info.second.second + " at " + group_iter->second.second + "\");");
-    tiling_func_.AddLine("        continue;");
-    tiling_func_.AddLine("      }");
   }
   GenPGOUpdateTilingInfo(asc_graph_id, impl_graph_id);
   tiling_func_.AddLine("      auto workspaceSizeTmp = GetWorkspaceSize(tiling_data);");
