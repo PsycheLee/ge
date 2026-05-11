@@ -1001,6 +1001,20 @@ TEST_F(Om2CodegenModelBuilderUt, RenderDistribution_UsesSemanticLaunchAndArgs_Ai
   std::stringstream output;
   EmitCodeFromNodes(nodes, output);
   const auto code = output.str();
+  EXPECT_NE(code.find("std::vector<int64_t> op2_input0_shape = {1, 1, 224, 224};"), std::string::npos);
+  EXPECT_NE(code.find("Om2Tensor op2_input0 = BuildOm2Tensor(GET_ADDR(total_dev_mem_ptr_, 1024), "
+                      "200704UL, 0, 0, op2_input0_shape);"),
+            std::string::npos);
+  EXPECT_NE(code.find("FlattenHostArgs(op2_input0.device_address, op2_input1.device_address, "
+                      "op2_output0.device_address, op2_ws0)"),
+            std::string::npos);
+  EXPECT_NE(code.find("GetIsDataDump(\"add1\", model_id_, instance_handle_)"), std::string::npos);
+  EXPECT_NE(code.find("ReportLaunchedOm2Task(\"add1\", \"Add\", 2U, "
+                      "reinterpret_cast<uintptr_t>(args_table_.GetArgsInfo(0)->dev_addr), "
+                      "args_table_.GetArgsInfo(0)->size, {{&op2_input0, 0U}, {&op2_input1, 8U}}, "
+                      "{{&op2_output0, 16U}}, {PtrToU64(op2_ws0)}, {64U}, 0U, "
+                      "stream_list_[0], model_id_, instance_handle_)"),
+            std::string::npos);
   EXPECT_NE(code.find("args_table_.GetArgsInfo(" +
                           std::to_string(kernel_task.args_table_entry->table_index) + ")"),
             std::string::npos);
@@ -1008,6 +1022,35 @@ TEST_F(Om2CodegenModelBuilderUt, RenderDistribution_UsesSemanticLaunchAndArgs_Ai
   EXPECT_NE(code.find("func_handles_[" + std::to_string(kernel_task.launch.func_handle_index) + "]"),
             std::string::npos);
   EXPECT_EQ(code.find("func_handles_[" + std::to_string(stale_func_handle_index) + "]"), std::string::npos);
+}
+
+TEST_F(Om2CodegenModelBuilderUt, RenderDistribution_UsesConstInputTensor_Aicore_Ok) {
+  GeRootModelPtr ge_root_model = CreateGeRootModelWithConstInputOp();
+  ASSERT_NE(ge_root_model, nullptr);
+  Om2CodegenModel doc;
+  std::vector<TaskCodeBuilderPtr> task_builders;
+  ASSERT_EQ(BuildCodegenModel(ge_root_model, doc, &task_builders), SUCCESS);
+
+  ASSERT_EQ(task_builders.size(), 1U);
+  auto *kernel_builder = dynamic_cast<KernelTaskCodeBuilder *>(task_builders[0].get());
+  ASSERT_NE(kernel_builder, nullptr);
+  AstContext ast_ctx;
+  AstBuildContext ast(ast_ctx);
+  std::vector<BodyItem> items;
+  ASSERT_EQ(kernel_builder->RenderDistribution(items), SUCCESS);
+  const auto nodes = ast.Body(items);
+  std::stringstream output;
+  EmitCodeFromNodes(nodes, output);
+  const auto code = output.str();
+  EXPECT_NE(code.find("FlattenHostArgs(const_0.device_address, op2_input1.device_address, "
+                      "op2_output0.device_address, op2_ws0)"),
+            std::string::npos);
+  EXPECT_NE(code.find("ReportLaunchedOm2Task(\"add1\", \"Add\", 2U, "
+                      "reinterpret_cast<uintptr_t>(args_table_.GetArgsInfo(0)->dev_addr), "
+                      "args_table_.GetArgsInfo(0)->size, {{&const_0, 0U}, {&op2_input1, 8U}}, "
+                      "{{&op2_output0, 16U}}, {PtrToU64(op2_ws0)}, {64U}, 0U, "
+                      "stream_list_[0], model_id_, instance_handle_)"),
+            std::string::npos);
 }
 
 TEST_F(Om2CodegenModelBuilderUt, RenderDistribution_UsesSemanticLaunchAndArgs_Aicpu_Ok) {
