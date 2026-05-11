@@ -20,31 +20,17 @@ namespace ge {
 namespace {
 constexpr uint32_t kMask32Bits = 0xFFFFFFFFU;
 constexpr uint32_t kDsaKernelCredit = 100U;
+
+// DSA input address layout indices
+constexpr size_t kDSAInput1AddrIndex = 2U;
+constexpr size_t kDSAInput2AddrIndex = 3U;
+
+// DSA RtGeneralCtrl parameters
+constexpr uint32_t kDSARtGeneralCtrlInputCnt = 4U;
+constexpr uint32_t kDSARtGeneralCtrlSubType = 11U;
 }
 
-Status DSATaskCodeBuilder::Contribute(TaskSemanticContributeContext &context) {
-  FillTaskSemanticHeader(context, header_);
-  GE_ASSERT_NOTNULL(context.runtime);
-  GE_ASSERT_NOTNULL(context.op_desc);
-
-  const domi::DSATaskDef &dsa_task = context.task_def.dsa_task();
-
-  // ---- Step 1: Resolve addresses (aligns with v1 ParseTaskRunParam + GetAddrs) ----
-  GE_ASSERT_SUCCESS(Om2ModelUtils::ResolveInputAddrs(context, input_addrs_));
-  GE_ASSERT_SUCCESS(Om2ModelUtils::ResolveOutputAddrs(context, false, output_addrs_));
-  GE_ASSERT_SUCCESS(Om2ModelUtils::ResolveWorkspaceAddrs(context, workspace_addrs_));
-
-  GE_ASSERT_TRUE(output_addrs_.size() == kDSAOutputAddrSize,
-                 "[OM2][Check][Param] DSA op %s output addr size %zu != %zu",
-                 header_.op_name.c_str(), output_addrs_.size(), kDSAOutputAddrSize);
-  GE_ASSERT_TRUE(input_addrs_.size() >= kDSAInputAddrSize,
-                 "[OM2][Check][Param] DSA op %s input addr size %zu < %zu",
-                 header_.op_name.c_str(), input_addrs_.size(), kDSAInputAddrSize);
-  GE_ASSERT_TRUE(!workspace_addrs_.empty(), "[OM2][Check][Param] DSA op %s has no workspace addrs",
-                 header_.op_name.c_str());
-
-  // ---- Step 2: InitSqe (aligns with v1 InitSqe + InitWorkspace) ----
-  // SQE scalar fields
+Status DSATaskCodeBuilder::InitSqe(const domi::DSATaskDef &dsa_task) {
   dsa_sqe_.sqe_type = static_cast<uint8_t>(dsa_task.sqe_type());
   dsa_sqe_.start = static_cast<uint8_t>(dsa_task.start());
   dsa_sqe_.distribution_type = static_cast<uint8_t>(dsa_task.distribution_type());
@@ -53,7 +39,7 @@ Status DSATaskCodeBuilder::Contribute(TaskSemanticContributeContext &context) {
   dsa_sqe_.param_vld_bitmap = static_cast<uint8_t>(dsa_task.input_vld());
   dsa_sqe_.param_addr_val_bitmap = static_cast<uint8_t>(dsa_task.input_value_addr_flag());
 
-  // Seed: could be address or immediate value (aligns with v1 InitSqe step 4)
+  // Seed: could be address or immediate value
   dsa_sqe_.seed_is_addr = (dsa_task.seed_value_or_ptr() == kDSASetInputAddr);
   if (!dsa_sqe_.seed_is_addr) {
     const std::string &seed_bytes = dsa_task.args().seed_value_or_addr();
@@ -62,7 +48,7 @@ Status DSATaskCodeBuilder::Contribute(TaskSemanticContributeContext &context) {
     }
   }
 
-  // Random count: could be address or immediate value (aligns with v1 InitSqe step 5)
+  // Random count: could be address or immediate value
   dsa_sqe_.random_count_is_addr = (dsa_task.random_count_value_or_ptr() == kDSASetInputAddr);
   if (!dsa_sqe_.random_count_is_addr) {
     const std::string &count_bytes = dsa_task.args().random_count_value_or_addr();
@@ -71,7 +57,7 @@ Status DSATaskCodeBuilder::Contribute(TaskSemanticContributeContext &context) {
     }
   }
 
-  // Input1 for HBM workspace (aligns with v1 InitWorkspace)
+  // Input1 for HBM workspace
   dsa_sqe_.input1_is_addr = (dsa_task.input1_value_or_ptr() == kDSASetInputAddr);
   if (!dsa_sqe_.input1_is_addr) {
     const std::string &input1_bytes = dsa_task.args().input1_value_or_addr();
@@ -80,7 +66,7 @@ Status DSATaskCodeBuilder::Contribute(TaskSemanticContributeContext &context) {
     }
   }
 
-  // Input2 for HBM workspace (aligns with v1 InitWorkspace)
+  // Input2 for HBM workspace
   dsa_sqe_.input2_is_addr = (dsa_task.input2_value_or_ptr() == kDSASetInputAddr);
   if (!dsa_sqe_.input2_is_addr) {
     const std::string &input2_bytes = dsa_task.args().input2_value_or_addr();
@@ -88,14 +74,17 @@ Status DSATaskCodeBuilder::Contribute(TaskSemanticContributeContext &context) {
       GE_ASSERT_EOK(memcpy_s(&dsa_sqe_.input2_value, sizeof(uint64_t), input2_bytes.c_str(), sizeof(uint64_t)));
     }
   }
+  return SUCCESS;
+}
 
-  // ---- Step 3: Init HBM args table (aligns with v1 ParseTaskRunParam) ----
+Status DSATaskCodeBuilder::InitHbmArgsTable(TaskSemanticContributeContext &context) {
   const std::vector<int64_t> workspace_bytes = context.op_desc->GetWorkspaceBytes();
   GE_ASSERT_TRUE(!workspace_bytes.empty(), "[OM2][Check][Param] DSA op %s workspace bytes is empty",
                  header_.op_name.c_str());
   const size_t wks_count = workspace_addrs_.size();
-  GE_ASSERT_TRUE(workspace_bytes.size() >= wks_count,
-                 "[OM2][Check][Param] DSA op %s workspace bytes list too short", header_.op_name.c_str());
+  GE_ASSERT_TRUE((wks_count > 0U) && (workspace_bytes.size() >= wks_count),
+                 "[OM2][Check][Param] DSA op %s workspace addr count %zu or bytes list size %zu invalid",
+                 header_.op_name.c_str(), wks_count, workspace_bytes.size());
 
   const uint64_t dev_size = static_cast<uint64_t>(MemSizeAlign(
       static_cast<size_t>(workspace_bytes[wks_count - 1U]), static_cast<uint32_t>(sizeof(uint64_t))));
@@ -110,7 +99,6 @@ Status DSATaskCodeBuilder::Contribute(TaskSemanticContributeContext &context) {
   ++(*context.next_args_table_index);
   *context.next_host_args_offset += Om2ModelUtils::ArgsSizeAlign8(hbm_entry_->args_size);
 
-  // Collect IO addr refresh records
   for (auto &addr : input_addrs_) {
     if (addr.memory_app == MemoryAppType::kModelIo) {
       io_addr_refresh_records_.push_back(
@@ -125,6 +113,31 @@ Status DSATaskCodeBuilder::Contribute(TaskSemanticContributeContext &context) {
                               hbm_entry_->host_offset});
     }
   }
+  return SUCCESS;
+}
+
+Status DSATaskCodeBuilder::Contribute(TaskSemanticContributeContext &context) {
+  FillTaskSemanticHeader(context, header_);
+  GE_ASSERT_NOTNULL(context.runtime);
+  GE_ASSERT_NOTNULL(context.op_desc);
+
+  const domi::DSATaskDef &dsa_task = context.task_def.dsa_task();
+
+  GE_ASSERT_SUCCESS(Om2ModelUtils::ResolveInputAddrs(context, input_addrs_));
+  GE_ASSERT_SUCCESS(Om2ModelUtils::ResolveOutputAddrs(context, false, output_addrs_));
+  GE_ASSERT_SUCCESS(Om2ModelUtils::ResolveWorkspaceAddrs(context, workspace_addrs_));
+
+  GE_ASSERT_TRUE(output_addrs_.size() == kDSAOutputAddrSize,
+                 "[OM2][Check][Param] DSA op %s output addr size %zu != %zu",
+                 header_.op_name.c_str(), output_addrs_.size(), kDSAOutputAddrSize);
+  GE_ASSERT_TRUE(input_addrs_.size() >= kDSAInputAddrSize,
+                 "[OM2][Check][Param] DSA op %s input addr size %zu < %zu",
+                 header_.op_name.c_str(), input_addrs_.size(), kDSAInputAddrSize);
+  GE_ASSERT_TRUE(!workspace_addrs_.empty(), "[OM2][Check][Param] DSA op %s has no workspace addrs",
+                 header_.op_name.c_str());
+
+  GE_ASSERT_SUCCESS(InitSqe(dsa_task));
+  GE_ASSERT_SUCCESS(InitHbmArgsTable(context));
 
   GE_ASSERT_TRUE(header_.stream_id < context.runtime->stream_num,
                  "[OM2][Check][Param] stream list size:%u, cur:%u!", context.runtime->stream_num, header_.stream_id);
@@ -133,10 +146,133 @@ Status DSATaskCodeBuilder::Contribute(TaskSemanticContributeContext &context) {
   return SUCCESS;
 }
 
-Status DSATaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items) {
-  items.push_back(ast_.Comment("============================= " + header_.op_name + " ==============================="));
+void DSATaskCodeBuilder::RenderAddrLowHigh(const ExprRef &sqe_attr_low, const ExprRef &sqe_attr_high,
+                                           const std::string &addr_expr, std::vector<BodyItem> &items) {
+  items.push_back(ast_.Assign(sqe_attr_low,
+      ast_.StaticCast("uint32_t",
+          ast_.ReinterpretCast("uintptr_t", addr_expr) & ast_.UInt(kMask32Bits))));
+  items.push_back(ast_.Assign(sqe_attr_high,
+      ast_.StaticCast("uint32_t",
+          ast_.ReinterpretCast("uintptr_t", addr_expr) >> k32Bits)));
+}
 
-  // Address variable declarations
+void DSATaskCodeBuilder::RenderSqeAddrFields(const VarRef &sqe_var, std::vector<BodyItem> &items) {
+  // 1. dsaCfgResultAddr = output_addrs_[0]
+  RenderAddrLowHigh(sqe_var.Attr("dsaCfgResultAddrLow"), sqe_var.Attr("dsaCfgResultAddrHigh"),
+                    output_addrs_[0U].symbol_hint, items);
+
+  // 2. dsaCfgStateAddr
+  std::string state_addr;
+  if (workspace_addrs_.size() == kDSAWorkspaceAddrSize) {
+    state_addr = workspace_addrs_[0U].symbol_hint;
+  } else {
+    state_addr = input_addrs_[input_addrs_.size() - 1U].symbol_hint;
+  }
+  RenderAddrLowHigh(sqe_var.Attr("dsaCfgStateAddrLow"), sqe_var.Attr("dsaCfgStateAddrHigh"),
+                    state_addr, items);
+
+  // 3. dsaCfgParamAddr
+  auto param_addr_var = ast_.Var("uint64_t", "op" + std::to_string(header_.op_index) + "_dsa_param_addr");
+  items.push_back(ast_.VarDecl(param_addr_var,
+      ast_.StaticCast("uint64_t",
+          ast_.ReinterpretCast("uintptr_t",
+              args_table_.Attr("GetArgsInfo")(static_cast<int64_t>(hbm_entry_->table_index)).Arrow("dev_addr")))));
+  items.push_back(ast_.Assign(sqe_var.Attr("dsaCfgParamAddrLow"),
+      ast_.StaticCast("uint32_t", param_addr_var & ast_.UInt(kMask32Bits))));
+  items.push_back(ast_.Assign(sqe_var.Attr("dsaCfgParamAddrHigh"),
+      ast_.StaticCast("uint32_t", param_addr_var >> k32Bits)));
+}
+
+void DSATaskCodeBuilder::RenderSqeVarFields(const VarRef &sqe_var, std::vector<BodyItem> &items) {
+  // 4. dsaCfgSeed
+  auto seed_var = ast_.Var("uint64_t", "op" + std::to_string(header_.op_index) + "_dsa_seed");
+  if (dsa_sqe_.seed_is_addr) {
+    items.push_back(ast_.VarDecl(seed_var,
+        ast_.ReinterpretCast("uint64_t", input_addrs_[1U].symbol_hint)));
+  } else {
+    items.push_back(ast_.VarDecl(seed_var, ast_.UInt(dsa_sqe_.seed_value)));
+  }
+  items.push_back(ast_.Assign(sqe_var.Attr("dsaCfgSeedLow"),
+      ast_.StaticCast("uint32_t", seed_var & ast_.UInt(kMask32Bits))));
+  items.push_back(ast_.Assign(sqe_var.Attr("dsaCfgSeedHigh"),
+      ast_.StaticCast("uint32_t", seed_var >> k32Bits)));
+
+  // 5. dsaCfgNumber
+  auto count_var = ast_.Var("uint64_t", "op" + std::to_string(header_.op_index) + "_dsa_count");
+  if (dsa_sqe_.random_count_is_addr) {
+    items.push_back(ast_.VarDecl(count_var,
+        ast_.ReinterpretCast("uint64_t", input_addrs_[0U].symbol_hint)));
+  } else {
+    items.push_back(ast_.VarDecl(count_var, ast_.UInt(dsa_sqe_.random_count_value)));
+  }
+  items.push_back(ast_.Assign(sqe_var.Attr("dsaCfgNumberLow"),
+      ast_.StaticCast("uint32_t", count_var & ast_.UInt(kMask32Bits))));
+  items.push_back(ast_.Assign(sqe_var.Attr("dsaCfgNumberHigh"),
+      ast_.StaticCast("uint32_t", count_var >> k32Bits)));
+}
+
+void DSATaskCodeBuilder::BuildIoArgsVars(std::vector<Arg> &io_args_vars, std::vector<BodyItem> &items) {
+  // input1/input2
+  if (dsa_sqe_.input1_is_addr) {
+    io_args_vars.emplace_back(input_addrs_[kDSAInput1AddrIndex].symbol_hint);
+    if ((input_addrs_.size() == kDSAStateInputAddrSize) ||
+        ((input_addrs_.size() == kDSAArgsInputAddrSize) && (workspace_addrs_.size() == kDSAWorkspaceAddrSize))) {
+      io_args_vars.emplace_back(input_addrs_[kDSAInput2AddrIndex].symbol_hint);
+    }
+  } else {
+    auto input1_var = ast_.Var("uint64_t", "op" + std::to_string(header_.op_index) + "_dsa_input1");
+    items.push_back(ast_.VarDecl(input1_var, ast_.UInt(dsa_sqe_.input1_value)));
+    io_args_vars.emplace_back(input1_var);
+    auto input2_var = ast_.Var("uint64_t", "op" + std::to_string(header_.op_index) + "_dsa_input2");
+    if ((input_addrs_.size() == kDSAStateInputAddrSize) ||
+        ((input_addrs_.size() == kDSAArgsInputAddrSize) && (workspace_addrs_.size() == kDSAWorkspaceAddrSize))) {
+      items.push_back(ast_.VarDecl(input2_var, ast_.UInt(dsa_sqe_.input2_value)));
+    } else {
+      items.push_back(ast_.VarDecl(input2_var, ast_.UInt(0U)));
+    }
+    io_args_vars.emplace_back(input2_var);
+  }
+  // input/output addrs
+  for (auto &addr : input_addrs_) {
+    io_args_vars.emplace_back(addr.symbol_hint);
+  }
+  for (auto &addr : output_addrs_) {
+    io_args_vars.emplace_back(addr.symbol_hint);
+  }
+}
+
+void DSATaskCodeBuilder::RenderHbmArgsCopy(const VarRef &sqe_var, std::vector<BodyItem> &items) {
+  std::vector<Arg> io_args_vars;
+  BuildIoArgsVars(io_args_vars, items);
+
+  auto ioaddr_var = ast_.Var("std::vector<uint64_t>",
+                              "op" + std::to_string(header_.op_index) + "_dsa_iow_addr");
+  items.emplace_back(ast_.VarDecl(ioaddr_var, FlattenHostArgs(io_args_vars)));
+
+  items.push_back(ChkStatus(MemcpyS(
+      args_table_.Attr("GetArgsInfo")(static_cast<int64_t>(hbm_entry_->table_index)).Arrow("host_addr"),
+      args_table_.Attr("GetArgsInfo")(static_cast<int64_t>(hbm_entry_->table_index)).Arrow("size"),
+      ioaddr_var.Data(), ioaddr_var.Size() * ast_.Sizeof("uint64_t"))));
+
+  items.push_back(ChkStatus(AclrtMemcpy(
+      args_table_.Attr("GetArgsInfo")(static_cast<int64_t>(hbm_entry_->table_index)).Arrow("dev_addr"),
+      hbm_entry_->args_size,
+      ioaddr_var.Data(), ioaddr_var.Size() * ast_.Sizeof("uint64_t"),
+      "ACL_MEMCPY_HOST_TO_DEVICE")));
+
+  items.push_back(ChkRt(RtSetTaskTag(ast_.Str(header_.op_name))));
+
+  items.push_back(ChkStatus(ast_.Call("KernelDsaTaskDistribute", {
+      sqe_var.Ref().Addr(),
+      ast_.StaticCast("uint32_t", ast_.Sizeof("rtStarsDsaSqe_t")),
+      stream_list_[static_cast<int>(header_.stream_id)],
+      0})));
+}
+
+Status DSATaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items) {
+  items.push_back(ast_.Comment("============================= " + header_.op_name
+                               + " ==============================="));
+
   for (auto &addr : input_addrs_) {
     if (!addr.is_reused_from_upstream) {
       items.push_back(ast_.VarDecl("auto", addr.symbol_hint,
@@ -158,11 +294,9 @@ Status DSATaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items) {
     }
   }
 
-  // Build DSA SQE struct
   auto sqe_var = ast_.Var("rtStarsDsaSqe_t", "op" + std::to_string(header_.op_index) + "_dsa_sqe");
   items.push_back(ast_.VarDecl(sqe_var, ast_.InitList({})));
 
-  // SQE scalar fields (from dsa_sqe_)
   items.push_back(ast_.Assign(sqe_var.Attr("sqeHeader").Attr("type"), ast_.UInt(dsa_sqe_.sqe_type)));
   items.push_back(ast_.Assign(sqe_var.Attr("start"), ast_.UInt(dsa_sqe_.start)));
   items.push_back(ast_.Assign(sqe_var.Attr("functionType"), ast_.UInt(dsa_sqe_.distribution_type)));
@@ -172,134 +306,20 @@ Status DSATaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items) {
   items.push_back(ast_.Assign(sqe_var.Attr("paramAddrValBitmap"), ast_.UInt(dsa_sqe_.param_addr_val_bitmap)));
   items.push_back(ast_.Assign(sqe_var.Attr("kernelCredit"), kDsaKernelCredit));
 
-  // 1. dsaCfgResultAddr = output_addrs_[0] (aligns with v1 InitSqe step 1)
-  const std::string result_addr = output_addrs_[0U].symbol_hint;
-  items.push_back(ast_.Assign(sqe_var.Attr("dsaCfgResultAddrLow"),
-      ast_.StaticCast("uint32_t",
-          ast_.ReinterpretCast("uintptr_t", result_addr) & ast_.UInt(kMask32Bits))));
-  items.push_back(ast_.Assign(sqe_var.Attr("dsaCfgResultAddrHigh"),
-      ast_.StaticCast("uint32_t",
-          ast_.ReinterpretCast("uintptr_t", result_addr) >> k32Bits)));
-
-  // 2. dsaCfgStateAddr (aligns with v1 InitSqe step 2)
-  std::string state_addr;
-  if (workspace_addrs_.size() == kDSAWorkspaceAddrSize) {
-    state_addr = workspace_addrs_[0U].symbol_hint;
-  } else {
-    state_addr = input_addrs_[input_addrs_.size() - 1U].symbol_hint;
-  }
-  items.push_back(ast_.Assign(sqe_var.Attr("dsaCfgStateAddrLow"),
-      ast_.StaticCast("uint32_t",
-          ast_.ReinterpretCast("uintptr_t", state_addr) & ast_.UInt(kMask32Bits))));
-  items.push_back(ast_.Assign(sqe_var.Attr("dsaCfgStateAddrHigh"),
-      ast_.StaticCast("uint32_t",
-          ast_.ReinterpretCast("uintptr_t", state_addr) >> 32)));
-
-  // 3. dsaCfgParamAddr (aligns with v1 InitSqe step 3)
-  //    v1: cfg_param_addr = (hbm_workspace_args_ == 0UL) ? workspace_input_addr : hbm_workspace_args_
-  //    OM2: hbm_entry_ dev_addr corresponds to hbm_workspace_args_, workspace_addrs_[last] is fallback
-  auto param_addr_var = ast_.Var("uint64_t", "op" + std::to_string(header_.op_index) + "_dsa_param_addr");
-  items.push_back(ast_.VarDecl(param_addr_var,
-      ast_.StaticCast("uint64_t",
-          ast_.ReinterpretCast("uintptr_t",
-              args_table_.Attr("GetArgsInfo")(static_cast<int64_t>(hbm_entry_->table_index)).Arrow("dev_addr")))));
-  items.push_back(ast_.Assign(sqe_var.Attr("dsaCfgParamAddrLow"),
-      ast_.StaticCast("uint32_t", param_addr_var & ast_.UInt(kMask32Bits))));
-  items.push_back(ast_.Assign(sqe_var.Attr("dsaCfgParamAddrHigh"),
-      ast_.StaticCast("uint32_t", param_addr_var >> k32Bits)));
-
-  // 4. dsaCfgSeed (aligns with v1 InitSqe step 4)
-  auto seed_var = ast_.Var("uint64_t", "op" + std::to_string(header_.op_index) + "_dsa_seed");
-  if (dsa_sqe_.seed_is_addr) {
-    items.push_back(ast_.VarDecl(seed_var,
-        ast_.ReinterpretCast("uint64_t", input_addrs_[1U].symbol_hint)));
-  } else {
-    items.push_back(ast_.VarDecl(seed_var, ast_.UInt(dsa_sqe_.seed_value)));
-  }
-  items.push_back(ast_.Assign(sqe_var.Attr("dsaCfgSeedLow"),
-      ast_.StaticCast("uint32_t", seed_var & ast_.UInt(kMask32Bits))));
-  items.push_back(ast_.Assign(sqe_var.Attr("dsaCfgSeedHigh"),
-      ast_.StaticCast("uint32_t", seed_var >> 32)));
-
-  // 5. dsaCfgNumber (aligns with v1 InitSqe step 5)
-  auto count_var = ast_.Var("uint64_t", "op" + std::to_string(header_.op_index) + "_dsa_count");
-  if (dsa_sqe_.random_count_is_addr) {
-    items.push_back(ast_.VarDecl(count_var,
-        ast_.ReinterpretCast("uint64_t", input_addrs_[0U].symbol_hint)));
-  } else {
-    items.push_back(ast_.VarDecl(count_var, ast_.UInt(dsa_sqe_.random_count_value)));
-  }
-  items.push_back(ast_.Assign(sqe_var.Attr("dsaCfgNumberLow"),
-      ast_.StaticCast("uint32_t", count_var & ast_.UInt(kMask32Bits))));
-  items.push_back(ast_.Assign(sqe_var.Attr("dsaCfgNumberHigh"),
-      ast_.StaticCast("uint32_t", count_var >> 32)));
-
-  // Copy HBM workspace args to args table (aligns with v1 InitWorkspace + workspace_io_addrs_)
-  // v1 workspace_io_addrs_ order: [input1, input2, input_addrs..., output_addrs...]
-  std::vector<Arg> io_args_vars;
-  // 1. input1/input2 (aligns with v1 InitWorkspace)
-  if (dsa_sqe_.input1_is_addr) {
-    io_args_vars.emplace_back(input_addrs_[2U].symbol_hint);
-    if ((input_addrs_.size() == kDSAStateInputAddrSize) ||
-        ((input_addrs_.size() == kDSAArgsInputAddrSize) && (workspace_addrs_.size() == kDSAWorkspaceAddrSize))) {
-      io_args_vars.emplace_back(input_addrs_[3U].symbol_hint);
-    }
-  } else {
-    auto input1_var = ast_.Var("uint64_t", "op" + std::to_string(header_.op_index) + "_dsa_input1");
-    items.push_back(ast_.VarDecl(input1_var, ast_.UInt(dsa_sqe_.input1_value)));
-    io_args_vars.emplace_back(input1_var);
-    auto input2_var = ast_.Var("uint64_t", "op" + std::to_string(header_.op_index) + "_dsa_input2");
-    if ((input_addrs_.size() == kDSAStateInputAddrSize) ||
-        ((input_addrs_.size() == kDSAArgsInputAddrSize) && (workspace_addrs_.size() == kDSAWorkspaceAddrSize))) {
-      items.push_back(ast_.VarDecl(input2_var, ast_.UInt(dsa_sqe_.input2_value)));
-    } else {
-      items.push_back(ast_.VarDecl(input2_var, ast_.UInt(0U)));
-    }
-    io_args_vars.emplace_back(input2_var);
-  }
-  // 2. input/output addrs (aligns with v1 Init appending input_data_addrs + output_data_addrs)
-  for (auto &addr : input_addrs_) {
-    io_args_vars.emplace_back(addr.symbol_hint);
-  }
-  for (auto &addr : output_addrs_) {
-    io_args_vars.emplace_back(addr.symbol_hint);
-  }
-  const std::string ioaddr_var_name = "op" + std::to_string(header_.op_index) + "_dsa_iow_addr";
-  auto ioaddr_var = ast_.Var("std::vector<uint64_t>", ioaddr_var_name);
-  items.emplace_back(ast_.VarDecl(ioaddr_var, FlattenHostArgs(io_args_vars)));
-
-  items.push_back(ChkStatus(MemcpyS(
-      args_table_.Attr("GetArgsInfo")(static_cast<int64_t>(hbm_entry_->table_index)).Arrow("host_addr"),
-      args_table_.Attr("GetArgsInfo")(static_cast<int64_t>(hbm_entry_->table_index)).Arrow("size"),
-      ioaddr_var.Data(), ioaddr_var.Size() * ast_.Sizeof("uint64_t"))));
-
-  items.push_back(ChkStatus(AclrtMemcpy(
-      args_table_.Attr("GetArgsInfo")(static_cast<int64_t>(hbm_entry_->table_index)).Arrow("dev_addr"),
-      hbm_entry_->args_size,
-      ioaddr_var.Data(), ioaddr_var.Size() * ast_.Sizeof("uint64_t"),
-      "ACL_MEMCPY_HOST_TO_DEVICE")));
-
-  // Set task tag for profiling
-  items.push_back(ChkRt(RtSetTaskTag(ast_.Str(header_.op_name))));
-
-  // Call KernelDsaTaskDistribute (same signature as rtStarsTaskLaunchWithFlag)
-  items.push_back(ChkStatus(ast_.Call("KernelDsaTaskDistribute", {
-      sqe_var.Ref().Addr(),
-      ast_.StaticCast("uint32_t", ast_.Sizeof("rtStarsDsaSqe_t")),
-      stream_list_[static_cast<int>(header_.stream_id)],
-      0})));
+  RenderSqeAddrFields(sqe_var, items);
+  RenderSqeVarFields(sqe_var, items);
+  RenderHbmArgsCopy(sqe_var, items);
 
   return SUCCESS;
 }
 
 Status DSATaskCodeBuilder::RenderDistHelper(std::vector<DeclNode *> &items) {
-  // Same signature and implementation as rtStarsTaskLaunchWithFlag
   auto sqe = ast_.Var("const void *const", "sqe");
   auto sqe_len = ast_.Var("const uint32_t", "sqeLen");
   auto stream = ast_.Var("aclrtStream &", "stream");
   auto flag = ast_.Var("const uint32_t", "flag");
 
-  auto inputs = ast_.Var("std::array<uintptr_t, 4U>", "inputs");
+  auto inputs = ast_.Var("std::array<uintptr_t, kDSARtGeneralCtrlInputCnt>", "inputs");
 
   items.push_back(ast_.DefineFunction("KernelDsaTaskDistribute",
       {sqe, sqe_len, stream, flag}, "aclError", {
@@ -310,8 +330,8 @@ Status DSATaskCodeBuilder::RenderDistHelper(std::vector<DeclNode *> &items) {
           ast_.StaticCast("uintptr_t", flag),
       })),
       ChkRt(RtGeneralCtrl(inputs[0].Addr(),
-                           ast_.StaticCast("uint32_t", 4U),
-                           ast_.StaticCast("uint32_t", 11U))),
+                           ast_.StaticCast("uint32_t", kDSARtGeneralCtrlInputCnt),
+                           ast_.StaticCast("uint32_t", kDSARtGeneralCtrlSubType))),
       ast_.Return("ACL_SUCCESS"),
   }));
   return SUCCESS;

@@ -28,10 +28,6 @@ constexpr uint32_t kAlign8B = 8U;
 uint64_t Om2ModelUtils::GetWorkspaceMemTypeByPriority(const bool is_p2p_memory, const bool is_l1_memory,
                                                       const bool is_ub_memory,
                                                       const bool session_scope_memory) {
-  GELOGI("GetWorkspaceMemTypeByPriority: is_p2p_memory %d, is_l1_memory %d, is_ub_memory %d, session_scope_memory %d.",
-         is_p2p_memory, is_l1_memory, is_ub_memory, session_scope_memory);
-  GELOGI("RT_MEMORY_P2P_DDR[%" PRIu64 "], RT_MEMORY_L1[%" PRIu64 "], kRtMemoryUB[%" PRIu64 "], sessionScopeMemory[%" PRIu64 "], RT_MEMORY_HBM[%" PRIu64 "].",
-          RT_MEMORY_P2P_DDR, RT_MEMORY_L1, kRtMemoryUB, kSessionScopeMemoryMask | RT_MEMORY_HBM, RT_MEMORY_HBM);
   if (is_p2p_memory) {
     return RT_MEMORY_P2P_DDR;
   }
@@ -348,9 +344,7 @@ Status Om2ModelUtils::ConstructWorkspaceAddr(const TaskSemanticContributeContext
          index, memory_type, is_p2p_memory, is_l1_memory, is_ub_memory, session_scope_memory,
          attrs.has_mem_type_workspace ? static_cast<uint64_t>(attrs.workspace_memory_type[index]) : 0UL,
          attrs.has_mem_type_attr ? static_cast<uint64_t>(attrs.v_memory_type[index]) : 0UL);
-  if (memory_type == (kSessionScopeMemoryMask | RT_MEMORY_HBM)) {
-    // session scope memory offset is 0-based, skip total_mem_size validation
-  } else if (memory_type != RT_MEMORY_HBM) {
+  if (memory_type != RT_MEMORY_HBM && memory_type != (kSessionScopeMemoryMask | RT_MEMORY_HBM)) {
     REPORT_INNER_ERR_MSG("E19999", "Workspace mem type[%" PRIu64 "] is invalid, must be RT_MEMORY_HBM.", memory_type);
     GELOGE(ge::FAILED, "[OM2] Workspace mem type[%" PRIu64 "] is invalid, must be RT_MEMORY_HBM.", memory_type);
     return FAILED;
@@ -452,15 +446,15 @@ Status Om2ModelUtils::GetRtAddress(const TaskSemanticContributeContext &context,
   } else if (is_check_var_manager && (context.runtime->logic_var_base <= logic_addr)
              && (logic_addr < (context.runtime->logic_var_base + max_var_mem_size))) {
     const auto iter = context.fileconst_output_offset_to_varname->find(logic_addr);
-    if (iter != context.weight_offset_to_varname->end()) {
+    if (iter != context.fileconst_output_offset_to_varname->end()) {
       addr_node.symbol_hint = iter->second;
       addr_node.kind = AddrValueKind::kConstTensor;
       addr_node.mem_offset = logic_addr;
       addr_node.is_reused_from_upstream = true;
       mem_type = kConstantMemType;
     } else {
-      REPORT_INNER_ERR_MSG("E19999", "Var Manager has not impl, logic addr:0x%" PRIx64 " abnormal", static_cast<uint64_t>(logic_addr));
-      GELOGE(PARAM_INVALID, "[Check][Param] Var Manager has not impl, logic addr:0x%" PRIx64 " is abnormal", logic_addr);
+      REPORT_INNER_ERR_MSG("E19999", "Var Manager is not implemented, logic addr:0x%" PRIx64 " abnormal", static_cast<uint64_t>(logic_addr));
+      GELOGE(PARAM_INVALID, "[Check][Param] Var Manager is not implemented, logic addr:0x%" PRIx64 " is abnormal", logic_addr);
       return PARAM_INVALID;
     }
     return SUCCESS;

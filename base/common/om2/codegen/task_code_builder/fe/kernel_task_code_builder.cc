@@ -245,8 +245,8 @@ Status KernelTaskCodeBuilder::CopyTilingDataIfNeeded(const TaskSemanticContribut
   }
 
   if (is_soft_sync_op_ && Om2CodegenUtils::IsAllKernel(context.task_type)) {
-    REPORT_INNER_ERR_MSG("E19999", "Unsupport scenario for soft sync.");
-    GELOGE(FAILED, "[OM2] Unsupport scenario, is_soft_sync_op_[%d], task_type[%d].", is_soft_sync_op_,
+    REPORT_INNER_ERR_MSG("E19999", "Unsupported scenario for soft sync.");
+    GELOGE(FAILED, "[OM2] Unsupported scenario, is_soft_sync_op_[%d], task_type[%d].", is_soft_sync_op_,
                    static_cast<int32_t>(context.task_type));
     return FAILED;
   }
@@ -313,9 +313,9 @@ Status KernelTaskCodeBuilder::ConstructDfxInfo(const ge::OpDescPtr &op_desc,
     max_size = static_cast<int64_t>(kMaxTilingDataSize);
   }
 
-  const auto memcheck_info_capcity = ge::RoundUp(static_cast<uint64_t>(max_size), sizeof(uintptr_t));
-  GELOGI("Get memcheck info capcity: %zu, op_name: %s", memcheck_info_capcity, op_desc->GetNamePtr());
-  const auto memcheck_data_holder = gert::TilingData::CreateCap(memcheck_info_capcity);
+  const auto memcheck_info_capacity = ge::RoundUp(static_cast<uint64_t>(max_size), sizeof(uintptr_t));
+  GELOGI("Get memcheck info capcity: %zu, op_name: %s", memcheck_info_capacity, op_desc->GetNamePtr());
+  const auto memcheck_data_holder = gert::TilingData::CreateCap(memcheck_info_capacity);
   auto memcheck_data = reinterpret_cast<gert::TilingData *>(memcheck_data_holder.get());
   int64_t memcheck_start_size = 0L;
   GE_ASSERT_SUCCESS(GetMemCheckStartSize(op_desc, tiling_data_size, memcheck_start_size));
@@ -390,7 +390,7 @@ ge::Status KernelTaskCodeBuilder::GetMemCheckStartSize(const ge::OpDescPtr &op_d
   if (ori_param_size > 0LL) {
     // tik场景下TilingAppendMem添加的数据需要从偏移为ori_param_size的地址开始添加，此处需要将DataSize设置成ori_param_size
     GE_ASSERT_TRUE(origin_tiling_data_size <= ori_param_size);
-    GELOGI("Current tiling data size: %zu, set ori_para_size to %lld by attr, op_name: %s",
+    GELOGI("Current tiling data size: %zu, set ori_param_size to %lld by attr, op_name: %s",
           origin_tiling_data_size, ori_param_size, op_desc->GetNamePtr());
   } else {
     ori_param_size = ((origin_tiling_data_size + sizeof(int64_t) - 1UL) / sizeof(int64_t)) * sizeof(int64_t);
@@ -403,23 +403,23 @@ ge::Status KernelTaskCodeBuilder::GetMemCheckStartSize(const ge::OpDescPtr &op_d
 
 Status KernelTaskCodeBuilder::CheckTaskSupport() const {
   if (op_need_print_) {
-    REPORT_INNER_ERR_MSG("E19999", "Unsupport scenario for dfx.");
-    GELOGE(FAILED, "Unsupport scenario for dfx.");
+    REPORT_INNER_ERR_MSG("E19999", "Unsupported scenario for dfx.");
+    GELOGE(FAILED, "Unsupported scenario for dfx.");
     return FAILED;
   }
   if (is_soft_sync_op_) {
-    REPORT_INNER_ERR_MSG("E19999", "Unsupport scenario for dfx.");
-    GELOGE(FAILED, "Unsupport scenario for static_to_dynamic_softsync_op.");
+    REPORT_INNER_ERR_MSG("E19999", "Unsupported scenario for dfx.");
+    GELOGE(FAILED, "Unsupported scenario for static_to_dynamic_softsync_op.");
     return FAILED;
   }
   if (is_separately_clean_task_) {
-    REPORT_INNER_ERR_MSG("E19999", "Unsupport scenario for dfx.");
-    GELOGE(FAILED, "Unsupport scenario for atomic clean task.");
+    REPORT_INNER_ERR_MSG("E19999", "Unsupported scenario for dfx.");
+    GELOGE(FAILED, "Unsupported scenario for atomic clean task.");
     return FAILED;
   }
   if (is_blocking_aicpu_op_) {
-    REPORT_INNER_ERR_MSG("E19999", "Unsupport scenario for dfx.");
-    GELOGE(FAILED, "Unsupport scenario for blocking_op.");
+    REPORT_INNER_ERR_MSG("E19999", "Unsupported scenario for dfx.");
+    GELOGE(FAILED, "Unsupported scenario for blocking_op.");
     return FAILED;
   }
   return SUCCESS;
@@ -777,7 +777,8 @@ Status KernelTaskCodeBuilder::BuildAddrGenInfoFromSemantic(const AddrSemantic &s
       
       addr_gen_info.nodes.emplace_back(ast_.VarDecl(tiling_data_addr_var, nullptr));
       addr_gen_info.nodes.emplace_back(ChkStatus(ast_.Call("MallocDeviceMemory",
-                                                           {tiling_data_addr_var, tiling_data_.size(), 2, dev_dynamic_mem_ptrs_})));
+                                                           {tiling_data_addr_var, tiling_data_.size(), 2,
+                                                            dev_dynamic_mem_ptrs_})));
       addr_gen_info.nodes.emplace_back(ChkStatus(AclrtMemcpy(tiling_data_addr_var, tiling_data_.size(),
                                                              tiling_data_str_var, tiling_data_.size(),
                                                              "ACL_MEMCPY_HOST_TO_DEVICE")));
@@ -1035,9 +1036,9 @@ Status KernelTaskCodeBuilder::ParseExtTopicType(AicpuExtInfo &aicpu_ext_info, co
       type);
     return ACL_ERROR_GE_PARAM_INVALID;
   } else if (deploy_type_flag == static_cast<int32_t>(RT_KERNEL_HOST_ONLY)) {
-    REPORT_INNER_ERR_MSG("E19999", "Unsupport scenario. Node[%s], infoType=%d, infoLen=%u.", node_name.c_str(),
+    REPORT_INNER_ERR_MSG("E19999", "Unsupported scenario. Node[%s], infoType=%d, infoLen=%u.", node_name.c_str(),
                       aicpu_ext_info.infoType, aicpu_ext_info.infoLen);
-    GELOGE(FAILED, "[OM2] Unsupport scenario. Node[%s], infoType=%d, infoLen=%u.",
+    GELOGE(FAILED, "[OM2] Unsupported scenario. Node[%s], infoType=%d, infoLen=%u.",
                   node_name.c_str(), aicpu_ext_info.infoType, aicpu_ext_info.infoLen);
     return FAILED;
   }
@@ -1172,10 +1173,10 @@ Status KernelTaskCodeBuilder::ParseArgsFormat(const OpDescPtr &op_desc, ArgsForm
     } else if (arg_format.addr_type == AddrType::TILING_CONTEXT &&
                (arg_format.ir_idx == static_cast<int32_t>(TilingContextSubType::TILING_CONTEXT) ||
                 arg_format.ir_idx == static_cast<int32_t>(TilingContextSubType::TILING_DATA))) {
-      REPORT_INNER_ERR_MSG("E19999", "Unsupport scenario. addr_type[%d], ir_idx[%d].",
+      REPORT_INNER_ERR_MSG("E19999", "Unsupported scenario. addr_type[%d], ir_idx[%d].",
                      static_cast<int32_t>(AddrType::TILING_CONTEXT),
                      arg_format.ir_idx);
-      GELOGE(FAILED, "[OM2] Unsupport scenario. addr_type[%d], ir_idx[%d].",
+      GELOGE(FAILED, "[OM2] Unsupported scenario. addr_type[%d], ir_idx[%d].",
                      static_cast<int32_t>(AddrType::TILING_CONTEXT), arg_format.ir_idx);
       return FAILED;
     }

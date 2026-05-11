@@ -18,6 +18,10 @@
 #include "common/om2/codegen/om2_codegen_utils.h"
 
 namespace ge {
+constexpr uint64_t kDefaultMemBlockSize = 2UL * 1024UL * 1024UL;
+constexpr uint64_t kTsMemBlockSize = 4UL * 1024UL;
+constexpr uint64_t kMemAlignSize = 512UL;
+
 LoadAndRunFileCodeGenerator::LoadAndRunFileCodeGenerator(AstBuildContext &ast) : Om2ModelClassGeneratorBase(ast) {}
 
 std::vector<DeclNode *> LoadAndRunFileCodeGenerator::BuildAnonymousNamespaceItems(
@@ -148,11 +152,11 @@ Status LoadAndRunFileCodeGenerator::BuildCommonHelperFunctions(std::vector<DeclN
 
   items.push_back(ast_.Field("constexpr uint16_t", "GE_MODULE_NAME_U16", GE_MODULE_NAME_U16));
   items.push_back(ast_.DefineFunction("MallocDeviceMemory", {dev_ptr, size, mem_type, mem_ptrs}, "aclError", {
-      ast_.VarDecl(block_size, (2 * 1024 * 1024)),
+      ast_.VarDecl(block_size, kDefaultMemBlockSize),
       ast_.If(mem_type == "RT_MEMORY_TS", {
-          ast_.Assign(block_size, (4 * 1024)),
+          ast_.Assign(block_size, kTsMemBlockSize),
       }),
-      ast_.VarDecl(aligned_size, ((size + 512) - 1) / 512 * 512),
+      ast_.VarDecl(aligned_size, ((size + kMemAlignSize) - 1) / kMemAlignSize * kMemAlignSize),
       ast_.VarDecl(final_block_size, ((aligned_size + block_size) - 1) / block_size * block_size),
       ast_.VarDecl(rt_ret, RtMalloc(dev_ptr.Addr(), final_block_size, mem_type, "GE_MODULE_NAME_U16")),
       ast_.If((rt_ret != "RT_ERROR_NONE") || (dev_ptr == nullptr), {

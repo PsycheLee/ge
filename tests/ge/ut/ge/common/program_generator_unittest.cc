@@ -2361,19 +2361,11 @@ TEST_F(ProgramGeneratorUt, GetRtAddress_MatchedMemoryInfo_ReturnsParamInvalid) {
 GeRootModelPtr CreateGeRootModelWithAicoreTilingOp() {
   auto graph = gert::ShareGraph::AicoreStaticGraph();
   graph->TopologicalSorting();
-  for (const auto &node : graph->GetDirectNode()) {
-    auto op_desc = node->GetOpDesc();
-    if ((op_desc != nullptr) && (op_desc->GetType() == "Add")) {
-      op_desc->AppendIrInput("x1", kIrInputRequired);
-      op_desc->AppendIrInput("x2", kIrInputRequired);
-      op_desc->AppendIrOutput("y", kIrOutputRequired);
-    }
-  }
   gert::GeModelBuilder builder(graph);
   auto ge_root_model =
       builder
           .AddTaskDef("Add",
-                      gert::AiCoreTaskDefFaker("add_stub").ArgsFormat("{i_desc0}{i_desc1}{o_desc0}{event_addr}{ffts_addr}{overflow_addr}{t}"))
+                      gert::AiCoreTaskDefFaker("add_stub").ArgsFormat("{i_instance0*}{i_instance1*}{o_instance0*}{ws0*}{event_addr}{ffts_addr}{overflow_addr}{t}"))
           .FakeTbeBin({"Add"})
           .BuildGeRootModel();
   auto &compute_graph = ge_root_model->GetRootGraph();
@@ -2391,6 +2383,9 @@ GeRootModelPtr CreateGeRootModelWithAicoreTilingOp() {
     } else {
       (void)AttrUtils::SetBool(op_desc, GLOBALWORKSPACE_TYPE, true);
       (void)AttrUtils::SetBool(op_desc, "_memcheck", true);
+      op_desc->AppendIrInput("x1", kIrInputRequired);
+      op_desc->AppendIrInput("x2", kIrInputRequired);
+      op_desc->AppendIrOutput("y", kIrOutputRequired);
       op_desc->SetInputOffset(std::vector<int64_t>(op_desc->GetInputsSize(), 1024));
       op_desc->SetOutputOffset(std::vector<int64_t>(op_desc->GetOutputsSize(), 1024));
       op_desc->SetWorkspaceBytes(std::vector<int64_t>(1, 64));
