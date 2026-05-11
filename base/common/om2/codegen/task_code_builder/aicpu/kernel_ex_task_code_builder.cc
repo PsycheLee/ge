@@ -196,7 +196,7 @@ FunctionDef *KernelExTaskCodeBuilder::BuildTfAicpuKernelTaskDistribute() const {
   return ast_.DefineFunction("TfAicpuKernelTaskDistribute", {
     io_addrs, args_info, kernel_buf, kernel_buf_size, func_handle, block_dim, stream, config },
     "aclError", {
-      ast_.If(io_addrs != nullptr && args_info != nullptr, {
+      ast_.If(args_info != nullptr, {
         ChkStatus(MemcpyS(args_info.Arrow("host_addr"), args_info.Arrow("size"),
             io_addrs.Data(), io_addrs.Size() * ast_.Sizeof("uint64_t"))),
       }),
@@ -249,13 +249,14 @@ FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuExSessionIdInfo() cons
   auto tmp_args = ast_.Var("std::vector<int8_t>", "tmp_args");
   auto kKernelType = ast_.Var("uint32_t *", "kKernelType");
   auto fwkOperateType = ast_.Var("uint32_t *", "fwkOperateType");
-
+  auto iow_addrs = ast_.Var("std::vector<uint64_t>", "iow_addrs");
   return ast_.DefineFunction("AssembleTfAicpuExSessionIdInfo",{session_id, op_kernel_size,
     func_handle,block_dim,stream, config, tf_ai_cpu_ex_info },
   "aclError", {
     ast_.Assign(tf_ai_cpu_ex_info.Arrow("sessionID"), ast_.Deref(session_id)),
     ast_.VarDecl(tmp_args),
     tmp_args.Resize(op_kernel_size),
+    ast_.VarDecl(iow_addrs),
     ChkStatus(MemcpyS(tmp_args.Data() + ast_.Sizeof("uint32_t") * 1,
    ast_.Sizeof("uint64_t"),session_id, ast_.Sizeof("uint64_t"))),
     ast_.VarDecl(device_id, 0),
@@ -264,7 +265,7 @@ FunctionDef *KernelExTaskCodeBuilder::BuildAssembleTfAicpuExSessionIdInfo() cons
     ChkStatus(AclrtMallocAlign32(device_base.Addr(), op_kernel_size, "ACL_MEM_MALLOC_HUGE_FIRST")),
     ChkStatus(AclrtMemcpy(device_base, op_kernel_size, tmp_args.Data(), op_kernel_size, "ACL_MEMCPY_HOST_TO_DEVICE")),
     ChkStatus(ast_.Call("TfAicpuKernelTaskDistribute", {
-      nullptr, nullptr,device_base, op_kernel_size, func_handle, block_dim, stream, config})),
+      iow_addrs, nullptr,device_base, op_kernel_size, func_handle, block_dim, stream, config})),
     ChkStatus(ast_.Call("aclrtSynchronizeStream", {stream })),
     ast_.Return("ACL_SUCCESS")
   });
