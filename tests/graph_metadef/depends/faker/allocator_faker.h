@@ -20,7 +20,7 @@
 namespace gert {
 class GertMemBlockFaker : public GertMemBlock {
   public:
-  explicit GertMemBlockFaker(void *addr) : addr_(addr) {}
+  explicit GertMemBlockFaker(void *addr, size_t size = 0U) : addr_(addr), size_(size) {}
   ~GertMemBlockFaker() override {
       addr_ = nullptr;
   };
@@ -34,8 +34,13 @@ class GertMemBlockFaker : public GertMemBlock {
     use_count_++;
   }
 
+  size_t GetSize() const {
+    return size_;
+  }
+
   private:
   void *addr_;
+  size_t size_;
   size_t use_count_=0u;
 };
 class GertTensorDataFaker : public GertTensorData {
