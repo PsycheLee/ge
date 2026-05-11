@@ -1045,11 +1045,6 @@ std::vector<void *> ModelUtils::GetWorkspaceDataAddrs(const RuntimeParam &model_
     const bool is_ub_memory = has_mem_type_attr && (static_cast<uint64_t>(v_memory_type[i]) == kRtMemoryUB);
     const uint64_t memory_type = GetWorkspaceMemTypeByPriority(is_p2p_memory, is_l1_memory, is_ub_memory,
                                                                session_scope_memory);
-    GELOGI("[IMAS]Workspace[%zu] mem_type[%" PRIu64 "], is_p2p[%d], is_l1[%d], is_ub[%d], session_scope[%d], "
-           "workspace_memory_type[%" PRIu64 "], v_memory_type[%" PRIu64 "].",
-           i, memory_type, is_p2p_memory, is_l1_memory, is_ub_memory, session_scope_memory,
-           has_mem_type_workspace ? static_cast<uint64_t>(workspace_memory_type[i]) : 0UL,
-           has_mem_type_attr ? static_cast<uint64_t>(v_memory_type[i]) : 0UL);
     const NodeMemInfo node_mem_info{memory_type, op_desc, i, kWorkSpace, v_workspace_bytes[i], v_workspace_offset[i]};
     void *mem_addr = nullptr;
     if (RefreshAddressByMemType(model_param, node_mem_info, mem_addr) != SUCCESS) {
