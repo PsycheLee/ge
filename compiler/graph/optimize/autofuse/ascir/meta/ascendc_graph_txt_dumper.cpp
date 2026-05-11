@@ -1345,11 +1345,6 @@ static std::stringstream &OutputMemStr(std::stringstream &ss, const ge::AscTenso
 
   ss << std::string(kTensorPropertyIndent, ' ') << ".mem = " << hardware_str << "[";
 
-  // 输出 tensor_id（如果存在）
-  if (output_attr.mem.tensor_id != ge::kIdNone) {
-    ss << "tensor_id=" << output_attr.mem.tensor_id << ", ";
-  }
-
   if (output_attr.mem.alloc_type == ge::AllocType::kAllocTypeQueue) {
     const auto &que = output_attr.que;
     ss << "que_id=" << que.id;
@@ -1441,11 +1436,9 @@ static void DumpNodeSchedProps(std::stringstream &ss,
   }
 
   // 输出 loop_axis
-  if (node->attr.sched.loop_axis >= 0) {
-    auto it = axis_id_to_name.find(node->attr.sched.loop_axis);
-    ss << std::string(kPropertyIndent, ' ') << ".loop_axis = "
-        << (it != axis_id_to_name.end() ? it->second : "unknown") << std::endl;
-  }
+  auto it = axis_id_to_name.find(node->attr.sched.loop_axis);
+  ss << std::string(kPropertyIndent, ' ') << ".loop_axis = "
+      << (it != axis_id_to_name.end() ? it->second : "unknown") << std::endl;
 
   // 输出 exec_condition（只显示非默认值）
   if (node->attr.sched.exec_condition != ge::ExecuteCondition::kNoCache) {
@@ -1529,7 +1522,7 @@ static void DumpNodeOutputs(std::stringstream &ss, const ascir::Graph &graph,
     // 构建 tensor 名称：多输出用 y[0]，单输出用 y
     std::string tensor_name = (output_count > 1) ? ("y[" + std::to_string(i) + "]") : "y";
     ss << std::string(kPropertyIndent, ' ') << "." << tensor_name
-        << ": " << GetDtypeString(output_attr.dtype) << std::endl;
+        << ": {dtype: " << GetDtypeString(output_attr.dtype) << ", tensor_id: " << output_attr.mem.tensor_id << "}" << std::endl;
 
     // 输出形状、向量化信息
     OutputShapeStr(ss, graph, output_attr, axis_id_to_name);
