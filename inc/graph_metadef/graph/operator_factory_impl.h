@@ -81,6 +81,7 @@ class GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY OperatorFactoryImpl {
   static InferAxisTypeInfoFunc GetInferAxisTypeInfoFunc(const std::string &operator_type);
 
   static void SetRegisterOverridable(const bool &is_overridable);
+  static void SetRegisterCleared(const bool &is_cleared);
 
   static graphStatus RegisterOperatorCreator(const std::string &operator_type, OpCreator const &op_creator);
 
@@ -136,6 +137,8 @@ class GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY OperatorFactoryImpl {
   static CustomOpInferDataTypeFunc GetCustomOpInferDataTypeFunc();
 
   static void ReleaseRegInfo();
+
+  static void ClearRegInfoOnce();
 
   static std::shared_ptr<std::map<std::string, OpCreator>> operator_creators_;
   static std::shared_ptr<std::map<std::string, OpCreatorV2>> operator_creators_v2_;

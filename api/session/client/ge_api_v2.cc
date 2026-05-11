@@ -221,11 +221,8 @@ static Status GEInitializeImpl(const std::map<std::string, std::string> &options
     g_last_init_options = options;
   }
   GELOGI("[jikai] GEInitializeImpl clear start.");
-  if (OperatorFactoryImpl::operator_creators_v2_ != nullptr) {
-    OperatorFactoryImpl::operator_creators_v2_->clear();
-    GELOGI("[jikai] GEInitializeImpl clear finish11.");
-  }
-  GELOGI("[jikai] GEInitializeImpl clear finish22.");
+  OperatorFactoryImpl::ClearRegInfoOnce();
+  GELOGI("[jikai] GEInitializeImpl clear finish.");
   GE_TIMESTAMP_START(GEAPICheckSupportedGlobalOptions);
   if (GEAPICheckSupportedGlobalOptions(options) != SUCCESS) {
     GELOGW("[Check][Param] Check supported options failed.");
