@@ -3384,6 +3384,48 @@ void TilingCodeGenImpl::GenPGOUpdateTilingInfo(const size_t asc_graph_id, const 
   }
 }
 
+void TilingCodeGenImpl::GenFillOtherGroupsGetTiling(const size_t asc_graph_id, const size_t impl_graph_id,
+                                                     const std::map<size_t, std::pair<std::string, std::string>> &graph_info,
+                                                     const std::pair<size_t, std::pair<std::string, std::string>> &group_info,
+                                                     const std::map<std::string, std::set<std::string>> &hardware_map) {
+  auto current_group_iter = graph_info.find(group_info.first);
+  if (current_group_iter == graph_info.end()) {
+    GELOGE(ge::GRAPH_FAILED, "Current graph id not found in graph info.");
+    return;
+  }
+  auto emit_get_tiling = [&](const auto &group_iter) {
+    const auto &hw_iter = hardware_map.find(group_iter.second.second);
+    if (hw_iter != hardware_map.cend()) {
+      GenSetHardwareCodes(std::string("    tiling_data.") + group_iter.second.second, hw_iter->second);
+    } else {
+      GELOGW("Hardware info not found for group %s.", group_iter.second.second.c_str());
+    }
+    auto [input_vars_set_code, need_update] =
+        ProcessVarRelationsStatement(graph_info, var_relations_[asc_graph_id][impl_graph_id], group_iter.first, "      tiling_data.");
+    if (need_update) {
+      tiling_func_.AddLine(input_vars_set_code);
+    }
+    tiling_func_.AddLine("      has_solution = " + group_iter.second.first +
+                         "::GetTiling(tiling_data." + group_iter.second.second + "_tiling_data, workspace_map, -1);");
+    tiling_func_.AddLine("      if (!has_solution) {");
+    tiling_func_.AddLine("        OP_LOGI(OP_NAME, \"No solution for " + group_info.second.second +
+                         " at " + group_iter.second.second + "\");");
+    tiling_func_.AddLine("        continue;");
+    tiling_func_.AddLine("      }");
+  };
+  if (config_.is_inductor_scene) {
+    for (const auto &group_iter : graph_info) {
+      if (group_iter.first != group_info.first) {
+        emit_get_tiling(group_iter);
+      }
+    }
+  } else {
+    for (auto group_iter = std::next(current_group_iter); group_iter != graph_info.end(); ++group_iter) {
+      emit_get_tiling(*group_iter);
+    }
+  }
+}
+
 ge::Status TilingCodeGenImpl::GenPGOGetScheduleResultPerGroup(const size_t asc_graph_id, const size_t impl_graph_id,
                                              const std::map<size_t, std::pair<std::string, std::string>> &graph_info,
                                              const std::pair<size_t, std::pair<std::string, std::string>> &group_info,
@@ -3394,50 +3436,7 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResultPerGroup(const size_t asc_g
   tiling_func_.AddLine("      std::unordered_map<int64_t, uint64_t> workspace_map;");
   tiling_func_.AddLine("      workspace_map.reserve(workspace_map_filter_use.size());");
   tiling_func_.AddLine("      workspace_map.insert(workspace_map_filter_use.begin(), workspace_map_filter_use.end());");
-  auto current_group_iter = graph_info.find(group_info.first);
-  GE_ASSERT_TRUE(current_group_iter != graph_info.end(), "Current graph id not found in graph info.");
-  if (config_.is_inductor_scene) {
-    for (const auto &group_iter : graph_info) {
-      if (group_iter.first == group_info.first) {
-        continue;
-      }
-      const auto &hardware_iter = hardware_map.find(group_iter.second.second);
-      if (hardware_iter != hardware_map.cend()) {
-        GenSetHardwareCodes(std::string("    tiling_data.") + group_iter.second.second, hardware_iter->second);
-      } else {
-        GELOGW("Hardware info not found for group %s.", group_iter.second.second.c_str());
-      }
-      auto [input_vars_set_code, need_update_second_group_input_vars] =
-          ProcessVarRelationsStatement(graph_info, var_relations_[asc_graph_id][impl_graph_id], group_iter.first, "      tiling_data.");
-      if (need_update_second_group_input_vars) {
-        tiling_func_.AddLine(input_vars_set_code);
-      }
-      tiling_func_.AddLine("      has_solution = " + group_iter.second.first + "::GetTiling(tiling_data." + group_iter.second.second + "_tiling_data, workspace_map, -1);");
-      tiling_func_.AddLine("      if (!has_solution) {");
-      tiling_func_.AddLine("        OP_LOGI(OP_NAME, \"No solution for " + group_info.second.second + " at " + group_iter.second.second + "\");");
-      tiling_func_.AddLine("        continue;");
-      tiling_func_.AddLine("      }");
-    }
-  } else {
-    for (auto group_iter = std::next(current_group_iter); group_iter != graph_info.end(); ++group_iter) {
-      const auto &hardware_iter = hardware_map.find(group_iter->second.second);
-      if (hardware_iter != hardware_map.cend()) {
-        GenSetHardwareCodes(std::string("    tiling_data.") + group_iter->second.second, hardware_iter->second);
-      } else {
-        GELOGW("Hardware info not found for group %s.", group_iter->second.second.c_str());
-      }
-      auto [input_vars_set_code, need_update_second_group_input_vars] =
-          ProcessVarRelationsStatement(graph_info, var_relations_[asc_graph_id][impl_graph_id], group_iter->first, "      tiling_data.");
-      if (need_update_second_group_input_vars) {
-        tiling_func_.AddLine(input_vars_set_code);
-      }
-      tiling_func_.AddLine("      has_solution = " + group_iter->second.first + "::GetTiling(tiling_data." + group_iter->second.second + "_tiling_data, workspace_map, -1);");
-      tiling_func_.AddLine("      if (!has_solution) {");
-      tiling_func_.AddLine("        OP_LOGI(OP_NAME, \"No solution for " + group_info.second.second + " at " + group_iter->second.second + "\");");
-      tiling_func_.AddLine("        continue;");
-      tiling_func_.AddLine("      }");
-    }
-  }
+  GenFillOtherGroupsGetTiling(asc_graph_id, impl_graph_id, graph_info, group_info, hardware_map);
   GenPGOUpdateTilingInfo(asc_graph_id, impl_graph_id);
   tiling_func_.AddLine("      auto workspaceSizeTmp = GetWorkspaceSize(tiling_data);");
   tiling_func_.AddLine("      if (workspaceSizeTmp > workspaceSize) {");
@@ -3458,12 +3457,45 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResultPerGroup(const size_t asc_g
   return ge::SUCCESS;
 }
 
+ge::Status TilingCodeGenImpl::GenPGOScheduleGroupSearchEntry(const size_t asc_graph_id, const size_t impl_graph_id,
+                                                        const std::map<size_t, std::pair<std::string, std::string>> &graph_info,
+                                                        const std::map<std::string, std::set<std::string>> &hardware_map,
+                                                        const std::pair<size_t, std::pair<std::string, std::string>> &group_info,
+                                                        const std::string &result_name, uint32_t group_index) {
+  std::string tiling_item_name = group_info.second.second + "_tiling_data";
+  tiling_func_.AddLine("  auto &" + tiling_item_name + " = tiling_data." + tiling_item_name + ";");
+  const auto &hardware_iter = hardware_map.find(group_info.second.second);
+  if (hardware_iter == hardware_map.cend()) {
+    return ge::SUCCESS;
+  }
+  GenSetHardwareCodes(group_info.second.second, hardware_iter->second);
+  const bool is_reuse = std::any_of(tiling_model_info_.cbegin(), tiling_model_info_.cend(),
+      [&group_info](const att::ModelInfo &mi) {
+        return mi.reuse_schedule_group != nullptr &&
+               mi.reuse_schedule_group->IsReuseGroup(mi.schedule_group_ident) &&
+               mi.schedule_group_ident.GetGroupPrefix() == group_info.second.first;
+      });
+  if (config_.is_inductor_scene && is_reuse) {
+    return ge::SUCCESS;
+  }
+  if (is_reuse) {
+    tiling_func_.AddLine("  auto " + result_name + " = " +
+                         GenPGOReuseGroupProfile(group_info.second.first,
+                         GenLaunchLikeInputOutputDef(false)) + ";");
+  } else {
+    tiling_func_.AddLine("  auto " + result_name + " = " +
+                         GenPGOScheduleGroupDoTiling(group_info.second.second, group_info.second.first,
+                         GenLaunchLikeInputOutputDef(false)) + ";");
+  }
+  tiling_func_.AddLine("  if (" + result_name + ") {");
+  GE_ASSERT_SUCCESS(GenPGOGetScheduleResultPerGroup(asc_graph_id, impl_graph_id, graph_info, group_info, hardware_map));
+  tiling_func_.AddLine("  }");
+  return ge::SUCCESS;
+}
+
 ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id, const size_t impl_graph_id,
                                              const std::map<size_t, std::pair<std::string, std::string>> &graph_info,
                                              const std::map<std::string, std::set<std::string>> &hardware_map) {
-  std::string check_cond;
-  std::string cal_perf;
-  std::vector<std::string> block_num;
   std::string func_define(kInlineStr);
   func_define.append("bool GetScheduleResult")
       .append(std::to_string(impl_graph_id) + "PGO")
@@ -3481,36 +3513,8 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
   std::string tiling_key_prefix = "graph" + std::to_string(asc_graph_id) + "_";
   tiling_func_.AddLine("  tiling_data.set_" + tiling_key_prefix + "tiling_key(" + std::to_string(impl_graph_id) + ");");
   for (const auto &group_info : graph_info) {
-    std::string tiling_item_name = group_info.second.second + "_tiling_data";
-    tiling_func_.AddLine("  auto &" + tiling_item_name + " = tiling_data." + tiling_item_name + ";");
-    const auto &hardware_iter = hardware_map.find(group_info.second.second);
-    if (hardware_iter == hardware_map.cend()) {
-      continue;
-    }
-    GenSetHardwareCodes(group_info.second.second, hardware_iter->second);
     std::string result_name = "result" + std::to_string(group_index);
-    const bool is_reuse = std::any_of(tiling_model_info_.cbegin(), tiling_model_info_.cend(),
-        [&group_info](const att::ModelInfo &mi) {
-          return mi.reuse_schedule_group != nullptr &&
-                 mi.reuse_schedule_group->IsReuseGroup(mi.schedule_group_ident) &&
-                 mi.schedule_group_ident.GetGroupPrefix() == group_info.second.first;
-        });
-    if (config_.is_inductor_scene && is_reuse) {
-      group_index++;
-      continue;
-    }
-    if (is_reuse) {
-      tiling_func_.AddLine("  auto " + result_name + " = " +
-                           GenPGOReuseGroupProfile(group_info.second.first,
-                           GenLaunchLikeInputOutputDef(false)) + ";");
-    } else {
-      tiling_func_.AddLine("  auto " + result_name + " = " +
-                           GenPGOScheduleGroupDoTiling(group_info.second.second, group_info.second.first,
-                           GenLaunchLikeInputOutputDef(false)) + ";");
-    }
-    tiling_func_.AddLine("  if (" + result_name + ") {");
-    GE_ASSERT_SUCCESS(GenPGOGetScheduleResultPerGroup(asc_graph_id, impl_graph_id, graph_info, group_info, hardware_map));
-    tiling_func_.AddLine("  }");
+    GE_ASSERT_SUCCESS(GenPGOScheduleGroupSearchEntry(asc_graph_id, impl_graph_id, graph_info, hardware_map, group_info, result_name, group_index));
     group_index++;
   }
   tiling_func_.AddLine("  return true;");
