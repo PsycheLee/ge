@@ -11,6 +11,7 @@
 #include "graph/operator_factory_impl.h"
 
 #include <algorithm>
+#include <mutex>
 
 #ifdef __linux__
 #include <dlfcn.h>
@@ -41,6 +42,7 @@ void ReleaseOpsRegInfo() {
 namespace ge {
 namespace {
   std::atomic<bool> is_register_overridable(false);
+  std::atomic<bool> is_register_cleared(false);
 }
 std::shared_ptr<std::map<std::string, OpCreator>> OperatorFactoryImpl::operator_creators_;
 std::shared_ptr<std::map<std::string, OpCreatorV2>> OperatorFactoryImpl::operator_creators_v2_;
@@ -59,6 +61,7 @@ IsInferFormatV2RegisteredFunc OperatorFactoryImpl::is_infer_format_v2_registered
 IsInferShapeV2RegisteredFunc OperatorFactoryImpl::is_infer_shape_v2_registered_func_ = nullptr;
 CustomOpInferShapeFunc OperatorFactoryImpl::custom_op_infer_shape_func_ = nullptr;
 CustomOpInferDataTypeFunc OperatorFactoryImpl::custom_op_infer_datatype_func_ = nullptr;
+static std::mutex clear_register_info_mutex;
 
 Operator OperatorFactoryImpl::CreateOperator(const std::string &operator_name, const std::string &operator_type) {
   if (operator_creators_v2_ != nullptr) {
@@ -202,6 +205,10 @@ InferDataSliceFunc OperatorFactoryImpl::GetInferDataSliceFunc(const std::string 
 
 void OperatorFactoryImpl::SetRegisterOverridable(const bool &is_overridable) {
   is_register_overridable.store(is_overridable);
+}
+
+void OperatorFactoryImpl::SetRegisterCleared(const bool &is_cleared) {
+  is_register_cleared.store(is_cleared);
 }
 
 graphStatus OperatorFactoryImpl::RegisterOperatorCreator(const std::string &operator_type,
@@ -497,5 +504,25 @@ CustomOpInferDataTypeFunc OperatorFactoryImpl::GetCustomOpInferDataTypeFunc() {
 
 void OperatorFactoryImpl::ReleaseRegInfo() {
   ReleaseOpsRegInfo();
+}
+
+void OperatorFactoryImpl::ClearRegInfoOnce() {
+  GELOGI("[jikai] GEInitializeImpl lock.");
+  std::lock_guard<std::mutex> lock(clear_register_info_mutex);
+  GELOGI("[jikai] GEInitializeImpl locked.");
+  if (!is_register_cleared.load()) {
+    if (operator_creators_v2_ != nullptr) {
+      operator_creators_v2_->clear();
+ 	    GELOGI("[jikai] GEInitializeImpl clear finished1.");
+ 	  }
+    GELOGI("[jikai] GEInitializeImpl 111111111.");
+    if (operator_creators_ != nullptr) {
+ 	    operator_creators_->clear();
+ 	    GELOGI("[jikai] GEInitializeImpl clear finished2.");
+ 	  }
+    GELOGI("[jikai] GEInitializeImpl set start.");
+    SetRegisterCleared(true);
+    GELOGI("[jikai] GEInitializeImpl set finished.");
+  }
 }
 }  // namespace ge
