@@ -290,6 +290,7 @@ if("ge-executor" IN_LIST BUILD_COMPONENT)
        # MDC 运行态编译
         install(TARGETS ge_common ge_common_base davinci_executor hybrid_executor gert register graph graph_base acl_cblas
                         acl_mdl acl_mdl_impl acl_op_executor acl_op_executor_impl om2_executor ge_executor_shared lowering
+                        hcom_executor
                 LIBRARY DESTINATION ge-executor/lib64 COMPONENT ge-executor
                 ARCHIVE DESTINATION ge-executor/lib64 COMPONENT ge-executor
         )
