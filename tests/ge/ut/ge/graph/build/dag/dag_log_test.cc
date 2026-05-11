@@ -303,6 +303,7 @@ TEST_F(DagLoggerTest, EnvVarLogLevelDebug) {
 
     // 子进程首次调用 GetInstance 会重新构造单例
     auto& logger = DagLogger::GetInstance();
+    logger.Reset();  // fork 子进程后重新读取环境变量配置
     EXPECT_TRUE(logger.IsEnabled(DagLogLevel::DEBUG));
     EXPECT_TRUE(logger.IsEnabled(DagLogLevel::INFO));
     EXPECT_TRUE(logger.IsEnabled(DagLogLevel::WARN));
@@ -334,6 +335,7 @@ TEST_F(DagLoggerTest, EnvVarLogLevelWarn) {
     unsetenv("MINIDAG_LOG_FILE");
 
     auto& logger = DagLogger::GetInstance();
+    logger.Reset();  // fork 子进程后重新读取环境变量配置
     EXPECT_FALSE(logger.IsEnabled(DagLogLevel::DEBUG));
     EXPECT_FALSE(logger.IsEnabled(DagLogLevel::INFO));
     EXPECT_TRUE(logger.IsEnabled(DagLogLevel::WARN));
@@ -361,6 +363,7 @@ TEST_F(DagLoggerTest, EnvVarLogLevelError) {
     unsetenv("MINIDAG_LOG_FILE");
 
     auto& logger = DagLogger::GetInstance();
+    logger.Reset();  // fork 子进程后重新读取环境变量配置
     EXPECT_FALSE(logger.IsEnabled(DagLogLevel::DEBUG));
     EXPECT_FALSE(logger.IsEnabled(DagLogLevel::INFO));
     EXPECT_FALSE(logger.IsEnabled(DagLogLevel::WARN));
@@ -388,6 +391,7 @@ TEST_F(DagLoggerTest, EnvVarLogLevelInvalid) {
     unsetenv("MINIDAG_LOG_FILE");
 
     auto& logger = DagLogger::GetInstance();
+    logger.Reset();  // fork 子进程后重新读取环境变量配置
     // 无效值应使用默认 INFO level
     EXPECT_FALSE(logger.IsEnabled(DagLogLevel::DEBUG));
     EXPECT_TRUE(logger.IsEnabled(DagLogLevel::INFO));
@@ -418,6 +422,7 @@ TEST_F(DagLoggerTest, EnvVarLogFileValid) {
     setenv("MINIDAG_LOG_LEVEL", "0", 1);  // Enable all levels
 
     auto& logger = DagLogger::GetInstance();
+    logger.Reset();  // fork 子进程后重新读取环境变量配置
     logger.Log(DagLogLevel::INFO, "env_test.cc", 100, "EnvLogFileTest",
                "Test message to file");
 
@@ -457,6 +462,7 @@ TEST_F(DagLoggerTest, EnvVarLogFileInvalidPath) {
     setenv("MINIDAG_LOG_LEVEL", "0", 1);
 
     auto& logger = DagLogger::GetInstance();
+    logger.Reset();  // fork 子进程后重新读取环境变量配置
     // 应 fallback 到 stdout，日志仍能正常输出
     logger.Log(DagLogLevel::ERROR, "env_test.cc", 1, "InvalidPath",
                "Fallback to stdout test");
@@ -483,6 +489,7 @@ TEST_F(DagLoggerTest, EnvVarLogFileEmpty) {
     setenv("MINIDAG_LOG_LEVEL", "0", 1);
 
     auto& logger = DagLogger::GetInstance();
+    logger.Reset();  // fork 子进程后重新读取环境变量配置
     logger.Log(DagLogLevel::INFO, "env_test.cc", 1, "EmptyFile",
                "Empty file path test");
 
