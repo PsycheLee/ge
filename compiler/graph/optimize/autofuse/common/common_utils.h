@@ -23,8 +23,11 @@
 namespace ascgen_utils {
   const string INVALID_TILING = "invalid_tiling";
   constexpr int32_t NOT_SUPPORT_BRC_INLINE = -1;
+
   const std::string kKernelTaskTypeAIVOnly = "KERNEL_TYPE_AIV_ONLY";
   const std::string kKernelTaskTypeMixAIVOneZero = "KERNEL_TYPE_MIX_AIV_1_0";
+  const std::string kKernelTaskTypeAICOnly = "KERNEL_TYPE_AIC_ONLY";
+  const std::string kKernelTaskTypeMixAICOneTwo = "KERNEL_TYPE_MIX_AIC_1_2";
 
   const std::string kMatMul = "MatMul";
   const std::string kMatMulBias = "MatMulBias";
@@ -196,6 +199,7 @@ namespace ascgen_utils {
   bool IsCVFusionUBGraph(const ascir::ImplGraph &impl_graph, ascir::CubeTemplateType cv_fusion_type);
   ge::Status FilterCVFusionUBResult(ascir::FusedScheduledResult &ub_schedule_result);
   ge::Status FilterCVFusionCommonResult(ascir::FusedScheduledResult &common_schedule_result);
+  ge::Status DtypeName(ge::DataType dtype, std::string &dtype_name);
 }  // namespace ascgen_utils
 
 #endif

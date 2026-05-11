@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -32,6 +32,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/attr_utils.h"
 #include "common/checker.h"
+#include "runtime/v1/common/aclrt_malloc_helper.h"
 #include "base/err_msg.h"
 
 namespace {
@@ -289,7 +290,7 @@ void DumpOp::SetDumpInfo(const DumpProperties &dump_properties, const OpDescPtr 
 
 Status DumpOp::ProtoMallocAndMemcpy(const size_t proto_size, const std::string &proto_msg) {
   GE_FREE_RT_LOG(proto_dev_mem_);
-  aclError rt_ret = aclrtMalloc(&proto_dev_mem_, proto_size, ACL_MEM_TYPE_HIGH_BAND_WIDTH);
+  aclError rt_ret = ge::AclrtMalloc(&proto_dev_mem_, proto_size, RT_MEMORY_HBM, GE_MODULE_NAME_U16);
   if (rt_ret != ACL_SUCCESS) {
     GELOGE(RT_ERROR_TO_GE_STATUS(rt_ret), "[Call][aclrtMalloc]Failed, ret: %d", rt_ret);
     REPORT_INNER_ERR_MSG("E19999", "Call aclrtMalloc failed, ret: %d", rt_ret);
@@ -304,7 +305,7 @@ Status DumpOp::ProtoMallocAndMemcpy(const size_t proto_size, const std::string &
   }
 
   GE_FREE_RT_LOG(proto_size_dev_mem_);
-  rt_ret = aclrtMalloc(&proto_size_dev_mem_, sizeof(size_t), ACL_MEM_TYPE_HIGH_BAND_WIDTH);
+  rt_ret = ge::AclrtMalloc(&proto_size_dev_mem_, sizeof(size_t), RT_MEMORY_HBM, GE_MODULE_NAME_U16);
   if (rt_ret != ACL_SUCCESS) {
     GELOGE(RT_ERROR_TO_GE_STATUS(rt_ret), "[Call][aclrtMalloc]Failed, ret: %d", rt_ret);
     REPORT_INNER_ERR_MSG("E19999", "Call aclrtMalloc failed, ret: %d", rt_ret);
@@ -351,7 +352,7 @@ Status DumpOp::ExecutorDumpOp(bool need_device_args) {
   rtArgsEx_t args_for_launch = {};
   if (need_device_args) {
     GE_ASSERT_TRUE(launch_kernel_args_dev_mem_ == nullptr);
-    GE_CHK_RT_RET(aclrtMalloc(&launch_kernel_args_dev_mem_, args_size, ACL_MEM_TYPE_HIGH_BAND_WIDTH));
+    GE_CHK_RT_RET(ge::AclrtMalloc(&launch_kernel_args_dev_mem_, args_size, RT_MEMORY_HBM, GE_MODULE_NAME_U16));
     GE_CHK_RT_RET(aclrtMemcpy(launch_kernel_args_dev_mem_, args_size, &args[0U], args_size, ACL_MEMCPY_HOST_TO_DEVICE));
     args_for_launch.args = launch_kernel_args_dev_mem_;
     args_for_launch.isNoNeedH2DCopy = 1U;
@@ -380,6 +381,8 @@ Status DumpOp::SetDumpModelName() {
   std::set<std::string> model_list = dump_properties_.GetAllDumpModel();
   const bool not_find_by_omname = model_list.find(dynamic_om_name_) == model_list.end();
   const bool not_find_by_modelname = model_list.find(dynamic_model_name_) == model_list.cend();
+  const bool find_by_rootgraphname = (!root_graph_name_.empty()) &&
+                                    (model_list.find(root_graph_name_) != model_list.end());
   const std::string dump_model_name = not_find_by_omname ? dynamic_model_name_ : dynamic_om_name_;
   if ((!dump_model_name.empty()) && (dump_properties_.IsOpDebugOpen())) {
     GELOGI("Dump model name is %s", dump_model_name.c_str());
@@ -388,12 +391,13 @@ Status DumpOp::SetDumpModelName() {
   }
   if ((model_list.find(DUMP_ALL_MODEL) == model_list.end()) &&
       (model_list.find(DUMP_LAYER_OP_MODEL) == model_list.end())) {
-    if (not_find_by_omname && not_find_by_modelname) {
+    if (not_find_by_omname && not_find_by_modelname && !find_by_rootgraphname) {
       std::string model_list_str;
       for (auto &model : model_list) {
         model_list_str += "[" + model + "].";
       }
-      GELOGW("Model %s will not be set to dump, dump list: %s", dump_model_name.c_str(), model_list_str.c_str());
+      GELOGW("Model %s (root_graph: %s) will not be set to dump, dump list: %s",
+            dump_model_name.c_str(), root_graph_name_.c_str(), model_list_str.c_str());
       return FAILED;
     }
   }
@@ -581,7 +585,7 @@ Status DumpOp::GenerateFftsDump(const DumpProperties &dump_properties, void *&lo
     GE_FREE_RT_LOG(proto_dev_mem_);
   }
 
-  GE_CHK_RT_RET(aclrtMalloc(&proto_dev_mem_, proto_size, ACL_MEM_TYPE_HIGH_BAND_WIDTH));
+  GE_CHK_RT_RET(ge::AclrtMalloc(&proto_dev_mem_, proto_size, RT_MEMORY_HBM, GE_MODULE_NAME_U16));
   GE_CHK_RT_RET(aclrtMemcpy(proto_dev_mem_, proto_size, proto_msg.c_str(), proto_size, ACL_MEMCPY_HOST_TO_DEVICE));
 
   load_dump_info = proto_dev_mem_;
@@ -622,7 +626,7 @@ Status DumpOp::BuildUnLoadFftsDumpInfo(void *&unload_dump_info, uint32_t &unload
     GE_FREE_RT_LOG(dev_mem_unload_);
   }
 
-  GE_CHK_RT_RET(aclrtMalloc(&dev_mem_unload_, proto_size, ACL_MEM_TYPE_HIGH_BAND_WIDTH));
+  GE_CHK_RT_RET(ge::AclrtMalloc(&dev_mem_unload_, proto_size, RT_MEMORY_HBM, GE_MODULE_NAME_U16));
   GE_PRINT_DYNAMIC_MEMORY(aclrtMalloc, "unload dump information.", proto_size);
   GE_CHK_RT_RET(aclrtMemcpy(dev_mem_unload_, proto_size, proto_str.c_str(), proto_size, ACL_MEMCPY_HOST_TO_DEVICE));
 

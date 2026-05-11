@@ -12,8 +12,11 @@
 #define CANN_GRAPH_ENGINE_PYTHON_PASS_ADAPTER_H
 
 #include <memory>
+#include <utility>
 #include <vector>
 
+#include "ge/ge_api_types.h"
+#include "ge/fusion/pass/decompose_pass.h"
 #include "ge/fusion/pass/fusion_base_pass.h"
 #include "ge/fusion/pass/pattern_fusion_pass.h"
 #include "pass_registry.h"
@@ -22,20 +25,29 @@ namespace ge {
 namespace fusion {
 using PythonFusionBasePassHolderCreateFn = void *(*)(const PythonPassDescriptor *pass_desc);
 using PythonFusionBasePassHolderDestroyFn = void (*)(void *holder);
-using PythonFusionBasePassRunFn = Status (*)(void *holder, GraphPtr &graph, CustomPassContext &pass_context);
+using PythonFusionBasePassRunFn = Status (*)(const void *holder, GraphPtr &graph, CustomPassContext &pass_context);
 
-using PythonFusionPassPatternsFn = Status (*)(void *holder, std::vector<PatternUniqPtr> &patterns);
-using PythonFusionPassMeetRequirementsFn = bool (*)(void *holder, const std::unique_ptr<MatchResult> &match_result);
+using PythonFusionPassGetMatcherConfigFn =
+    Status (*)(const void *holder, std::unique_ptr<PatternMatcherConfig> &matcher_config);
+using PythonFusionPassPatternsFn = Status (*)(const void *holder, std::vector<PatternUniqPtr> &patterns);
+using PythonFusionPassMeetRequirementsFn = bool (*)(const void *holder,
+                                                   const std::unique_ptr<MatchResult> &match_result);
 using PythonFusionPassReplacementFn =
-    Status (*)(void *holder, const std::unique_ptr<MatchResult> &match_result, GraphUniqPtr &replacement_graph);
+    Status (*)(const void *holder, const std::unique_ptr<MatchResult> &match_result, GraphUniqPtr &replacement_graph);
+using PythonDecomposePassMeetRequirementsFn = bool (*)(const void *holder, const GNode &matched_node);
+using PythonDecomposePassReplacementFn =
+    Status (*)(const void *holder, const GNode &matched_node, GraphUniqPtr &replacement_graph);
 
 struct PythonFusionPassCallbacks {
   PythonFusionBasePassHolderCreateFn create{nullptr};
   PythonFusionBasePassHolderDestroyFn destroy{nullptr};
   PythonFusionBasePassRunFn run{nullptr};
+  PythonFusionPassGetMatcherConfigFn get_matcher_config{nullptr};
   PythonFusionPassPatternsFn patterns{nullptr};
   PythonFusionPassMeetRequirementsFn meet_requirements{nullptr};
   PythonFusionPassReplacementFn replacement{nullptr};
+  PythonDecomposePassMeetRequirementsFn decompose_meet_requirements{nullptr};
+  PythonDecomposePassReplacementFn decompose_replacement{nullptr};
 
   bool IsValid(PythonPassKind kind) const {
     if ((create == nullptr) || (destroy == nullptr)) {
@@ -46,6 +58,8 @@ struct PythonFusionPassCallbacks {
         return run != nullptr;
       case PythonPassKind::kPatternFusion:
         return (patterns != nullptr) && (replacement != nullptr);
+      case PythonPassKind::kDecompose:
+        return decompose_replacement != nullptr;
       default:
         return false;
     }
@@ -56,11 +70,11 @@ class PythonFusionPassRuntimeRegistry {
  public:
   static PythonFusionPassRuntimeRegistry &GetInstance();
 
-  bool Register(const PythonPassDescriptor &pass_desc, const PythonFusionPassCallbacks &callbacks);
-  bool Unregister(const std::string &descriptor_key);
-  bool Acquire(const PythonPassDescriptor &pass_desc, PythonFusionPassCallbacks &callbacks);
-  void Release(const PythonPassDescriptor &pass_desc);
-  void Clear();
+  static bool Register(const PythonPassDescriptor &pass_desc, const PythonFusionPassCallbacks &callbacks);
+  static bool Unregister(const std::string &descriptor_key);
+  static bool Acquire(const PythonPassDescriptor &pass_desc, PythonFusionPassCallbacks &callbacks);
+  static void Release(const PythonPassDescriptor &pass_desc);
+  static void Clear();
 
  private:
   PythonFusionPassRuntimeRegistry() = default;
@@ -110,6 +124,24 @@ class PythonPatternFusionPassAdapter : public PatternFusionPass {
   std::vector<PatternUniqPtr> Patterns() override;
   bool MeetRequirements(const std::unique_ptr<MatchResult> &match_result) override;
   GraphUniqPtr Replacement(const std::unique_ptr<MatchResult> &match_result) override;
+
+ private:
+  explicit PythonPatternFusionPassAdapter(
+      std::pair<std::unique_ptr<PythonPassHolder>, std::unique_ptr<PatternMatcherConfig>> init);
+
+  std::unique_ptr<PythonPassHolder> holder_;
+};
+
+class PythonDecomposePassAdapter : public DecomposePass {
+ public:
+  explicit PythonDecomposePassAdapter(const PythonPassDescriptor &pass_desc);
+  ~PythonDecomposePassAdapter() override;
+
+  bool IsValid() const;
+
+ protected:
+  bool MeetRequirements(const GNode &matched_node) override;
+  GraphUniqPtr Replacement(const GNode &matched_node) override;
 
  private:
   std::unique_ptr<PythonPassHolder> holder_;

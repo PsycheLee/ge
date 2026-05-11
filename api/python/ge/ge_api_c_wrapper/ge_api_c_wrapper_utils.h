@@ -156,6 +156,8 @@ using char_t = char;
 extern "C" {
 #endif
 ge::graphStatus GeApiWrapper_AttrValue_SetBool(void *av, bool value);
+EsCTensor *GeApiWrapper_AttrValue_GetTensor(const void *av);
+ge::graphStatus GeApiWrapper_AttrValue_SetTensor(void *av, const EsCTensor *tensor);
 void GeApiWrapper_FreeListString(char **p);
 int64_t *GeApiWrapper_AttrValue_GetListInt(const void *av, int64_t *size);
 float *GeApiWrapper_AttrValue_GetListFloat(const void *av, int64_t *size);
@@ -263,6 +265,7 @@ ge::Status GeApiWrapper_Session_RegisterExternalAllocator(
     void (*on_destroy_fn)(void *), void *prevent_gc_handle);
 ge::Status GeApiWrapper_Session_UnregisterExternalAllocator(const ge::Session *session, const void *stream);
 bool GeApiWrapper_HasExternalAllocator(const void *stream);
+bool GeApiWrapper_HasDefaultAllocator(const void *stream);
 ge::Format GeApiWrapper_Tensor_GetFormat(EsCTensor *tensor);
 EsCTensor *GeApiWrapper_Tensor_CreateTensor();
 void GeApiWrapper_Tensor_DestroyEsCTensor(EsCTensor *tensor);

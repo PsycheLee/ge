@@ -71,7 +71,7 @@ target_compile_options(ge_fusion_model_protos_obj PRIVATE
     -Werror
     -Wextra
     -Wfloat-equal
-    $<$<STREQUAL:${TARGET_SYSTEM_NAME},Linux>:-O2 -fPIC>
+    $<$<STREQUAL:${TARGET_SYSTEM_NAME},Linux>:-fPIC>
     $<$<OR:$<STREQUAL:${PRODUCT_SIDE},host>,$<STREQUAL:${ENABLE_OPEN_SRC},True>>:-fexceptions>
     $<$<OR:$<STREQUAL:${TARGET_SYSTEM_NAME},Linux>,$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>: -fno-common>
     $<$<AND:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>,$<STREQUAL:${CMAKE_CONFIGURATION_TYPES},Debug>>:/MTd>
@@ -87,13 +87,6 @@ add_library(ge_proto_common STATIC
 target_compile_definitions(ge_proto_common PRIVATE
     PROTOBUF_INLINE_NOT_IN_HEADERS=0
     google=ascend_private
-)
-
-target_compile_options(ge_proto_common PRIVATE
-    -O2
-    -fno-common
-    -Wextra
-    -Wfloat-equal
 )
 
 target_link_libraries(ge_proto_common PRIVATE
@@ -170,6 +163,7 @@ set(COMPILER_SRC_LIST
     "graph/fusion/pass/pass_plugin_loader.cc"
     "graph/fusion/pass/python_fusion_base_pass_adapter.cc"
     "graph/fusion/pass/python_pass_bridge_loader.cc"
+    "graph/fusion/pass/python_decompose_pass_adapter.cc"
     "graph/fusion/pass/python_pattern_fusion_pass_adapter.cc"
     "graph/fuzz_compile/fuzz_compile_bin_selector.cc"
     "graph/label/case_op_label_maker.cc"
@@ -331,6 +325,7 @@ set(COMPILER_SRC_LIST
     "graph/preprocess/insert_op/insert_aipp_op_util.cc"
     "graph/preprocess/multi_batch_copy_graph.cc"
     "graph/preprocess/multi_batch_options.cc" 
+    "graph/preprocess/hccl_offline_option_builder.cc"
     "graph/preprocess/checker/graph_lint.cc"
     "host_kernels/kernel_utils.cc"
     "host_kernels/array_ops/gathershapes_kernel.cc"

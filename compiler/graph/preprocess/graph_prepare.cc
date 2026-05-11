@@ -76,6 +76,7 @@
 #include "graph/utils/type_utils_inner.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/op_desc_utils_ex.h"
+#include "graph/utils/tensor_utils_ex.h"
 #include "graph/ir_definitions_recover.h"
 #include "graph/passes/pass_manager.h"
 #include "api/gelib/gelib.h"
@@ -639,7 +640,7 @@ Status ModifyTensorDescStorageFormatAndShape(const OpDescPtr &op_desc, Idx2Tenso
     int64_t size = 0;
     graphStatus graph_status = GRAPH_FAILED;
     if (use_align_size) {
-      graph_status = TensorUtils::GetTensorMemorySizeInBytesWithAutoPadding(*idx_2_tensor_desc.second, size);
+      graph_status = TensorUtilsEx::GetTensorMemorySizeInBytesWithAutoPadding(*idx_2_tensor_desc.second, size);
     } else {
       graph_status = TensorUtils::GetTensorSizeInBytes(*idx_2_tensor_desc.second, size);
     }
@@ -753,7 +754,7 @@ Status ProcessInputDtDynShape(const NodePtr &node_ptr, const DataType &dt_set) {
     int64_t input_shape_size = 0;
     int64_t output_shape_size = 0;
     ge::graphStatus input_graph_status = ge::TensorUtils::GetTensorSizeInBytes(*input, input_shape_size);
-    ge::graphStatus output_graph_status = ge::TensorUtils::GetTensorMemorySizeInBytesWithAutoPadding(*input, output_shape_size);
+    ge::graphStatus output_graph_status = ge::TensorUtilsEx::GetTensorMemorySizeInBytesWithAutoPadding(*input, output_shape_size);
     if (input_graph_status != ge::GRAPH_SUCCESS && output_graph_status != ge::GRAPH_SUCCESS) {
       REPORT_INNER_ERR_MSG("E19999", "Get input tensor size failed, op:%s(%s), index:0",
                         op_desc->GetName().c_str(), op_desc->GetType().c_str());
@@ -1543,9 +1544,9 @@ Status GraphPrepare::AdjustDataOpOutput(const NodePtr &node) const {
   }
 
   int64_t tensor_size = 0;
-  graphStatus graph_status = TensorUtils::GetTensorMemorySizeInBytesWithAutoPadding(output, tensor_size);
+  graphStatus graph_status = TensorUtilsEx::GetTensorMemorySizeInBytesWithAutoPadding(output, tensor_size);
   if (graph_status != GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "GetTensorMemorySize by ouput index:0 of op:%s(%s) failed",
+    REPORT_INNER_ERR_MSG("E19999", "GetTensorMemorySize by output index:0 of op:%s(%s) failed.",
                       op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str());
     GELOGE(graph_status, "[Call][GetTensorMemorySizeInBytesWithAutoPadding] failed, op:%s", node->GetName().c_str());
     return FAILED;
@@ -2647,19 +2648,18 @@ Status GraphPrepare::CheckAndUpdateInput(const std::vector<GeTensor> &user_input
     GELOGE(ret, "[Update][Input] fail, ret:%u", ret);
     return ret;
   }
-  if (user_input.size() != 0) {
-    ret = CheckConstOp();
-    if (ret != SUCCESS) {
-      GELOGE(ret, "[Check][ConstOp] fail, ret:%u", ret);
-      return ret;
-    }
-  } else {
-    ret = compute_graph_->TopologicalSorting();
-    if (ret != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Topological sorting failed");
-      GELOGE(ret, "[Call][TopologicalSorting] failed.");
-      return FAILED;
-    }
+
+  ret = CheckConstOp();
+  if (ret != SUCCESS) {
+    GELOGE(ret, "[Check][ConstOp] fail, ret:%u", ret);
+    return ret;
+  }
+
+  ret = compute_graph_->TopologicalSorting();
+  if (ret != SUCCESS) {
+    REPORT_INNER_ERR_MSG("E19999", "Topological sorting failed");
+    GELOGE(ret, "[Call][TopologicalSorting] failed.");
+    return FAILED;
   }
   return SUCCESS;
 }
