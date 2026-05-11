@@ -19,7 +19,7 @@
 #include "graph/utils/attr_utils.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/op_desc_utils.h"
-
+#include "graph/def_types.h"
 
 namespace ge {
 namespace {
@@ -333,14 +333,14 @@ Status KernelTaskCodeBuilder::RenderDistHelper(std::vector<DeclNode *> &items) {
   return SUCCESS;
 }
 
-StructDecl *KernelTaskCodeBuilder::BuildLaunchKernelCfgHolder() {
+StructDecl *KernelTaskCodeBuilder::BuildLaunchKernelCfgHolder() const {
   return ast_.Struct("LaunchKernelCfgHolder", {
       ast_.Field("aclrtLaunchKernelCfg", "cfg{}"),
       ast_.Field("aclrtLaunchKernelAttr", "attrs[max_launch_cfg_num]"),
   });
 }
 
-StructDecl *KernelTaskCodeBuilder::BuildLaunchKernelConfig() {
+StructDecl *KernelTaskCodeBuilder::BuildLaunchKernelConfig() const {
   return ast_.Struct("LaunchKernelConfig", {
       ast_.Field("uint8_t", "schedule_mode{0U}"),
       ast_.Field("aclrtEngineType", "engine_type{ACL_RT_ENGINE_TYPE_AIC}"),
@@ -352,7 +352,7 @@ StructDecl *KernelTaskCodeBuilder::BuildLaunchKernelConfig() {
   });
 }
 
-FunctionDef *KernelTaskCodeBuilder::BuildAssembleLaunchConfig() {
+FunctionDef *KernelTaskCodeBuilder::BuildAssembleLaunchConfig() const {
   auto holder = ast_.Var("LaunchKernelCfgHolder &", "holder");
   auto launch_config = ast_.Var("const LaunchKernelConfig &", "launch_config");
   auto actual_cfg_num = ast_.Var("size_t", "actual_cfg_num");
@@ -385,7 +385,7 @@ FunctionDef *KernelTaskCodeBuilder::BuildAssembleLaunchConfig() {
   return ast_.DefineFunction("AssembleLaunchConfig", {holder, launch_config}, "void", ast_.Body(body));
 }
 
-FunctionDef *KernelTaskCodeBuilder::BuildKernelTaskDistribute() {
+FunctionDef *KernelTaskCodeBuilder::BuildKernelTaskDistribute() const {
   auto io_addrs = ast_.Var("const std::vector<uint64_t> &", "io_addrs");
   auto args_info = ast_.Var("ArgsInfo *", "args_info");
   auto func_handle = ast_.Var("aclrtFuncHandle", "func_handle");
@@ -403,7 +403,7 @@ FunctionDef *KernelTaskCodeBuilder::BuildKernelTaskDistribute() {
                              });
 }
 
-FunctionDef *KernelTaskCodeBuilder::BuildUpdateExtInfoSession() {
+FunctionDef *KernelTaskCodeBuilder::BuildUpdateExtInfoSession() const {
   auto ext_info = ast_.Var("uint8_t *", "extInfo");
   auto session_info_offset = ast_.Var("size_t", "session_info_offset");
   auto session_id = ast_.Var("uint64_t *", "session_id");
@@ -422,7 +422,7 @@ FunctionDef *KernelTaskCodeBuilder::BuildUpdateExtInfoSession() {
                              });
 }
 
-FunctionDef *KernelTaskCodeBuilder::BuildAssembleAicpuExtInfo() {
+FunctionDef *KernelTaskCodeBuilder::BuildAssembleAicpuExtInfo() const {
   auto ext_info = ast_.Var("uint8_t *", "ext_info");
   auto ext_info_len = ast_.Var("size_t", "ext_info_len");
   auto session_info_offset = ast_.Var("int32_t", "session_info_offset");
@@ -453,7 +453,7 @@ FunctionDef *KernelTaskCodeBuilder::BuildAssembleAicpuExtInfo() {
                              });
 }
 
-FunctionDef *KernelTaskCodeBuilder::BuildAssembleAicpuArgs() {
+FunctionDef *KernelTaskCodeBuilder::BuildAssembleAicpuArgs() const {
   auto args = ast_.Var("uint8_t *", "args");
   auto args_len = ast_.Var("size_t", "args_len");
   auto ext_info_addr = ast_.Var("void *", "ext_info_addr");
@@ -485,7 +485,7 @@ FunctionDef *KernelTaskCodeBuilder::BuildAssembleAicpuArgs() {
                              });
 }
 
-FunctionDef *KernelTaskCodeBuilder::BuildAicpuKernelTaskDistribute() {
+FunctionDef *KernelTaskCodeBuilder::BuildAicpuKernelTaskDistribute() const {
   auto args = ast_.Var("const std::vector<uint8_t> &", "args");
   auto args_info = ast_.Var("ArgsInfo *", "args_info");
   auto func_handle = ast_.Var("aclrtFuncHandle", "func_handle");
@@ -723,7 +723,7 @@ Status KernelTaskCodeBuilder::UpdateShapeAndType(const GeShape &shape,
 }
 
 Status KernelTaskCodeBuilder::ParseExtShape(AicpuExtInfo &aicpu_ext_info, const uint32_t num_tensor,
-  const std::string &node_name, const bool all_shape, const OpDescPtr &op_desc)
+  const std::string &node_name, const bool all_shape, const OpDescPtr &op_desc) const
 {
   std::vector<AicpuShapeAndType *> shape_and_type;
   shape_and_type.clear();
@@ -737,7 +737,7 @@ Status KernelTaskCodeBuilder::ParseExtShape(AicpuExtInfo &aicpu_ext_info, const 
                          "tensor_num[%u]*sizeof(ShapeAndType)[%zu] but %u.",
                          node_name.c_str(), num_tensor, sizeof(AicpuShapeAndType), aicpu_ext_info.infoLen);
                   return ACL_ERROR_GE_PARAM_INVALID;);
-  const auto tensor_info = reinterpret_cast<AicpuShapeAndType *>(aicpu_ext_info.infoMsg);
+  const auto tensor_info = PtrToPtr<char, AicpuShapeAndType>(aicpu_ext_info.infoMsg);
   if (all_shape) {
     for (uint32_t i = 0U; i < num_tensor; ++i) {
       shape_and_type.emplace_back(PtrAdd<AicpuShapeAndType>(tensor_info, static_cast<size_t>(num_tensor),
@@ -765,7 +765,7 @@ Status KernelTaskCodeBuilder::ParseExtBitmap(AicpuExtInfo &aicpu_ext_info, const
                         node_name.c_str(), sizeof(uint64_t), aicpu_ext_info.infoLen);
                   return PARAM_INVALID;);
 
-  uint64_t *bit_map = reinterpret_cast<uint64_t *>(aicpu_ext_info.infoMsg);
+  uint64_t *bit_map = PtrToPtr<char, uint64_t>(aicpu_ext_info.infoMsg);
   *(bit_map) |= 1UL;
   GELOGI("[OM2] Node[%s] bit_map info success infoLen=%u, value = %" PRIu64 ".",
           node_name.c_str(), aicpu_ext_info.infoLen, *(bit_map));
@@ -784,7 +784,7 @@ Status KernelTaskCodeBuilder::ParseExtTopicType(AicpuExtInfo &aicpu_ext_info, co
     return ACL_ERROR_GE_PARAM_INVALID;
   }
   GE_CHECK_NOTNULL(aicpu_ext_info.infoMsg);
-  const int32_t type = *(reinterpret_cast<int32_t *>(aicpu_ext_info.infoMsg));
+  const int32_t type = *(PtrToPtr<char, int32_t>(aicpu_ext_info.infoMsg));
   int32_t deploy_type_flag = Om2CodegenUtils::TopicTypeToRtsFlag(type);
   if (deploy_type_flag == -1) {
     REPORT_INNER_ERR_MSG("E19999", "Node[%s] parse ext topic type failed as need %d %d %d %d but %d.",
@@ -829,13 +829,13 @@ Status KernelTaskCodeBuilder::ParseExtAsyncWait(AicpuExtInfo &aicpu_ext_info, co
 
 Status KernelTaskCodeBuilder::ParseExtInfo(uint8_t *ext_info, const size_t ext_info_len, const OpDescPtr &op_desc,
   int32_t &session_info_offset, const uint32_t num_inputs, const uint32_t num_outputs, const std::string &node_name,
-  const bool all_shape)
+  const bool all_shape) const
 {
   size_t offset = 0UL;
   while ((offset + sizeof(AicpuExtInfo)) <= ext_info_len) {
     auto tmp_ext_info_data = PtrAdd(ext_info, ext_info_len, offset);
     GE_CHECK_NOTNULL(tmp_ext_info_data);
-    auto &aicpu_ext_info = *(reinterpret_cast<AicpuExtInfo *>(tmp_ext_info_data));
+    auto &aicpu_ext_info = *(PtrToPtr<uint8_t, AicpuExtInfo>(tmp_ext_info_data));
     GELOGD("[OM2] Ext infoType=%d, infoLen=%u.", aicpu_ext_info.infoType, aicpu_ext_info.infoLen);
     switch (aicpu_ext_info.infoType) {
       case aicpu::FWKAdapter::FWK_ADPT_EXT_SHAPE_TYPE:
@@ -1115,7 +1115,7 @@ Status KernelTaskCodeBuilder::AppendOrderedArgsByFormat(
         AppendOrderedPlaceholder(context);
         break;
       case AddrType::CUSTOM_VALUE:
-        AppendOrderedCustomValue(context, *reinterpret_cast<const uint64_t *>(arg_format.reserved));
+        AppendOrderedCustomValue(context, *(PtrToPtr<uint8_t, uint64_t>(arg_format.reserved)));
         break;
       case AddrType::INPUT_DESC:
       case AddrType::OUTPUT_DESC: {

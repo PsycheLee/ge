@@ -17,6 +17,7 @@
 #include "opskernel_executor/ops_kernel_executor_manager.h"
 #include "acl/acl_rt.h"
 #include "acl/acl_mdl.h"
+#include "runtime/v1/common/aclrt_malloc_helper.h"
 
 namespace {
 const ge::char_t *const kDumpOutput = "output";
@@ -288,8 +289,7 @@ Status HcclTaskInfo::InsertDumpOp(const std::string &dump_mode) {
       return SUCCESS;
     }
     GELOGI("Insert input dump op fo node: %s, type: %s.",
-           hccl_op_desc_->GetName().c_str(),
-           hccl_op_desc_->GetType().c_str());
+           hccl_op_desc_->GetName().c_str(), hccl_op_desc_->GetType().c_str());
     hccl_dump_properties.ClearOpDebugFlag();
     hccl_dump_properties.SetDumpMode(kDumpInput);
     dump_op = &input_hccl_dump_;
@@ -298,8 +298,7 @@ Status HcclTaskInfo::InsertDumpOp(const std::string &dump_mode) {
       return SUCCESS;
     }
     GELOGI("Insert output dump op fo node: %s, type: %s.",
-           hccl_op_desc_->GetName().c_str(),
-           hccl_op_desc_->GetType().c_str());
+           hccl_op_desc_->GetName().c_str(), hccl_op_desc_->GetType().c_str());
     hccl_dump_properties.ClearOpDebugFlag();
     hccl_dump_properties.SetDumpMode(kDumpOutput);
     dump_op = &output_hccl_dump_;
@@ -320,13 +319,10 @@ Status HcclTaskInfo::InsertDumpOp(const std::string &dump_mode) {
   if (davinci_model_->IsKnownNode()) {
     dump_op->SetLoopAddr(davinci_model_->GetGlobalStep(), 0U, 0U);
   } else {
-    dump_op->SetLoopAddr(davinci_model_->GetGlobalStep(),
-                         davinci_model_->GetLoopPerIter(),
-                         davinci_model_->GetLoopCond());
+    dump_op->SetLoopAddr(davinci_model_->GetGlobalStep(), davinci_model_->GetLoopPerIter(), davinci_model_->GetLoopCond());
   }
-  dump_op->SetDynamicModelInfo(davinci_model_->GetDumpModelName(),
-                               davinci_model_->GetOmName(),
-                               davinci_model_->GetDumpModelId());
+  dump_op->SetDynamicModelInfo(davinci_model_->GetDumpModelName(), davinci_model_->GetOmName(), davinci_model_->GetDumpModelId());
+  dump_op->SetRootGraphName(davinci_model_->GetRootGraphName());
   return dump_op->LaunchDumpOp(false, (stream_flag_ & RT_STREAM_FORCE_COPY) == 0U);
 }
 
@@ -351,7 +347,7 @@ Status HcclTaskInfo::Distribute() {
   const auto result = ops_kernel_store_->LoadTask(ge_task);
   GE_CHK_BOOL_RET_STATUS((result == HCCL_SUCCESS), INTERNAL_ERROR, "call hccl op:%s(%s) load task fail",
       hccl_op_desc_->GetName().c_str(), hccl_op_desc_->GetType().c_str());
-  CacheLastTaskExtendInfoIfCollective(hccl_op_desc_->GetName(), hccl_op_desc_->GetType());
+  // CacheLastTaskExtendInfoIfCollective(hccl_op_desc_->GetName(), hccl_op_desc_->GetType());
   if (InsertDumpOp(kDumpOutput) != SUCCESS) {
     REPORT_INNER_ERR_MSG("E19999", "Insert hccl output dump op fail");
     GELOGE(INTERNAL_ERROR, "Insert hccl input dump op fail");
@@ -672,7 +668,7 @@ void HcclTaskInfo::GetPrivateDefByTaskDef(const OpDescPtr &op_desc, const domi::
   const std::string &private_def_temp = task.private_def();
   if ((!private_def_temp.empty()) && (private_def_temp.size() <= static_cast<size_t>(UINT32_MAX))) {
     private_def_len_ = static_cast<uint32_t>(private_def_temp.size());
-    GE_CHK_RT_EXEC(aclrtMallocHost(&private_def_, static_cast<uint64_t>(private_def_len_)), return);
+    GE_CHK_RT_EXEC(ge::AclrtMallocHost(&private_def_, static_cast<uint64_t>(private_def_len_), GE_MODULE_NAME_U16), return);
     GE_CHK_RT_EXEC(aclrtMemcpy(private_def_, static_cast<uint64_t>(private_def_len_), task.private_def().c_str(),
         static_cast<uint64_t>(private_def_len_), ACL_MEMCPY_HOST_TO_HOST), return);
     GELOGI("The first address of the custom info, privateDef=%p.", private_def_);
