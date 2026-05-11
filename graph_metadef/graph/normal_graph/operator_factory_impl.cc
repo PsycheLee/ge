@@ -11,10 +11,16 @@
 #include "graph/operator_factory_impl.h"
 
 #include <algorithm>
+#include <mutex>
+
+#ifdef __linux__
+#include <dlfcn.h>
+#endif
 
 #include "framework/common/debug/ge_log.h"
 #include "common/util/mem_utils.h"
 #include "graph_metadef/common/ge_common/util.h"
+#include "op_desc_utils.h"
 
 extern "C" {
 void ReleaseOpsRegInfo();
@@ -220,6 +226,7 @@ graphStatus OperatorFactoryImpl::RegisterOperatorCreator(const std::string &oper
     operator_creators_v2_ = MakeShared<std::map<std::string, OpCreatorV2>>();
     GE_CHECK_NOTNULL(operator_creators_v2_);
   }
+  AscendString op_name("tmp_op");
   auto it = operator_creators_v2_->find(operator_type);
   if (it != operator_creators_v2_->cend()) {
     if (is_register_overridable.load()) {
@@ -231,6 +238,20 @@ graphStatus OperatorFactoryImpl::RegisterOperatorCreator(const std::string &oper
   }
   (void)operator_creators_v2_->emplace(operator_type, op_creator);
   GELOGD("Register creator v2 for %s.", operator_type.c_str());
+
+  auto tmp_op = op_creator("tmp");
+  auto op_desc = OpDescUtils::GetOpDescFromOperator(tmp_op);
+  std::stringstream ss;
+  ss << op_desc->GetTypePtr() << "-IRINPUT:";
+  for (const auto &ir_input : op_desc->GetIrInputs()) {
+    ss << "[" << ir_input.first << "-" << ir_input.second << "]";
+  }
+  ss << "-IRATTR:";
+  for (const auto &ir_attr : op_desc->GetIrAttrNames()) {
+    ss << "[" << ir_attr << "]";
+  }
+  GELOGI("REG_OP: %s", ss.str().c_str());
+
   return GRAPH_SUCCESS;
 }
 
@@ -464,5 +485,18 @@ CustomOpInferDataTypeFunc OperatorFactoryImpl::GetCustomOpInferDataTypeFunc() {
 
 void OperatorFactoryImpl::ReleaseRegInfo() {
   ReleaseOpsRegInfo();
+}
+
+void OperatorFactoryImpl::ClearRegInfoOnce() {
+  static std::once_flag flag;
+  std::call_once(flag, [&]() {
+    if (operator_creators_v2_ != nullptr) {
+      operator_creators_v2_->clear();
+    }
+    if (operator_creators_ != nullptr) {
+      operator_creators_->clear();
+    }
+    GELOGI("clear register info success.");
+  });
 }
 }  // namespace ge

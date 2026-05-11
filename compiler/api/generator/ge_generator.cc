@@ -458,6 +458,7 @@ Status GeGenerator::Initialize(const std::map<std::string, std::string> &options
 }
 
 Status GeGenerator::Initialize(const std::map<std::string, std::string> &options, OmgContext &context) {
+  OperatorFactoryImpl::ClearRegInfoOnce();
   impl_ = ge::MakeShared<Impl>(context);
   if (impl_ == nullptr) {
     REPORT_INNER_ERR_MSG("E19999", "create Impl failed.");
@@ -465,6 +466,9 @@ Status GeGenerator::Initialize(const std::map<std::string, std::string> &options
     return MEMALLOC_FAILED;
   }
   GE_ASSERT_GRAPH_SUCCESS(OpLibRegistry::GetInstance().PreProcessForCustomOp());
+  // 先加载RT2的so，确保RT2的so先加载，同名算子原型先注册
+  gert::OppPackageUtils::LoadAllOppPackage();
+  // 再加载RT1的so
   std::string opsproto_path;
   Status ret = PluginManager::GetOpsProtoPath(opsproto_path);
   if (ret != SUCCESS) {
@@ -476,7 +480,6 @@ Status GeGenerator::Initialize(const std::map<std::string, std::string> &options
   std::map<std::string, std::string> option_tmp;
   option_tmp.emplace(std::pair<std::string, std::string>(string("ge.opsProtoLibPath"), opsproto_path));
   (void)manager->Initialize(option_tmp);
-  gert::OppPackageUtils::LoadAllOppPackage();
   GE_ASSERT_SUCCESS(fusion::LoadPassPlugins());
 
   ret = impl_->graph_manager_.Initialize(options);
