@@ -78,7 +78,8 @@ bool Om2CodegenUtils::IsSupportedTask(ModelTaskType model_task_type) {
          model_task_type == ModelTaskType::MODEL_TASK_EVENT_RECORD ||
          model_task_type == ModelTaskType::MODEL_TASK_EVENT_WAIT ||
          model_task_type == ModelTaskType::MODEL_TASK_STREAM_SWITCH ||
-         model_task_type == ModelTaskType::MODEL_TASK_MEMCPY_ASYNC;
+         model_task_type == ModelTaskType::MODEL_TASK_MEMCPY_ASYNC ||
+         model_task_type == ModelTaskType::MODEL_TASK_KERNEL_EX;
 }
 
 bool Om2CodegenUtils::RequireBinaryKernel(const ModelTaskType model_task_type) {
@@ -86,7 +87,8 @@ bool Om2CodegenUtils::RequireBinaryKernel(const ModelTaskType model_task_type) {
          model_task_type == ModelTaskType::MODEL_TASK_ALL_KERNEL ||
          model_task_type == ModelTaskType::MODEL_TASK_VECTOR_KERNEL ||
          model_task_type == ModelTaskType::MODEL_TASK_VECTOR_ALL_KERNEL ||
-         model_task_type == ModelTaskType::MODEL_TASK_PREPROCESS_KERNEL;
+         model_task_type == ModelTaskType::MODEL_TASK_PREPROCESS_KERNEL ||
+         model_task_type == ModelTaskType::MODEL_TASK_KERNEL_EX;
 }
 
 bool Om2CodegenUtils::IsAllKernel(const ModelTaskType task_type) {
