@@ -187,7 +187,9 @@ class BroadcastAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return "BroadcastExtend";
   }
   [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles([[maybe_unused]] bool is_dynamic) const override {
-    return {std::string("broadcast") + std::string("_reg_base.h"), "duplicate.h"};
+    return {std::string("broadcast_gather_impl") + std::string("_reg_base.h"),
+            std::string("broadcast_impl") + std::string("_reg_base.h"),
+            std::string("broadcast") + std::string("_reg_base.h"), "duplicate.h"};
   }
   // 返回api call类的名称
   [[nodiscard]] std::string GetMicroApiCallName() const override {
@@ -3229,18 +3231,11 @@ class MatMulAscIrCodegenImplV2 : public AscIrCodegenV2 {
   std::string GetApiName() const override {
     return "MatMul";
   }
-  std::vector<std::string> LoadApiHeaderFiles(bool is_dynamic) const override {
-    if (is_dynamic) {
-      return {"mat_mul_tiling_key_dynamic.h",
-              "matmul_include_headers.h",
-              "mat_mul_pingpong_basic_cmct_dynamic.h",
-              "matmul_dynamic.h"};
-    } else {
-      return {"mat_mul_tiling_key.h",
-              "matmul_include_headers.h",
-              "mat_mul_pingpong_basic_cmct.h",
-              "matmul.h"};
-    }
+  std::vector<std::string> LoadApiHeaderFiles([[maybe_unused]] bool is_dynamic) const override {
+    return {"mat_mul_tiling_key.h",
+            "matmul_include_headers.h",
+            "mat_mul_pingpong_basic_cmct.h",
+            "matmul.h"};
   }
   std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {
@@ -3265,18 +3260,11 @@ class BatchMatMulAscIrCodegenImplV2 : public AscIrCodegenV2 {
   std::string GetApiName() const override {
     return "BatchMatMul";
   }
-  std::vector<std::string> LoadApiHeaderFiles(bool is_dynamic) const override {
-    if (is_dynamic) {
-      return {"batch_mat_mul_v3_tiling_key_dynamic.h",
-              "batch_matmul_include_headers.h",
-              "mat_mul_pingpong_basic_cmct_dynamic.h",
-              "batch_matmul_dynamic.h"};
-    } else {
-      return {"batch_mat_mul_v3_tiling_key.h",
-              "batch_matmul_include_headers.h",
-              "mat_mul_pingpong_basic_cmct.h",
-              "batch_matmul.h"};
-    }
+  std::vector<std::string> LoadApiHeaderFiles([[maybe_unused]] bool is_dynamic) const override {
+    return {"batch_mat_mul_v3_tiling_key.h",
+            "batch_matmul_include_headers.h",
+            "mat_mul_pingpong_basic_cmct.h",
+            "batch_matmul.h"};
   }
   std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {
@@ -3303,7 +3291,7 @@ class Conv2DAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
   std::vector<std::string> LoadApiHeaderFiles([[maybe_unused]] bool is_dynamic) const override {
     return {"conv2d_include_headers.h",
-            "conv2d_v2_tilingkey_cv.h",
+            "conv2d_v2_tilingkey.h",
             "conv_pingpong_basic_atcos.h",
             "conv2d.h"};
   }
