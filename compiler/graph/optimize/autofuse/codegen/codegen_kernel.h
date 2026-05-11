@@ -113,6 +113,25 @@ class Kernel {
   Status ParseUbScalarOptimizationInfo(const ascir::NodeView& node, Tensor& t, ascir::TensorId id, bool is_all_link_vf);
   Status JudgeIsLoadLinkStoreAndVec(const ascir::NodeView& node, Tensor& t, ascir::TensorId id) const;
  private:
+  struct ParseContext {
+    std::map<size_t, std::string> input_index_to_name;
+    std::map<size_t, std::string> output_index_to_name;
+    std::unordered_map<ascir::TensorId, size_t> output_tensorid_to_index;
+    std::set<int64_t> input_indices;
+    std::set<int64_t> output_indices;
+    std::map<int64_t, std::pair<std::string, ascir::TensorId>> kernel_outputs;
+    bool has_gather = false;
+  };
+  static Status ParseInputOutputIndex(const ascir::FusedScheduledResult &fused_schedule_result, ParseContext &ctx);
+  Status ParseDataAndOutputNodes(const ascir::ImplGraph &graph, ParseContext &ctx);
+  Status ParseWorkspaceTensorIds(const ascir::FusedScheduledResult &fused_schedule_result);
+  Status ParseConstantTensors(const ascir::ImplGraph &graph);
+  Status ParseTilerAxes(const ascir::ImplGraph &graph);
+  Status ParseNodeTensors(const ascir::ImplGraph &graph, const ascir::FusedScheduledResult &fused_schedule_result,
+                          const ParseContext &ctx);
+  Status ParseInputNodeTensors(const ascir::FusedScheduledResult &fused_schedule_result);
+  Status ParseWorkspaceNodeTensors(const ascir::FusedScheduledResult &fused_schedule_result);
+  Status ParseTmpBuffers(const ascir::ImplGraph &graph);
   static std::vector<std::string> GenPackingFunctions(std::stringstream &ss_define,
                                                       const std::vector<Variable> &kernel_args,
                                                       const std::vector<std::vector<std::string>> &per_group_func_calls,

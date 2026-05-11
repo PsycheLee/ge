@@ -415,52 +415,71 @@ Status Kernel::ParseWorkspaceTensor(const ascir::TensorAttr *tensor,
 
 Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::FusedScheduledResult &fused_schedule_result,
                           Kernel &kernel) {
-  // Parse kernel input output
   GE_CHK_STATUS_RET(CheckGraphValidity(graph), "Graph: %s is invalid", graph.GetName().c_str());
-  std::map<size_t, std::string> input_index_to_name;
-  std::map<size_t, std::string> output_index_to_name;
-  std::unordered_map<ascir::TensorId, size_t> output_tensorid_to_index;
 
+  ParseContext ctx;
+  GE_CHK_STATUS_RET(kernel.ParseInputOutputIndex(fused_schedule_result, ctx), "Codegen parse input output index failed");
+  GE_CHK_STATUS_RET(kernel.ParseDataAndOutputNodes(graph, ctx), "Codegen parse data and output nodes failed");
+  GE_CHK_STATUS_RET(kernel.ParseWorkspaceTensorIds(fused_schedule_result), "Codegen parse workspace tensor ids failed");
+  GE_CHK_STATUS_RET(kernel.ParseConstantTensors(graph), "Codegen parse constant tensors failed");
+  GE_CHK_STATUS_RET(kernel.ParseTilerAxes(graph), "Codegen parse tiler axes failed");
+
+  GE_ASSERT_SUCCESS(kernel.tpipe.CollectQues(graph));
+  GE_CHK_STATUS_RET(kernel.ParseNodeTensors(graph, fused_schedule_result, ctx), "Codegen parse node tensors failed");
+  GE_CHK_STATUS_RET(kernel.ParseInputNodeTensors(fused_schedule_result), "Codegen parse input node tensors failed");
+  GE_CHK_STATUS_RET(kernel.ParseWorkspaceNodeTensors(fused_schedule_result), "Codegen parse workspace node tensors failed");
+  GE_CHK_STATUS_RET(kernel.ParseTmpBuffers(graph), "Codegen parse tmp buffers failed");
+
+  uint32_t total_blk_num = 0U;
+  GetApiExtractDupSet(graph, kernel.pre_api_extract_dup, total_blk_num);
+  kernel.SetEnableParallelCompile((!ctx.has_gather));
+  if (IsCVFusionUBGraph(graph, kernel.tpipe.cv_fusion_type)) {
+    GE_CHK_STATUS_RET(kernel.tpipe.GetCVFusionCubeOutputUBTensorIdAndQueId(graph),
+                      "get cube output tensor id failed");
+  }
+  // Parse for loop
+  return kernel.root_loop.ConstructFromNodes(graph.GetAllNodes(), kernel.tiler, kernel.tpipe);
+}
+
+Status Kernel::ParseInputOutputIndex(const ascir::FusedScheduledResult &fused_schedule_result, ParseContext &ctx) {
   for (size_t i = 0U; i < fused_schedule_result.input_nodes.size(); ++i) {
     const auto &input = fused_schedule_result.input_nodes[i];
     GE_ASSERT_TRUE(IsOps<Data>(input) || IsOps<ScalarData>(input), "Codegen unsupported input[%s] type[%s]",
                    input->GetName().c_str(), input->GetType().c_str());
     const auto &normalized_name = GenValidName(input->GetName());
-    kernel.input_name_to_index_[normalized_name] = i;
-    input_index_to_name[i] = normalized_name;
-    GELOGD("input_index = %zu, input_name = %s", i, normalized_name.c_str());
+    this->input_name_to_index_[normalized_name] = i;
+    ctx.input_index_to_name[i] = normalized_name;
   }
   for (size_t i = 0U; i < fused_schedule_result.output_nodes.size(); ++i) {
     const auto &output = fused_schedule_result.output_nodes[i];
     const auto &normalized_name = GenValidName(output->GetName());
-    kernel.output_name_to_index_[normalized_name] = i;
-    output_index_to_name[i] = output->GetName();
-    output_tensorid_to_index[output->inputs[0].attr.mem.tensor_id] = i;
-    GELOGD("output_index = %zu, output_name = %s", i, normalized_name.c_str());
+    this->output_name_to_index_[normalized_name] = i;
+    ctx.output_index_to_name[i] = output->GetName();
+    ctx.output_tensorid_to_index[output->inputs[0].attr.mem.tensor_id] = i;
   }
-  std::set<int64_t> input_indices;
-  std::set<int64_t> output_indices;
-  std::map<int64_t, std::pair<std::string, ascir::TensorId>> kernel_outputs;
-  bool has_gather = false;
+  return ge::SUCCESS;
+}
+
+Status Kernel::ParseDataAndOutputNodes(const ascir::ImplGraph &graph, ParseContext &ctx) {
   for (const auto &node : graph.GetAllNodes()) {
     if (IsOps<Data>(node) || IsOps<ScalarData>(node)) {
       int64_t index;
       GE_CHK_GRAPH_STATUS_RET(node->attr.ir_attr->GetAttrValue("index", index), "Failed to get Data index, node = %s",
                               node->GetNamePtr());
       GE_ASSERT_TRUE(index >= 0, "invalid Data index, node = %s, index = %ld", node->GetNamePtr(), index);
-      const auto &input_name = input_index_to_name[index];
+      const auto &input_name = ctx.input_index_to_name.at(index);
       GE_ASSERT_TRUE(!input_name.empty(), "Failed to get arg name, input_node = %s, index = %ld", node->GetNamePtr(),
                      index);
-      if (input_indices.emplace(index).second) {
+      if (ctx.input_indices.emplace(index).second) {
         if (IsOps<Data>(node)) {
-          kernel.inputs.emplace_back(GM_ADDR(GenValidName(input_name)));
+          this->inputs.emplace_back(GM_ADDR(GenValidName(input_name)));
         } else if (IsOps<ScalarData>(node)) {
           std::string dtype_name;
           GE_CHK_STATUS_RET(Tensor::DtypeName(node->outputs[0].attr.dtype, dtype_name), "data type:%d failed",
                             static_cast<int32_t>(node->outputs[0].attr.dtype));
-          kernel.inputs.emplace_back(Variable(Type(dtype_name), input_name));
+          this->inputs.emplace_back(Variable(Type(dtype_name), input_name));
         }
-        kernel.input_tensors.emplace_back(node->outputs[0].attr.mem.tensor_id);
+        this->input_tensors.emplace_back(node->outputs[0].attr.mem.tensor_id);
       }
       continue;
     }
@@ -469,47 +488,57 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::FusedSched
       GE_CHK_GRAPH_STATUS_RET(node->attr.ir_attr->GetAttrValue("index", index), "Failed to get Data index, node = %s",
                               node->GetNamePtr());
       GE_ASSERT_TRUE(index >= 0, "invalid Data index, node = %s, index = %ld", node->GetNamePtr(), index);
-      const auto &output_name = output_index_to_name[index];
+      const auto &output_name = ctx.output_index_to_name.at(index);
       GE_ASSERT_TRUE(!output_name.empty(), "Failed to get arg name, output_node = %s, index = %ld", node->GetNamePtr(),
                      index);
-      if (output_indices.emplace(index).second) {
-        kernel_outputs[index] = std::make_pair(output_name, node->inputs[0].attr.mem.tensor_id);
+      if (ctx.output_indices.emplace(index).second) {
+        ctx.kernel_outputs[index] = std::make_pair(output_name, node->inputs[0].attr.mem.tensor_id);
       }
       continue;
     }
-    has_gather = (has_gather || IsOps<Gather>(node));
-  }
-  for (const auto &pair : kernel_outputs) {
-    kernel.outputs.emplace_back(GM_ADDR(GenValidName(pair.second.first)));
-    kernel.output_tensors.emplace_back(pair.second.second);
+    ctx.has_gather = (ctx.has_gather || IsOps<Gather>(node));
   }
 
+  for (const auto &pair : ctx.kernel_outputs) {
+    this->outputs.emplace_back(GM_ADDR(GenValidName(pair.second.first)));
+    this->output_tensors.emplace_back(pair.second.second);
+  }
+  return ge::SUCCESS;
+}
+
+Status Kernel::ParseWorkspaceTensorIds(const ascir::FusedScheduledResult &fused_schedule_result) {
   std::vector<ascir::TensorId> workspace_tensor_id = GetWorkspaceTensorIdListInOneScheduleResult(fused_schedule_result);
   for (auto tId : workspace_tensor_id) {
-    std::string workspaceStr = "workspace";
-    workspaceStr = workspaceStr + std::to_string(tId);
-    kernel.workspaces.emplace_back(Uint32(workspaceStr.c_str()));
-    kernel.workspace_tensors[tId] = "0";
+    std::string workspaceStr = "workspace" + std::to_string(tId);
+    this->workspaces.emplace_back(Uint32(workspaceStr.c_str()));
+    this->workspace_tensors[tId] = "0";
   }
+  return ge::SUCCESS;
+}
 
+Status Kernel::ParseConstantTensors(const ascir::ImplGraph &graph) {
   for (auto node : graph.GetAllNodes()) {
     if (IsOps<Scalar>(node) || IsOps<IndexExpr>(node)) {
-      kernel.constant_tensors.emplace_back(node->outputs[0].attr.mem.tensor_id);
+      this->constant_tensors.emplace_back(node->outputs[0].attr.mem.tensor_id);
     }
   }
+  return ge::SUCCESS;
+}
 
-  // Parse for tiler
+Status Kernel::ParseTilerAxes(const ascir::ImplGraph &graph) {
   for (auto axis : graph.GetAllAxis()) {
-    GE_CHK_STATUS_RET(kernel.tiler.AddAxis(*axis), "Codegen add axis failed");
+    GE_CHK_STATUS_RET(this->tiler.AddAxis(*axis), "Codegen add axis failed");
   }
-  kernel.tiler.AddAxisSplitBAttr();
+  this->tiler.AddAxisSplitBAttr();
 
   for (auto size : graph.GetAllSizeVar()) {
-    kernel.tiler.AddSizeVar(*size);
+    this->tiler.AddSizeVar(*size);
   }
+  return ge::SUCCESS;
+}
 
-  GE_ASSERT_SUCCESS(kernel.tpipe.CollectQues(graph));
-  // Parse for tpipe
+Status Kernel::ParseNodeTensors(const ascir::ImplGraph &graph, const ascir::FusedScheduledResult &fused_schedule_result,
+                                const ParseContext &ctx) {
   for (auto node : graph.GetAllNodes()) {
     if (IsOps<Output>(node) || IsOps<Data>(node)) {
       continue;
@@ -528,14 +557,14 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::FusedSched
         }
         GELOGI("Scalar node const value %s", const_value.c_str());
         // 不要将const_value放在参数第二个位置，会导致overload出现歧义
-        GE_CHK_STATUS_RET(kernel.tpipe.AddTensor(const_value, *output, tensor_name), "Codegen add tensor failed");
-        GE_CHK_STATUS_RET(kernel.ParseOptimizeInfo(node, *output));
+        GE_CHK_STATUS_RET(this->tpipe.AddTensor(const_value, *output, tensor_name), "Codegen add tensor failed");
+        GE_CHK_STATUS_RET(this->ParseOptimizeInfo(node, *output));
       } else if (IsOps<ScalarData>(node)) {
         GELOGI("ScalarData node const value %s", node->GetName().c_str());
         // 不要将const_value放在参数第二个位置，会导致overload出现歧义
-        GE_CHK_STATUS_RET(kernel.tpipe.AddTensor(GenValidName(node->GetName()), *output, tensor_name),
+        GE_CHK_STATUS_RET(this->tpipe.AddTensor(GenValidName(node->GetName()), *output, tensor_name),
                           "Codegen add tensor failed");
-        GE_CHK_STATUS_RET(kernel.ParseOptimizeInfo(node, *output));
+        GE_CHK_STATUS_RET(this->ParseOptimizeInfo(node, *output));
       } else if (IsOps<IndexExpr>(node)) {
         int64_t size_id = 0;
         auto ir_attr = node->attr.ir_attr.get();
@@ -546,57 +575,66 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::FusedSched
         GELOGI("size_id = %lld", size_id);
         // todo index在Expression上是指什么？  暂时按照AddSizeVar顺序
         auto all_sizevar = graph.GetAllSizeVar();
-        GE_CHK_STATUS_RET(kernel.tpipe.AddTensor(*output, all_sizevar.at(size_id)->expr, tensor_name),
+        GE_CHK_STATUS_RET(this->tpipe.AddTensor(*output, all_sizevar.at(size_id)->expr, tensor_name),
                           "Codegen add tensor failed");
       } else if (IsOps<Workspace>(node)) {
-        GE_CHK_STATUS_RET(kernel.ParseWorkspaceTensor(output, fused_schedule_result, output_indices,
-                                                      output_tensorid_to_index, output_index_to_name),
+        GE_CHK_STATUS_RET(this->ParseWorkspaceTensor(output, fused_schedule_result, ctx.output_indices,
+                                                      ctx.output_tensorid_to_index, ctx.output_index_to_name),
                           "Codegen parse workspace tensor failed");
-        kernel.has_workspace_node = true;
+        this->has_workspace_node = true;
       } else if (IsOps<Store>(node)) {
         // 1. 多个Store节点写同一个Output的不同offset场景
         // 2. 多个schedule group之间通过workspace承接输出
-        if (kernel.tpipe.tensors.find(output->attr.mem.tensor_id) == kernel.tpipe.tensors.cend()) {
-          GE_CHK_STATUS_RET(kernel.tpipe.AddTensor(*output, tensor_name), "Codegen add tensor failed");
+        if (this->tpipe.tensors.find(output->attr.mem.tensor_id) == this->tpipe.tensors.cend()) {
+          GE_CHK_STATUS_RET(this->tpipe.AddTensor(*output, tensor_name), "Codegen add tensor failed");
         }
       } else {
-        GE_CHK_STATUS_RET(kernel.tpipe.AddTensor(*output, tensor_name), "Codegen add tensor failed");
-        GE_CHK_STATUS_RET(kernel.ParseOptimizeInfo(node, *output));
+        GE_CHK_STATUS_RET(this->tpipe.AddTensor(*output, tensor_name), "Codegen add tensor failed");
+        GE_CHK_STATUS_RET(this->ParseOptimizeInfo(node, *output));
       }
     }
   }
+  return ge::SUCCESS;
+}
 
+Status Kernel::ParseInputNodeTensors(const ascir::FusedScheduledResult &fused_schedule_result) {
   for (auto node : fused_schedule_result.input_nodes) {
     auto desc = node->GetOpDesc();
     for (auto output : node->outputs()) {
       auto tensor_name = node->GetName() + "_" + desc->GetOutputNameByIndex(ge::ascir::AscTensorUtils::Index(*output));
-      kernel.tpipe.AddTensor(*output, tensor_name);
+      this->tpipe.AddTensor(*output, tensor_name);
     }
   }
+  return ge::SUCCESS;
+}
 
+Status Kernel::ParseWorkspaceNodeTensors(const ascir::FusedScheduledResult &fused_schedule_result) {
   for (auto node : fused_schedule_result.workspace_nodes) {
     GE_ASSERT_TRUE(IsOps<Workspace>(node), "fused_schedule_result node[%s] is not workspace", node->GetName().c_str());
     auto &output = node->outputs[0U];
     // workspace作为schedule group之间的输入时需要在此处AddTensor
     // 作为schedule group之间的输出时映射为store的输出，在Store节点被AddTensor
-    if (kernel.tpipe.tensors.find(output.attr.mem.tensor_id) == kernel.tpipe.tensors.cend()) {
+    if (this->tpipe.tensors.find(output.attr.mem.tensor_id) == this->tpipe.tensors.cend()) {
       GELOGD("Workspace node[%s] is input in a schedule group, tensor id[%ld]", node->GetName().c_str(),
              output.attr.mem.tensor_id);
-      GE_CHK_STATUS_RET(kernel.tpipe.AddTensor(output, "workspace"), "Codegen add tensor failed");
+      GE_CHK_STATUS_RET(this->tpipe.AddTensor(output, "workspace"), "Codegen add tensor failed");
     }
   }
+  return ge::SUCCESS;
+}
 
+Status Kernel::ParseTmpBuffers(const ascir::ImplGraph &graph) {
   for (auto node : graph.GetAllNodes()) {
     for (auto tmp_buffer : node->attr.tmp_buffers) {
       if (tmp_buffer.id == -1) {
         continue;
       }
-      auto it = kernel.tpipe.bufs.find(tmp_buffer.id);
+      auto it = this->tpipe.bufs.find(tmp_buffer.id);
       GELOGD("reuse tmp buffer id is %ld.", tmp_buffer.id);
-      if (it == kernel.tpipe.bufs.end()) {
+      if (it == this->tpipe.bufs.end()) {
         std::string position = "TPosition::VECCALC";
         ascir::Position tensor_position = ge::Position::kPositionVecCalc;
-        auto [new_buf, is_insert5] = kernel.tpipe.bufs.emplace(tmp_buffer.id, TBuf{tmp_buffer.id, tensor_position, position});
+        auto [new_buf, is_insert5] = this->tpipe.bufs.emplace(tmp_buffer.id, TBuf{tmp_buffer.id, tensor_position, position});
         GE_CHK_BOOL_RET_STATUS(is_insert5, ge::FAILED, "Codegen emplace tbuf [%ld] failed", tmp_buffer.id);
         new_buf->second.tmp_buf_size_list.emplace_back(tmp_buffer.buf_desc.size);
         new_buf->second.tmp_buf_reuse = true;
@@ -606,15 +644,7 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::FusedSched
       }
     }
   }
-  uint32_t total_blk_num = 0U;
-  GetApiExtractDupSet(graph, kernel.pre_api_extract_dup, total_blk_num);
-  kernel.SetEnableParallelCompile((!has_gather));
-  if (IsCVFusionUBGraph(graph, kernel.tpipe.cv_fusion_type)) {
-    GE_CHK_STATUS_RET(kernel.tpipe.GetCVFusionCubeOutputUBTensorIdAndQueId(graph),
-                      "get cube output tensor id failed");
-  }
-  // Parse for loop
-  return kernel.root_loop.ConstructFromNodes(graph.GetAllNodes(), kernel.tiler, kernel.tpipe);
+  return ge::SUCCESS;
 }
 
 Status Kernel::GenerateSubGraphFuncDef(const Loop *loop, std::stringstream &ss) const {
