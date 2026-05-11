@@ -11,6 +11,7 @@
 #include "graph/operator_factory_impl.h"
 
 #include <algorithm>
+#include <mutex>
 
 #ifdef __linux__
 #include <dlfcn.h>
@@ -472,5 +473,14 @@ IsInferShapeV2RegisteredFunc OperatorFactoryImpl::GetIsInferShapeV2RegisteredFun
 
 void OperatorFactoryImpl::ReleaseRegInfo() {
   ReleaseOpsRegInfo();
+}
+
+void OperatorFactoryImpl::ClearRegInfoOnce() {
+  static std::once_flag flag;
+  std::call_once(flag, []() {
+    GELOGI("[jikai]Clear operator registration info once.");
+    operator_creators_->clear();
+    operator_creators_v2_->clear();
+  });
 }
 }  // namespace ge
