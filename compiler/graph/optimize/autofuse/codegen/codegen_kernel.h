@@ -113,6 +113,12 @@ class Kernel {
   Status ParseUbScalarOptimizationInfo(const ascir::NodeView& node, Tensor& t, ascir::TensorId id, bool is_all_link_vf);
   Status JudgeIsLoadLinkStoreAndVec(const ascir::NodeView& node, Tensor& t, ascir::TensorId id) const;
  private:
+  Status GenCVFusionVecStages(const Tensor &ub_tensor, const std::string &dtype_name, std::string &result, bool is_conv2d);
+  std::string GenCVFusionVecOperator(const Tensor &ub_tensor, const std::string &dtype_name, bool is_conv2d) const;
+  Status GenCVFusionVecInit(const Tensor &ub_tensor, const std::string &dtype_name, std::string &result, bool is_conv2d);
+  void GenCVFusionVecClassDecl(std::stringstream &result) const;
+  void GenCVFusionVecMembers(std::stringstream &result, bool is_conv2d) const;
+  void GenCVFusionVecIncludes(std::stringstream &result, bool vector_no_db_flag, bool is_conv2d) const;
   struct ParseContext {
     std::map<size_t, std::string> input_index_to_name;
     std::map<size_t, std::string> output_index_to_name;

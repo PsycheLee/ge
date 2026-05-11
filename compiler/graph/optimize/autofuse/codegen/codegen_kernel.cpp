@@ -1737,8 +1737,7 @@ Status Kernel::GlobalTensorAssign(std::string &result) const {
   return ge::SUCCESS;
 }
 
-Status Kernel::GenerateVecFuncOfCVFusion(std::stringstream &result, bool vector_no_db_flag, bool is_conv2d) {
-  std::string tiling_data_type = "AutofuseTilingData";
+void Kernel::GenCVFusionVecIncludes(std::stringstream &result, bool vector_no_db_flag, bool is_conv2d) const {
   if (vector_no_db_flag) {
     if (is_conv2d) {
       result << R"(
@@ -1757,6 +1756,9 @@ Status Kernel::GenerateVecFuncOfCVFusion(std::stringstream &result, bool vector_
   } else {
     result << "#ifdef CV_UB_DB" << std::endl;
   }
+}
+
+void Kernel::GenCVFusionVecClassDecl(std::stringstream &result) const {
   result << R"(
 class AutoFusionVector {
   public:
@@ -1786,15 +1788,9 @@ class AutoFusionVector {
     result << "    " << output.AsArg() << "{nullptr};" << std::endl;
   }
   result << std::endl;
-  auto ub_tensor = this->tpipe.GetTensor(this->tpipe.cube_output_tensor_id);
-  GE_CHK_BOOL_RET_STATUS(ub_tensor != nullptr, ge::FAILED, "Codegen CV Fusion MatmulOutput UB tensor id[%ld] "
-                         "not found", this->tpipe.cube_output_tensor_id);
-  std::string dtype_name;
-  GE_CHK_STATUS_RET(Tensor::DtypeName(ub_tensor->dtype, dtype_name), "data type:%d failed",
-                    static_cast<int32_t>(ub_tensor->dtype));
-  std::string tmp;
-  GE_CHK_STATUS_RET(this->tpipe.LocalTensorDefine(tmp), "Local tbuf define failed");
-  result << tmp;
+}
+
+void Kernel::GenCVFusionVecMembers(std::stringstream &result, bool is_conv2d) const {
   if (!is_conv2d) {
     result << "    TPipe tpipe;" << std::endl << std::endl;
   } else {
@@ -1813,10 +1809,229 @@ class AutoFusionVector {
     result << "    " << buf.Define() << std::endl;
     result << "    " << buf.buf.AsArg() << ";" << std::endl;
     if (buf.tmp_buf_reuse) {
-      result << "    " << this->tpipe.tmp_buf.AsArg() << "_" << to_string(buf.id) << ";" << std::endl;  
+      result << "    " << this->tpipe.tmp_buf.AsArg() << "_" << to_string(buf.id) << ";" << std::endl;
     }
   }
   result << "    TBuf<TPosition::VECCALC> buf_cube;" << std::endl;
+}
+
+Status Kernel::GenCVFusionVecInit(const Tensor &ub_tensor, const std::string &dtype_name, std::string &result, bool is_conv2d) {
+  std::stringstream ss;
+  if (is_conv2d) {
+    // conv2d
+    ss << "__aicore__ inline void Init(Params const& params, AscendC::LocalTensor<" << dtype_name
+           << ">& cLocal, int64_t &stage_size1, int64_t &stage_size2) {" << std::endl;
+    ss << "GET_TILING_DATA_WITH_STRUCT(Conv2DTilingData, tmpTilingData, tmpTilingGM);" << std::endl;
+    ss << "const int32_t ub_align_value = 32 / sizeof(" << dtype_name << ");" << std::endl;
+    ss << "const int32_t basen_align = (tmpTilingData.conv2dApiTiling.hoL0 + ub_align_value - 1) / "
+              "ub_align_value * ub_align_value;" << std::endl;
+    ss << "AutofuseTilingData autofuse_tiling_size;" << std::endl;
+    std::string npu_arch;
+    int32_t vec_num = 2;
+    GE_ASSERT_SUCCESS(ge::PlatformContext::GetInstance().GetCurrentPlatformString(npu_arch));
+    if (npu_arch == "5102") {
+      vec_num = 1;
+    }
+    ss << "stage_size1 = KernelUtils::Max(tmpTilingData.conv2dApiTiling.nL0 / " << vec_num << ", 16) * basen_align;"
+           << std::endl;
+    ss << "const int32_t compute_size = autofuse_tiling_size.STAGE_SIZE_NAME > 144 ? "
+              "autofuse_tiling_size.STAGE_SIZE_NAME : 144;" << std::endl;
+    ss << "int32_t stage_size = compute_size * sizeof(" << dtype_name << ");" << std::endl;
+    ss << "stage_size2 = compute_size;" << std::endl;
+  } else {
+    ss << "__aicore__ inline void Init(Params const& params, AscendC::LocalTensor<" << dtype_name
+           << ">& cLocal, int64_t l1M, int64_t l1NAlign, int64_t ubOffset, int64_t &stage_size_type) {" << std::endl;
+    ss << "GET_TILING_DATA_WITH_STRUCT(MatMulV3BasicTilingData, tmpTilingData, tmpTilingGM);" << std::endl;
+    ss << "const int32_t ub_align_value = 32 / sizeof(" << dtype_name << ");" << std::endl;
+    ss << "const int32_t basen_align = (tmpTilingData.baseN + ub_align_value - 1) / ub_align_value * ub_align_value;"
+           << std::endl;
+    ss << "const int32_t basen_basem_align = (tmpTilingData.baseM * basen_align * sizeof(" << dtype_name
+           << ")) / 2 + basen_align * sizeof(" << dtype_name << ");" << std::endl;
+    ss << "AutofuseTilingData autofuse_tiling_size;" << std::endl;
+    // 下面的144为16*16/2+16，按照cube tiling最小块16*16计算得到
+    ss << "int32_t stage_size = autofuse_tiling_size.STAGE_SIZE_NAME > 144 ? " << std::endl;
+    ss << "autofuse_tiling_size.STAGE_SIZE_NAME * sizeof(" << dtype_name << ") : basen_basem_align;" << std::endl;
+    ss << "stage_size_type = static_cast<int64_t>(autofuse_tiling_size.STAGE_SIZE_NAME > 144 ? " << std::endl;
+    ss << "autofuse_tiling_size.STAGE_SIZE_NAME : basen_basem_align / sizeof(" << dtype_name << "));" << std::endl;
+  }
+  GE_CHK_STATUS_RET(this->root_loop.ActualSizeDefine(this->tiler, this->tpipe, dtype_name, tmp),
+                    "actual size define failed");
+  ss << tmp;
+  if (is_conv2d) {
+    ss << ub_tensor->Str() << "_actual_size =  stage_size2;" << std::endl << std::endl;
+  } else {
+    ss << ub_tensor->Str() << "_actual_size =  stage_size_type;" << std::endl << std::endl;
+  }
+  GE_CHK_STATUS_RET(this->tpipe.TensorSizeAssign(dtype_name, tmp), "Tensor size assign failed");
+  ss << tmp;
+
+  for (auto &input : this->inputs) {
+    ss << input << " = params." << input << ";" << std::endl;
+  }
+  for (auto &output : this->outputs) {
+    ss << output << " = params." << output << ";" << std::endl;
+  }
+  GE_CHK_STATUS_RET(this->GlobalTensorAssign(tmp), "Global tensor assign in cv-ub-fuse case failed");
+  ss << tmp;
+  if (is_conv2d) {
+    ss << "GetTPipePtr()->InitBuffer(buf_cube, stage_size1 *  sizeof(" << dtype_name << "));" << std::endl;
+  } else {
+    ss << "tpipe.InitBuffer(buf_cube, basen_basem_align);" << std::endl;
+  }
+  ss << ub_tensor.name << " = buf_cube.Get<" << dtype_name << ">();" << std::endl;
+  ss << "cLocal = " << ub_tensor.name << ";" << std::endl << std::endl;
+  ss << "cLocal_ = " << ub_tensor.name << ";" << std::endl << std::endl;
+
+  GE_CHK_STATUS_RET(this->tpipe.LocalTBufAllocLoopTwice(tmp, false), "Local tbuf define failed");
+  ss << tmp;
+
+  if (!this->pre_api_extract_dup.empty()) {
+    ss << this->tpipe.GenDuplicateBufAssign(this->pre_api_extract_dup) << std::endl;
+  }
+
+  GE_CHK_STATUS_RET(this->tpipe.BlkTensorAssign(tmp), "Block tensor assign failed");
+  ss << tmp;
+
+  GE_CHK_STATUS_RET(this->tpipe.LocalTQueAlloc(tmp), "Codegen alloc local tque failed");
+  ss << tmp;
+  ss << "}" << std::endl << std::endl;
+
+  result = ss.str();
+  return ge::SUCCESS;
+}
+
+Status Kernel::GenCVFusionVecStages(const Tensor &ub_tensor, const std::string &dtype_name, std::string &result, bool is_conv2d) {
+  std::stringstream ss;
+  if (is_conv2d) {
+    ss << "inline __aicore__ void auto_fusion_vector_stage1(int64_t offset, int64_t offsetH, int64_t offsetW, "
+              "int64_t offsetCout, int64_t curAivN, int64_t curAlignN, int64_t shapeN, "
+              "int64_t curAivM, int64_t shapeM, int64_t stageSize, int64_t stageOffset) {";
+    ss << "}" << std::endl;
+    ss << "inline __aicore__ void auto_fusion_vector_stage2(int64_t offset, int64_t offsetH, int64_t offsetW, "
+              "int64_t offsetCout, int64_t curAivN, int64_t curAlignN, int64_t shapeN, "
+              "int64_t curAivM, int64_t shapeM, int64_t stageSize, int64_t stageOffset) {";
+  } else {
+    ss << "inline __aicore__ void auto_fusion_vector_stage1(int64_t offset, int64_t curAivM, int64_t curAivN, "
+              "int64_t shapeN, int64_t shapeM, int64_t curAlignN, int64_t stageSize) {";
+  }
+  ss << std::endl;
+  ss << "int64_t batch_num = offset / shapeN / shapeM;" << std::endl;
+  if (is_conv2d) {
+    ss << "int64_t load_block_len = curAivN;" << std::endl;
+    ss << "int64_t load_src_stride = shapeN - curAivN;" << std::endl;
+    ss << "int64_t load_dst_stride = curAlignN - curAivN;" << std::endl;
+  } else {
+    ss << "int64_t load_block_len = curAlignN;" << std::endl;
+    ss << "int64_t load_src_stride = shapeN - curAlignN;" << std::endl;
+    ss << "int64_t load_dst_stride = 0;" << std::endl;
+    ss << "if (shapeN < curAlignN) {" << std::endl;
+    ss << "load_block_len = curAivN;" << std::endl;
+    ss << "load_src_stride = 0;" << std::endl;
+    ss << "load_dst_stride = curAlignN - shapeN;" << std::endl;
+    ss << "}" << std::endl;
+  }
+
+  GE_CHK_STATUS_RET(this->root_loop.Generate(this->tiler, this->tpipe, tmp, ComputeStage::kCVFuseStage1),
+                    "Codegen root loop Generate failed");
+  ss << tmp;
+  ss << "}" << std::endl;
+
+  if (is_conv2d) {
+    ss << "inline __aicore__ void auto_fusion_vector_stage3(int64_t offset, int64_t offsetH, int64_t offsetW, "
+              "int64_t offsetCout, int64_t curAivN, int64_t curAlignN, int64_t shapeN, "
+              "int64_t curAivM, int64_t shapeM, int64_t stageSize, int64_t stageOffset) {";
+  } else {
+    ss << "inline __aicore__ void auto_fusion_vector_stage2(int64_t offset, int64_t curAivM, int64_t curAivN, "
+              "int64_t shapeN, int64_t shapeM, int64_t curAlignN, int64_t stageSize) {";
+  }
+  ss << std::endl;
+  ss << "int64_t batch_num = offset / shapeN / shapeM;" << std::endl;
+  ss << "int64_t load_block_len = curAlignN;" << std::endl;
+  ss << "int64_t load_src_stride = shapeN - curAlignN;" << std::endl;
+  ss << "int64_t load_dst_stride = 0;" << std::endl;
+  ss << "if (shapeN < curAlignN) {" << std::endl;
+  ss << "load_block_len = curAivN;" << std::endl;
+  ss << "load_src_stride = 0;" << std::endl;
+  ss << "load_dst_stride = curAlignN - shapeN;" << std::endl;
+  ss << "}" << std::endl;
+  GE_CHK_STATUS_RET(this->root_loop.Generate(this->tiler, this->tpipe, tmp, ComputeStage::kCVFuseStage2),
+                    "Codegen root loop Generate failed");
+  ss << tmp;
+  ss << "}" << std::endl;
+  result = ss.str();
+  return ge::SUCCESS;
+}
+
+std::string Kernel::GenCVFusionVecOperator(const Tensor &ub_tensor, const std::string &dtype_name, bool is_conv2d) const {
+  std::stringstream ss;
+  if (is_conv2d) {
+    ss << "inline __aicore__ void operator()(int64_t offset, int64_t offsetH, int64_t offsetW, int64_t "
+              "offsetCout, int64_t curAivN, int64_t curAlignN, int64_t shapeN, "
+              "int64_t curAivM, int64_t shapeM, int64_t stageSize, int64_t stageOffset, uint8_t stage = 0) {"
+      << std::endl
+      << ub_tensor->name << " = cLocal_[stageOffset].template ReinterpretCast<" << dtype_name << ">();"
+      << std::endl
+      << "if (stage == 1) {" << std::endl
+      << "  auto_fusion_vector_stage1(offset, offsetH, offsetW, offsetCout, curAivN, curAlignN, shapeN, curAivM, "
+        "shapeM, stageSize, int64_t stageOffset);"
+      << std::endl
+      << "} else if (stage == 2) {" << std::endl
+      << "  auto_fusion_vector_stage2(offset, offsetH, offsetW, offsetCout, curAivN, curAlignN, shapeN, curAivM, "
+        "shapeM, stageSize, int64_t stageOffset);"
+      << std::endl
+      << "} else if (stage == 3) {" << std::endl
+      << "  auto_fusion_vector_stage3(offset, offsetH, offsetW, offsetCout, curAivN, curAlignN, shapeN, curAivM, "
+        "shapeM, stageSize, int64_t stageOffset);"
+      << std::endl
+      << "} else {" << std::endl
+      << "  auto_fusion_vector_stage1(offset, offsetH, offsetW, offsetCout, curAivN, curAlignN, shapeN, curAivM, "
+        "shapeM, stageSize, int64_t stageOffset);"
+      << std::endl
+      << "  auto_fusion_vector_stage2(offset, offsetH, offsetW, offsetCout, curAivN, curAlignN, shapeN, curAivM, "
+        "shapeM, stageSize, int64_t stageOffset);"
+      << std::endl
+      << "  auto_fusion_vector_stage3(offset, offsetH, offsetW, offsetCout, curAivN, curAlignN, shapeN, curAivM, "
+        "shapeM, stageSize, int64_t stageOffset);"
+      << std::endl
+      << "}" << std::endl
+      << "}" << std::endl;
+  } else {
+    ss << "inline __aicore__ void operator()(int64_t offset, int64_t curAivM, int64_t curAivN, int64_t shapeN, "
+              "int64_t shapeM, int64_t curAlignN, int64_t stageSize, int64_t stageOffset, uint8_t stage = 0) {"
+      << std::endl
+      << ub_tensor->name << " = cLocal_[stageOffset].template ReinterpretCast<" << dtype_name << ">();"
+      << std::endl
+      << "if (stage == 1) {" << std::endl
+      << "  auto_fusion_vector_stage1(offset, curAivM, curAivN, shapeN, shapeM, curAlignN, stageSize);"
+      << std::endl
+      << "} else if (stage == 2) {" << std::endl
+      << "  auto_fusion_vector_stage2(offset, curAivM, curAivN, shapeN, shapeM, curAlignN, stageSize);"
+      << std::endl
+      << "} else {" << std::endl
+      << "  auto_fusion_vector_stage1(offset, curAivM, curAivN, shapeN, shapeM, curAlignN, stageSize);"
+      << std::endl
+      << "  auto_fusion_vector_stage2(offset, curAivM, curAivN, shapeN, shapeM, curAlignN, stageSize);"
+      << std::endl
+      << "}" << std::endl
+      << "}" << std::endl;
+  }
+  return ss.str();
+}
+
+Status Kernel::GenerateVecFuncOfCVFusion(std::stringstream &result, bool vector_no_db_flag, bool is_conv2d) {
+  std::string tiling_data_type = "AutofuseTilingData";
+  GenCVFusionVecIncludes(result, vector_no_db_flag, is_conv2d);
+  GenCVFusionVecClassDecl(result);
+  auto ub_tensor = this->tpipe.GetTensor(this->tpipe.cube_output_tensor_id);
+  GE_CHK_BOOL_RET_STATUS(ub_tensor != nullptr, ge::FAILED, "Codegen CV Fusion MatmulOutput UB tensor id[%ld] "
+                         "not found", this->tpipe.cube_output_tensor_id);
+  std::string dtype_name;
+  GE_CHK_STATUS_RET(Tensor::DtypeName(ub_tensor->dtype, dtype_name), "data type:%d failed",
+                    static_cast<int32_t>(ub_tensor->dtype));
+  std::string tmp;
+  GE_CHK_STATUS_RET(this->tpipe.LocalTensorDefine(tmp), "Local tbuf define failed");
+  result << tmp;
+  GenCVFusionVecMembers(result, is_conv2d);
 
   if (!this->pre_api_extract_dup.empty()) {
     result << this->tpipe.GenDuplicateBufDefine(this->pre_api_extract_dup) << std::endl;
@@ -1830,201 +2045,23 @@ class AutoFusionVector {
 
   result << this->tpipe.TensorSizeDefine() << std::endl;
   result << "    LocalTensor<" << dtype_name << "> cLocal_;" << std::endl;
-  if (is_conv2d) {
-    // conv2d
-    result
-        << "__aicore__ inline void Init(Params const& params, AscendC::LocalTensor<" << dtype_name
-        << ">& cLocal, int64_t &stage_size1, int64_t &stage_size2) {";
-    result << std::endl;
-    result << "GET_TILING_DATA_WITH_STRUCT(Conv2DTilingData, tmpTilingData, tmpTilingGM);" << std::endl;
-    result << "const int32_t ub_align_value = 32 / sizeof(" << dtype_name << ");" << std::endl;
-    result << "const int32_t basen_align = (tmpTilingData.conv2dApiTiling.hoL0 + ub_align_value - 1) / "
-              "ub_align_value * ub_align_value;"
-           << std::endl;
-    result << "AutofuseTilingData autofuse_tiling_size;" << std::endl;
-    std::string npu_arch;
-    int32_t vec_num = 2;
-    GE_ASSERT_SUCCESS(ge::PlatformContext::GetInstance().GetCurrentPlatformString(npu_arch));
-    if (npu_arch == "5102") {
-      vec_num = 1;
-    }
-    result << "stage_size1 = KernelUtils::Max(tmpTilingData.conv2dApiTiling.nL0 / " << vec_num << ", 16) * basen_align;" << std::endl;
-    result << "const int32_t compute_size = autofuse_tiling_size.STAGE_SIZE_NAME > 144 ? "
-              "autofuse_tiling_size.STAGE_SIZE_NAME : 144;"
-           << std::endl;
-    result << "int32_t stage_size = compute_size * sizeof(" << dtype_name << ");" << std::endl;
-    result << "stage_size2 = compute_size;" << std::endl;
-  } else {
-    result << "__aicore__ inline void Init(Params const& params, AscendC::LocalTensor<" << dtype_name
-           << ">& cLocal, int64_t l1M, int64_t l1NAlign, int64_t ubOffset, int64_t &stage_size_type) {";
-    result << std::endl;
-    result << "GET_TILING_DATA_WITH_STRUCT(MatMulV3BasicTilingData, tmpTilingData, tmpTilingGM);" << std::endl;
-    result << "const int32_t ub_align_value = 32 / sizeof(" << dtype_name << ");" << std::endl;
-    result
-        << "const int32_t basen_align = (tmpTilingData.baseN + ub_align_value - 1) / ub_align_value * ub_align_value;"
-        << std::endl;
-    result << "const int32_t basen_basem_align = (tmpTilingData.baseM * basen_align * sizeof(" << dtype_name
-           << ")) / 2 + basen_align * sizeof(" << dtype_name << ");" << std::endl;
-    result << "AutofuseTilingData autofuse_tiling_size;" << std::endl;
-    // 下面的144为16*16/2+16，按照cube tiling最小块16*16计算得到
-    result << "int32_t stage_size = autofuse_tiling_size.STAGE_SIZE_NAME > 144 ? " << std::endl;
-    result << "autofuse_tiling_size.STAGE_SIZE_NAME * sizeof(" << dtype_name << ") : basen_basem_align;" << std::endl;
-    result << "stage_size_type = static_cast<int64_t>(autofuse_tiling_size.STAGE_SIZE_NAME > 144 ? " << std::endl;
-    result << "autofuse_tiling_size.STAGE_SIZE_NAME : basen_basem_align / sizeof(" << dtype_name << "));" << std::endl;
-  }
-  GE_CHK_STATUS_RET(this->root_loop.ActualSizeDefine(this->tiler, this->tpipe, dtype_name, tmp),
-                    "actual size define failed");
-  result << tmp;
-  if (is_conv2d) {
-    result << ub_tensor->Str() << "_actual_size =  stage_size2;" << std::endl << std::endl;
-  } else {
-    result << ub_tensor->Str() << "_actual_size =  stage_size_type;" << std::endl << std::endl;
-  }
-  GE_CHK_STATUS_RET(this->tpipe.TensorSizeAssign(dtype_name, tmp), "Tensor size assign failed");
-  result << tmp;
 
-  for (auto &input : this->inputs) {
-    result << input << " = params." << input << ";" << std::endl;
-  }
-  for (auto &output : this->outputs) {
-    result << output << " = params." << output << ";" << std::endl;
-  }
-  GE_CHK_STATUS_RET(this->GlobalTensorAssign(tmp), "Global tensor assign in cv-ub-fuse case failed");
-  result << tmp;
-  if (is_conv2d) {
-    result << "GetTPipePtr()->InitBuffer(buf_cube, stage_size1 *  sizeof(" << dtype_name << "));" << std::endl;
-  } else {
-    result << "tpipe.InitBuffer(buf_cube, basen_basem_align);" << std::endl;
-  }
-  result << ub_tensor->name << " = buf_cube.Get<" << dtype_name << ">();" << std::endl;
-  result << "cLocal = " << ub_tensor->name << ";" << std::endl << std::endl;
-  result << "cLocal_ = " << ub_tensor->name << ";" << std::endl << std::endl;
-
-  GE_CHK_STATUS_RET(this->tpipe.LocalTBufAllocLoopTwice(tmp, false), "Local tbuf define failed");
-  result << tmp;
-
-  if (!this->pre_api_extract_dup.empty()) {
-    result << this->tpipe.GenDuplicateBufAssign(this->pre_api_extract_dup) << std::endl;
-  }
-
-  GE_CHK_STATUS_RET(this->tpipe.BlkTensorAssign(tmp), "Block tensor assign failed");
-  result << tmp;
-
-  GE_CHK_STATUS_RET(this->tpipe.LocalTQueAlloc(tmp), "Codegen alloc local tque failed");
-  result << tmp;
-  result << "}" << std::endl << std::endl;
+  std::string init_code;
+  GE_CHK_STATUS_RET(this->GenCVFusionVecInit(*ub_tensor, dtype_name, init_code, is_conv2d),
+                    "Codegen CV fusion vec init failed");
+  result << init_code;
 
   stringstream ss;
   GE_ASSERT_SUCCESS(this->GenerateSubGraphFuncDef(&(this->root_loop), ss));
   result << ss.str() << std::endl;
-  if (is_conv2d) {
-    result << "inline __aicore__ void auto_fusion_vector_stage1(int64_t offset, int64_t offsetH, int64_t offsetW, "
-              "int64_t offsetCout, int64_t curAivN, int64_t curAlignN, int64_t shapeN, "
-              "int64_t curAivM, int64_t shapeM, int64_t stageSize, int64_t stageOffset) {";
-    result << "}" << std::endl;
-    result << "inline __aicore__ void auto_fusion_vector_stage2(int64_t offset, int64_t offsetH, int64_t offsetW, "
-              "int64_t offsetCout, int64_t curAivN, int64_t curAlignN, int64_t shapeN, "
-              "int64_t curAivM, int64_t shapeM, int64_t stageSize, int64_t stageOffset) {";
-  } else {
-    result << "inline __aicore__ void auto_fusion_vector_stage1(int64_t offset, int64_t curAivM, int64_t curAivN, "
-              "int64_t shapeN, int64_t shapeM, int64_t curAlignN, int64_t stageSize) {";
-  }
-  result << std::endl;
-  result << "int64_t batch_num = offset / shapeN / shapeM;" << std::endl;
-  if (is_conv2d) {
-    result << "int64_t load_block_len = curAivN;" << std::endl;
-    result << "int64_t load_src_stride = shapeN - curAivN;" << std::endl;
-    result << "int64_t load_dst_stride = curAlignN - curAivN;" << std::endl;
-  } else {
-    result << "int64_t load_block_len = curAlignN;" << std::endl;
-    result << "int64_t load_src_stride = shapeN - curAlignN;" << std::endl;
-    result << "int64_t load_dst_stride = 0;" << std::endl;
-    result << "if (shapeN < curAlignN) {" << std::endl;
-    result << "load_block_len = curAivN;" << std::endl;
-    result << "load_src_stride = 0;" << std::endl;
-    result << "load_dst_stride = curAlignN - shapeN;" << std::endl;
-    result << "}" << std::endl;
-  }
 
-  GE_CHK_STATUS_RET(this->root_loop.Generate(this->tiler, this->tpipe, tmp, ComputeStage::kCVFuseStage1),
-                    "Codegen root loop Generate failed");
-  result << tmp;
-  result << "}" << std::endl;
+  std::string stages_code;
+  GE_CHK_STATUS_RET(this->GenCVFusionVecStages(*ub_tensor, dtype_name, stages_code, is_conv2d),
+                    "Codegen CV fusion vec stages failed");
+  result << stages_code;
 
-  if (is_conv2d) {
-    result << "inline __aicore__ void auto_fusion_vector_stage3(int64_t offset, int64_t offsetH, int64_t offsetW, "
-              "int64_t offsetCout, int64_t curAivN, int64_t curAlignN, int64_t shapeN, "
-              "int64_t curAivM, int64_t shapeM, int64_t stageSize, int64_t stageOffset) {";
-  } else {
-    result << "inline __aicore__ void auto_fusion_vector_stage2(int64_t offset, int64_t curAivM, int64_t curAivN, "
-              "int64_t shapeN, int64_t shapeM, int64_t curAlignN, int64_t stageSize) {";
-  }
-  result << std::endl;
-  result << "int64_t batch_num = offset / shapeN / shapeM;" << std::endl;
-  result << "int64_t load_block_len = curAlignN;" << std::endl;
-  result << "int64_t load_src_stride = shapeN - curAlignN;" << std::endl;
-  result << "int64_t load_dst_stride = 0;" << std::endl;
-  result << "if (shapeN < curAlignN) {" << std::endl;
-  result << "load_block_len = curAivN;" << std::endl;
-  result << "load_src_stride = 0;" << std::endl;
-  result << "load_dst_stride = curAlignN - shapeN;" << std::endl;
-  result << "}" << std::endl;
-  GE_CHK_STATUS_RET(this->root_loop.Generate(this->tiler, this->tpipe, tmp, ComputeStage::kCVFuseStage2),
-                    "Codegen root loop Generate failed");
-  result << tmp;
-  result << "}" << std::endl;
+  result << this->GenCVFusionVecOperator(*ub_tensor, dtype_name, is_conv2d);
 
-  if (is_conv2d) {
-    result << "inline __aicore__ void operator()(int64_t offset, int64_t offsetH, int64_t offsetW, int64_t "
-              "offsetCout, int64_t curAivN, int64_t curAlignN, int64_t shapeN, "
-              "int64_t curAivM, int64_t shapeM, int64_t stageSize, int64_t stageOffset, uint8_t stage = 0) {"
-           << std::endl
-           << ub_tensor->name << " = cLocal_[stageOffset].template ReinterpretCast<" << dtype_name << ">();"
-           << std::endl
-           << "if (stage == 1) {" << std::endl
-           << "  auto_fusion_vector_stage1(offset, offsetH, offsetW, offsetCout, curAivN, curAlignN, shapeN, curAivM, "
-              "shapeM, stageSize, int64_t stageOffset);"
-           << std::endl
-           << "} else if (stage == 2) {" << std::endl
-           << "  auto_fusion_vector_stage2(offset, offsetH, offsetW, offsetCout, curAivN, curAlignN, shapeN, curAivM, "
-              "shapeM, stageSize, int64_t stageOffset);"
-           << std::endl
-           << "} else if (stage == 3) {" << std::endl
-           << "  auto_fusion_vector_stage3(offset, offsetH, offsetW, offsetCout, curAivN, curAlignN, shapeN, curAivM, "
-              "shapeM, stageSize, int64_t stageOffset);"
-           << std::endl
-           << "} else {" << std::endl
-           << "  auto_fusion_vector_stage1(offset, offsetH, offsetW, offsetCout, curAivN, curAlignN, shapeN, curAivM, "
-              "shapeM, stageSize, int64_t stageOffset);"
-           << std::endl
-           << "  auto_fusion_vector_stage2(offset, offsetH, offsetW, offsetCout, curAivN, curAlignN, shapeN, curAivM, "
-              "shapeM, stageSize, int64_t stageOffset);"
-           << std::endl
-           << "  auto_fusion_vector_stage3(offset, offsetH, offsetW, offsetCout, curAivN, curAlignN, shapeN, curAivM, "
-              "shapeM, stageSize, int64_t stageOffset);"
-           << std::endl
-           << "}" << std::endl
-           << "}" << std::endl;
-  } else {
-    result << "inline __aicore__ void operator()(int64_t offset, int64_t curAivM, int64_t curAivN, int64_t shapeN, "
-              "int64_t shapeM, int64_t curAlignN, int64_t stageSize, int64_t stageOffset, uint8_t stage = 0) {"
-           << std::endl
-           << ub_tensor->name << " = cLocal_[stageOffset].template ReinterpretCast<" << dtype_name << ">();"
-           << std::endl
-           << "if (stage == 1) {" << std::endl
-           << "  auto_fusion_vector_stage1(offset, curAivM, curAivN, shapeN, shapeM, curAlignN, stageSize);"
-           << std::endl
-           << "} else if (stage == 2) {" << std::endl
-           << "  auto_fusion_vector_stage2(offset, curAivM, curAivN, shapeN, shapeM, curAlignN, stageSize);"
-           << std::endl
-           << "} else {" << std::endl
-           << "  auto_fusion_vector_stage1(offset, curAivM, curAivN, shapeN, shapeM, curAlignN, stageSize);"
-           << std::endl
-           << "  auto_fusion_vector_stage2(offset, curAivM, curAivN, shapeN, shapeM, curAlignN, stageSize);"
-           << std::endl
-           << "}" << std::endl
-           << "}" << std::endl;
-  }
   result << "};" << std::endl;
   result << "#endif" << std::endl;  // CV_UB_NO_DB/CV_UB_DB
   return ge::SUCCESS;
