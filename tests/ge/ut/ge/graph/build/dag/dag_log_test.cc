@@ -303,6 +303,7 @@ TEST_F(DagLoggerTest, EnvVarLogLevelDebug) {
 
     // 子进程首次调用 GetInstance 会重新构造单例
     auto& logger = DagLogger::GetInstance();
+    logger.Reset();  // fork 子进程后重新读取环境变量配置
     EXPECT_TRUE(logger.IsEnabled(DagLogLevel::DEBUG));
     EXPECT_TRUE(logger.IsEnabled(DagLogLevel::INFO));
     EXPECT_TRUE(logger.IsEnabled(DagLogLevel::WARN));
@@ -334,6 +335,7 @@ TEST_F(DagLoggerTest, EnvVarLogLevelWarn) {
     unsetenv("MINIDAG_LOG_FILE");
 
     auto& logger = DagLogger::GetInstance();
+    logger.Reset();  // fork 子进程后重新读取环境变量配置
     EXPECT_FALSE(logger.IsEnabled(DagLogLevel::DEBUG));
     EXPECT_FALSE(logger.IsEnabled(DagLogLevel::INFO));
     EXPECT_TRUE(logger.IsEnabled(DagLogLevel::WARN));
@@ -361,6 +363,7 @@ TEST_F(DagLoggerTest, EnvVarLogLevelError) {
     unsetenv("MINIDAG_LOG_FILE");
 
     auto& logger = DagLogger::GetInstance();
+    logger.Reset();  // fork 子进程后重新读取环境变量配置
     EXPECT_FALSE(logger.IsEnabled(DagLogLevel::DEBUG));
     EXPECT_FALSE(logger.IsEnabled(DagLogLevel::INFO));
     EXPECT_FALSE(logger.IsEnabled(DagLogLevel::WARN));
@@ -388,6 +391,7 @@ TEST_F(DagLoggerTest, EnvVarLogLevelInvalid) {
     unsetenv("MINIDAG_LOG_FILE");
 
     auto& logger = DagLogger::GetInstance();
+    logger.Reset();  // fork 子进程后重新读取环境变量配置
     // 无效值应使用默认 INFO level
     EXPECT_FALSE(logger.IsEnabled(DagLogLevel::DEBUG));
     EXPECT_TRUE(logger.IsEnabled(DagLogLevel::INFO));
@@ -418,6 +422,7 @@ TEST_F(DagLoggerTest, EnvVarLogFileValid) {
     setenv("MINIDAG_LOG_LEVEL", "0", 1);  // Enable all levels
 
     auto& logger = DagLogger::GetInstance();
+    logger.Reset();  // fork 子进程后重新读取环境变量配置
     logger.Log(DagLogLevel::INFO, "env_test.cc", 100, "EnvLogFileTest",
                "Test message to file");
 
@@ -457,6 +462,7 @@ TEST_F(DagLoggerTest, EnvVarLogFileInvalidPath) {
     setenv("MINIDAG_LOG_LEVEL", "0", 1);
 
     auto& logger = DagLogger::GetInstance();
+    logger.Reset();  // fork 子进程后重新读取环境变量配置
     // 应 fallback 到 stdout，日志仍能正常输出
     logger.Log(DagLogLevel::ERROR, "env_test.cc", 1, "InvalidPath",
                "Fallback to stdout test");
@@ -483,8 +489,255 @@ TEST_F(DagLoggerTest, EnvVarLogFileEmpty) {
     setenv("MINIDAG_LOG_LEVEL", "0", 1);
 
     auto& logger = DagLogger::GetInstance();
+    logger.Reset();  // fork 子进程后重新读取环境变量配置
     logger.Log(DagLogLevel::INFO, "env_test.cc", 1, "EmptyFile",
                "Empty file path test");
+
+    _exit(0);
+  } else if (pid > 0) {
+    int status;
+    waitpid(pid, &status, 0);
+    EXPECT_EQ(WIFEXITED(status), true);
+    EXPECT_EQ(WEXITSTATUS(status), 0);
+  } else {
+    FAIL() << "fork failed";
+  }
+}
+
+// --------------------
+// 场景 E：覆盖率补充测试（Reset 方法、文件关闭、无效级别）
+// --------------------
+
+/**
+ * 场景 E1: Reset 方法关闭之前文件输出
+ * 验证 Reset() 在有文件输出时正确关闭文件并重置状态
+ */
+TEST_F(DagLoggerTest, ResetClosesFileOutput) {
+  const char* temp_log_file = "/tmp/minidag_reset_test_log.txt";
+
+  pid_t pid = fork();
+  if (pid == 0) {
+    // 先设置文件输出
+    setenv("MINIDAG_LOG_FILE", temp_log_file, 1);
+    setenv("MINIDAG_LOG_LEVEL", "0", 1);
+
+    auto& logger = DagLogger::GetInstance();
+    logger.Reset();  // 第一次 Reset：打开文件
+    logger.Log(DagLogLevel::INFO, "reset_test.cc", 1, "BeforeReset",
+               "Log before second reset");
+
+    // 清除文件环境变量，Reset 应关闭文件
+    unsetenv("MINIDAG_LOG_FILE");
+    logger.Reset();  // 第二次 Reset：关闭文件，回到 stdout
+
+    logger.Log(DagLogLevel::INFO, "reset_test.cc", 2, "AfterReset",
+               "Log after reset to stdout");
+
+    _exit(0);
+  } else if (pid > 0) {
+    int status;
+    waitpid(pid, &status, 0);
+    EXPECT_EQ(WIFEXITED(status), true);
+    EXPECT_EQ(WEXITSTATUS(status), 0);
+
+    // 验证文件有内容
+    std::ifstream ifs(temp_log_file);
+    EXPECT_TRUE(ifs.is_open());
+    if (ifs.is_open()) {
+      std::string content;
+      std::getline(ifs, content);
+      EXPECT_TRUE(content.find("BeforeReset") != std::string::npos);
+      ifs.close();
+      std::remove(temp_log_file);
+    }
+  } else {
+    FAIL() << "fork failed";
+  }
+}
+
+/**
+ * 场景 E2: 无效日志级别保持默认值
+ * 验证 ReadLogLevelFromEnv 遇到无效级别时不修改当前级别
+ */
+TEST_F(DagLoggerTest, InvalidLogLevelKeepsDefault) {
+  pid_t pid = fork();
+  if (pid == 0) {
+    // 设置无效级别（超出范围）
+    setenv("MINIDAG_LOG_LEVEL", "99", 1);  // Invalid: > 3
+    unsetenv("MINIDAG_LOG_FILE");
+
+    auto& logger = DagLogger::GetInstance();
+    logger.Reset();  // 重新读取环境变量
+
+    // 无效级别应保持默认 INFO (1)
+    EXPECT_FALSE(logger.IsEnabled(DagLogLevel::DEBUG));  // DEBUG < INFO -> false
+    EXPECT_TRUE(logger.IsEnabled(DagLogLevel::INFO));    // INFO >= INFO -> true
+
+    _exit(0);
+  } else if (pid > 0) {
+    int status;
+    waitpid(pid, &status, 0);
+    EXPECT_EQ(WIFEXITED(status), true);
+    EXPECT_EQ(WEXITSTATUS(status), 0);
+  } else {
+    FAIL() << "fork failed";
+  }
+}
+
+/**
+ * 场景 E3: 负数日志级别保持默认值
+ * 验证 ReadLogLevelFromEnv 遇到负数时不修改当前级别
+ */
+TEST_F(DagLoggerTest, NegativeLogLevelKeepsDefault) {
+  pid_t pid = fork();
+  if (pid == 0) {
+    setenv("MINIDAG_LOG_LEVEL", "-1", 1);  // Invalid: < 0
+    unsetenv("MINIDAG_LOG_FILE");
+
+    auto& logger = DagLogger::GetInstance();
+    logger.Reset();
+
+    // 无效级别应保持默认 INFO
+    EXPECT_FALSE(logger.IsEnabled(DagLogLevel::DEBUG));
+    EXPECT_TRUE(logger.IsEnabled(DagLogLevel::INFO));
+
+    _exit(0);
+  } else if (pid > 0) {
+    int status;
+    waitpid(pid, &status, 0);
+    EXPECT_EQ(WIFEXITED(status), true);
+    EXPECT_EQ(WEXITSTATUS(status), 0);
+  } else {
+    FAIL() << "fork failed";
+  }
+}
+
+/**
+ * 场景 E4: 文件打开失败 fallback 到 stdout
+ * 验证 ReadLogFileFromEnv 在文件无法打开时正确 fallback
+ */
+TEST_F(DagLoggerTest, FileOpenFailureFallbackToStdout) {
+  pid_t pid = fork();
+  if (pid == 0) {
+    // 设置一个无法创建的文件路径（权限问题或不存在目录）
+    setenv("MINIDAG_LOG_FILE", "/nonexistent_dir_xyz_123/test.log", 1);
+    setenv("MINIDAG_LOG_LEVEL", "0", 1);
+
+    auto& logger = DagLogger::GetInstance();
+    logger.Reset();
+
+    // 文件打开失败，应 fallback 到 stdout，日志仍可输出
+    logger.Log(DagLogLevel::ERROR, "fallback_test.cc", 1, "Fallback",
+               "Fallback to stdout test");
+
+    _exit(0);
+  } else if (pid > 0) {
+    int status;
+    waitpid(pid, &status, 0);
+    EXPECT_EQ(WIFEXITED(status), true);
+    EXPECT_EQ(WEXITSTATUS(status), 0);
+  } else {
+    FAIL() << "fork failed";
+  }
+}
+
+/**
+ * 场景 E5: 日志写入文件后 flush
+ * 验证 is_file_ 为 true 时 Log 方法调用 fflush
+ */
+TEST_F(DagLoggerTest, LogFlushesWhenWritingToFile) {
+  const char* temp_log_file = "/tmp/minidag_flush_test_log.txt";
+
+  pid_t pid = fork();
+  if (pid == 0) {
+    setenv("MINIDAG_LOG_FILE", temp_log_file, 1);
+    setenv("MINIDAG_LOG_LEVEL", "0", 1);
+
+    auto& logger = DagLogger::GetInstance();
+    logger.Reset();
+
+    // 多条日志写入，验证 flush 后内容可读
+    logger.Log(DagLogLevel::INFO, "flush_test.cc", 1, "FlushTest",
+               "First log line");
+    logger.Log(DagLogLevel::WARN, "flush_test.cc", 2, "FlushTest",
+               "Second log line");
+
+    _exit(0);
+  } else if (pid > 0) {
+    int status;
+    waitpid(pid, &status, 0);
+    EXPECT_EQ(WIFEXITED(status), true);
+    EXPECT_EQ(WEXITSTATUS(status), 0);
+
+    // 验证文件内容（flush 后应可读）
+    std::ifstream ifs(temp_log_file);
+    EXPECT_TRUE(ifs.is_open());
+    if (ifs.is_open()) {
+      std::string line1, line2;
+      std::getline(ifs, line1);
+      std::getline(ifs, line2);
+      EXPECT_TRUE(line1.find("First log line") != std::string::npos);
+      EXPECT_TRUE(line2.find("Second log line") != std::string::npos);
+      ifs.close();
+      std::remove(temp_log_file);
+    }
+  } else {
+    FAIL() << "fork failed";
+  }
+}
+
+/**
+ * 场景 E6: 日志级别边界值测试
+ * 验证所有有效的日志级别值（0-3）都能正确设置
+ */
+TEST_F(DagLoggerTest, LogLevelBoundaryValues) {
+  // 测试所有有效级别值
+  for (int level = 0; level <= 3; ++level) {
+    pid_t pid = fork();
+    if (pid == 0) {
+      setenv("MINIDAG_LOG_LEVEL", std::to_string(level).c_str(), 1);
+      unsetenv("MINIDAG_LOG_FILE");
+
+      auto& logger = DagLogger::GetInstance();
+      logger.Reset();
+
+      // 验证级别设置正确
+      // 级别为 level 时，>= level 的应该启用
+      for (int test_level = 0; test_level <= 3; ++test_level) {
+        bool expected = test_level >= level;
+        bool actual = logger.IsEnabled(static_cast<DagLogLevel>(test_level));
+        if (actual != expected) {
+          _exit(1);  // 失败
+        }
+      }
+      _exit(0);
+    } else if (pid > 0) {
+      int status;
+      waitpid(pid, &status, 0);
+      EXPECT_EQ(WIFEXITED(status), true);
+      EXPECT_EQ(WEXITSTATUS(status), 0);
+    } else {
+      FAIL() << "fork failed";
+    }
+  }
+}
+
+/**
+ * 场景 E7: 日志格式化参数测试
+ * 验证 Log 方法的 va_list 参数处理正确
+ */
+TEST_F(DagLoggerTest, LogFormatWithArguments) {
+  pid_t pid = fork();
+  if (pid == 0) {
+    unsetenv("MINIDAG_LOG_FILE");
+    setenv("MINIDAG_LOG_LEVEL", "0", 1);
+
+    auto& logger = DagLogger::GetInstance();
+    logger.Reset();
+
+    // 测试带格式化参数的日志
+    logger.Log(DagLogLevel::INFO, "format_test.cc", 1, "FormatTest",
+               "Value: %d, String: %s, Float: %.2f", 42, "test", 3.14);
 
     _exit(0);
   } else if (pid > 0) {

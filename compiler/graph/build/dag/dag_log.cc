@@ -63,6 +63,18 @@ bool DagLogger::IsEnabled(DagLogLevel level) const {
   return static_cast<int>(level) >= static_cast<int>(level_);
 }
 
+void DagLogger::Reset() {
+  // 关闭之前的文件输出
+  if (is_file_ && output_ != nullptr) {
+    fclose(output_);
+    output_ = nullptr;
+    is_file_ = false;
+  }
+  // 重新读取环境变量配置
+  ReadLogLevelFromEnv();
+  ReadLogFileFromEnv();
+}
+
 void DagLogger::Log(DagLogLevel level, const char* file, int line,
                     const char* func, const char* fmt, ...) {
   if (output_ == nullptr) {
