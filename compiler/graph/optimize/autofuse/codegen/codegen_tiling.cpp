@@ -1983,7 +1983,7 @@ std::string TilingLib::GetStubTilingHeaders(const ascir::FusedScheduledResult &f
   if (enable_autofuse_pgo_) {
     ss << "struct SearchConfig;" << std::endl;
     ss << "bool PGOSearchTilingKey(std::vector<AutofuseTilingDataPerf>& tiling_data_list, "
-       << "AutofuseTilingData &tiling_data, int32_t tilingCaseId, AutofuseTilingData* autofuseTilingData, "
+       << "AutofuseTilingData &tiling_data, int32_t tilingCaseId, AutofuseTilingData* output_tiling_data, "
        << PGOSearchFuncInputOutputCallBackDef(fused_schedule_result)
        << "void* stream, uint32_t workspaceSize, double& out_best_perf, "
        << "std::unordered_map<int64_t, uint64_t> &workspace_map, "
@@ -3893,12 +3893,6 @@ void TilingLib::GenTopnSearchTilingSetup(std::stringstream &ss, const std::strin
   ss << "    if (!helper_ret) { continue; }" << std::endl;
   ss << "    OP_LOGI(OP_NAME, \"PGOSearchTilingKey returned %zu raw_candidates, best_perf=%.6f\", "
      << "raw_candidates.size(), best_perf);" << std::endl;
-  ss << "    if (is_default_config_request && !default_repr.empty()) {" << std::endl;
-  ss << "      AutofuseTilingDataPerf default_perf;" << std::endl;
-  ss << "      default_perf.tiling_data = default_tiling;" << std::endl;
-  ss << "      default_perf.best_perf = DBL_MAX;" << std::endl;
-  ss << "      raw_candidates.push_back(default_perf);" << std::endl;
-  ss << "    }" << std::endl;
 }
 
 void TilingLib::GenTopnCollectCandidates(std::stringstream &ss, const std::string &tiling) const {
@@ -3917,6 +3911,15 @@ void TilingLib::GenTopnCollectCandidates(std::stringstream &ss, const std::strin
      << "solution.canonical_repr.c_str(), solution.modeled_perf, solution.is_default);" << std::endl;
   ss << "      response.candidate_solutions.push_back(solution);" << std::endl;
   ss << "    }" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  if (is_default_config_request && !default_repr.empty() && !found_default_candidate) {" << std::endl;
+  ss << "    CandidateSolution default_solution;" << std::endl;
+  ss << "    default_solution.tiling_data = default_tiling;" << std::endl;
+  ss << "    default_solution.canonical_repr = default_repr;" << std::endl;
+  ss << "    default_solution.modeled_perf = DBL_MAX;" << std::endl;
+  ss << "    default_solution.is_default = true;" << std::endl;
+  ss << "    found_default_candidate = true;" << std::endl;
+  ss << "    response.candidate_solutions.push_back(default_solution);" << std::endl;
   ss << "  }" << std::endl;
   ss << std::endl;
 }
