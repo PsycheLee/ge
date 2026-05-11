@@ -2756,7 +2756,7 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
    if (!is_uniq_group_) {
       GenTilingHeadMultiGroup();
    }
-   if (config_.enable_autofuse_pgo || config_.is_inductor_scene) {
+   if (config_.enable_autofuse_pgo) {
       tiling_head_.AddLine("bool PGOByCoreNumSearchTilingKey(std::vector<AutofuseTilingData>& tiling_data_list, "
                            "AutofuseTilingData* tiling_data, uint32_t max_block_dim);");
    }
@@ -4147,7 +4147,9 @@ ge::Status TilingCodeGenImpl::ValidateGroupModeForceTilingCase(
      GE_ASSERT_SUCCESS(GenGetTilingForScheduleResult());
      if (config_.enable_autofuse_pgo || config_.is_inductor_scene) {
        GE_ASSERT_SUCCESS(GenPGOGetTilingForAll());
-       GE_ASSERT_SUCCESS(GenPGOByCoreNumTilingForAll());
+       if (config_.enable_autofuse_pgo) {
+         GE_ASSERT_SUCCESS(GenPGOByCoreNumTilingForAll());
+       }
      }
    }
    return ge::SUCCESS;
@@ -4232,7 +4234,7 @@ ge::Status TilingCodeGenImpl::ValidateGroupModeForceTilingCase(
       GE_ASSERT_SUCCESS(GenPGOSearchTilingKey(), "Generate func call entrance failed.");
    }
    GE_ASSERT_SUCCESS(GenTilingFuncCallEntrance(), "Generate func call entrance failed.");
-   if (config_.enable_autofuse_pgo || config_.is_inductor_scene) {
+   if (config_.enable_autofuse_pgo) {
       GE_ASSERT_SUCCESS(GenPGOByCoreNumSearchTilingKey(), "Generate pgo by core num func call entrance failed.");
    }
    return ge::SUCCESS;
