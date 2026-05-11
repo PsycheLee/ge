@@ -580,6 +580,7 @@ const std::set<std::string> ir_builder_suppported_options_inner = {EVALUATE_GRAP
                                                                    RESOURCE_CONFIG_PATH,
                                                                    RECOMPUTE,
                                                                    OPTION_TOPOSORTING_MODE,
-                                                                   GRAPH_SLICE_MODE};
+                                                                   GRAPH_SLICE_MODE,
+                                                                   "ge.offlineMode"};
 }  // namespace ge
 #endif  // INC_COMMON_GE_TYPES_H_
