@@ -30,6 +30,7 @@ private:
   Status InitTaskExtInfo(const TaskSemanticContributeContext &context);
   Status InitTaskExInfo(const TaskSemanticContributeContext &context);
   Status InitArgsTableInfo(const TaskSemanticContributeContext &context);
+  Status RenderGetAddrInfo(std::vector<BodyItem> &items, std::vector<Arg> &args) const;
   Expr *BuildLaunchConfigExpr(const LaunchConfigSemantic &launch_config) const;
   VarRef AppendLaunchConfigSetup(size_t op_index, std::vector<BodyItem> &items) const;
   FunctionDef *BuildAssembleTfAicpuArgs() const;

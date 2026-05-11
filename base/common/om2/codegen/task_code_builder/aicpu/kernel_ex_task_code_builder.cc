@@ -29,7 +29,7 @@ std::string KernelExTaskCodeBuilder::SerializeBytesToOctalString(const std::vect
   std::ostringstream code_stream;
   for (size_t i = 0; i < buffer.size(); ++i) {
     code_stream << "\\";
-    code_stream << std::oct << std::setw(3) << std::setfill('0') << static_cast<int>(buffer[i]);
+    code_stream << std::oct << std::setw(kWidthPerChar) << std::setfill('0') << static_cast<int>(buffer[i]);
   }
   return code_stream.str();
 }
@@ -348,31 +348,31 @@ Status KernelExTaskCodeBuilder::Contribute(TaskSemanticContributeContext &contex
   return SUCCESS;
 }
 
-Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items) {
-  GELOGD("[OM2] start to generate kernel ex task distribute code.");
-  const auto op_index = header_.op_index;
-  items.emplace_back(ast_.Comment("============================= " + header_.op_name + " ==============================="));
+Status KernelExTaskCodeBuilder::RenderGetAddrInfo(std::vector<BodyItem> &items, std::vector<Arg> &args) const {
   for (const auto &input_addr : semantic_.input_addrs) {
-    if (input_addr.is_reused_from_upstream) {
-      continue;
+    if (!input_addr.is_reused_from_upstream) {
+      items.push_back(ast_.VarDecl("auto", input_addr.symbol_hint,
+        GetAddr(total_dev_mem_ptr_, input_addr.mem_offset)));
+      args.emplace_back(ast_.Var("auto", input_addr.symbol_hint));
     }
-    items.push_back(ast_.VarDecl("auto", input_addr.symbol_hint,
-                                 GetAddr(total_dev_mem_ptr_, input_addr.mem_offset)));
-  }
-  for (const auto &workspace_addr : semantic_.workspace_addrs) {
-    if (workspace_addr.is_reused_from_upstream) {
-      continue;
-    }
-    items.push_back(ast_.VarDecl("auto", workspace_addr.symbol_hint,
-                                 GetAddr(total_dev_mem_ptr_, workspace_addr.mem_offset)));
   }
   for (const auto &output_addr : semantic_.output_addrs) {
-    if (output_addr.is_reused_from_upstream) {
-      continue;
+    if (!output_addr.is_reused_from_upstream) {
+      items.push_back(ast_.VarDecl("auto", output_addr.symbol_hint,
+        GetAddr(total_dev_mem_ptr_, output_addr.mem_offset)));
+      args.emplace_back(ast_.Var("auto", output_addr.symbol_hint));
     }
-    items.push_back(ast_.VarDecl("auto", output_addr.symbol_hint,
-                                 GetAddr(total_dev_mem_ptr_, output_addr.mem_offset)));
   }
+  return SUCCESS;
+}
+
+Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items) {
+  GELOGD("[OM2] start to generate kernel ex task distribute code.");
+  const int64_t op_index = header_.op_index;
+  items.emplace_back(
+    ast_.Comment("============================= " + header_.op_name + " ==============================="));
+  std::vector<Arg> args_vars;
+  GE_ASSERT_SUCCESS(RenderGetAddrInfo(items, args_vars));
 
   auto args_var = ast_.Var("std::vector<uint8_t>", "op" + std::to_string(op_index) + "_args");
   items.emplace_back(ast_.VarDecl(args_var));
@@ -438,6 +438,7 @@ Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items)
   items.emplace_back(ChkStatus(AclrtMemcpy(kernel_buf_var, sizeof(STR_FWK_OP_KERNEL),
     args_var.Data(),sizeof(STR_FWK_OP_KERNEL), "ACL_MEMCPY_HOST_TO_DEVICE")));
   items.emplace_back(ChkStatus(ast_.Call("TfAicpuKernelTaskDistribute", {
+    FlattenHostArgs(args_vars),
     kernel_buf_var,
     static_cast<uint32_t>(sizeof(STR_FWK_OP_KERNEL)),
     func_handles_[static_cast<int64_t>(semantic_.launch.func_handle_index)],
