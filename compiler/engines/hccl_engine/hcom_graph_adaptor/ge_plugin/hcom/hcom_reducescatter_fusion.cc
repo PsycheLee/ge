@@ -238,7 +238,7 @@ HcclResult HcomReduceScatterFusion::GenerateFusionLabel(const FusionOption &fusi
     HCCL_DEBUG("[HcclCommGraph][Type]GenerateFusionLabel.");
   }
   fusionLabel = fusionOption.optype + "-" + identifier + "-" + to_string(fusionOption.fusionId) + "-" +
-                fusionOption.dtype + "-" + to_string(fusionOption.reduction);
+                fusionOption.dtype + "-" + fusionOption.reduction;
   return HCCL_SUCCESS;
 }
 
