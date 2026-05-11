@@ -31,11 +31,6 @@ bool DumpConfig::IsExceptionDumpEnabled() const {
   return exception_dump_enabled_;
 }
 
-bool DumpConfig::IsLiteExceptionDumpEnabled() const {
-  std::lock_guard<std::mutex> lock(mutex_);
-  return lite_exception_dump_enabled_;
-}
-
 bool DumpConfig::IsOverflowDumpEnabled() const {
   std::lock_guard<std::mutex> lock(mutex_);
   return overflow_dump_enabled_;
@@ -49,11 +44,6 @@ void DumpConfig::SetDataDumpEnabled(bool enabled) {
 void DumpConfig::SetExceptionDumpEnabled(bool enabled) {
   std::lock_guard<std::mutex> lock(mutex_);
   exception_dump_enabled_ = enabled;
-}
-
-void DumpConfig::SetLiteExceptionDumpEnabled(bool enabled) {
-  std::lock_guard<std::mutex> lock(mutex_);
-  lite_exception_dump_enabled_ = enabled;
 }
 
 void DumpConfig::SetOverflowDumpEnabled(bool enabled) {

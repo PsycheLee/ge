@@ -10,7 +10,6 @@
 
 #include "framework/runtime/dump/exception_dump_impl.h"
 #include "framework/common/debug/ge_log.h"
-#include "framework/runtime/dump/dump_config.h"
 #include "adump_api.h"
 #include "adump_opinfo_builder.h"
 #include "runtime/kernel.h"
@@ -135,12 +134,10 @@ Status ExceptionDumpImpl::SaveOpInfo(const Om2TaskInfo& task_info) {
   uint64_t key = (static_cast<uint64_t>(task_info.task_id) << 32) | task_info.stream_id;
   op_info_map_[key] = op_info;
 
-  // L1 Exception Dump：只有开启开关时才上报
-  if (DumpConfig::Instance().IsExceptionDumpEnabled()) {
-    Status ret = ReportL1ExceptionDumpInfo(task_info, op_info);
-    if (ret != SUCCESS) {
-      GELOGW("Report L1 exception dump info failed, op=%s", op_name);
-    }
+  // L1 Exception Dump：上报给 Adump
+  Status ret = ReportL1ExceptionDumpInfo(task_info, op_info);
+  if (ret != SUCCESS) {
+    GELOGW("Report L1 exception dump info failed, op=%s", op_name);
   }
 
   return SUCCESS;

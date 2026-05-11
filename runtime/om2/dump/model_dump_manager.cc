@@ -111,15 +111,6 @@ Status ModelDumpManager::AddOm2TaskInfo(const Om2TaskInfo& task_info) {
     }
   }
 
-  // TODO: L0 Lite Exception Dump 后续讨论是否支持
-  // if (DumpConfig::Instance().IsLiteExceptionDumpEnabled() && task_info.l0_dump_list != nullptr) {
-  //   Status ret = exception_impl_->ReportL0ExceptionDumpInfo(task_info);
-  //   if (ret != SUCCESS) {
-  //     GELOGE(ret, "Report L0 exception dump info failed, op_name=%s", op_name);
-  //     return ret;
-  //   }
-  // }
-
   return SUCCESS;
 }
 
