@@ -179,7 +179,6 @@ Status KernelExTaskCodeBuilder::InitTaskExtInfo(const TaskSemanticContributeCont
   ext_info_buffer_.resize(ext_info_len_);
   if (memcpy_s(ext_info_buffer_.data(), ext_info_buffer_.size(),  ext_info_, ext_info_len_) != EOK) {
     GELOGE(FAILED, "[OM2]Failed to copy ext info", context.op_desc->GetName().c_str());
-    REPORT_INNER_ERR_MSG("E19999", "[OM2]Failed to copy ext info.",context.op_desc->GetName().c_str());
     return FAILED;
   }
   return SUCCESS;
