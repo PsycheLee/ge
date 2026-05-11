@@ -43,6 +43,7 @@
 #include "framework/runtime/model_rt_var_manager.h"
 #include "common/dump/dump_manager.h"
 #include "common/dump/dump_callback.h"
+#include "graph/operator_factory_impl.h"
 
 namespace {
 constexpr size_t kDynamicBatchSizeVecSize = 1U;
@@ -272,6 +273,8 @@ Status GeExecutor::Initialize(const std::map<std::string, std::string> &options)
     GELOGI("[jikai] GeExecutor finish.");
     return SUCCESS;
   }
+
+  OperatorFactoryImpl::ClearRegInfoOnce();
 
   GELOGI("Init GeExecutor begin.");
   GE_ASSERT_GRAPH_SUCCESS(OpLibRegistry::GetInstance().PreProcessForCustomOp());

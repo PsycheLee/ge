@@ -38,6 +38,7 @@
 #include "mmpa/mmpa_api.h"
 #include "base/registry/opp_package_utils.h"
 #include "register/op_lib_register_impl.h"
+#include "graph/operator_factory_impl.h"
 
 using google::protobuf::io::CodedInputStream;
 using google::protobuf::io::FileInputStream;
@@ -221,6 +222,9 @@ domi::Status AclGraphParserUtil::AclParserInitialize(const std::map<std::string,
     GELOGW("AclParserInitialize is called more than once");
     return SUCCESS;
   }
+
+  ge::OperatorFactoryImpl::ClearRegInfoOnce();
+
   GE_ASSERT_GRAPH_SUCCESS(OpLibRegistry::GetInstance().PreProcessForCustomOp());
   
   // load and save custom op proto for prediction
