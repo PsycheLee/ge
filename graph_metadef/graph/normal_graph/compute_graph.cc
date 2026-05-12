@@ -2132,7 +2132,7 @@ void ComputeGraphImpl::GetAllSubgraphsWithParentNode(std::vector<std::shared_ptr
     }
 
     // 2. 找到 root graph
-    const auto root_graph = GetParentGraph();
+    auto root_graph = GetParentGraph();
     while (root_graph != nullptr && root_graph->GetParentGraph() != nullptr) {
         root_graph = root_graph->GetParentGraph();
     }
