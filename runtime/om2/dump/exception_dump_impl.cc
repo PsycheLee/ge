@@ -10,8 +10,8 @@
 
 #include "framework/runtime/dump/exception_dump_impl.h"
 #include "framework/common/debug/ge_log.h"
-#include "adump_api.h"
-#include "adump_opinfo_builder.h"
+#include <dump/adump_api.h>
+#include "common/dump/adump_opinfo_builder.h"
 #include "runtime/kernel.h"
 #include <limits>
 
@@ -158,98 +158,12 @@ Status ExceptionDumpImpl::GetOpDescInfo(uint32_t task_id, uint32_t stream_id,
   return SUCCESS;
 }
 
-Status ExceptionDumpImpl::ReportL0ExceptionDumpInfo(const Om2TaskInfo& task_info) {
-  const char* op_name = (task_info.op_name != nullptr) ? task_info.op_name : "";
-  GELOGD("ReportL0ExceptionDumpInfo: op_name=%s, task_id=%u", op_name, task_info.task_id);
-
-  // 参数校验
-  if (task_info.l0_dump_list == nullptr) {
-    GELOGD("l0_dump_list is null, skip report, op=%s", op_name);
-    return SUCCESS;
-  }
-
-  // 1. 构建 tensor_size_list: input -> output -> workspace
-  std::vector<uint64_t> tensor_size_list;
-  for (uint32_t i = 0; i < task_info.input_num; ++i) {
-    if ((task_info.inputs != nullptr) && (task_info.inputs[i].tensor != nullptr)) {
-      tensor_size_list.push_back(task_info.inputs[i].tensor->size);
-    } else {
-      tensor_size_list.push_back(0UL);
-    }
-  }
-  for (uint32_t i = 0; i < task_info.output_num; ++i) {
-    if ((task_info.outputs != nullptr) && (task_info.outputs[i].tensor != nullptr)) {
-      tensor_size_list.push_back(task_info.outputs[i].tensor->size);
-    } else {
-      tensor_size_list.push_back(0UL);
-    }
-  }
-  for (uint32_t i = 0; i < task_info.workspace_num; ++i) {
-    if (task_info.workspace_sizes != nullptr) {
-      tensor_size_list.push_back(task_info.workspace_sizes[i]);
-    } else {
-      tensor_size_list.push_back(0UL);
-    }
-  }
-
-  // 2. 获取 Adump 共享内存地址
-  // TODO: l0_dump_list 长度需要确认，暂时先按 input+output+workspace 总数量处理
-  const size_t l0_list_size = task_info.input_num + task_info.output_num + task_info.workspace_num;
-  if (l0_list_size == 0U) {
-    GELOGW("l0_dump_list size is 0, op=%s", op_name);
-    return SUCCESS;
-  }
-
-  rtArgsSizeInfo_t rt_args_size{};
-  const size_t limit_adx_size = (Adx::MAX_TENSOR_NUM - Adx::ADUMP_ARGS_EXCEPTION_HEAD);
-  const size_t io_nums = (l0_list_size > limit_adx_size) ? limit_adx_size : l0_list_size;
-  rt_args_size.infoAddr = Adx::AdumpGetSizeInfoAddr(static_cast<uint32_t>(io_nums + Adx::ADUMP_ARGS_EXCEPTION_HEAD),
-                                                    rt_args_size.atomicIndex);
-  if (rt_args_size.infoAddr == nullptr) {
-    GELOGE(FAILED, "AdumpGetSizeInfoAddr failed, op=%s", op_name);
-    return FAILED;
-  }
-
-  uint64_t* adump_addr = reinterpret_cast<uint64_t*>(rt_args_size.infoAddr);
-  adump_addr[kAtomicIndex] = static_cast<uint64_t>(rt_args_size.atomicIndex);
-  adump_addr[kSizeNumIndex] = static_cast<uint64_t>(io_nums);
-
-  GELOGI("Node[%s] atomicIndex[%u], addr[%p] io_num[%zu]", op_name, rt_args_size.atomicIndex, adump_addr, io_nums);
-
-  // 3. 处理每个 l0 标记
-  for (size_t i = 0UL; i < io_nums; ++i) {
-    const uint64_t cur_size = task_info.l0_dump_list[i];
-    const uint8_t bit_flag = static_cast<uint8_t>((cur_size >> kBit8Shift) & 0xFFU);
-
-    if (cur_size == std::numeric_limits<uint64_t>::max()) {
-      adump_addr[Adx::ADUMP_ARGS_EXCEPTION_HEAD + i] = 0UL;
-    } else if ((bit_flag == kCustomLevel2AddrFlag) || (bit_flag == kShapeLevel2AddrFlag) ||
-               (bit_flag == kTilingDataAddrFlag)) {
-      // Level2 标记直接透传
-      adump_addr[Adx::ADUMP_ARGS_EXCEPTION_HEAD + i] = cur_size;
-    } else {
-      // Level1 索引 -> 真实 size
-      if (cur_size >= tensor_size_list.size()) {
-        GELOGE(FAILED, "l0 index[%zu] cur_size[%" PRIu64 "] exceeds tensor_size_list size[%zu], op=%s",
-               i, cur_size, tensor_size_list.size(), op_name);
-        return FAILED;
-      }
-      adump_addr[Adx::ADUMP_ARGS_EXCEPTION_HEAD + i] = tensor_size_list[cur_size];
-    }
-
-    GELOGI("Node[%s] idx[%zu] l0 size [%" PRIu64 "] cur_size[%" PRIu64 "]", op_name, i,
-           adump_addr[Adx::ADUMP_ARGS_EXCEPTION_HEAD + i], cur_size);
-  }
-
-  // 4. 调用 runtime 接口设置
-  const rtError_t rt_ret = rtSetExceptionExtInfo(&rt_args_size);
-  if (rt_ret != RT_ERROR_NONE) {
-    GELOGE(FAILED, "rtSetExceptionExtInfo failed, ret=%d, op=%s", static_cast<int32_t>(rt_ret), op_name);
-    return FAILED;
-  }
-
-  return SUCCESS;
-}
+// L0 dump 暂不对外暴露，保留接口供后续使用
+// Status ExceptionDumpImpl::ReportL0ExceptionDumpInfo(const Om2TaskInfo& task_info) {
+//   const char* op_name = (task_info.op_name != nullptr) ? task_info.op_name : "";
+//   GELOGD("ReportL0ExceptionDumpInfo: op_name=%s, task_id=%u", op_name, task_info.task_id);
+//   return SUCCESS;
+// }
 
 Status ExceptionDumpImpl::ReportL1ExceptionDumpInfo(const Om2TaskInfo& task_info, const OpDescInfo& op_info) {
   const char* op_name = (task_info.op_name != nullptr) ? task_info.op_name : "";
@@ -271,7 +185,8 @@ Status ExceptionDumpImpl::ReportL1ExceptionDumpInfo(const Om2TaskInfo& task_info
       tensor_info.placement = gert::TensorPlacement::kOnDeviceHbm;
       tensor_info.type = Adx::TensorType::INPUT;
       tensor_info.argsOffSet = task_info.inputs[i].offset;
-      tensor_info.tensorAddr = reinterpret_cast<void*>(task_info.inputs[i].tensor->device_address);
+      // device_address 是 uint64_t，需要转换为 int64_t*
+      tensor_info.tensorAddr = reinterpret_cast<int64_t*>(static_cast<uintptr_t>(task_info.inputs[i].tensor->device_address));
       input_tensor_infos.push_back(tensor_info);
     }
   }
@@ -286,7 +201,8 @@ Status ExceptionDumpImpl::ReportL1ExceptionDumpInfo(const Om2TaskInfo& task_info
       tensor_info.placement = gert::TensorPlacement::kOnDeviceHbm;
       tensor_info.type = Adx::TensorType::OUTPUT;
       tensor_info.argsOffSet = task_info.outputs[i].offset;
-      tensor_info.tensorAddr = reinterpret_cast<void*>(task_info.outputs[i].tensor->device_address);
+      // device_address 是 uint64_t，需要转换为 int64_t*
+      tensor_info.tensorAddr = reinterpret_cast<int64_t*>(static_cast<uintptr_t>(task_info.outputs[i].tensor->device_address));
       output_tensor_infos.push_back(tensor_info);
     }
   }
@@ -301,7 +217,8 @@ Status ExceptionDumpImpl::ReportL1ExceptionDumpInfo(const Om2TaskInfo& task_info
       tensor_info.placement = gert::TensorPlacement::kOnDeviceHbm;
       tensor_info.type = Adx::TensorType::WORKSPACE;
       if (task_info.workspace_addrs != nullptr) {
-        tensor_info.tensorAddr = reinterpret_cast<void*>(task_info.workspace_addrs[i]);
+        // workspace_addrs 是 uint64_t，需要转换为 int64_t*
+        tensor_info.tensorAddr = reinterpret_cast<int64_t*>(static_cast<uintptr_t>(task_info.workspace_addrs[i]));
       }
       workspace_tensor_infos.push_back(tensor_info);
     }
@@ -331,9 +248,9 @@ Status ExceptionDumpImpl::ReportL1ExceptionDumpInfo(const Om2TaskInfo& task_info
 
   // 3. 上报给 Adump
   const Adx::OperatorInfoV2& info = builder.Build();
-  const Adx::AdumpStatus adx_ret = Adx::AdumpAddExceptionOperatorInfoV2(info);
+  const int32_t adx_ret = Adx::AdumpAddExceptionOperatorInfoV2(info);
   if (adx_ret != Adx::ADUMP_SUCCESS) {
-    GELOGE(FAILED, "AdumpAddExceptionOperatorInfoV2 failed, ret=%d, op=%s", static_cast<int32_t>(adx_ret), op_name);
+    GELOGE(FAILED, "AdumpAddExceptionOperatorInfoV2 failed, ret=%d, op=%s", adx_ret, op_name);
     return FAILED;
   }
 
