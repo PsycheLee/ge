@@ -56,6 +56,13 @@ Status ModelDumpManager::SetModelDumpInfo(const ModelDumpInfo& model_info) {
       GELOGE(ret, "Overflow register failed for model_id=%u", model_info.model_id);
       return ret;
     }
+    // 将 overflow debug 信息传递给 data_dump_impl，用于构建 Opdebug 算子
+    data_dump_impl_->SetOpDebugInfo(overflow_impl_->GetOpDebugTaskId(),
+                                    overflow_impl_->GetOpDebugStreamId(),
+                                    overflow_impl_->GetOpDebugAddr());
+    GELOGD("Set overflow debug info: task_id=%u, stream_id=%u, addr=%p",
+           overflow_impl_->GetOpDebugTaskId(), overflow_impl_->GetOpDebugStreamId(),
+           overflow_impl_->GetOpDebugAddr());
   }
 
   return SUCCESS;
@@ -117,19 +124,15 @@ Status ModelDumpManager::AddOm2TaskInfo(const Om2TaskInfo& task_info) {
 Status ModelDumpManager::DispatchDumpInfo() {
   GELOGD("DispatchDumpInfo: model_id=%u", model_id_);
 
-  // 三种 Dump 互斥，优先级：Exception > Overflow > Data
+  // Exception dump 优先级最高，不需要下发 data dump 信息
   if (DumpConfig::Instance().IsExceptionDumpEnabled()) {
     GELOGD("Exception dump enabled, skip data dump dispatch");
     return SUCCESS;
   }
 
-  if (DumpConfig::Instance().IsOverflowDumpEnabled()) {
-    GELOGD("Overflow dump enabled, skip data dump dispatch");
-    return SUCCESS;
-  }
-
-  // Data Dump：构建 OpMapping Proto 并下发到 AICPU
-  if (DumpConfig::Instance().IsDataDumpEnabled()) {
+  // Data dump 或 Overflow dump：构建 OpMapping Proto 并下发到 AICPU
+  // Overflow dump 虽然走 Adump 路径写入数据，但仍需下发 Opdebug 算子的信息给 AICPU
+  if (DumpConfig::Instance().IsDataDumpEnabled() || DumpConfig::Instance().IsOverflowDumpEnabled()) {
     return data_dump_impl_->BuildAndLoadOpMappingInfo(model_info_);
   }
 
