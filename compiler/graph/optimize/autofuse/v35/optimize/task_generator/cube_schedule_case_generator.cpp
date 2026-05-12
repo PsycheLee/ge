@@ -154,33 +154,38 @@ bool IsCubeFixpip(const ge::AscNodePtr &cube_node) {
   return true;
 }
 
-Status GetPrioritySequence(const ge::AscGraph &graph, std::unordered_set<ge::Node *> &priority_sequences,
-                           std::unordered_set<ge::Node *> &store_sequences) {
-  std::unordered_set<const ge::Node*> visited;
-  std::queue<ge::NodePtr> node_queue;
+Status GetPrioritySequence(const ge::AscGraph &graph, std::unordered_set<ge::Node *> &priority_sequences) {
   for (const auto &node : graph.GetAllNodes()) {
     if (node->GetName().find("Cube_Load_") == std::string::npos) {
       continue;
     }
-    visited.insert(node.get());
-    for (const auto &cube_output_node : node->GetOutNodes()) {
-      GE_ASSERT_NOTNULL(cube_output_node);
-      if (ge::ops::IsOps<ge::ascir_op::Store>(cube_output_node)) {
-        store_sequences.insert(cube_output_node.get());
+    priority_sequences.insert(node.get());
+    for (const auto &out_node : node->GetOutNodes()) {
+      GE_ASSERT_NOTNULL(out_node);
+      if (ge::ops::IsOps<ge::ascir_op::Store>(out_node)) {
         continue;
       }
-      node_queue.emplace(cube_output_node);
-      visited.insert(cube_output_node.get());
+      auto out_asc = std::dynamic_pointer_cast<ge::AscNode>(out_node);
+      GE_ASSERT_NOTNULL(out_asc);
+      priority_sequences.insert(out_asc.get());
     }
-    while (!node_queue.empty()) {
-      const auto current_node = node_queue.front();
-      node_queue.pop();
-      priority_sequences.insert(current_node.get());
-      for (const auto &next_node : current_node->GetOutAllNodes()) {
-        if (visited.find(next_node.get()) == visited.end()) {
-          visited.insert(next_node.get());
-          node_queue.emplace(next_node);
-        }
+  }
+  if (priority_sequences.empty()) {
+    return ge::GRAPH_SUCCESS;
+  }
+  std::unordered_set<ge::Node *> visited;
+  std::queue<ge::Node *> bfs_queue;
+  for (auto *n : priority_sequences) {
+    bfs_queue.push(n);
+  }
+  while (!bfs_queue.empty()) {
+    auto *current = bfs_queue.front();
+    bfs_queue.pop();
+    for (const auto &in_node : current->GetInDataNodes()) {
+      GE_ASSERT_NOTNULL(in_node);
+      if (visited.insert(in_node.get()).second) {
+        priority_sequences.insert(in_node.get());
+        bfs_queue.push(in_node.get());
       }
     }
   }
@@ -190,33 +195,10 @@ Status GetPrioritySequence(const ge::AscGraph &graph, std::unordered_set<ge::Nod
 Status TopoSortByCubePriority(ge::AscGraph &graph) {
   GE_ASSERT_GRAPH_SUCCESS(ScheduleUtils::TopologicalSorting(graph));
   std::unordered_set<ge::Node *> priority_sequences;
-  std::unordered_set<ge::Node *> store_sequences;
-  GE_ASSERT_GRAPH_SUCCESS(GetPrioritySequence(graph, priority_sequences, store_sequences),
+  GE_ASSERT_GRAPH_SUCCESS(GetPrioritySequence(graph, priority_sequences),
                           "Get priority sequence failed.");
   if (priority_sequences.empty()) {
     return ge::GRAPH_SUCCESS;
-  }
-
-  auto vec_node = *priority_sequences.begin();
-  GE_ASSERT_NOTNULL(vec_node);
-  GE_ASSERT_NOTNULL(vec_node->GetOpDesc());
-  auto vec_node_id = vec_node->GetOpDesc()->GetId();
-  int64_t store_id_min = std::numeric_limits<int64_t>::max();;
-  ge::Node *store_node_id_min = nullptr;
-  for (auto store_node : store_sequences) {
-    GE_ASSERT_NOTNULL(store_node);
-    GE_ASSERT_NOTNULL(store_node->GetOpDesc());
-    auto store_id = store_node->GetOpDesc()->GetId();
-    if (store_id < store_id_min) {
-      store_id_min = store_id;
-      store_node_id_min = store_node;
-    }
-  }
-  if (store_id_min < vec_node_id) {
-    GE_ASSERT_NOTNULL(store_node_id_min);
-    GE_ASSERT_NOTNULL(store_node_id_min->GetOpDesc());
-    vec_node->GetOpDesc()->SetId(store_id_min);
-    store_node_id_min->GetOpDesc()->SetId(vec_node_id);
   }
 
   const auto func = [&priority_sequences](const ge::NodePtr &node1, const ge::NodePtr &node2) -> bool {
