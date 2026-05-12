@@ -11,7 +11,7 @@
 #include "framework/runtime/dump/dump_callback_manager.h"
 #include "framework/runtime/dump/dump_config.h"
 #include "framework/common/debug/ge_log.h"
-#include "dump/adump_api.h"
+#include "common/dump/adump_api.h"
 
 namespace ge {
 namespace dump {
