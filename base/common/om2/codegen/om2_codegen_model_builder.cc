@@ -21,6 +21,7 @@
 #include "graph/utils/op_type_utils.h"
 #include "graph/utils/tensor_utils.h"
 #include "framework/common/types.h"
+#include "graph/op_kernel_bin.h"
 
 namespace ge {
 namespace {
@@ -593,6 +594,18 @@ Status Om2CodegenModelBuilder::BuildKernelRegistry(const GeModelPtr &model,
       }
       GE_ASSERT_SUCCESS(BuildKernelRegistryForAicpu(codegen_model, task_def, op_type, kernel_name,
                                                     aicpu_kernel_sign));
+      continue;
+    }
+
+    if (static_cast<ge::ccKernelType>(kernel_type) == ge::ccKernelType::CUST_AI_CPU) {
+      const std::string op_type = op_desc->GetType();
+      const std::string cust_aicpu_kernel_sign = op_type + kernel_name;
+      if (codegen_model.kernel_registry.func_handle_indices.find(cust_aicpu_kernel_sign) !=
+          codegen_model.kernel_registry.func_handle_indices.end()) {
+        continue;
+      }
+      GE_ASSERT_SUCCESS(BuildKernelRegistryForCustAicpu(codegen_model, op_desc, op_type, kernel_name,
+                                                        cust_aicpu_kernel_sign));
       continue;
     }
 
