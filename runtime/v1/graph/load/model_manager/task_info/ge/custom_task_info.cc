@@ -61,16 +61,25 @@ namespace ge {
 Status CustomTaskInfo::InsertDumpOp(const std::string &dump_mode) {
   GE_CHECK_NOTNULL(davinci_model_);
   GE_CHECK_NOTNULL(op_desc_);
+  GELOGI("Try to insert custom dump op, node: %s, type: %s, requested dump mode: %s.",
+         op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), dump_mode.c_str());
   if (!davinci_model_->OpNeedDump(op_desc_->GetName())) {
+    GELOGI("Skip custom dump op, node: %s, type: %s is not configured to dump.",
+           op_desc_->GetName().c_str(), op_desc_->GetType().c_str());
     return SUCCESS;
   }
 
   GELOGI("Data Dump is on, dump custom op for node: %s, type: %s.",
          op_desc_->GetName().c_str(), op_desc_->GetType().c_str());
   auto custom_dump_properties = davinci_model_->GetDumpProperties();
+  GELOGI("Custom dump properties, node: %s, configured dump mode: %s, dump path: %s, dump step: %s.",
+         op_desc_->GetName().c_str(), custom_dump_properties.GetDumpMode().c_str(),
+         custom_dump_properties.GetDumpPath().c_str(), custom_dump_properties.GetDumpStep().c_str());
   DumpOp *dump_op = nullptr;
   if (dump_mode == kDumpInput) {
     if (custom_dump_properties.GetDumpMode() == kDumpOutput) {
+      GELOGI("Skip custom input dump op, node: %s, configured dump mode is output.",
+             op_desc_->GetName().c_str());
       return SUCCESS;
     }
     GELOGI("Insert input dump op for custom node: %s, type: %s.",
@@ -80,6 +89,8 @@ Status CustomTaskInfo::InsertDumpOp(const std::string &dump_mode) {
     dump_op = &input_custom_dump_;
   } else if (dump_mode == kDumpOutput) {
     if (custom_dump_properties.GetDumpMode() == kDumpInput) {
+      GELOGI("Skip custom output dump op, node: %s, configured dump mode is input.",
+             op_desc_->GetName().c_str());
       return SUCCESS;
     }
     GELOGI("Insert output dump op for custom node: %s, type: %s.",
@@ -88,6 +99,8 @@ Status CustomTaskInfo::InsertDumpOp(const std::string &dump_mode) {
     custom_dump_properties.SetDumpMode(kDumpOutput);
     dump_op = &output_custom_dump_;
   } else {
+    GELOGW("Skip custom dump op, node: %s, unsupported requested dump mode: %s.",
+           op_desc_->GetName().c_str(), dump_mode.c_str());
     return SUCCESS;
   }
 
@@ -114,7 +127,19 @@ Status CustomTaskInfo::InsertDumpOp(const std::string &dump_mode) {
                                davinci_model_->GetOmName(),
                                davinci_model_->GetDumpModelId());
   dump_op->SetRootGraphName(davinci_model_->GetRootGraphName());
-  return dump_op->LaunchDumpOp(false, false);
+  GELOGI("Launch custom dump op, node: %s, actual dump mode: %s, input addr num: %zu, output addr num: %zu, "
+         "stream: %p.",
+         op_desc_->GetName().c_str(), custom_dump_properties.GetDumpMode().c_str(), input_addrs.size(),
+         output_addrs.size(), stream_);
+  const Status ret = dump_op->LaunchDumpOp(false, false);
+  if (ret != SUCCESS) {
+    GELOGE(ret, "[Launch][CustomDumpOp] failed, node: %s, actual dump mode: %s.",
+           op_desc_->GetName().c_str(), custom_dump_properties.GetDumpMode().c_str());
+    return ret;
+  }
+  GELOGI("Launch custom dump op success, node: %s, actual dump mode: %s.",
+         op_desc_->GetName().c_str(), custom_dump_properties.GetDumpMode().c_str());
+  return SUCCESS;
 }
 
 Status CustomTaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, DavinciModel *const davinci_model,
@@ -127,7 +152,6 @@ Status CustomTaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, DavinciM
   op_desc_ = davinci_model->GetOpByIndex(context.op_index());
   GE_CHECK_NOTNULL(op_desc_);
 
-  // 首次获取 input_data_addrs_ 和 output_data_addrs_
   const RuntimeParam &rts_param = davinci_model->GetRuntimeParam();
   input_data_addrs_ = ModelUtils::GetInputAddrsValue(rts_param, op_desc_, input_mem_types_);
   output_data_addrs_ = ModelUtils::GetOutputAddrsValue(rts_param, op_desc_, output_mem_types_);
@@ -163,7 +187,6 @@ Status CustomTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const d
   davinci_model_ = davinci_model;
   GE_CHK_STATUS_RET_NOLOG(SetStream(task_def.stream_id(), davinci_model_->GetStreamList()));
 
-  // 更新 input_data_addrs_ 和 output_data_addrs_
   UpdateIoAndWorkspaceAddrs(iow_addrs);
   GE_ASSERT_TRUE((args[static_cast<size_t>(args_placement_)].dev_addr != 0U),
                  "[Check][Param] Op:%s, dev addr is nullptr.", op_desc_->GetName().c_str());
