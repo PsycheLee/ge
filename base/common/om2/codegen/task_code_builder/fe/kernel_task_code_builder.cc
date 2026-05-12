@@ -53,29 +53,6 @@ std::vector<Arg> ConvertToArgs(const std::vector<int64_t> &values) {
   return args;
 }
 
-std::string FormatDims(const std::vector<int64_t> &dims) {
-  std::ostringstream stream;
-  stream << "[";
-  for (size_t i = 0U; i < dims.size(); ++i) {
-    if (i != 0U) {
-      stream << ",";
-    }
-    stream << dims[i];
-  }
-  stream << "]";
-  return stream.str();
-}
-
-size_t CountTensorInfos(const std::vector<AddrSemantic> &addrs) {
-  size_t tensor_num = 0U;
-  for (const auto &addr : addrs) {
-    if (addr.tensor_info.has_value()) {
-      ++tensor_num;
-    }
-  }
-  return tensor_num;
-}
-
 void AppendShapeDesc(const ge::GeTensorDesc &tensor_desc, std::vector<int64_t> &shape_infos) {
   const auto &shape = tensor_desc.GetShape();
   if (shape.IsScalar()) {
