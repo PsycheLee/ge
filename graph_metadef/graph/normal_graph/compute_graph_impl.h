@@ -342,4 +342,4 @@ class ComputeGraphImpl {
   ComputeGraph *parent_graph_bare_ptr_ = nullptr;
 };
 }  // namespace ge
-#endif  // GRAPH_COMPUTE_GRAPH_IMPL_H_
+ #endif  // GRAPH_COMPUTE_GRAPH_IMPL_H_

@@ -2131,16 +2131,18 @@ void ComputeGraphImpl::GetAllSubgraphsWithParentNode(std::vector<std::shared_ptr
         result.push_back(sub_graph);
     }
 
-    // 2. 找到 root graph（根图）
-    auto root_graph = const_cast<ComputeGraph *>(this);
-    while (root_graph->GetParentGraph() != nullptr) {
-        root_graph = root_graph->GetParentGraph().get();
+    // 2. 找到 root graph
+    const auto root_graph = GetParentGraph();
+    while (root_graph != nullptr && root_graph->GetParentGraph() != nullptr) {
+        root_graph = root_graph->GetParentGraph();
+    }
+    if (root_graph == nullptr) {
+      return;
     }
 
     // 3. 遍历 root graph 的所有子图，查找父节点属于当前图的子图
     std::unordered_set<std::shared_ptr<ComputeGraph>> visited(sub_graph_.begin(), sub_graph_.end());
-    const auto all_subgraphs = root_graph->GetAllSubgraphs();
-    for (const auto &sub_graph : all_subgraphs) {
+    for (const auto &sub_graph : root_graph->GetAllSubgraphs()) {
         // 跳过已处理的子图
         if (visited.count(sub_graph) > 0) {
             continue;
