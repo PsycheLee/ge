@@ -102,23 +102,23 @@ Status ModelDumpManager::AddOm2TaskInfo(const Om2TaskInfo& task_info) {
     }
   }
 
-  // Exception Dump：保存到 K-V 表
+  // Exception Dump：保存信息 + L1 上报 Adump
   if (DumpConfig::Instance().IsExceptionDumpEnabled()) {
     Status ret = exception_impl_->SaveOpInfo(task_info);
     if (ret != SUCCESS) {
       GELOGE(ret, "Save task exception info failed, op_name=%s", op_name);
       return ret;
     }
-
-    // L0 Exception Dump：上报给 runtime
-    if (task_info.l0_dump_list != nullptr) {
-      ret = exception_impl_->ReportL0ExceptionDumpInfo(task_info);
-      if (ret != SUCCESS) {
-        GELOGE(ret, "Report L0 exception dump info failed, op_name=%s", op_name);
-        return ret;
-      }
-    }
   }
+
+  // TODO: L0 Lite Exception Dump 后续讨论是否支持
+  // if (DumpConfig::Instance().IsLiteExceptionDumpEnabled() && task_info.l0_dump_list != nullptr) {
+  //   Status ret = exception_impl_->ReportL0ExceptionDumpInfo(task_info);
+  //   if (ret != SUCCESS) {
+  //     GELOGE(ret, "Report L0 exception dump info failed, op_name=%s", op_name);
+  //     return ret;
+  //   }
+  // }
 
   return SUCCESS;
 }
