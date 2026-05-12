@@ -612,3 +612,11 @@ TEST(CodegenKernel, Kernel_DynamicShapeVecAxisConsistencyInValidCheck) {
   auto ret = CheckGraphValidity(graph);
   EXPECT_EQ(ret, ge::SUCCESS);
 }
+
+TEST(CodegenKernel, TQue_DequeBuf) {
+  std::string position;
+  codegen::PositionValue(ge::Position::kPositionVecIn, position);
+  codegen::TQue que(0, ge::Position::kPositionVecIn, position);
+  EXPECT_EQ(que.DequeBuf(true), "LocalTensor<uint8_t> q0_buf = q0.DeQue<uint8_t>();\n");
+  EXPECT_EQ(que.DequeBuf(false), "q0_buf = q0.DeQue<uint8_t>();\n");
+}
