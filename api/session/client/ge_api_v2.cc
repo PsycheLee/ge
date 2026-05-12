@@ -308,6 +308,8 @@ static Status GEInitializeImpl(const std::map<std::string, std::string> &options
     return ret;
   }
   GE_TIMESTAMP_EVENT_END(GeExecutorInitialize, "GeExecutor::Initialize");
+  // 将备份的注册信息低优先级merge到当前map
+  OperatorFactoryImpl::MergeBackupCreatorsV2();
   // 7. init ge init status, first time calling initialize
   if (!g_ge_initialized) {
     g_ge_initialized = true;

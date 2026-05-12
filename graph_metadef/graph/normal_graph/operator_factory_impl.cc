@@ -42,6 +42,8 @@ void ReleaseOpsRegInfo() {
 namespace ge {
 namespace {
   std::atomic<bool> is_register_overridable(false);
+  std::shared_ptr<std::map<std::string, OpCreatorV2>> backup_operator_creators_v2_;
+  std::mutex g_backup_mutex;
 }
 std::shared_ptr<std::map<std::string, OpCreator>> OperatorFactoryImpl::operator_creators_;
 std::shared_ptr<std::map<std::string, OpCreatorV2>> OperatorFactoryImpl::operator_creators_v2_;
@@ -491,6 +493,10 @@ void OperatorFactoryImpl::ClearRegInfoOnce() {
   static std::once_flag flag;
   std::call_once(flag, [&]() {
     if (operator_creators_v2_ != nullptr) {
+      std::lock_guard<std::mutex> lock(g_backup_mutex);
+      backup_operator_creators_v2_ = std::make_shared<std::map<std::string, OpCreatorV2>>(*operator_creators_v2_);
+    }
+    if (operator_creators_v2_ != nullptr) {
       operator_creators_v2_->clear();
     }
     if (operator_creators_ != nullptr) {
@@ -498,5 +504,18 @@ void OperatorFactoryImpl::ClearRegInfoOnce() {
     }
     GELOGI("clear register info success.");
   });
+}
+
+void OperatorFactoryImpl::MergeBackupCreatorsV2() {
+  std::lock_guard<std::mutex> lock(g_backup_mutex);
+  if (backup_operator_creators_v2_ == nullptr || operator_creators_v2_ == nullptr) {
+    return;
+  }
+  for (const auto &pair : *backup_operator_creators_v2_) {
+    if (operator_creators_v2_->find(pair.first) == operator_creators_v2_->end()) {
+      operator_creators_v2_->emplace(pair);
+      GELOGI("merge backup op: %s", pair.first.c_str());
+    }
+  }
 }
 }  // namespace ge

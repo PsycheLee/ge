@@ -487,7 +487,8 @@ Status GeGenerator::Initialize(const std::map<std::string, std::string> &options
     GELOGE(GE_GENERATOR_GRAPH_MANAGER_INIT_FAILED, "[Call][Initialize] Graph manager initialize failed.");
     return GE_GENERATOR_GRAPH_MANAGER_INIT_FAILED;
   }
-
+  // 将备份的注册信息低优先级merge到当前map
+  OperatorFactoryImpl::MergeBackupCreatorsV2();
   // get build mode
   auto iter = options.find(BUILD_MODE);
   if (iter != options.end()) {

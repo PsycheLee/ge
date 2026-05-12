@@ -324,7 +324,8 @@ Status GeExecutor::Initialize(const std::map<std::string, std::string> &options)
   GE_ASSERT_SUCCESS(RegErrorTrackingCallBack());
 
   ProfilingProperties::Instance().SetExecuteProfiling(options);
-
+  // 将备份的注册信息低优先级merge到当前map
+  OperatorFactoryImpl::MergeBackupCreatorsV2();
   is_inited_.store(true);
   GELOGI("Init GeExecutor over.");
   return SUCCESS;
