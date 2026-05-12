@@ -16,6 +16,7 @@
 #include "test_api_utils.h"
 #include "boost/math/special_functions/gamma.hpp"
 #include "api_regbase/igammac.h"
+#include <iostream>
 
 using namespace AscendC;
 
@@ -143,6 +144,9 @@ class TestApiIgammac :public testing::Test {
                     diff_count++;
                 }
             } else if (std::abs(dst[i] - exp[i]) > 1e-5) {
+				std::cout << "JH:=====" << std::endl;
+				std::cout << dst[i] << std::endl;
+				std::cout << exp[i] << std::endl;
                 diff_count++;
             }
         }
