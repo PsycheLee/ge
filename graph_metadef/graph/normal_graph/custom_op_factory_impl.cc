@@ -83,7 +83,11 @@ graphStatus CustomOpFactoryImpl::LoadCustomOpsPartition(const uint8_t *data, siz
 
     // 2. 解析 header
     CustomKernelItemHeader header{};
-    GE_ASSERT_EOK(memcpy_s(&header, sizeof(header), data + offset, sizeof(header))）;
+    const auto header_ret = memcpy_s(&header, sizeof(header), data + offset, sizeof(header));
+    if (header_ret != EOK) {
+      GELOGE(GRAPH_FAILED, "[CUSTOM OP] Copy CustomKernelItemHeader failed, ret:%d", header_ret);
+      return GRAPH_FAILED;
+    }
     if (header.magic != kCustomKernelItemMagic) {
       GELOGE(GRAPH_FAILED, "[CUSTOM OP] Invalid magic in CustomKernelItemHeader: 0x%X, expected 0x%X",
              header.magic, kCustomKernelItemMagic);
@@ -99,9 +103,14 @@ graphStatus CustomOpFactoryImpl::LoadCustomOpsPartition(const uint8_t *data, siz
     }
 
     // 4. 读取 op_type
+    const size_t op_type_offset = offset + sizeof(CustomKernelItemHeader);
     std::string op_type(header.name_len, '\0');
     if (header.name_len > 0U) {
-      GE_ASSERT_EOK(memcpy_s(&op_type[0], op_type.size(), data + offset + sizeof(CustomKernelItemHeader), header.name_len));
+      const auto ret = memcpy_s(&op_type[0], op_type.size(), data + op_type_offset, header.name_len);
+      if (ret != EOK) {
+        GELOGE(GRAPH_FAILED, "[CUSTOM OP] Copy op type failed, ret:%d", ret);
+        return GRAPH_FAILED;
+      }
     }
 
     // 5. 创建算子实例
