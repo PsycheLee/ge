@@ -25,6 +25,7 @@ class MemTypeUtils {
   static std::string ToString(const rtMemType_t rt_mem_type);
   static std::string ToString(const MemoryType external_mem_type);
   static bool IsMemoryTypeSpecial(const int64_t memory_type);
+  static size_t GetSupportedMemoryTypeCount();
 };
 }  // namespace ge
 #endif  // GE_COMMON_MEMORY_MEM_TYPE_UTILS_H

@@ -58,4 +58,8 @@ TEST_F(UtestMemTypeUtils, ExternalMemTypeToRtMemType_Failed) {
   rtMemType_t rt_mem_type;
   EXPECT_NE(MemTypeUtils::ExternalMemTypeToRtMemType((MemoryType)2, rt_mem_type), GRAPH_SUCCESS);
 }
+
+TEST_F(UtestMemTypeUtils, GetSupportedMemoryTypeCount_Success) {
+  EXPECT_EQ(MemTypeUtils::GetSupportedMemoryTypeCount(), 2);
+}
 }
