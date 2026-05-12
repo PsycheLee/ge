@@ -253,7 +253,8 @@ domi::Status AclGraphParserUtil::AclParserInitialize(const std::map<std::string,
       (void) domi::OpRegistry::Instance()->Register(reg_data);
     }
   }
-
+  // 将备份的注册信息低优先级merge到当前map
+  ge::OperatorFactoryImpl::MergeBackupCreators();
   // set init status
   if (!parser_initialized) {
     // Initialize success, first time calling initialize

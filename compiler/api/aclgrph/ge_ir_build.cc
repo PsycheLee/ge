@@ -346,6 +346,8 @@ static graphStatus aclgrphBuildInitializeImpl(std::map<std::string, std::string>
       return GRAPH_FAILED;
     }
   }
+  // 将备份的注册信息低优先级merge到当前map
+  OperatorFactoryImpl::MergeBackupCreators();
   GELOGW("gelib has been initialized!");
   Status ret = static_cast<uint32_t>(error_message::ErrMgrInit(error_message::ErrorMessageMode::INTERNAL_MODE));
   GE_ASSERT_SUCCESS(ret, "ErrorManager init failed!");

@@ -82,8 +82,6 @@ class GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY OperatorFactoryImpl {
 
   static void SetRegisterOverridable(const bool &is_overridable);
 
-  static void SetRegisterCleared(const bool &is_cleared);
-
   static graphStatus RegisterOperatorCreator(const std::string &operator_type, OpCreator const &op_creator);
 
   static graphStatus RegisterOperatorCreator(const std::string &operator_type, OpCreatorV2 const &op_creator);
@@ -140,6 +138,8 @@ class GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY OperatorFactoryImpl {
   static void ReleaseRegInfo();
 
   static void ClearRegInfoOnce();
+
+  static void MergeBackupCreatorsV2();
 
   static std::shared_ptr<std::map<std::string, OpCreator>> operator_creators_;
   static std::shared_ptr<std::map<std::string, OpCreatorV2>> operator_creators_v2_;
