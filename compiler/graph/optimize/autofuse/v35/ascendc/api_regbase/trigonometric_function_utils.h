@@ -58,6 +58,7 @@ template<typename T>
 __simd_callee__ inline void AutofuseSin(
     Reg::RegTensor<T>& dstReg, Reg::RegTensor<T>& srcReg, Reg::MaskReg mask)
 {
+    static_assert(SupportType<T, float>(), "Current data type is not support in current function!");
     Reg::RegTensor<T> x, round, kpi;
 
     Reg::Muls(round, srcReg, PI_FOR_X_TODIV, mask);
@@ -78,6 +79,7 @@ template<typename T>
 __simd_callee__ inline void AutofuseCos(
     Reg::RegTensor<T>& dstReg, Reg::RegTensor<T>& srcReg, Reg::MaskReg mask)
 {
+    static_assert(SupportType<T, float>(), "Current data type is not support in current function!");
     Reg::RegTensor<T> x, round, kpi;
     
     Reg::Muls(round, srcReg, PI_FOR_X_TODIV, mask);
