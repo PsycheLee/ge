@@ -29,7 +29,6 @@ class OpKernelRegistry::OpKernelRegistryImpl {
     if (it == create_fns_.end()) {
       return nullptr;
     }
-
     return it->second;
   }
 
