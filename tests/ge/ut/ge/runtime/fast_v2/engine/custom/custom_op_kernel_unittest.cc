@@ -496,6 +496,8 @@ TEST_F(CustomNodeKernelUT, update_custom_op_output_shape_exceed_capacity_failed_
 
 /**
  * 验证当前新增三类 CustomOp 链路已支持 25 维 shape buffer。
+ * 维度值需保证总元素数可被 Tensor size 计算逻辑正常表示；这里用前 24 维为 1、最后 1 维为 2
+ * 来验证 25 维 record 解析，不引入 shape size 乘积溢出噪声。
  * 这里的 record 宽度需与 custom_op_kernel.cc 中的协议常量保持一致。
  */
 TEST_F(CustomNodeKernelUT, update_custom_op_output_shape_max_dim_25_success_test) {
@@ -503,8 +505,9 @@ TEST_F(CustomNodeKernelUT, update_custom_op_output_shape_max_dim_25_success_test
   uint64_t shape_buffer_data[kThirdClassCustomOpShapeBufferSlots] = {};
   shape_buffer_data[0] = (1UL << 31U) | kThirdClassCustomOpMaxDimNum;
   for (size_t i = 0U; i < kThirdClassCustomOpMaxDimNum; ++i) {
-    shape_buffer_data[i + 1U] = static_cast<uint64_t>(i + 1U);
+    shape_buffer_data[i + 1U] = 1U;
   }
+  shape_buffer_data[kThirdClassCustomOpMaxDimNum] = 2U;
   std::unique_ptr<GertMemBlockFaker> shape_buffer_block;
   auto workspaces = BuildWorkspaceHolder(shape_buffer_data, shape_buffer_block);
   Tensor output_tensor(StorageShape({25}, {25}), StorageFormat(FORMAT_ND, FORMAT_ND, ExpandDimsType()), DT_FLOAT);
@@ -523,7 +526,7 @@ TEST_F(CustomNodeKernelUT, update_custom_op_output_shape_max_dim_25_success_test
   ASSERT_NE(actual_shape, nullptr);
   EXPECT_EQ(actual_shape->GetStorageShape().GetDimNum(), kThirdClassCustomOpMaxDimNum);
   EXPECT_EQ(actual_shape->GetStorageShape().GetDim(0), 1);
-  EXPECT_EQ(actual_shape->GetStorageShape().GetDim(24), 25);
+  EXPECT_EQ(actual_shape->GetStorageShape().GetDim(24), 2);
 }
 }
 }

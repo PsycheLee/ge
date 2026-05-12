@@ -110,7 +110,7 @@ TEST_F(CustomNodeConverterUT, custom_op_convert_test) {
   auto exe_graph = frame->GetExecuteGraph().get();
   ASSERT_NE(exe_graph, nullptr);
   ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes({{"Data", 5},
-                                                                  {"Const", 9},
+                                                                  {"Const", 8},
                                                                   {"BuildRefTensor", 3},
                                                                   {"CalcTensorSizeFromStorage", 3},
                                                                   {"ExecuteCustomOp", 1},

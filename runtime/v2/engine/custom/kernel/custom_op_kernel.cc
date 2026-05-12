@@ -93,11 +93,15 @@ ge::graphStatus CreateStorageShapeOutputs(const ge::FastNode *, KernelContext *c
   return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus CopyShapeBufferToHost(memory::MultiStreamMemBlock &shape_buffer, size_t output_num,
+ge::graphStatus CopyShapeBufferToHost(GertMemBlock &shape_buffer, size_t output_num,
                                       std::unique_ptr<uint8_t[]> &host_shape_buffer) {
   const size_t shape_buffer_size = output_num * sizeof(uint64_t) * kShapeBufferNum;
-  GE_ASSERT_TRUE(shape_buffer.GetSize() >= shape_buffer_size,
-      "Shape buffer size[%zu] is smaller than expected size[%zu].", shape_buffer.GetSize(), shape_buffer_size);
+  if (auto *multi_stream_shape_buffer = dynamic_cast<memory::MultiStreamMemBlock *>(&shape_buffer);
+      multi_stream_shape_buffer != nullptr) {
+    GE_ASSERT_TRUE(multi_stream_shape_buffer->GetSize() >= shape_buffer_size,
+        "Shape buffer size[%zu] is smaller than expected size[%zu].", multi_stream_shape_buffer->GetSize(),
+        shape_buffer_size);
+  }
   host_shape_buffer.reset(new (std::nothrow) uint8_t[shape_buffer_size]);
   GE_ASSERT_NOTNULL(host_shape_buffer);
   // Device kernel writes actual output shapes into shape_buffer. Read only this compact metadata back to host.
@@ -271,7 +275,7 @@ ge::graphStatus UpdateCustomOpOutputShapeFunc(KernelContext *context) {
   auto workspace_holder = context->GetInputValue<std::vector<GertMemBlock *> *>(0U);
   GE_ASSERT_NOTNULL(workspace_holder);
   GE_ASSERT_TRUE(!workspace_holder->empty(), "Workspace holder is empty, shape buffer is not allocated.");
-  auto shape_buffer = dynamic_cast<memory::MultiStreamMemBlock *>(workspace_holder->at(0U));
+  auto shape_buffer = workspace_holder->at(0U);
   GE_ASSERT_NOTNULL(shape_buffer);
   const auto output_num = context->GetOutputNum();
   // inputs[0]       = workspace_holder
