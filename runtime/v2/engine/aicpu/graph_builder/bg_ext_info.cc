@@ -26,9 +26,10 @@ ValueHolderPtr GetTempExtInfo() {
 std::vector<ValueHolderPtr> CreatBaseExtInfo(const ge::NodePtr node, const std::string &ext_info) {
   const size_t size = ext_info.size();
   const auto &node_name = node->GetName();
-  const size_t input_num = node->GetInDataNodesAndAnchors().size();
+  const size_t input_num = node->GetOpDescBarePtr()->GetAllInputsSize();
   const size_t output_num = node->GetAllOutDataAnchorsSize();
-
+  GELOGI("Op %s type %s in all input size is %zu, all input data anchors size is %zu, output_num is %zu.",
+         node->GetName().c_str(), ge::NodeUtils::GetNodeType(node).c_str(), node->GetOpDescBarePtr()->GetAllInputsSize(), node->GetInDataNodesAndAnchors().size(), output_num);
   int32_t unknown_shape_type_val = 0;
   (void) ge::AttrUtils::GetInt(node->GetOpDescBarePtr(), ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, unknown_shape_type_val);
 
