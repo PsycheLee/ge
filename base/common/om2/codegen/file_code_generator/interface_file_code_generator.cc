@@ -39,6 +39,26 @@ StructDecl *InterfaceFileCodeGenerator::BuildAicpuSessionInfoStruct() {
   });
 }
 
+StructDecl *InterfaceFileCodeGenerator::BuildTfAiCpuExInfoStruct() {
+  return ast_.Struct("TfAiCpuExInfo", {
+    ast_.Field("uint32_t", "fwkKernelType"),
+    ast_.Field("uint32_t", "fwkOperateType"),
+    ast_.Field("uint64_t", "sessionID"),
+    ast_.Field("uint64_t", "stepIDAddr"),
+    ast_.Field("uint64_t", "kernelID"),
+    ast_.Field("uint64_t", "nodeDefLen"),
+    ast_.Field("uint64_t", "nodeDefBuf"),
+    ast_.Field("uint64_t", "funDefLibLen"),
+    ast_.Field("uint64_t", "funDefLibBuf"),
+    ast_.Field("uint64_t", "inputOutputLen"),
+    ast_.Field("uint64_t", "inputOutputBuf"),
+    ast_.Field("uint64_t", "workspaceBaseAddr"),
+    ast_.Field("uint64_t", "inputOutputAddr"),
+    ast_.Field("uint64_t", "extInfoLen"),
+    ast_.Field("uint64_t", "extInfoAddr"),
+  });
+}
+
 StructDecl *InterfaceFileCodeGenerator::BuildArgsInfoStruct() {
   return ast_.Struct("ArgsInfo", {
       ast_.Field("void *", "host_addr"),
@@ -77,7 +97,8 @@ ClassDecl *InterfaceFileCodeGenerator::BuildOm2ModelClass(const Om2CodegenModel 
                          {ast_.Var("const char **", "bin_files"), ast_.Var("const void **", "bin_data"),
                           ast_.Var("size_t *", "bin_size"), ast_.Var("size_t", "bin_num"),
                           ast_.Var("void **", "constants"), ast_.Var("void *", "work_ptr"),
-                          ast_.Var("uint64_t *", "session_id")},
+                          ast_.Var("uint64_t *", "session_id"),
+                          ast_.Var("std::map<uint64_t, std::set<uint32_t>>&", "session_id_to_device_ids")},
                          ""),
       ast_.DeclareMethod("~Om2Model", {}, ""),
       ast_.DeclareMethod("InitResources", {}, "aclError"),
@@ -109,6 +130,7 @@ ClassDecl *InterfaceFileCodeGenerator::BuildOm2ModelClass(const Om2CodegenModel 
   items.push_back(ast_.Field("void *", "overflow_addr_"));
   items.push_back(ast_.Field("std::vector<void *>", "dev_dynamic_mem_ptrs_"));
   items.push_back(ast_.Field("void *", "session_scope_mem_ptr_"));
+  items.push_back(ast_.Field("std::map<uint64_t, std::set<uint32_t>>&", "session_id_to_device_ids_"));
   return ast_.Class("Om2Model", items);
 }
 
@@ -160,7 +182,8 @@ std::vector<DeclNode *> InterfaceFileCodeGenerator::BuildExternalApiDecls() {
                             ast_.Var("int", "bin_num"),
                             ast_.Var("void **", "constants"),
                             ast_.Var("void *", "work_ptr"),
-                            ast_.Var("uint64_t *", "session_id")},
+                            ast_.Var("uint64_t *", "session_id"),
+                            ast_.Var("std::map<uint64_t, std::set<uint32_t>>&", "session_id_to_device_ids")},
                            "aclError"),
       ast_.DeclareFunction("Om2ModelRunAsync",
                            {ast_.Var("om2::Om2ModelHandle *", "model_handle"), ast_.Var("aclrtStream", "stream"),
