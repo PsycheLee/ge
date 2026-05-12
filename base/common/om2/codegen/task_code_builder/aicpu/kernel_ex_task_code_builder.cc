@@ -422,11 +422,11 @@ Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items)
     ast_.ReinterpretCast("uint8_t *",
       ast_.ConstCast("char *", kernel_ex_task_info_str_var)),
     static_cast<int64_t>(task_def_kernel_ex_task_info_size_),
-    tf_ai_cpu_ex_info_var.Addr()})));
+    tf_ai_cpu_ex_info_var.Addr(), mem_ptrs})));
 
   items.emplace_back(ChkStatus(ast_.Call("AssembleTfAicpuExInputOutputAddrInfo", {
     args_table_.Attr("GetArgsInfo")(static_cast<int64_t>(semantic_.args_table_entry->table_index)),
-    tf_ai_cpu_ex_info_var.Addr()})));
+    tf_ai_cpu_ex_info_var.Addr(), mem_ptrs})));
 
   items.emplace_back(ChkStatus(ast_.Call("AssembleTfAicpuExExtInfo", {
     ast_.ReinterpretCast("uint8_t *",
@@ -446,8 +446,6 @@ Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items)
   items.emplace_back(ast_.VarDecl(kernel_buf_var, nullptr));
   items.emplace_back(ChkStatus(AclrtMallocAlign32(kernel_buf_var.Addr(),
     sizeof(STR_FWK_OP_KERNEL), "ACL_MEM_MALLOC_HUGE_FIRST")));
-  items.emplace_back(ChkStatus(AclrtMallocAlign32(kernel_buf_var.Addr(),
-  sizeof(STR_FWK_OP_KERNEL), "ACL_MEM_MALLOC_HUGE_FIRST")));
   items.emplace_back(mem_ptrs.PushBack(kernel_buf_var));
   items.emplace_back(ChkStatus(AclrtMemcpy(kernel_buf_var, sizeof(STR_FWK_OP_KERNEL),
     args_var.Data(),sizeof(STR_FWK_OP_KERNEL), "ACL_MEMCPY_HOST_TO_DEVICE")));
