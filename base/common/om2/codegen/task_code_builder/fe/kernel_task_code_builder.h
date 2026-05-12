@@ -86,7 +86,6 @@ class KernelTaskCodeBuilder : public TaskCodeBuilder {
   void LogDumpTaskInfoSemantic() const;
   void AppendOrderedArgValue(const AddrSemantic &semantic);
   Status AppendOrderedArgValueForCommon(const AddrSemantic &semantic, const uint64_t addr_offset);
-  void AppendOrderedArgValueForAicpu(const AddrSemantic &semantic, const uint64_t addr_offset);
   void AppendOrderedArg(const AddrSemantic &semantic);
   Status UpdateShapeAndType(const std::vector<int64_t> &dims, const DataType data_type,
                             AicpuShapeAndType &shape_and_type) const;

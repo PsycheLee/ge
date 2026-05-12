@@ -164,22 +164,6 @@ void KernelTaskCodeBuilder::AppendOrderedArg(const AddrSemantic &semantic) {
   current_args_offset_ += GetOrderedArgByteSize(semantic);
 }
 
-void KernelTaskCodeBuilder::AppendOrderedArgValueForAicpu(const AddrSemantic &semantic, const uint64_t addr_offset) {
-  if (args_table_entry_ == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Args table entry is required before append ordered arg.");
-    GELOGE(FAILED, "[OM2] Args table entry is required before append ordered arg.");
-    return;
-  }
-
-  if (semantic.memory_app == MemoryAppType::kModelIo) {
-    io_addr_refresh_records_.push_back(
-        IoAddrRefreshRecord{static_cast<uint64_t>(semantic.compile_state_io_addr_offset), addr_offset});
-    GELOGI("[OM2]append input addr offset map: compile offset[%lu], args info offset[%lu]",
-           semantic.compile_state_io_addr_offset, addr_offset);
-  }
-  semantic_.ordered_arg_values.push_back(semantic);
-}
-
 Status KernelTaskCodeBuilder::ValidateLevel1DescTargetOffsets() const {
   for (size_t i = 0UL; i < semantic_.ordered_arg_values.size(); ++i) {
     const auto &ordered_arg = semantic_.ordered_arg_values[i];
