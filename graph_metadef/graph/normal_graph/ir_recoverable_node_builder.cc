@@ -26,6 +26,8 @@
 #include "graph/utils/recover_ir_utils.h"
 #include "graph/utils/tensor_adapter.h"
 #include "framework/common/debug/ge_log.h"
+#include "graph/debug/ge_op_types.h"
+#include "graph/utils/op_type_utils.h"
 
 namespace ge {
 
@@ -296,6 +298,9 @@ graphStatus IrRecoverableNodeBuilder::Impl::RecoverIrDefinition(const OpDescPtr 
 
 graphStatus IrRecoverableNodeBuilder::Impl::ValidateIrInstance(const OpDescPtr &op_desc,
                                                                AscendString &error_message) const {
+  if ((op_desc->GetType() == NETOUTPUT) || OpTypeUtils::IsDataNode(op_desc->GetType())) {
+    return GRAPH_SUCCESS;
+  }
   if (ValidateIrInputInstances(op_desc->GetIrInputs(), error_message) != GRAPH_SUCCESS) {
     return GRAPH_FAILED;
   }
