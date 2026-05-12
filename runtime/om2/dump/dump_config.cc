@@ -118,6 +118,7 @@ void DumpConfig::Reset() {
   dump_stats_.clear();
   dump_scene_.clear();
   model_dump_config_list_.clear();
+  op_debug_mode_ = 0U;
 }
 
 const std::string& DumpConfig::GetDumpLevel() const {
@@ -138,6 +139,11 @@ const std::string& DumpConfig::GetDumpOpSwitch() const {
 const std::string& DumpConfig::GetDumpDebug() const {
   std::lock_guard<std::mutex> lock(mutex_);
   return dump_debug_;
+}
+
+uint32_t DumpConfig::GetOpDebugMode() const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  return op_debug_mode_;
 }
 
 const std::vector<std::string>& DumpConfig::GetDumpStats() const {
@@ -470,6 +476,13 @@ void DumpConfig::ParseBasicConfigurations(const nlohmann::json& jsDumpConfig) {
   dump_data_ = GetConfigWithDefault(jsDumpConfig, GE_DUMP_DATA, GE_DUMP_DATA_DEFAULT);
   dump_level_ = GetConfigWithDefault(jsDumpConfig, GE_DUMP_LEVEL, GE_DUMP_LEVEL_DEFAULT);
   dump_scene_ = GetConfigWithDefault(jsDumpConfig, GE_DUMP_SCENE, GE_DUMP_SCENE_DEFAULT);
+
+  // 对齐 v1 DumpManager::SetDumpDebugConf：dump_debug=on 时启用全部溢出检测
+  if (dump_debug_ == GE_DUMP_STATUS_ON) {
+    op_debug_mode_ = kAllOverflow;
+  } else {
+    op_debug_mode_ = 0U;
+  }
 }
 
 void DumpConfig::ParseComplexConfigs(const nlohmann::json& jsDumpConfig) {
