@@ -11,7 +11,7 @@
 #ifndef PARSER_CAFFE_CAFFE_PARSER_H_
 #define PARSER_CAFFE_CAFFE_PARSER_H_
 
-#include "parser/caffe/caffe_parser_internal.h"
+#include "caffe_parser_internal.h"
 
 /*
  * @deprecated This compatibility header keeps old include path.

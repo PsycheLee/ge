@@ -11,7 +11,7 @@
 #ifndef DOMI_COMMON_OP_OPERATOR_H
 #define DOMI_COMMON_OP_OPERATOR_H
 
-#include "parser/common/op_def/parser_operator_internal.h"
+#include "parser_operator_internal.h"
 
 /*
  * @deprecated This compatibility header keeps old include path.
