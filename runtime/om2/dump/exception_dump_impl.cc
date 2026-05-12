@@ -10,6 +10,7 @@
 
 #include "framework/runtime/dump/exception_dump_impl.h"
 #include "framework/common/debug/ge_log.h"
+#include "framework/runtime/dump/dump_config.h"
 #include "adump_api.h"
 #include "adump_opinfo_builder.h"
 #include "runtime/kernel.h"
@@ -134,10 +135,12 @@ Status ExceptionDumpImpl::SaveOpInfo(const Om2TaskInfo& task_info) {
   uint64_t key = (static_cast<uint64_t>(task_info.task_id) << 32) | task_info.stream_id;
   op_info_map_[key] = op_info;
 
-  // L1 Exception Dump：上报给 Adump
-  Status ret = ReportL1ExceptionDumpInfo(task_info, op_info);
-  if (ret != SUCCESS) {
-    GELOGW("Report L1 exception dump info failed, op=%s", op_name);
+  // L1 Exception Dump：只有开启开关时才上报
+  if (DumpConfig::Instance().IsExceptionDumpEnabled()) {
+    Status ret = ReportL1ExceptionDumpInfo(task_info, op_info);
+    if (ret != SUCCESS) {
+      GELOGW("Report L1 exception dump info failed, op=%s", op_name);
+    }
   }
 
   return SUCCESS;
@@ -261,39 +264,50 @@ Status ExceptionDumpImpl::ReportL1ExceptionDumpInfo(const Om2TaskInfo& task_info
   std::vector<Adx::TensorInfoV2> output_tensor_infos;
   std::vector<Adx::TensorInfoV2> workspace_tensor_infos;
 
-  // 输入 Tensor
-  for (const auto& size : op_info.input_size) {
-    Adx::TensorInfoV2 tensor_info{};
-    tensor_info.tensorSize = size;
-    tensor_info.dataType = DT_FLOAT;  // 简化：默认值
-    tensor_info.format = FORMAT_ND;   // 简化：默认值
-    tensor_info.placement = gert::TensorPlacement::kOnDeviceHbm;
-    tensor_info.type = Adx::TensorType::INPUT;
-    tensor_info.argsOffSet = 0;        // 简化：默认值
-    input_tensor_infos.push_back(tensor_info);
+  // 输入 Tensor：使用 Om2TaskInfo 传入的实际值
+  for (uint32_t i = 0; i < task_info.input_num && i < op_info.input_size.size(); ++i) {
+    if (task_info.inputs != nullptr && task_info.inputs[i].tensor != nullptr) {
+      Adx::TensorInfoV2 tensor_info{};
+      tensor_info.tensorSize = task_info.inputs[i].tensor->size;
+      tensor_info.dataType = static_cast<ge::DataType>(task_info.inputs[i].tensor->data_type);
+      tensor_info.format = static_cast<ge::Format>(task_info.inputs[i].tensor->format);
+      tensor_info.placement = gert::TensorPlacement::kOnDeviceHbm;
+      tensor_info.type = Adx::TensorType::INPUT;
+      tensor_info.argsOffSet = task_info.inputs[i].offset;
+      tensor_info.tensorAddr = reinterpret_cast<void*>(task_info.inputs[i].tensor->device_address);
+      input_tensor_infos.push_back(tensor_info);
+    }
   }
 
-  // 输出 Tensor
-  for (const auto& size : op_info.output_size) {
-    Adx::TensorInfoV2 tensor_info{};
-    tensor_info.tensorSize = size;
-    tensor_info.dataType = DT_FLOAT;  // 简化：默认值
-    tensor_info.format = FORMAT_ND;   // 简化：默认值
-    tensor_info.placement = gert::TensorPlacement::kOnDeviceHbm;
-    tensor_info.type = Adx::TensorType::OUTPUT;
-    tensor_info.argsOffSet = 0;        // 简化：默认值
-    output_tensor_infos.push_back(tensor_info);
+  // 输出 Tensor：使用 Om2TaskInfo 传入的实际值
+  for (uint32_t i = 0; i < task_info.output_num && i < op_info.output_size.size(); ++i) {
+    if (task_info.outputs != nullptr && task_info.outputs[i].tensor != nullptr) {
+      Adx::TensorInfoV2 tensor_info{};
+      tensor_info.tensorSize = task_info.outputs[i].tensor->size;
+      tensor_info.dataType = static_cast<ge::DataType>(task_info.outputs[i].tensor->data_type);
+      tensor_info.format = static_cast<ge::Format>(task_info.outputs[i].tensor->format);
+      tensor_info.placement = gert::TensorPlacement::kOnDeviceHbm;
+      tensor_info.type = Adx::TensorType::OUTPUT;
+      tensor_info.argsOffSet = task_info.outputs[i].offset;
+      tensor_info.tensorAddr = reinterpret_cast<void*>(task_info.outputs[i].tensor->device_address);
+      output_tensor_infos.push_back(tensor_info);
+    }
   }
 
   // Workspace
-  for (const auto& size : op_info.workspace_bytes) {
-    Adx::TensorInfoV2 tensor_info{};
-    tensor_info.tensorSize = size;
-    tensor_info.dataType = DT_UINT8;
-    tensor_info.format = FORMAT_ND;
-    tensor_info.placement = gert::TensorPlacement::kOnDeviceHbm;
-    tensor_info.type = Adx::TensorType::WORKSPACE;
-    workspace_tensor_infos.push_back(tensor_info);
+  for (uint32_t i = 0; i < task_info.workspace_num; ++i) {
+    if (task_info.workspace_sizes != nullptr) {
+      Adx::TensorInfoV2 tensor_info{};
+      tensor_info.tensorSize = task_info.workspace_sizes[i];
+      tensor_info.dataType = DT_UINT8;
+      tensor_info.format = FORMAT_ND;
+      tensor_info.placement = gert::TensorPlacement::kOnDeviceHbm;
+      tensor_info.type = Adx::TensorType::WORKSPACE;
+      if (task_info.workspace_addrs != nullptr) {
+        tensor_info.tensorAddr = reinterpret_cast<void*>(task_info.workspace_addrs[i]);
+      }
+      workspace_tensor_infos.push_back(tensor_info);
+    }
   }
 
   // 2. 构建 AdumpOpInfoBuilder
