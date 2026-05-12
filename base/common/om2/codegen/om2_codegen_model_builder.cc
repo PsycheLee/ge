@@ -657,6 +657,31 @@ Status Om2CodegenModelBuilder::BuildKernelRegistryForAicpu(Om2CodegenModel &code
   return SUCCESS;
 }
 
+<<<<<<< HEAD
+=======
+Status Om2CodegenModelBuilder::BuildKernelRegistryForCustAicpu(Om2CodegenModel &codegen_model,
+                                                               const OpDescPtr &op_desc,
+                                                               const std::string &op_type,
+                                                               const std::string &kernel_name,
+                                                               const std::string &kernel_sign) {
+  const auto cust_aicpu_bin_ptr = op_desc->TryGetExtAttr(OP_EXTATTR_CUSTAICPU_KERNEL, CustAICPUKernelPtr());
+  GE_ASSERT_NOTNULL(cust_aicpu_bin_ptr);
+  const std::string file_name = op_desc->GetName();
+  const uint32_t func_handle_index =
+      static_cast<uint32_t>(codegen_model.kernel_registry.func_handle_indices.size());
+  codegen_model.kernel_registry.binaries.push_back(KernelBinaryRecord{KernelBinaryKind::kCustAicpu,
+                                                                      kernel_name,
+                                                                      file_name,
+                                                                      op_type,
+                                                                      "",
+                                                                      "",
+                                                                      "",
+                                                                      func_handle_index});
+  codegen_model.kernel_registry.func_handle_indices.emplace(kernel_sign, func_handle_index);
+  return SUCCESS;
+}
+
+>>>>>>> c440869a (om2 support tf ai cpu and cust ai cpu)
 Status Om2CodegenModelBuilder::BuildKernelRegistryForTFAicpu(Om2CodegenModel &codegen_model,
  	                                                              const std::string op_type,
  	                                                              const std::string &tf_aicpu_kernel_sign) {
