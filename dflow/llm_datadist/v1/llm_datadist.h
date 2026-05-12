@@ -11,7 +11,7 @@
 #ifndef AIR_RUNTIME_LLM_ENGINE_INC_LLM_DATADIST_H
 #define AIR_RUNTIME_LLM_ENGINE_INC_LLM_DATADIST_H
 
-#include "dflow/llm_datadist/v1/llm_datadist_internal.h"
+#include "llm_datadist_internal.h"
 
 /*
  * @deprecated This compatibility header keeps old include path.

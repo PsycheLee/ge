@@ -11,7 +11,7 @@
 #ifndef PARSER_ONNX_ONNX_PARSER_H_
 #define PARSER_ONNX_ONNX_PARSER_H_
 
-#include "parser/onnx/onnx_parser_internal.h"
+#include "onnx_parser_internal.h"
 
 /*
  * @deprecated This compatibility header keeps old include path.

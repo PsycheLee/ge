@@ -11,7 +11,7 @@
 #ifndef GE_GRAPH_LOAD_NEW_MODEL_MANAGER_FLOW_MSG_H_
 #define GE_GRAPH_LOAD_NEW_MODEL_MANAGER_FLOW_MSG_H_
 
-#include "dflow/executor/flow_msg_internal.h"
+#include "flow_msg_internal.h"
 
 /*
  * @deprecated This compatibility header keeps old include path.

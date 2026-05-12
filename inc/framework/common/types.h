@@ -11,7 +11,7 @@
 #ifndef INC_FRAMEWORK_COMMON_TYPES_H_
 #define INC_FRAMEWORK_COMMON_TYPES_H_
 
-#include "framework/common/framework_types_internal.h"
+#include "framework_types_internal.h"
 
 /*
  * @deprecated This compatibility header keeps old include path.

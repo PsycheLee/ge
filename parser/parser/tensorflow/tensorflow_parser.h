@@ -11,7 +11,7 @@
 #ifndef PARSER_TENSORFLOW_TENSORFLOW_PARSER_H_
 #define PARSER_TENSORFLOW_TENSORFLOW_PARSER_H_
 
-#include "parser/tensorflow/tensorflow_parser_internal.h"
+#include "tensorflow_parser_internal.h"
 
 /*
  * @deprecated This compatibility header keeps old include path.
