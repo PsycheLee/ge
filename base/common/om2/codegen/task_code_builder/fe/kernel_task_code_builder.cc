@@ -88,6 +88,10 @@ bool IsAicpuTask(const KernelTaskSemantic &semantic) {
   return semantic.kernel_type == ge::ccKernelType::AI_CPU;
 }
 
+bool IsCustAicpuTask(const KernelTaskSemantic &semantic) {
+  return semantic.kernel_type == ge::ccKernelType::CUST_AI_CPU;
+}
+
 uint64_t GetOrderedArgByteSize(const AddrSemantic &semantic) {
   if ((semantic.kind == AddrValueKind::kShapeInfoBuffer) && semantic.shape_info.has_value()) {
     return semantic.shape_info->size() * kAddressLen;
@@ -164,11 +168,11 @@ Status KernelTaskCodeBuilder::Contribute(TaskSemanticContributeContext &context)
                               Om2CodegenUtils::IsSeparatelyCleanTask(context.op_desc, kernel_name_);
   is_blocking_aicpu_op_ = IsAicpuTask(semantic_) && Om2CodegenUtils::IsBlockingAicpuOp(context.op_desc);
   GE_ASSERT_SUCCESS(CheckTaskSupport());
-  if (IsAicpuTask(semantic_)) {
+  if (IsAicpuTask(semantic_) || IsCustAicpuTask(semantic_)) {
     semantic_.aicpu_task_index = *context.aicpu_task_count;
     ++(*context.aicpu_task_count);
   }
-  if (IsAicpuTask(semantic_)) {
+  if (IsAicpuTask(semantic_) || IsCustAicpuTask(semantic_)) {
     GE_ASSERT_SUCCESS(Om2ModelUtils::ResolveInputAddrs(context, semantic_.input_addrs));
     GE_ASSERT_SUCCESS(Om2ModelUtils::ResolveOutputAddrs(context, true, semantic_.output_addrs));
   } else {
@@ -179,7 +183,7 @@ Status KernelTaskCodeBuilder::Contribute(TaskSemanticContributeContext &context)
 
   GE_ASSERT_SUCCESS(BuildLaunchSemantic(context));
 
-  if (IsAicpuTask(semantic_)) {
+  if (IsAicpuTask(semantic_) || IsCustAicpuTask(semantic_)) {
     GE_ASSERT_SUCCESS(BuildOrderedArgValuesForAicpu(context));
     GE_ASSERT_SUCCESS(BuildAicpuArgsSemantic(context));
     GE_ASSERT_SUCCESS(BuildAicpuExtInfoSemantic(context));
