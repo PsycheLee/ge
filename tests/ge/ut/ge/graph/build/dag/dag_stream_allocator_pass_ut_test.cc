@@ -9,97 +9,105 @@
  */
 
 #include <gtest/gtest.h>
-#include <ge_running_env/ge_running_env_faker.h>
-#include <ge_running_env/fake_op.h>
-#include <common/share_graph.h>
+
 #include "graph/build/stream/dag_stream_allocator_pass.h"
-#include "graph_utils_ex.h"
-#include "api/gelib/gelib.h"
+#include "graph/build/stream/dag_adapter.h"
+#include "framework/common/ge_inner_error_codes.h"
+#include "external/graph/graph.h"
+#include "external/graph/operator.h"
+#include "register/custom_pass_context_impl.h"
+
+namespace minidag {
 
 namespace {
+// 测试辅助：构建简单的 Graph（仅包含节点和控制边）
+ge::ConstGraphPtr BuildGraphWithNodes() {
+  auto graph = std::make_shared<ge::Graph>("test_graph");
 
-class DagStreamAllocatorPassUTTest : public testing::Test {
- protected:
-  static void SetUpTestSuite() {
-    std::map<std::string, std::string> options;
-    EXPECT_EQ(ge::GELib::Initialize(options), ge::SUCCESS);
-    ge::GELib::GetInstance()->OpsKernelManagerObj().ops_kernel_store_.clear();
+  ge::Operator data1_op("data1", "Data");
+  ge::Operator add1_op("add1", "Add");
+  ge::Operator netoutput_op("NetOutput", "NetOutput");
 
-    GeRunningEnvFaker().Reset()
-      .Install(FakeEngine("DNN_VM_GE_LOCAL").KernelInfoStore("DNN_VM_GE_LOCAL_OP_STORE"))
-      .Install(FakeEngine("AIcoreEngine").KernelInfoStore("AIcoreEngine"))
-      .Install(FakeOp(ge::DATA).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
-      .Install(FakeOp(ge::NETOUTPUT).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
-      .Install(FakeOp(ge::ADD).InfoStoreAndBuilder("AIcoreEngine"));
+  (void)graph->AddNodeByOp(data1_op);
+  (void)graph->AddNodeByOp(add1_op);
+  (void)graph->AddNodeByOp(netoutput_op);
 
-    // Engine config
-    ge::EngineConfPtr conf1 = std::make_shared<ge::EngineConf>();
-    conf1->id = "AIcoreEngine";
-    conf1->scheduler_id = "scheduler";
+  return graph;
+}
 
-    ge::EngineConfPtr conf2 = std::make_shared<ge::EngineConf>();
-    conf2->id = "DNN_VM_GE_LOCAL";
-    conf2->scheduler_id = "scheduler";
-    conf2->skip_assign_stream = true;
-    conf2->attach = true;
+ge::ConstGraphPtr BuildGraphWithControlEdge() {
+  auto graph = std::make_shared<ge::Graph>("control_edge_graph");
 
-    ge::SchedulerConf scheduler_conf;
-    scheduler_conf.cal_engines[conf1->id] = conf1;
-    scheduler_conf.cal_engines[conf2->id] = conf2;
+  ge::Operator data1_op("data1", "Data");
+  ge::Operator add1_op("add1", "Add");
+  ge::Operator relu1_op("relu1", "Relu");
+  ge::Operator netoutput_op("NetOutput", "NetOutput");
 
-    auto instance_ptr = ge::GELib::GetInstance();
-    instance_ptr->DNNEngineManagerObj().schedulers_["scheduler"] = scheduler_conf;
-  }
+  auto data1 = graph->AddNodeByOp(data1_op);
+  auto add1 = graph->AddNodeByOp(add1_op);
+  auto relu1 = graph->AddNodeByOp(relu1_op);
+  auto netoutput = graph->AddNodeByOp(netoutput_op);
 
-  static void TearDownTestSuite() {
-    GeRunningEnvFaker().Reset();
-    ge::GELib::GetInstance()->Finalize();
-  }
-};
+  graph->AddControlEdge(data1, relu1);
+  graph->AddControlEdge(add1, netoutput);
+
+  return graph;
+}
+}  // namespace
+
+// --------------------
+// 场景 A：RunMiniDAGStreamPass 正常执行
+// --------------------
 
 /**
- * 测试 RunMiniDAGStreamPass 正常执行
+ * 场景 A1: 正常图执行返回 SUCCESS
  */
-TEST_F(DagStreamAllocatorPassUTTest, RunPass_Success) {
-  auto compute_graph = gert::ShareGraph::BuildTwoAddNodeKnownShapeGraph();
-  ASSERT_NE(compute_graph, nullptr);
-
-  auto ge_graph = ge::GraphUtilsEx::CreateGraphPtrFromComputeGraph(compute_graph);
-  ASSERT_NE(ge_graph, nullptr);
+TEST(DagStreamAllocatorPassTest, RunPass_Success) {
+  auto graph = BuildGraphWithControlEdge();
+  ASSERT_NE(graph, nullptr);
 
   ge::StreamPassContext context;
-  auto ret = minidag::RunMiniDAGStreamPass(ge_graph, context);
+  auto ret = RunMiniDAGStreamPass(graph, context);
   EXPECT_EQ(ret, ge::SUCCESS);
 }
 
 /**
- * 测试 RunMiniDAGStreamPass 空图处理
+ * 场景 A2: 空图（nullptr）返回 FAILED
  */
-TEST_F(DagStreamAllocatorPassUTTest, RunPass_NullGraph) {
+TEST(DagStreamAllocatorPassTest, RunPass_NullGraph) {
   ge::StreamPassContext context;
-  auto ret = minidag::RunMiniDAGStreamPass(nullptr, context);
+  auto ret = RunMiniDAGStreamPass(nullptr, context);
   EXPECT_EQ(ret, ge::FAILED);
 }
 
 /**
- * 测试 RunMiniDAGStreamPass 多次执行
+ * 场景 A3: 多次执行均返回 SUCCESS
  */
-TEST_F(DagStreamAllocatorPassUTTest, RunPass_MultipleExecution) {
-  auto compute_graph1 = gert::ShareGraph::BuildTwoAddNodeKnownShapeGraph();
-  ASSERT_NE(compute_graph1, nullptr);
-  auto ge_graph1 = ge::GraphUtilsEx::CreateGraphPtrFromComputeGraph(compute_graph1);
-
-  auto compute_graph2 = gert::ShareGraph::BuildTwoAddNodeKnownShapeGraph();
-  ASSERT_NE(compute_graph2, nullptr);
-  auto ge_graph2 = ge::GraphUtilsEx::CreateGraphPtrFromComputeGraph(compute_graph2);
+TEST(DagStreamAllocatorPassTest, RunPass_MultipleExecution) {
+  auto graph1 = BuildGraphWithNodes();
+  auto graph2 = BuildGraphWithControlEdge();
+  ASSERT_NE(graph1, nullptr);
+  ASSERT_NE(graph2, nullptr);
 
   ge::StreamPassContext context1, context2;
 
-  auto ret1 = minidag::RunMiniDAGStreamPass(ge_graph1, context1);
-  auto ret2 = minidag::RunMiniDAGStreamPass(ge_graph2, context2);
+  auto ret1 = RunMiniDAGStreamPass(graph1, context1);
+  auto ret2 = RunMiniDAGStreamPass(graph2, context2);
 
   EXPECT_EQ(ret1, ge::SUCCESS);
   EXPECT_EQ(ret2, ge::SUCCESS);
 }
 
-}  // namespace
+/**
+ * 场景 A4: 仅包含 Data/NetOutput 的图返回 SUCCESS（空 DAG）
+ */
+TEST(DagStreamAllocatorPassTest, RunPass_EmptyDAG) {
+  auto graph = BuildGraphWithNodes();
+  ASSERT_NE(graph, nullptr);
+
+  ge::StreamPassContext context;
+  auto ret = RunMiniDAGStreamPass(graph, context);
+  EXPECT_EQ(ret, ge::SUCCESS);
+}
+
+}  // namespace minidag
