@@ -66,7 +66,7 @@ TEST(DagStreamAllocatorPassTest, RunPass_Success) {
   auto graph = BuildGraphWithControlEdge();
   ASSERT_NE(graph, nullptr);
 
-  ge::StreamPassContext context;
+  ge::StreamPassContext context(0);  // current_max_stream_id = 0
   auto ret = RunMiniDAGStreamPass(graph, context);
   EXPECT_EQ(ret, ge::SUCCESS);
 }
@@ -75,7 +75,7 @@ TEST(DagStreamAllocatorPassTest, RunPass_Success) {
  * 场景 A2: 空图（nullptr）返回 FAILED
  */
 TEST(DagStreamAllocatorPassTest, RunPass_NullGraph) {
-  ge::StreamPassContext context;
+  ge::StreamPassContext context(0);  // current_max_stream_id = 0
   auto ret = RunMiniDAGStreamPass(nullptr, context);
   EXPECT_EQ(ret, ge::FAILED);
 }
@@ -89,7 +89,7 @@ TEST(DagStreamAllocatorPassTest, RunPass_MultipleExecution) {
   ASSERT_NE(graph1, nullptr);
   ASSERT_NE(graph2, nullptr);
 
-  ge::StreamPassContext context1, context2;
+  ge::StreamPassContext context1(0), context2(0);
 
   auto ret1 = RunMiniDAGStreamPass(graph1, context1);
   auto ret2 = RunMiniDAGStreamPass(graph2, context2);
@@ -105,7 +105,7 @@ TEST(DagStreamAllocatorPassTest, RunPass_EmptyDAG) {
   auto graph = BuildGraphWithNodes();
   ASSERT_NE(graph, nullptr);
 
-  ge::StreamPassContext context;
+  ge::StreamPassContext context(0);  // current_max_stream_id = 0
   auto ret = RunMiniDAGStreamPass(graph, context);
   EXPECT_EQ(ret, ge::SUCCESS);
 }
