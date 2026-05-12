@@ -426,7 +426,7 @@ Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items)
 
   items.emplace_back(ChkStatus(ast_.Call("AssembleTfAicpuExInputOutputAddrInfo", {
     args_table_.Attr("GetArgsInfo")(static_cast<int64_t>(semantic_.args_table_entry->table_index)),
-    tf_ai_cpu_ex_info_var.Addr(), mem_ptrs})));
+    tf_ai_cpu_ex_info_var.Addr()})));
 
   items.emplace_back(ChkStatus(ast_.Call("AssembleTfAicpuExExtInfo", {
     ast_.ReinterpretCast("uint8_t *",
