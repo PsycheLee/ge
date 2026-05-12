@@ -32,9 +32,9 @@ ModelDumpManager::ModelDumpManager(uint32_t model_id) : model_id_(model_id) {
   GELOGD("ModelDumpManager constructed, model_id=%u", model_id);
 
   // 初始化内部子模块
-  data_dump_impl_ = std::unique_ptr<DataDumpImpl>(new DataDumpImpl());
-  exception_impl_ = std::unique_ptr<ExceptionDumpImpl>(new ExceptionDumpImpl());
-  overflow_impl_ = std::unique_ptr<OverflowDumpImpl>(new OverflowDumpImpl());
+  data_dump_impl_ = std::make_unique<DataDumpImpl>();
+  exception_impl_ = std::make_unique<ExceptionDumpImpl>();
+  overflow_impl_ = std::make_unique<OverflowDumpImpl>();
 }
 
 ModelDumpManager::~ModelDumpManager() {

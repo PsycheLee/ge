@@ -28,9 +28,6 @@ class ExceptionDumpImpl {
 
   Status SaveOpInfo(const Om2TaskInfo& task_info);
 
-  // L0 dump 暂不对外暴露，保留接口供后续使用
-  // Status ReportL0ExceptionDumpInfo(const Om2TaskInfo& task_info);
-
   Status GetOpDescInfo(uint32_t task_id, uint32_t stream_id,
                        OpDescInfo& op_info) const;
 

@@ -48,7 +48,9 @@ Status Om2ModelUtils::BuildInputTensorInfo(const GeTensorDescPtr &tensor_desc, O
   GE_ASSERT_NOTNULL(tensor_desc);
   int64_t tensor_size = 0;
   if (!AttrUtils::GetInt(tensor_desc, ATTR_NAME_INPUT_ORIGIN_SIZE, tensor_size)) {
-    GE_ASSERT_SUCCESS(TensorUtils::GetTensorSizeInBytes(*tensor_desc, tensor_size));
+    if (TensorUtils::GetTensorSizeInBytes(*tensor_desc, tensor_size) != SUCCESS) {
+      GE_ASSERT_SUCCESS(TensorUtils::GetSize(*tensor_desc, tensor_size));
+    }
   }
   tensor_info.args_offset = 0U;
   tensor_info.size = static_cast<uint64_t>(tensor_size);
@@ -61,7 +63,9 @@ Status Om2ModelUtils::BuildInputTensorInfo(const GeTensorDescPtr &tensor_desc, O
 Status Om2ModelUtils::BuildOutputTensorInfo(const GeTensorDescPtr &tensor_desc, Om2TensorInfo &tensor_info) {
   GE_ASSERT_NOTNULL(tensor_desc);
   int64_t tensor_size = 0;
-  GE_ASSERT_SUCCESS(TensorUtils::GetTensorSizeInBytes(*tensor_desc, tensor_size));
+  if (TensorUtils::GetTensorSizeInBytes(*tensor_desc, tensor_size) != SUCCESS) {
+    GE_ASSERT_SUCCESS(TensorUtils::GetSize(*tensor_desc, tensor_size));
+  }
   tensor_info.args_offset = 0U;
   tensor_info.size = static_cast<uint64_t>(tensor_size);
   tensor_info.data_type = DataTypeUtil::GetIrDataType(tensor_desc->GetDataType());

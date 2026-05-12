@@ -158,13 +158,6 @@ Status ExceptionDumpImpl::GetOpDescInfo(uint32_t task_id, uint32_t stream_id,
   return SUCCESS;
 }
 
-// L0 dump 暂不对外暴露，保留接口供后续使用
-// Status ExceptionDumpImpl::ReportL0ExceptionDumpInfo(const Om2TaskInfo& task_info) {
-//   const char* op_name = (task_info.op_name != nullptr) ? task_info.op_name : "";
-//   GELOGD("ReportL0ExceptionDumpInfo: op_name=%s, task_id=%u", op_name, task_info.task_id);
-//   return SUCCESS;
-// }
-
 Status ExceptionDumpImpl::ReportL1ExceptionDumpInfo(const Om2TaskInfo& task_info, const OpDescInfo& op_info) {
   const char* op_name = (task_info.op_name != nullptr) ? task_info.op_name : "";
   const char* op_type = (task_info.op_type != nullptr) ? task_info.op_type : "";
