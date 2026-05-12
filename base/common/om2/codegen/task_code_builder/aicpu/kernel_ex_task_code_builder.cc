@@ -380,9 +380,10 @@ Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items)
   auto args_var = ast_.Var("std::vector<uint8_t>", "op" + std::to_string(op_index) + "_args");
   items.emplace_back(ast_.VarDecl(args_var));
   items.emplace_back(args_var.Resize(sizeof(STR_FWK_OP_KERNEL)));
-  auto mem_ptrs = ast_.Var("std::vector<void *>", "dev_dynamic_mem_ptrs_");
+  auto kernel_buf_var = ast_.Var("void *", "op" + std::to_string(op_index) + "_kernel_buf");
+  items.emplace_back(ast_.VarDecl(kernel_buf_var, nullptr));
   auto tf_ai_cpu_ex_info_var = ast_.Var("TfAiCpuExInfo",
-  "op" + std::to_string(op_index) + "_tf_ai_cpu_ex_info");
+"op" + std::to_string(op_index) + "_tf_ai_cpu_ex_info");
   items.emplace_back(ast_.VarDecl(tf_ai_cpu_ex_info_var));
 
   const std::string kernel_ex_args_str_var_name = "op" + std::to_string(op_index) + "_kernel_ex_args_str";
@@ -404,7 +405,7 @@ Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items)
     Arg::StringLiteral(SerializeBytesToOctalString(ext_info_buffer_))));
 
   auto cfg_holder = AppendLaunchConfigSetup(op_index, items);
-
+  auto mem_ptrs = ast_.Var("std::vector<void *>", "dev_dynamic_mem_ptrs_");
   items.emplace_back(ChkStatus(ast_.Call("AssembleTfAicpuExSessionIdInfo", {
     session_id_,
     static_cast<uint32_t>(sizeof(STR_FWK_OP_KERNEL)),
@@ -442,8 +443,6 @@ Status KernelExTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items)
     sizeof(STR_FWK_OP_KERNEL),
     tf_ai_cpu_ex_info_var.Addr()})));
 
-  auto kernel_buf_var = ast_.Var("void *", "op" + std::to_string(op_index) + "_kernel_buf");
-  items.emplace_back(ast_.VarDecl(kernel_buf_var, nullptr));
   items.emplace_back(ChkStatus(AclrtMallocAlign32(kernel_buf_var.Addr(),
     sizeof(STR_FWK_OP_KERNEL), "ACL_MEM_MALLOC_HUGE_FIRST")));
   items.emplace_back(mem_ptrs.PushBack(kernel_buf_var));
