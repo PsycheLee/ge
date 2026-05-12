@@ -11,7 +11,7 @@
 #include <gtest/gtest.h>
 #include "file_utils.h"
 #include "parser/common/op_parser_factory.h"
-#include "parser/tensorflow/tensorflow_parser.h"
+#include "parser/tensorflow/tensorflow_parser_internal.h"
 #include "graph/operator_reg.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/op_desc_utils_ex.h"

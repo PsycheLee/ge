@@ -12,7 +12,7 @@
 #include <limits>
 
 #include "parser/common/op_parser_factory.h"
-#include "parser/tensorflow/tensorflow_parser.h"
+#include "parser/tensorflow/tensorflow_parser_internal.h"
 #include "framework/omg/parser/parser_factory.h"
 #include "graph/operator_reg.h"
 #include "graph/types.h"
