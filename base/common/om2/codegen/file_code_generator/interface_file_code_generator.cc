@@ -98,7 +98,7 @@ ClassDecl *InterfaceFileCodeGenerator::BuildOm2ModelClass(const Om2CodegenModel 
                           ast_.Var("size_t *", "bin_size"), ast_.Var("size_t", "bin_num"),
                           ast_.Var("void **", "constants"), ast_.Var("void *", "work_ptr"),
                           ast_.Var("uint64_t *", "session_id"),
-                          ast_.Var("void *", "session_id_to_device_ids")},
+                          ast_.Var("std::map<uint64_t, std::set<uint32_t>> *", "session_id_to_device_ids")},
                          ""),
       ast_.DeclareMethod("~Om2Model", {}, ""),
       ast_.DeclareMethod("InitResources", {}, "aclError"),
