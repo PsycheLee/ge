@@ -56,6 +56,29 @@ void DumpGeneratedFiles(const Om2CodegenArtifacts &artifacts) {
 }
 }  // namespace
 
+const std::map<GeneratedFileIndex, std::string> kGeneratedFileNames = {
+    {GeneratedFileIndex::kKernelRegistryFile, "g1_kernel_reg.cpp"},
+    {GeneratedFileIndex::kResourcesFile, "g1_resources.cpp"},
+    {GeneratedFileIndex::kArgsManagerFile, "g1_args_manager.cpp"},
+    {GeneratedFileIndex::kLoadingAndRunningFile, "g1_load_and_run.cpp"},
+    {GeneratedFileIndex::kInterfaceHeaderFile, "g1_interface.h"},
+    {GeneratedFileIndex::kCMakeListsFile, "Makefile"},
+};
+Status ReadGeneratedArtifact(const Om2CodegenArtifacts &artifacts, const GeneratedFileIndex file_index,
+                             std::string &output) {
+  const auto iter = kGeneratedFileNames.find(file_index);
+  GE_ASSERT_TRUE(iter != kGeneratedFileNames.end(), "[OM2] unknown generated file index: %zu",
+                 static_cast<size_t>(file_index));
+  for (const auto &artifact : artifacts) {
+    if (artifact.file_name == iter->second) {
+      output = artifact.data;
+      return SUCCESS;
+    }
+  }
+  GELOGE(FAILED, "[OM2] failed to find generated artifact: %s", iter->second.c_str());
+  return FAILED;
+}
+
 Status Om2Codegen::Om2CodegenAndCompile(const ge::GeModelPtr &ge_model, Om2CodegenArtifacts &artifacts,
                                         Om2ConstMetas &const_metas) {
   artifacts.clear();
@@ -73,6 +96,24 @@ Status Om2Codegen::Om2CodegenAndCompile(const ge::GeModelPtr &ge_model, Om2Codeg
   GE_ASSERT_SUCCESS(generator.GenerateProgram(code_printer));
   Om2CodegenArtifacts source_artifacts;
   code_printer.GetOutputFiles(source_artifacts);
+
+  std::map<GeneratedFileIndex, std::string> outputs;
+  outputs.clear();
+  for (const auto file_index : {GeneratedFileIndex::kKernelRegistryFile,
+                                GeneratedFileIndex::kResourcesFile,
+                                GeneratedFileIndex::kArgsManagerFile,
+                                GeneratedFileIndex::kLoadingAndRunningFile,
+                                GeneratedFileIndex::kInterfaceHeaderFile,
+                                GeneratedFileIndex::kCMakeListsFile}) {
+    std::string output;
+    GE_ASSERT_SUCCESS(ReadGeneratedArtifact(source_artifacts, file_index, output));
+    outputs.emplace(file_index, std::move(output));
+  }
+  std::cout << "=== kKernelRegistryFile content ===" << std::endl << outputs[GeneratedFileIndex::kKernelRegistryFile] << std::endl << "=== end ===" << std::endl;
+  std::cout << "=== kResourcesFile content ===" << std::endl << outputs[GeneratedFileIndex::kResourcesFile] << std::endl << "=== end ===" << std::endl;
+  std::cout << "=== kArgsManagerFile content ===" << std::endl << outputs[GeneratedFileIndex::kArgsManagerFile] << std::endl << "=== end ===" << std::endl;
+  std::cout << "=== kLoadingAndRunningFile content ===" << std::endl << outputs[GeneratedFileIndex::kLoadingAndRunningFile] << std::endl << "=== end ===" << std::endl;
+  std::cout << "=== kInterfaceHeaderFile content ===" << std::endl << outputs[GeneratedFileIndex::kInterfaceHeaderFile] << std::endl << "=== end ===" << std::endl;
 
   Om2CodegenArtifact so_artifact;
   so_artifact.file_name = "lib" + ge_model->GetName() + "_om2.so";
