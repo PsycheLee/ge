@@ -13,7 +13,6 @@
 #include "debug/ge_log.h"
 #include "common/util/mem_utils.h"
 #include "framework/common/types.h"
-#include "common/checker.h"
 #include "securec.h"
 
 namespace ge {
@@ -84,7 +83,7 @@ graphStatus CustomOpFactoryImpl::LoadCustomOpsPartition(const uint8_t *data, siz
 
     // 2. 解析 header
     CustomKernelItemHeader header{};
-    GE_ASSERT_EOK(memcpy_s(&header, sizeof(header), data + offset, sizeof(header)));
+    GE_ASSERT_EOK(memcpy_s(&header, sizeof(header), data + offset, sizeof(header))）;
     if (header.magic != kCustomKernelItemMagic) {
       GELOGE(GRAPH_FAILED, "[CUSTOM OP] Invalid magic in CustomKernelItemHeader: 0x%X, expected 0x%X",
              header.magic, kCustomKernelItemMagic);
