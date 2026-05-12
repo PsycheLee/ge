@@ -10,8 +10,8 @@
 
 #include "framework/runtime/dump/exception_dump_impl.h"
 #include "framework/common/debug/ge_log.h"
-#include "adump_api.h"
-#include "adump_opinfo_builder.h"
+#include "dump/adump_api.h"
+#include "common/dump/adump_opinfo_builder.h"
 #include "runtime/kernel.h"
 #include <limits>
 
