@@ -13,7 +13,6 @@
 #include "debug/ge_log.h"
 #include "common/util/mem_utils.h"
 #include "framework/common/types.h"
-#include "securec.h"
 
 namespace ge {
 Status CustomOpFactoryImpl::RegisterCustomOpCreator(const AscendString &op_type, const BaseOpCreator &op_creator) {
@@ -82,36 +81,24 @@ graphStatus CustomOpFactoryImpl::LoadCustomOpsPartition(const uint8_t *data, siz
     }
 
     // 2. 解析 header
-    CustomKernelItemHeader header{};
-    const auto header_ret = memcpy_s(&header, sizeof(header), data + offset, sizeof(header));
-    if (header_ret != EOK) {
-      GELOGE(GRAPH_FAILED, "[CUSTOM OP] Copy CustomKernelItemHeader failed, ret:%d", header_ret);
-      return GRAPH_FAILED;
-    }
-    if (header.magic != kCustomKernelItemMagic) {
+    const auto *header = reinterpret_cast<const CustomKernelItemHeader *>(data + offset);
+    if (header->magic != kCustomKernelItemMagic) {
       GELOGE(GRAPH_FAILED, "[CUSTOM OP] Invalid magic in CustomKernelItemHeader: 0x%X, expected 0x%X",
-             header.magic, kCustomKernelItemMagic);
+             header->magic, kCustomKernelItemMagic);
       return GRAPH_FAILED;
     }
 
     // 3. 检查剩余空间是否足够读取 name + bin
-    const size_t entry_size = sizeof(CustomKernelItemHeader) + static_cast<size_t>(header.name_len) +
-                              static_cast<size_t>(header.bin_len);
+    const size_t entry_size = sizeof(CustomKernelItemHeader) + static_cast<size_t>(header->name_len) +
+                              static_cast<size_t>(header->bin_len);
     if (offset + entry_size > len) {
       GELOGE(GRAPH_FAILED, "[CUSTOM OP] Insufficient data for kernel entry at offset %zu, need %zu bytes", offset, entry_size);
       return GRAPH_FAILED;
     }
 
     // 4. 读取 op_type
-    const size_t op_type_offset = offset + sizeof(CustomKernelItemHeader);
-    std::string op_type(header.name_len, '\0');
-    if (header.name_len > 0U) {
-      const auto ret = memcpy_s(&op_type[0], op_type.size(), data + op_type_offset, header.name_len);
-      if (ret != EOK) {
-        GELOGE(GRAPH_FAILED, "[CUSTOM OP] Copy op type failed, ret:%d", ret);
-        return GRAPH_FAILED;
-      }
-    }
+    const char *op_type_ptr = reinterpret_cast<const char *>(data + offset + sizeof(CustomKernelItemHeader));
+    const std::string op_type(op_type_ptr, header->name_len);
 
     // 5. 创建算子实例
     auto op = CreateOrGetCustomOp(AscendString(op_type.c_str()));
@@ -130,8 +117,8 @@ graphStatus CustomOpFactoryImpl::LoadCustomOpsPartition(const uint8_t *data, siz
     }
 
     // 7. 调用反序列化
-    const uint8_t *kernel_bin = data + offset + sizeof(CustomKernelItemHeader) + header.name_len;
-    const std::vector<uint8_t> kernel_bin_buffer(kernel_bin, kernel_bin + header.bin_len);
+    const uint8_t *kernel_bin = data + offset + sizeof(CustomKernelItemHeader) + header->name_len;
+    const std::vector<uint8_t> kernel_bin_buffer(kernel_bin, kernel_bin + header->bin_len);
     const auto ret = serializable_op->Deserialize(kernel_bin_buffer);
     if (ret != GRAPH_SUCCESS) {
       GELOGE(ret, "[CUSTOM OP] Failed to deserialize custom op '%s'", op_type.c_str());

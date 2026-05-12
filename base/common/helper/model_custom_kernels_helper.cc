@@ -11,8 +11,6 @@
 #include "framework/common/helper/model_helper.h"
 #include "external/graph/custom_op.h"
 #include "graph/custom_op_factory.h"
-#include "common/checker.h"
-#include "securec.h"
 
 namespace ge {
 Status ModelHelper::CollectUsedCustomOpTypes(const GeRootModelPtr &ge_root_model,
@@ -75,9 +73,8 @@ Status ModelHelper::SerializeCustomOpKernel(PortableOp *serializable_op, const s
   header.name_len = static_cast<uint32_t>(op_type_str.size());
   header.bin_len = static_cast<uint32_t>(buffer.size());
 
-  const size_t old_size = merged_buffers.size();
-  merged_buffers.resize(old_size + sizeof(header));
-  GE_ASSERT_EOK(memcpy_s(merged_buffers.data() + old_size, sizeof(header), &header, sizeof(header)));
+  const auto *header_ptr = reinterpret_cast<const uint8_t *>(&header);
+  merged_buffers.insert(merged_buffers.end(), header_ptr, header_ptr + sizeof(header));
   merged_buffers.insert(merged_buffers.end(), op_type_str.begin(), op_type_str.end());
   merged_buffers.insert(merged_buffers.end(), buffer.begin(), buffer.end());
   GELOGD("[CUSTOM OP] Serialized custom op '%s', bin size:%zu", op_type_str.c_str(), buffer.size());
