@@ -249,11 +249,11 @@ Status ResolveStablePart(StablePartId id, std::string &output) {
     case StablePartId::kLoadAndRunExternalApis:
       output =
           "aclError Om2ModelCreate(om2::Om2ModelHandle *model_handle, const char **bin_files, const void **bin_data, "
-          "size_t *bin_size, int bin_num, void **constants, void *work_ptr, uint64_t *session_id, std::map<uint64_t, std::set<uint32_t>> *session_id_to_device_ids) {\n"
+          "size_t *bin_size, int bin_num, void **constants, void *work_ptr, uint64_t *session_id, std::map<uint64_t, std::set<uint32_t>>& session_id_to_device_ids) {\n"
           "  if (*model_handle != nullptr) {\n"
           "    return ACL_ERROR_FAILURE;\n"
           "  }\n"
-          "  auto *obj = new om2::Om2Model(bin_files, bin_data, bin_size, bin_num, constants, work_ptr, session_id, session_id_to_device_ids);\n"
+          "  auto *obj = new om2::Om2Model(bin_files, bin_data, bin_size, bin_num, constants, work_ptr, session_id, &session_id_to_device_ids);\n"
           "  if (obj == nullptr) {\n"
           "    return ACL_ERROR_FAILURE;\n"
           "  }\n"

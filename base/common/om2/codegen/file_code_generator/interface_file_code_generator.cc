@@ -98,7 +98,7 @@ ClassDecl *InterfaceFileCodeGenerator::BuildOm2ModelClass(const Om2CodegenModel 
                           ast_.Var("size_t *", "bin_size"), ast_.Var("size_t", "bin_num"),
                           ast_.Var("void **", "constants"), ast_.Var("void *", "work_ptr"),
                           ast_.Var("uint64_t *", "session_id"),
-                          ast_.Var("std::map<uint64_t, std::set<uint32_t>> *", "session_id_to_device_ids")},
+                          ast_.Var("std::map<uint64_t, std::set<uint32_t>>&", "session_id_to_device_ids")},
                          ""),
       ast_.DeclareMethod("~Om2Model", {}, ""),
       ast_.DeclareMethod("InitResources", {}, "aclError"),
@@ -130,7 +130,7 @@ ClassDecl *InterfaceFileCodeGenerator::BuildOm2ModelClass(const Om2CodegenModel 
   items.push_back(ast_.Field("void *", "overflow_addr_"));
   items.push_back(ast_.Field("std::vector<void *>", "dev_dynamic_mem_ptrs_"));
   items.push_back(ast_.Field("void *", "session_scope_mem_ptr_"));
-  items.push_back(ast_.Field("std::map<uint64_t, std::set<uint32_t>> *", "session_id_to_device_ids_"));
+  items.push_back(ast_.Field("std::map<uint64_t, std::set<uint32_t>>&", "session_id_to_device_ids_"));
   return ast_.Class("Om2Model", items);
 }
 
@@ -183,7 +183,7 @@ std::vector<DeclNode *> InterfaceFileCodeGenerator::BuildExternalApiDecls() {
                             ast_.Var("void **", "constants"),
                             ast_.Var("void *", "work_ptr"),
                             ast_.Var("uint64_t *", "session_id"),
-                            ast_.Var("std::map<uint64_t, std::set<uint32_t>> *", "session_id_to_device_ids")},
+                            ast_.Var("std::map<uint64_t, std::set<uint32_t>>&", "session_id_to_device_ids")},
                            "aclError"),
       ast_.DeclareFunction("Om2ModelRunAsync",
                            {ast_.Var("om2::Om2ModelHandle *", "model_handle"), ast_.Var("aclrtStream", "stream"),
