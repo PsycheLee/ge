@@ -9,6 +9,12 @@
  */
 
 #include <gtest/gtest.h>
+#include <ge_running_env/ge_running_env_faker.h>
+#include <ge_running_env/fake_op.h>
+#include <common/share_graph.h>
+#include "api/gelib/gelib.h"
+#include "engines/manager/engine_manager/dnnengine_manager.h"
+#include <graph_utils_ex.h>
 
 #include "graph/build/stream/dag_adapter.h"
 #include "graph/build/dag/dag_types.h"
@@ -1545,6 +1551,124 @@ TEST_F(DAGAdapterGEIntegrationTest, DAGNode_MultipleEdges) {
   // dst1 的输入
   EXPECT_EQ(dst1->GetInputEdges().size(), 1);
   EXPECT_EQ(dst1->GetInputNodes().size(), 1);
+}
+
+// ============================================================================
+// DAGAdapter 数据边测试（需要算子原型注册）
+// ============================================================================
+
+class DAGAdapterDataEdgeTest : public testing::Test {
+ protected:
+  static void SetUpTestSuite() {
+    std::map<std::string, std::string> options;
+    EXPECT_EQ(ge::GELib::Initialize(options), ge::SUCCESS);
+    ge::GELib::GetInstance()->OpsKernelManagerObj().ops_kernel_store_.clear();
+
+    ge::GeRunningEnvFaker().Reset()
+      .Install(ge::FakeEngine("DNN_VM_GE_LOCAL").KernelInfoStore("DNN_VM_GE_LOCAL_OP_STORE"))
+      .Install(ge::FakeEngine("AIcoreEngine").KernelInfoStore("AIcoreEngine"))
+      .Install(ge::FakeOp(ge::DATA).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+      .Install(ge::FakeOp(ge::NETOUTPUT).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+      .Install(ge::FakeOp("Add").InfoStoreAndBuilder("AIcoreEngine"));
+
+    // Engine config
+    ge::EngineConfPtr conf1 = std::make_shared<ge::EngineConf>();
+    conf1->id = "AIcoreEngine";
+    conf1->scheduler_id = "scheduler";
+
+    ge::EngineConfPtr conf2 = std::make_shared<ge::EngineConf>();
+    conf2->id = "DNN_VM_GE_LOCAL";
+    conf2->scheduler_id = "scheduler";
+    conf2->skip_assign_stream = true;
+    conf2->attach = true;
+
+    ge::SchedulerConf scheduler_conf;
+    scheduler_conf.cal_engines[conf1->id] = conf1;
+    scheduler_conf.cal_engines[conf2->id] = conf2;
+
+    auto instance_ptr = ge::GELib::GetInstance();
+    instance_ptr->DNNEngineManagerObj().schedulers_["scheduler"] = scheduler_conf;
+  }
+
+  static void TearDownTestSuite() {
+    ge::GeRunningEnvFaker().Reset();
+    ge::GELib::GetInstance()->Finalize();
+  }
+
+  // 辅助方法：从 ComputeGraphPtr 转换为 ConstGraphPtr
+  static ge::ConstGraphPtr ToConstGraphPtr(const ge::ComputeGraphPtr& compute_graph) {
+    return ge::GraphUtilsEx::CreateGraphPtrFromComputeGraph(compute_graph);
+  }
+};
+
+// --------------------
+// 场景 L：数据边转换测试
+// --------------------
+
+/**
+ * 场景 L1: ShareGraph 数据边转换
+ * 验证 ConvertDataEdgesForNode 正确处理数据边
+ */
+TEST_F(DAGAdapterDataEdgeTest, FromGEGraph_DataEdges) {
+  auto compute_graph = gert::ShareGraph::BuildTwoAddNodeKnownShapeGraph();
+  ASSERT_NE(compute_graph, nullptr);
+
+  auto ge_graph = ToConstGraphPtr(compute_graph);
+  ASSERT_NE(ge_graph, nullptr);
+
+  std::shared_ptr<DAGGraph> dag;
+  auto ret = DAGAdapter::FromGEGraph(ge_graph, dag);
+  ASSERT_EQ(ret, ge::GRAPH_SUCCESS);
+  ASSERT_NE(dag, nullptr);
+
+  // 验证数据边被正确转换
+  EXPECT_GT(dag->GetEdgeCount(), 0);
+}
+
+/**
+ * 场景 L2: ShareGraph 数据边数量验证
+ * 验证数据边数量与原图一致
+ */
+TEST_F(DAGAdapterDataEdgeTest, FromGEGraph_DataEdgeCount) {
+  auto compute_graph = gert::ShareGraph::BuildTwoAddNodeKnownShapeGraph();
+  ASSERT_NE(compute_graph, nullptr);
+
+  // 计算原图数据边数量
+  size_t original_data_edges = 0;
+  for (const auto& node : compute_graph->GetAllNodes()) {
+    original_data_edges += node->GetOutDataNodes().size();
+  }
+
+  auto ge_graph = ToConstGraphPtr(compute_graph);
+  ASSERT_NE(ge_graph, nullptr);
+
+  std::shared_ptr<DAGGraph> dag;
+  auto ret = DAGAdapter::FromGEGraph(ge_graph, dag);
+  ASSERT_EQ(ret, ge::GRAPH_SUCCESS);
+  ASSERT_NE(dag, nullptr);
+
+  // 验证数据边数量一致
+  EXPECT_EQ(dag->GetEdgeCount(), original_data_edges);
+}
+
+/**
+ * 场景 L3: 多节点图数据边转换
+ * 验证复杂图的数据边转换
+ */
+TEST_F(DAGAdapterDataEdgeTest, FromGEGraph_MultiNodeDataEdges) {
+  auto compute_graph = gert::ShareGraph::BuildStaticTwoAddNodeGraph();
+  ASSERT_NE(compute_graph, nullptr);
+
+  auto ge_graph = ToConstGraphPtr(compute_graph);
+  ASSERT_NE(ge_graph, nullptr);
+
+  std::shared_ptr<DAGGraph> dag;
+  auto ret = DAGAdapter::FromGEGraph(ge_graph, dag);
+  ASSERT_EQ(ret, ge::GRAPH_SUCCESS);
+  ASSERT_NE(dag, nullptr);
+
+  EXPECT_GT(dag->GetNodeCount(), 0);
+  EXPECT_GT(dag->GetEdgeCount(), 0);
 }
 
 }  // namespace minidag
