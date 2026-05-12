@@ -1198,6 +1198,7 @@ bool SubOpsStore::CheckSubStoreSupported(const ge::NodePtr &node, const CheckSup
   if (!CheckCustomizeDtype(node->GetOpDesc(), info, is_force_dtype_support)) {
     FE_LOGI("[GraphOpt][Setcheck][CheckSubSupt] The custom dtypes for op[%s, %s] is not support by its op kernel.",
             op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str());
+    info.reason += "The custom dtypes for op " + op_desc_ptr->GetName() + " is not support by its op kernel.";
     SetReason(info.reason, OpNotSupportedReasonID::EN_INPUTS_AND_OUTPUTS_NOT_ACCURACY_SUPPORT,
               check_param.unsupport_reason);
     return false;
