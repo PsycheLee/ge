@@ -84,6 +84,8 @@ class KernelTaskCodeBuilder : public TaskCodeBuilder {
                               int64_t &memcheck_start_size) const;
   void LogDumpTaskInfoSemantic() const;
   void AppendOrderedArgValue(const AddrSemantic &semantic);
+  Status AppendOrderedArgValueForCommon(const AddrSemantic &semantic, const uint64_t addr_offset);
+  void AppendOrderedArgValueForAicpu(const AddrSemantic &semantic, const uint64_t addr_offset);
   void AppendOrderedArg(const AddrSemantic &semantic);
   Status UpdateShapeAndType(const std::vector<int64_t> &dims, const DataType data_type,
                             AicpuShapeAndType &shape_and_type) const;
@@ -146,7 +148,6 @@ class KernelTaskCodeBuilder : public TaskCodeBuilder {
     int32_t &session_info_offset, const uint32_t num_inputs, const uint32_t num_outputs, const std::string &node_name,
     const bool all_shape) const;
   Status AppendDistributionForAicpu(const std::vector<Arg> &args_vars, std::vector<BodyItem> &items);
-  Status AppendOrderedArgValueForCommon(const AddrSemantic &semantic, const uint64_t addr_offset);
  private:
   std::vector<RenderedAddrInfo> args_addr_nodes_;
   int32_t cust_value_var_index_;
