@@ -2125,36 +2125,40 @@ void ComputeGraphImpl::TopologicalSorting(const std::function<bool (const NodePt
   }
 }
 
-void ComputeGraphImpl::GetAllSubgraphsWithParentNodeCheck(std::vector<std::shared_ptr<ComputeGraph>> &result) const {
-  std::unordered_set<std::shared_ptr<ComputeGraph>> visited;
-
-  for (const auto &sub_graph : sub_graph_) {
-    (void)visited.insert(sub_graph);
-    result.push_back(sub_graph);
-  }
-
-  auto parent_graph = GetParentGraph();
-  while (parent_graph != nullptr) {
-    for (const auto &sub_graph : parent_graph->GetAllSubgraphs()) {
-      if (visited.count(sub_graph) > 0) {
-        continue;
-      }
-
-      const auto parent_node = sub_graph->GetParentNode();
-      if (parent_node == nullptr) {
-        continue;
-      }
-
-      for (const auto &node : nodes_) {
-        if (node.get() == parent_node.get()) {
-          (void)visited.insert(sub_graph);
-          result.push_back(sub_graph);
-          break;
-        }
-      }
+void ComputeGraphImpl::GetAllSubgraphsWithParentNode(std::vector<std::shared_ptr<ComputeGraph>> &result) const {
+    // 1. 先添加当前图自身的子图
+    for (const auto &sub_graph : sub_graph_) {
+        result.push_back(sub_graph);
     }
-    parent_graph = parent_graph->GetParentGraph();
-  }
+
+    // 2. 找到 root graph（根图）
+    auto root_graph = const_cast<ComputeGraph *>(this);
+    while (root_graph->GetParentGraph() != nullptr) {
+        root_graph = root_graph->GetParentGraph().get();
+    }
+
+    // 3. 遍历 root graph 的所有子图，查找父节点属于当前图的子图
+    std::unordered_set<std::shared_ptr<ComputeGraph>> visited(sub_graph_.begin(), sub_graph_.end());
+    const auto all_subgraphs = root_graph->GetAllSubgraphs();
+    for (const auto &sub_graph : all_subgraphs) {
+        // 跳过已处理的子图
+        if (visited.count(sub_graph) > 0) {
+            continue;
+        }
+
+        const auto parent_node = sub_graph->GetParentNode();
+        if (parent_node == nullptr) {
+            continue;
+        }
+
+        // 检查子图的 parent node 是否属于当前图的节点
+        for (const auto &node : nodes_) {
+            if (node.get() == parent_node.get()) {
+                result.push_back(sub_graph);
+                break;
+            }
+        }
+    }
 }
 
 graphStatus ComputeGraphImpl::TopologicalSorting(const ComputeGraphPtr &const_graph_ptr,
@@ -2168,7 +2172,7 @@ graphStatus ComputeGraphImpl::TopologicalSorting(const ComputeGraphPtr &const_gr
   }
 
   std::vector<std::shared_ptr<ComputeGraph>> all_subgraphs;
-  GetAllSubgraphsWithParentNodeCheck(all_subgraphs);
+  GetAllSubgraphsWithParentNode(all_subgraphs);
 
   if (all_subgraphs.empty()) {
     return GRAPH_SUCCESS;
