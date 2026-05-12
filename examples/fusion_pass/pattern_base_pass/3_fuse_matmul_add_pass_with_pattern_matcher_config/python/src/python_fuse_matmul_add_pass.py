@@ -36,7 +36,12 @@ except ImportError:
 
 
 def _require_es_apis() -> None:
-    missing = [name for name, sym in (("MatMul", MatMul), ("Add", Add), ("GEMM", GEMM)) if sym is None]
+    pairs = [
+        ("MatMul", MatMul),
+        ("Add", Add),
+        ("GEMM", GEMM),
+    ]
+    missing = [name for name, obj in pairs if obj is None]
     if missing:
         raise RuntimeError(
             "未找到 ES API: "
@@ -47,7 +52,6 @@ def _require_es_apis() -> None:
 
 @register_fusion_pass(name="PythonMatmulAddFusionPass", stage=PassStage.BEFORE_INFER_SHAPE)
 class PythonMatmulAddFusionPass(PatternFusionPass):
-    """Fuse MatMul+Add(const) into GEMM using matcher config constraints."""
 
     def __init__(self):
         super().__init__(

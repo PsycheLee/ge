@@ -128,6 +128,6 @@ def run_matmul_add_graph(graph) -> int:
         print("[Success] GE环境已清理")
 
 
-graph = build_matmul_add_graph()
-dump_matmul_add_graph(graph)
-run_matmul_add_graph(graph)
+origin_graph = build_matmul_add_graph()
+dump_matmul_add_graph(origin_graph)
+run_matmul_add_graph(origin_graph)

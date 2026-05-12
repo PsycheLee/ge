@@ -23,6 +23,7 @@ from ge.passes import (
     create_replacement,
     register_fusion_pass,
 )
+
 try:
     from ge.es.math import Add, GEMM, MatMul
 except ImportError:
@@ -41,19 +42,24 @@ except ImportError:
         BatchMatMulV2 = None
 _K_MATMUL_CAPTURE_IDX = 0
 _K_ADD_CAPTURE_IDX = 1
+
+
 def _require_es_apis() -> None:
-    missing = [n for n, sym in (
+    pairs = [
         ("MatMul", MatMul),
         ("Add", Add),
         ("GEMM", GEMM),
         ("BatchMatMulV2", BatchMatMulV2),
-    ) if sym is None]
+    ]
+    missing = [name for name, obj in pairs if obj is None]
     if missing:
         raise RuntimeError(
             "Missing ES APIs: "
             + ", ".join(missing)
             + ". Source the CANN environment and ensure es_math / es_nn (or es_all) is installed."
         )
+
+
 def _as_datatype(value: object) -> Optional[DataType]:
     if isinstance(value, DataType):
         return value
@@ -63,6 +69,8 @@ def _as_datatype(value: object) -> Optional[DataType]:
         except ValueError:
             return None
     return None
+
+
 def _dtype_from_producer_output(node: Node, _out_port: int) -> Optional[DataType]:
     """Best-effort dtype for the tensor produced at (node, out_port).
     Python ``Node`` does not expose ``GetInputDesc`` / ``GetOutputDesc`` like C++; this
@@ -89,18 +97,22 @@ def _dtype_from_producer_output(node: Node, _out_port: int) -> Optional[DataType
         if dtypes and all(d == dtypes[0] for d in dtypes):
             return dtypes[0]
     return None
+
+
 def _dtype_at_add_input(add_node: Node, input_index: int) -> Optional[DataType]:
     try:
         pred, pred_out = add_node.get_in_data_nodes_and_port_indexes(input_index)
     except RuntimeError:
         return None
     return _dtype_from_producer_output(pred, pred_out)
+
+
 @register_fusion_pass(
     name="PythonFuseMatMulAndAddCaptureTensorPass",
     stage=PassStage.BEFORE_INFER_SHAPE,
 )
 class PythonFuseMatMulAndAddCaptureTensorPass(PatternFusionPass):
-    """Fuse MatMul+Add / BatchMatMulV2+Add to GEMM with capture_tensor and dtype / transpose checks."""
+
     def patterns(self):
         print("Define pattern for FuseMatMulAndAddPass in capture tensor sample")
         _require_es_apis()
@@ -117,6 +129,7 @@ class PythonFuseMatMulAndAddCaptureTensorPass(PatternFusionPass):
         pat1 = create_pattern(pattern_builder1.build_and_reset([add1]))
         pat1.capture_tensor(capture_tensor(matmul1)).capture_tensor(capture_tensor(add1))
         return [pat0, pat1]
+
     def meet_requirements(self, match_result):
         print("Define MeetRequirements for FuseMatMulAndAddPass in capture tensor sample")
         add_io = match_result.get_captured_tensor(_K_ADD_CAPTURE_IDX)
@@ -129,6 +142,7 @@ class PythonFuseMatMulAndAddCaptureTensorPass(PatternFusionPass):
                 print("Only support Add inputs are fp32")
                 return False
         return True
+
     def replacement(self, match_result):
         print("Define replacement for FuseMatMulAndAddPass in capture tensor sample")
         _require_es_apis()
@@ -158,6 +172,8 @@ class PythonFuseMatMulAndAddCaptureTensorPass(PatternFusionPass):
             transpose_b=transpose_b,
         )
         return create_replacement(replace_builder.build_and_reset([gemm]))
+
+
 if __name__ == "__main__":
     print("PythonFuseMatMulAndAddCaptureTensorPass 已注册。")
     print("请通过 ASCEND_GE_PY_PASS_PATH 指向本文件，例如：")
