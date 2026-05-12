@@ -132,6 +132,7 @@ append_build_component() {
 checkopts() {
   VERBOSE=""
   THREAD_NUM=$(grep -c ^processor /proc/cpuinfo)
+  echo "xxxxxxxxxxxxxxxxxxxxx THREAD_NUM: $THREAD_NUM"
 
   ENABLE_SIGN="off"
   CUSTOM_SIGN_SCRIPT=""
