@@ -411,9 +411,10 @@ EagerOpExecutionContext新增LaunchKernel重载，接收AnnotatedKernelArgs，�
 ```
 Distribute阶段:
   CustomTaskInfo::Distribute():
+    ├─ 构造 kernel_launcher_ = make_unique<CustomKernelLauncher>(this)
     ├─ 构造 eager_context_holder_
     │   Inputs: [input tensors][output tensors]
-    │   AdditionalInputs: {sink_only_allocator_, stream_, this, LaunchKernel}
+    │   AdditionalInputs: {sink_only_allocator_, stream_, kernel_launcher_.get()}
     │   Outputs: [output tensors][ws_vec（AdditionalOutput）]
     ├─ 调用 eager_execute_op_ptr->Execute(eager_context)
     │
@@ -424,18 +425,18 @@ Execute阶段（算子内部）:
     ├─ ctx->LaunchKernel(func, block_dim, args)
     │
 
-LaunchKernel调用链（Context → 静态回调）:
+LaunchKernel调用链（Context → KernelLauncher）:
   EagerOpExecutionContext::LaunchKernel(func, dim, args):
-    ├─ 从 Context 获取 AdditionalInput:
-    │   - self_ptr = GetInputValue(kLaunchSelfPtr) → CustomTaskInfo指针
-    │   - launch_func = GetInputValue(kLaunchFuncPtr) → 静态回调函数
+    ├─ 从 Context 获取 KernelLauncher:
+    │   - launcher = GetInputValue(kKernelLauncher)
     │   - stream = GetStream() → 执行流
     ├─ 提取 args.impl_->buffer 和 size
-    ├─ 调用 launch_func(self_ptr, func, dim, buf, size, stream)
-    │   → CustomTaskInfo::LaunchKernel（静态回调）
+    ├─ 调用 launcher->Launch(func, dim, args, stream)
+    │   → CustomKernelLauncher::Launch（虚函数）
+    │   → CustomTaskInfo::DoLaunchKernel（非静态方法）
     │
 
-CustomTaskInfo::LaunchKernel（静态回调）:
+CustomTaskInfo::DoLaunchKernel（非静态方法）:
   ├─ VaPoolManager::Allocate(args_size)
   │   → host_args_addr_ = host_addr
   │   → device_args_addr_ = va_ptr
@@ -452,13 +453,12 @@ CustomTaskInfo::LaunchKernel（静态回调）:
 |---------------------|-----|------|
 | kDeviceAllocator (0) | sink_only_allocator_ | MallocWorkSpace分配器 |
 | kStream (1) | stream_ | 执行流（rtStream） |
-| kLaunchSelfPtr (2) | this (CustomTaskInfo*) | 静态回调的self指针 |
-| kLaunchFuncPtr (3) | LaunchKernel静态函数 | 静态回调函数指针 |
+| kKernelLauncher (2) | kernel_launcher_.get() | KernelLauncher基类指针 |
 
 **关键设计**：
-- LaunchKernel 是**静态回调函数**，无法直接访问 CustomTaskInfo 成员
-- Context 通过 AdditionalInput 携带 `self_ptr` 和 `launch_func`，实现回调机制
-- Distribute 时构造 Context，Execute 时调用 LaunchKernel，回调函数从 Context 获取所需信息
+- KernelLauncher **基类封装** Launch 行为，Context 只需调用基类接口
+- CustomKernelLauncher **派生类**持有 CustomTaskInfo 指针，委托执行 DoLaunchKernel
+- Distribute 时构造 KernelLauncher，Execute 时调用 launcher->Launch()
 - AdditionalOutput::kWorkSpace 携带 workspace 地址 vector（通过 MallocWorkSpace 填充）
 
 #### 4. 输出
@@ -570,6 +570,15 @@ struct AnnotatedKernelArgs::Impl {
   std::vector<uint8_t> buffer;
   std::vector<SlotDesc> slot_descs;
 };
+
+// KernelLauncher 基类（新增）
+class KernelLauncher {
+ public:
+  virtual ~KernelLauncher() = default;
+  virtual ge::graphStatus Launch(aclrtFuncHandle func, uint32_t block_dim,
+                                 const AnnotatedKernelArgs &args,
+                                 rtStream stream) = 0;
+};
 ```
 
 ### 关键技术/算法
@@ -577,6 +586,7 @@ struct AnnotatedKernelArgs::Impl {
 - **Pimpl设计**：隐藏vector成员，ABI兼容
 - **模板元编程**：可变参数构造，编译期类型检查（裸指针禁止、非平凡拷贝禁止）
 - **friend访问**：EagerOpExecutionContext通过friend访问Impl，提取buffer和slot_descs
+- **KernelLauncher封装**：基类虚函数封装Launch行为，派生类委托执行
 
 ### 流程设计
 
@@ -585,13 +595,14 @@ struct AnnotatedKernelArgs::Impl {
   构造 AnnotatedKernelArgs(args...)
   → ctx->LaunchKernel(func, dim, args)
     → EagerOpExecutionContext::LaunchKernel
-      → 从Additional Inputs获取函数指针
-      → friend访问 args.impl_
-      → 调用 CustomTaskInfo::LaunchKernel(self_ptr, func, dim, buf, size, stream)
-        → VaPoolManager::Allocate(size)
-        → memcpy(host_addr, buf, size)
-        → aclrtLaunchKernelWithConfig(func, dim, va_ptr, size, nullptr, stream)
-        → 回调 SaveSlotDescs(args.impl_->slot_descs)
+      → 从Additional Inputs获取 KernelLauncher 指针
+      → 调用 launcher->Launch(func, dim, args, stream)
+        → CustomKernelLauncher::Launch（虚函数）
+          → task_info_->DoLaunchKernel(func, dim, args, stream)
+            → VaPoolManager::Allocate(size)
+            → memcpy(host_addr, buf, size)
+            → aclrtLaunchKernelWithConfig(func, dim, va_ptr, size, nullptr, stream)
+            → SaveSlotDescs(args.impl_->slot_descs)
 ```
 
 ### 对子模块的修改

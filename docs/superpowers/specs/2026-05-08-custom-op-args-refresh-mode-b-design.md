@@ -569,11 +569,12 @@ Mode B算子通过 `LaunchKernel(func, dim, host_buf, args_size)` 调用静态�
 Distribute阶段:
   CustomTaskInfo::Distribute():
     ├─ dynamic_cast<ArgsUpdateSinkableOp*>检测Mode B
+    ├─ 构造 kernel_launcher_ = make_unique<CustomKernelLauncher>(this)
     ├─ 构造 eager_context_holder_
     │   Inputs: [input tensors][output tensors]
-    │   AdditionalInputs: {sink_only_allocator_, stream_, this, LaunchKernel, nullptr, nullptr, nullptr}
+    │   AdditionalInputs: {sink_only_allocator_, stream_, kernel_launcher_.get(), nullptr, nullptr, nullptr}
     │   Outputs: [output tensors][ws_vec（AdditionalOutput）]
-    │   注：后3个参数为placeholder（kHostArgsBuffer/kHostArgsSize/kDeviceArgs）
+    │   注：后3个参数为placeholder（kHostArgsBuffer/kHostArgsSize/kDeviceArgs，索引 3/4/5）
     ├─ 调用 eager_execute_op_ptr->Execute(eager_context)
     │
 
@@ -583,46 +584,46 @@ Execute阶段（算子内部）:
     ├─ ctx->LaunchKernel(func, block_dim, host_buf, args_size)
     │
 
-LaunchKernel调用链（Context → 静态回调）:
+LaunchKernel调用链（Context → KernelLauncher）:
   EagerOpExecutionContext::LaunchKernel(func, dim, host_buf, args_size):
-    ├─ 从 Context 获取 AdditionalInput:
-    │   - self_ptr = GetInputValue(kLaunchSelfPtr) → CustomTaskInfo指针
-    │   - launch_func = GetInputValue(kLaunchFuncPtr) → 静态回调函数
+    ├─ 从 Context 获取 KernelLauncher:
+    │   - launcher = GetInputValue(kKernelLauncher)
     │   - stream = GetStream() → 执行流
-    ├─ 调用 launch_func(self_ptr, func, dim, host_buf, args_size, stream)
-    │   → CustomTaskInfo::LaunchKernel（静态回调）
+    ├─ 调用 launcher->Launch(func, dim, host_buf, args_size, stream)
+    │   → CustomKernelLauncher::Launch（虚函数）
+    │   → CustomTaskInfo::DoLaunchKernel（非静态方法）
     │
 
-CustomTaskInfo::LaunchKernel（静态回调，Mode B分支）:
+CustomTaskInfo::DoLaunchKernel（非静态方法，Mode B分支）:
   ├─ VaPoolManager::Allocate(args_size)
   │   → host_args_addr_ = host_addr
   │   → device_args_addr_ = va_ptr
   │   → segment_index_ = result.segment_index
   ├─ memcpy(host_addr, host_buf, args_size)
-  ├─ **填充 AdditionalInput placeholder**:
-  │   ├─ 获取 additional_input_start = compute_node_info->GetInputsNum()
-  │   ├─ MutableInput(additional_input_start + 4)->Set(host_addr)  → kHostArgsBuffer
-  │   ├─ MutableInput(additional_input_start + 5)->GetValue<size_t>() = args_size  → kHostArgsSize
-  │   ├─ MutableInput(additional_input_start + 6)->Set(va_ptr)  → kDeviceArgs
-  │   注：placeholder在Distribute时为nullptr，LaunchKernel时填充真实值
+  ├─ **填充 AdditionalInput placeholder**（索引 3/4/5）:
+  │   ├─ MutableInput(additional_input_start + 3)->Set(host_addr)  → kHostArgsBuffer
+  │   ├─ MutableInput(additional_input_start + 4)->GetValue<size_t>() = args_size  → kHostArgsSize
+  │   ├─ MutableInput(additional_input_start + 5)->Set(va_ptr)  → kDeviceArgs
+  │   注：placeholder在Distribute时为nullptr，DoLaunchKernel时填充真实值
   ├─ aclrtLaunchKernelWithConfig(func, dim, va_ptr, args_size, nullptr, stream)
   └─ return GRAPH_SUCCESS
 ```
 
 **Context 携带的 Launch 信息（Mode B）**：
 
-| AdditionalInputIndex | Distribute值 | LaunchKernel填充值 | 用途 |
-|---------------------|--------------|-------------------|------|
+| AdditionalInputIndex | Distribute值 | DoLaunchKernel填充值 | 用途 |
+|---------------------|--------------|---------------------|------|
 | kDeviceAllocator (0) | sink_only_allocator_ | - | MallocWorkSpace分配器 |
 | kStream (1) | stream_ | - | 执行流（rtStream） |
-| kLaunchSelfPtr (2) | this (CustomTaskInfo*) | - | 静态回调的self指针 |
-| kLaunchFuncPtr (3) | LaunchKernel静态函数 | - | 静态回调函数指针 |
-| kHostArgsBuffer (4) | nullptr | VaPoolManager::Allocate host_addr | UpdateHostArgs获取args buffer |
-| kHostArgsSize (5) | nullptr | args_size | UpdateHostArgs获取args大小 |
-| kDeviceArgs (6) | nullptr | VaPoolManager::Allocate va_ptr | UpdateHostArgs获取device args（特定场景） |
+| kKernelLauncher (2) | kernel_launcher_.get() | - | KernelLauncher基类指针 |
+| kHostArgsBuffer (3) | nullptr | VaPoolManager::Allocate host_addr | UpdateHostArgs获取args buffer |
+| kHostArgsSize (4) | nullptr | args_size | UpdateHostArgs获取args大小 |
+| kDeviceArgs (5) | nullptr | VaPoolManager::Allocate va_ptr | UpdateHostArgs获取device args（特定场景） |
 
 **关键设计**：
-- Distribute时预留3个placeholder（nullptr），LaunchKernel时填充真实值
+- KernelLauncher **基类封装** Launch 行为，Context 只需调用基类接口
+- CustomKernelLauncher **派生类**持有 CustomTaskInfo 指针，委托执行 DoLaunchKernel
+- Distribute时预留3个placeholder（nullptr），DoLaunchKernel时填充真实值
 - UpdateHostArgs时算子通过便捷接口获取已填充的值（GetHostArgsBuffer/GetHostArgsSize/GetDeviceArgs）
 - Context在Execute和UpdateHostArgs之间复用（一个holder两用）
 - AdditionalOutput::kWorkSpace 携带 workspace 地址 vector（通过 MallocWorkSpace 填充）
@@ -838,46 +839,51 @@ Mode B通过placeholder机制传递host args信息：Distribute时预留nullptr�
 // CustomTaskInfo::Distribute()
 // Mode B分支
 if (args_update_op != nullptr) {
-  // 预留3个placeholder（nullptr）
-  additional_inputs = {sink_only_allocator_.get(), stream_, this, reinterpret_cast<void*>(LaunchKernel),
+  // 新增：构造 KernelLauncher
+  kernel_launcher_ = std::make_unique<CustomKernelLauncher>(this);
+  
+  // kKernelLauncher + placeholders（索引调整为 3/4/5）
+  additional_inputs = {sink_only_allocator_.get(), stream_,
+                       kernel_launcher_.get(),  // 新增
                        nullptr, nullptr, nullptr};  // placeholders for kHostArgsBuffer/kHostArgsSize/kDeviceArgs
   GELOGI("Mode B operator detected, reserving AdditionalInput placeholders");
 }
 
 eager_context_holder_ = gert::KernelRunContextBuilder()
     .Inputs(GetHoldersRawPtr(inputs_holder))
-    .Inputs(additional_inputs)  // 7个参数（前4个固定，后3个placeholder）
+    .Inputs(additional_inputs)  // 6个参数（前3个固定，后3个placeholder）
     .Outputs(GetHoldersRawPtr(outputs_holder))
     .Outputs({&ws_vec})
     .Build(op_desc_);
 ```
 
-**LaunchKernel时填充placeholder**：
+**DoLaunchKernel时填充placeholder**：
 
 ```cpp
-// CustomTaskInfo::LaunchKernel（Mode B分支）
-if (self->args_update_op_ != nullptr) {
-  auto* eager_context = reinterpret_cast<gert::EagerOpExecutionContext*>(self->eager_context_holder_.context_);
+// CustomTaskInfo::DoLaunchKernel（Mode B分支）
+// 索引调整为 3/4/5
+if (args_update_op_ != nullptr) {
+  auto* eager_context = reinterpret_cast<gert::EagerOpExecutionContext*>(eager_context_holder_.context_);
   if (eager_context != nullptr) {
     const auto compute_node_info = eager_context->GetComputeNodeInfo();
     if (compute_node_info != nullptr) {
       size_t additional_input_start = static_cast<size_t>(compute_node_info->GetInputsNum());
 
-      // Update kHostArgsBuffer (index 4)
-      auto* chain_host_buf = self->eager_context_holder_.context_->MutableInput(additional_input_start + 4U);
+      // Update kHostArgsBuffer (index 3)
+      auto* chain_host_buf = eager_context_holder_.context_->MutableInput(additional_input_start + 3U);
       if (chain_host_buf != nullptr) {
         chain_host_buf->Set(result.host_addr, nullptr);  // 填充真实值
       }
 
-      // Update kHostArgsSize (index 5)
-      auto* chain_size = self->eager_context_holder_.context_->MutableInput(additional_input_start + 5U);
+      // Update kHostArgsSize (index 4)
+      auto* chain_size = eager_context_holder_.context_->MutableInput(additional_input_start + 4U);
       if (chain_size != nullptr) {
         size_t& size_ref = chain_size->GetValue<size_t>();
         size_ref = args_size;  // 填充真实值
       }
 
-      // Update kDeviceArgs (index 6)
-      auto* chain_device = self->eager_context_holder_.context_->MutableInput(additional_input_start + 6U);
+      // Update kDeviceArgs (index 5)
+      auto* chain_device = eager_context_holder_.context_->MutableInput(additional_input_start + 5U);
       if (chain_device != nullptr) {
         chain_device->Set(result.va_ptr, nullptr);  // 填充真实值
       }
