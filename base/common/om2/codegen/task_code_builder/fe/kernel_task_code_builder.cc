@@ -80,6 +80,10 @@ bool IsAicpuTask(const KernelTaskSemantic &semantic) {
   return semantic.kernel_type == ge::ccKernelType::AI_CPU;
 }
 
+bool IsCustAicpuTask(const KernelTaskSemantic &semantic) {
+  return semantic.kernel_type == ge::ccKernelType::CUST_AI_CPU;
+}
+
 uint64_t GetOrderedArgByteSize(const AddrSemantic &semantic) {
   if ((semantic.kind == AddrValueKind::kShapeInfoBuffer) && semantic.shape_info.has_value()) {
     return semantic.shape_info->size() * kAddressLen;
@@ -161,11 +165,11 @@ Status KernelTaskCodeBuilder::Contribute(TaskSemanticContributeContext &context)
                               Om2CodegenUtils::IsSeparatelyCleanTask(context.op_desc, kernel_name_);
   is_blocking_aicpu_op_ = IsAicpuTask(semantic_) && Om2CodegenUtils::IsBlockingAicpuOp(context.op_desc);
   GE_ASSERT_SUCCESS(CheckTaskSupport());
-  if (IsAicpuTask(semantic_)) {
+  if (IsAicpuTask(semantic_) || IsCustAicpuTask(semantic_)) {
     semantic_.aicpu_task_index = *context.aicpu_task_count;
     ++(*context.aicpu_task_count);
   }
-  if (IsAicpuTask(semantic_)) {
+  if (IsAicpuTask(semantic_) || IsCustAicpuTask(semantic_)) {
     GE_ASSERT_SUCCESS(Om2ModelUtils::ResolveInputAddrs(context, semantic_.input_addrs));
     GE_ASSERT_SUCCESS(Om2ModelUtils::ResolveOutputAddrs(context, true, semantic_.output_addrs));
   } else {
@@ -176,7 +180,7 @@ Status KernelTaskCodeBuilder::Contribute(TaskSemanticContributeContext &context)
 
   GE_ASSERT_SUCCESS(BuildLaunchSemantic(context));
 
-  if (IsAicpuTask(semantic_)) {
+  if (IsAicpuTask(semantic_) || IsCustAicpuTask(semantic_)) {
     GE_ASSERT_SUCCESS(BuildOrderedArgValuesForAicpu(context));
     GE_ASSERT_SUCCESS(BuildAicpuArgsSemantic(context));
     GE_ASSERT_SUCCESS(BuildAicpuExtInfoSemantic(context));
@@ -222,7 +226,8 @@ Status KernelTaskCodeBuilder::BuildLaunchSemantic(const TaskSemanticContributeCo
     }
   }
   const std::string kernel_name = context.task_def.kernel().kernel_name();
-  const std::string func_handle_key = IsAicpuTask(semantic_) ? context.op_desc->GetType() + kernel_name : kernel_name;
+  const std::string func_handle_key = (IsAicpuTask(semantic_) || IsCustAicpuTask(semantic_))
+                                       ? context.op_desc->GetType() + kernel_name : kernel_name;
   const auto func_handle_it = context.func_handle_indices->find(func_handle_key);
   GE_ASSERT_TRUE(func_handle_it != context.func_handle_indices->end(),
                  "[OM2] Func handle key %s not found.", func_handle_key.c_str());
@@ -471,7 +476,7 @@ Status KernelTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items) {
         stream_list_[static_cast<int64_t>(semantic_.launch.stream_id)],
         cfg_holder.Attr("cfg").Addr()})));
     items.emplace_back(ChkStatus(BuildReportLaunchedTaskCall()));
-  } else if (IsAicpuTask(semantic_)) {
+  } else if (IsAicpuTask(semantic_) || IsCustAicpuTask(semantic_)) {
     GE_ASSERT_SUCCESS(AppendDistributionForAicpu(args_vars, items));
   } else {
     REPORT_INNER_ERR_MSG("E19999", "Unsupported task type %d", static_cast<int32_t>(semantic_.task_type));
