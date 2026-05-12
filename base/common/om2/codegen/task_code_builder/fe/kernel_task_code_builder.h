@@ -82,7 +82,11 @@ class KernelTaskCodeBuilder : public TaskCodeBuilder {
   void AppendShapeInfo(const ge::GeShape &shape, std::vector<int64_t> &shape_info_vec) const;
   Status GetMemCheckStartSize(const ge::OpDescPtr &op_desc, const int64_t origin_tiling_data_size,
                               int64_t &memcheck_start_size) const;
+  void LogDumpTaskInfoSemantic() const;
   void AppendOrderedArgValue(const AddrSemantic &semantic);
+  Status AppendOrderedArgValueForCommon(const AddrSemantic &semantic, const uint64_t addr_offset);
+  void AppendOrderedArgValueForAicpu(const AddrSemantic &semantic, const uint64_t addr_offset);
+  void AppendOrderedArg(const AddrSemantic &semantic);
   Status UpdateShapeAndType(const std::vector<int64_t> &dims, const DataType data_type,
                             AicpuShapeAndType &shape_and_type) const;
   Status UpdateShapeAndType(const GeShape &shape, AicpuShapeAndType *const shape_and_type) const;
@@ -95,6 +99,8 @@ class KernelTaskCodeBuilder : public TaskCodeBuilder {
   std::vector<size_t> BuildMaterializedOutputIndices(const KernelTaskSemantic &kernel_semantic) const;
   void AppendOrderedPlaceholder(const TaskSemanticContributeContext &context);
   void AppendOrderedCustomValue(const TaskSemanticContributeContext &context, const uint64_t custom_value);
+  Status AppendOrderedInputArg(size_t input_idx);
+  Status AppendOrderedOutputArg(size_t output_idx);
   Status AppendOrderedInputOutputByInstanceIndex(const ArgDesc &arg_format);
   Status AppendOrderedInputOutputRange(const ArgDesc &arg_format, const ArgsFormatInfo &args_format_holder,
                                        const TaskSemanticContributeContext &context);
@@ -142,7 +148,6 @@ class KernelTaskCodeBuilder : public TaskCodeBuilder {
     int32_t &session_info_offset, const uint32_t num_inputs, const uint32_t num_outputs, const std::string &node_name,
     const bool all_shape) const;
   Status AppendDistributionForAicpu(const std::vector<Arg> &args_vars, std::vector<BodyItem> &items);
-  Status AppendOrderedArgValueForCommon(const AddrSemantic &semantic, const uint64_t addr_offset);
  private:
   std::vector<RenderedAddrInfo> args_addr_nodes_;
   int32_t cust_value_var_index_;
@@ -153,6 +158,7 @@ class KernelTaskCodeBuilder : public TaskCodeBuilder {
   bool is_soft_sync_op_{false};
   bool is_separately_clean_task_{false};
   bool is_blocking_aicpu_op_{false};
+  uint64_t current_args_offset_{0U};
   KernelTaskSemantic semantic_;
   bool has_tiling_{false};
   std::string tiling_data_{""};

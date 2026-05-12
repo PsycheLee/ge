@@ -364,4 +364,3 @@ AclResourceManager &AclResourceManager::GetInstance()
   return instance;
 }
 }
-
