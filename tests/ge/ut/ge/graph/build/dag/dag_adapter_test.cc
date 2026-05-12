@@ -1356,13 +1356,13 @@ TEST_F(DAGAdapterGEIntegrationTest, DAGNode_CostProperties) {
   auto node = dag->AddNode("node1", "Conv");
 
   NodeCost cost;
-  cost.memory = 1024;
-  cost.compute = 100;
+  cost.memory_usage = 1024;
+  cost.compute_cycles = 100;
   node->SetCost(cost);
 
   auto retrieved_cost = node->GetCost();
-  EXPECT_EQ(retrieved_cost.memory, 1024);
-  EXPECT_EQ(retrieved_cost.compute, 100);
+  EXPECT_EQ(retrieved_cost.memory_usage, 1024);
+  EXPECT_EQ(retrieved_cost.compute_cycles, 100);
 }
 
 /**
