@@ -75,11 +75,11 @@ else()
 
     # 初始化可选参数列表
     set(OPENSSL_EXTRA_ARGS "")
-    set(REQ_URL "${CMAKE_THIRD_PARTY_LIB_DIR}/openssl/openssl-openssl-3.0.9.tar.gz")
-    if(EXISTS "${CMAKE_THIRD_PARTY_LIB_DIR}/openssl/tools")
-        message(STATUS "[openssl] ${CMAKE_THIRD_PARTY_LIB_DIR}/openssl/tools found.")
+    set(REQ_URL "${CANN_3RD_LIB_PATH}/openssl/openssl-openssl-3.0.9.tar.gz")
+    if(EXISTS "${CANN_3RD_LIB_PATH}/openssl/tools")
+        message(STATUS "[openssl] ${CANN_3RD_LIB_PATH}/openssl/tools found.")
         list(APPEND OPENSSL_EXTRA_ARGS
-            SOURCE_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/openssl
+            SOURCE_DIR ${CANN_3RD_LIB_PATH}/openssl
         )
     elseif(EXISTS ${REQ_URL})
         message(STATUS "[openssl] ${REQ_URL} found.")
@@ -90,7 +90,7 @@ else()
         message(STATUS "[openssl] ${REQ_URL} not found, need download.")
         list(APPEND OPENSSL_EXTRA_ARGS
             URL "https://cann-3rd.obs.cn-north-4.myhuaweicloud.com/openssl/openssl-openssl-3.0.9.tar.gz"
-            DOWNLOAD_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/openssl
+            DOWNLOAD_DIR ${CANN_3RD_LIB_PATH}/openssl
         )
     endif()
     
@@ -101,7 +101,7 @@ else()
                             <SOURCE_DIR>/Configure
                             ${OPENSSL_HOST_LOCAL_ARCH} no-afalgeng no-asm no-shared threads enable-ssl3-method no-tests
                             ${SAFE_SP_OPTIONS} ${COMPILE_OPTIONE}
-                            --prefix=${CMAKE_THIRD_PARTY_LIB_DIR}/openssl-temp
+                            --prefix=${CANN_3RD_LIB_PATH}/openssl-temp
                             --libdir=lib64
                             CC=${OPENSSL_CC} CXX=${OPENSSL_CXX}
                         BUILD_COMMAND $(MAKE)
@@ -109,11 +109,11 @@ else()
                         EXCLUDE_FROM_ALL TRUE
                         )
     ExternalProject_Add_Step(openssl_build extra_install
-        COMMAND ${CMAKE_COMMAND} -E copy_directory <SOURCE_DIR>/include/crypto ${CMAKE_THIRD_PARTY_LIB_DIR}/openssl/include/crypto
-        COMMAND ${CMAKE_COMMAND} -E copy_directory <SOURCE_DIR>/include/internal ${CMAKE_THIRD_PARTY_LIB_DIR}/openssl/include/internal
-        COMMAND ${CMAKE_COMMAND} -E chdir ${CMAKE_THIRD_PARTY_LIB_DIR}/openssl ${CMAKE_COMMAND} -E create_symlink lib64 ${CMAKE_INSTALL_LIBDIR}
-        COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_THIRD_PARTY_LIB_DIR}/openssl-temp ${CMAKE_THIRD_PARTY_LIB_DIR}/openssl
-        COMMAND ${CMAKE_COMMAND} -E remove_directory ${CMAKE_THIRD_PARTY_LIB_DIR}/openssl-temp
+        COMMAND ${CMAKE_COMMAND} -E copy_directory <SOURCE_DIR>/include/crypto ${CANN_3RD_LIB_PATH}/openssl/include/crypto
+        COMMAND ${CMAKE_COMMAND} -E copy_directory <SOURCE_DIR>/include/internal ${CANN_3RD_LIB_PATH}/openssl/include/internal
+        COMMAND ${CMAKE_COMMAND} -E chdir ${CANN_3RD_LIB_PATH}/openssl ${CMAKE_COMMAND} -E create_symlink lib64 ${CMAKE_INSTALL_LIBDIR}
+        COMMAND ${CMAKE_COMMAND} -E copy_directory ${CANN_3RD_LIB_PATH}/openssl-temp ${CANN_3RD_LIB_PATH}/openssl
+        COMMAND ${CMAKE_COMMAND} -E remove_directory ${CANN_3RD_LIB_PATH}/openssl-temp
         DEPENDEES install
     )
 endif()
