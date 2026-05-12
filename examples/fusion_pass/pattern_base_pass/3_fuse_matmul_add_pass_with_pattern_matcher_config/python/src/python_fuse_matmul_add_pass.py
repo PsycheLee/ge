@@ -36,7 +36,12 @@ except ImportError:
 
 
 def _require_es_apis() -> None:
-    missing = [name for name, sym in (("MatMul", MatMul), ("Add", Add), ("GEMM", GEMM)) if sym is None]
+    pairs = [
+        ("MatMul", MatMul),
+        ("Add", Add),
+        ("GEMM", GEMM),
+    ]
+    missing = [name for name, obj in pairs if obj is None]
     if missing:
         raise RuntimeError(
             "未找到 ES API: "
