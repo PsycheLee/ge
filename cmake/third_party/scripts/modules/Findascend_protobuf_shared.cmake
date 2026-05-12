@@ -41,6 +41,8 @@ if(UNIX)
             IMPORTED_LOCATION             "${ASCEND_PROTOBUF_SHARED_LIBRARY}"
         )
     endif()
+    message("yyyyyyyyyyyyyyyyy ASCEND_PROTOBUF_SHARED_INCLUDE:${ASCEND_PROTOBUF_SHARED_INCLUDE}")
+    message("yyyyyyyyyyyyyyyyy ASCEND_PROTOBUF_SHARED_LIBRARY:${ASCEND_PROTOBUF_SHARED_LIBRARY}")
 endif()
 
 if(WIN32)

@@ -27,6 +27,7 @@ find_package_handle_standard_args(protoc_grpc
     )
 
 if(protoc_grpc_FOUND)
+    message("yyyyyyyyyyyyyyyyy GRPC_CPP_PLUGIN_PROGRAM:${GRPC_CPP_PLUGIN_PROGRAM}")
     add_executable(grpc_cpp_plugin IMPORTED)
     set_target_properties(grpc_cpp_plugin PROPERTIES
         IMPORTED_LOCATION "${GRPC_CPP_PLUGIN_PROGRAM}"

@@ -50,6 +50,8 @@ find_package_handle_standard_args(protobuf_static
     )
 
 if(protobuf_static_FOUND)
+    message("yyyyyyyyyyyyyyyyy PROTOBUF_STATIC_INCLUDE:${PROTOBUF_STATIC_INCLUDE}")
+    message("yyyyyyyyyyyyyyyyy PROTOBUF_STATIC_LIBRARY:${PROTOBUF_STATIC_LIBRARY}")
     find_package(absl CONFIG REQUIRED)
     find_package(utf8_range CONFIG REQUIRED)
 

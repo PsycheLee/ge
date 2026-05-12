@@ -27,6 +27,7 @@ find_package_handle_standard_args(protoc
     )
 
 if(protoc_FOUND)
+    message("yyyyyyyyyyyyyyyyy PROTOC_PROGRAM:${PROTOC_PROGRAM}")
     add_executable(protoc IMPORTED)
     set_target_properties(protoc PROPERTIES
         IMPORTED_LOCATION "${PROTOC_PROGRAM}"

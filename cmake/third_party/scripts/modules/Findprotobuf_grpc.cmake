@@ -50,6 +50,8 @@ find_package_handle_standard_args(protobuf_grpc
     )
 
 if(protobuf_grpc_FOUND)
+    message("yyyyyyyyyyyyyyyyy PROTOBUF_GRPC_INCLUDE:${PROTOBUF_GRPC_INCLUDE}")
+    message("yyyyyyyyyyyyyyyyy PROTOBUF_GRPC_LIBRARY:${PROTOBUF_GRPC_LIBRARY}")
     set(PROTOBUF_GRPC_INCLUDE_DIR ${PROTOBUF_GRPC_INCLUDE})
 
     add_library(protobuf::libprotobuf STATIC IMPORTED)

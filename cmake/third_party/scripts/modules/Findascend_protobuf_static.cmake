@@ -50,6 +50,8 @@ find_package_handle_standard_args(ascend_protobuf_static
     )
 
 if(ascend_protobuf_static_FOUND)
+    message("yyyyyyyyyyyyyyyyy ASCEND_PROTOBUF_STATIC_INCLUDE:${ASCEND_PROTOBUF_STATIC_INCLUDE}")
+    message("yyyyyyyyyyyyyyyyy ASCEND_PROTOBUF_STATIC_LIBRARY:${ASCEND_PROTOBUF_STATIC_LIBRARY}")
     find_package(absl CONFIG REQUIRED)
     find_package(utf8_range CONFIG REQUIRED)
 
