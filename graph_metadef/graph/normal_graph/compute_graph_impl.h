@@ -205,6 +205,7 @@ class ComputeGraphImpl {
   void TopologicalSorting(const std::function<bool (const NodePtr &, const NodePtr &)> comp);
   graphStatus TopologicalSorting(const ComputeGraphPtr &const_graph_ptr,
                                  const ConstComputeGraphPtr &const_compute_graph);
+  void GetAllSubgraphsWithParentNode(std::vector<std::shared_ptr<ComputeGraph>> &result) const;
   graphStatus TopologicalSortingGraph(const ConstComputeGraphPtr &compute_graph,
                                       const bool dfs_reverse = false);
   graphStatus TopologicalSortingGraph(const ConstComputeGraphPtr &compute_graph,
@@ -341,4 +342,4 @@ class ComputeGraphImpl {
   ComputeGraph *parent_graph_bare_ptr_ = nullptr;
 };
 }  // namespace ge
-#endif  // GRAPH_COMPUTE_GRAPH_IMPL_H_
+ #endif  // GRAPH_COMPUTE_GRAPH_IMPL_H_

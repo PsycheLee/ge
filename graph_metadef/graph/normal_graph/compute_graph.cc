@@ -2125,6 +2125,44 @@ void ComputeGraphImpl::TopologicalSorting(const std::function<bool (const NodePt
   }
 }
 
+void ComputeGraphImpl::GetAllSubgraphsWithParentNode(std::vector<std::shared_ptr<ComputeGraph>> &result) const {
+    // 1. 先添加当前图自身的子图
+    for (const auto &sub_graph : sub_graph_) {
+        result.push_back(sub_graph);
+    }
+
+    // 2. 找到 root graph
+    auto root_graph = GetParentGraph();
+    while (root_graph != nullptr && root_graph->GetParentGraph() != nullptr) {
+        root_graph = root_graph->GetParentGraph();
+    }
+    if (root_graph == nullptr) {
+      return;
+    }
+
+    // 3. 遍历 root graph 的所有子图，查找父节点属于当前图的子图
+    std::unordered_set<std::shared_ptr<ComputeGraph>> visited(sub_graph_.begin(), sub_graph_.end());
+    for (const auto &sub_graph : root_graph->GetAllSubgraphs()) {
+        // 跳过已处理的子图
+        if (visited.count(sub_graph) > 0) {
+            continue;
+        }
+
+        const auto parent_node = sub_graph->GetParentNode();
+        if (parent_node == nullptr) {
+            continue;
+        }
+
+        // 检查子图的 parent node 是否属于当前图的节点
+        for (const auto &node : nodes_) {
+            if (node.get() == parent_node.get()) {
+                result.push_back(sub_graph);
+                break;
+            }
+        }
+    }
+}
+
 graphStatus ComputeGraphImpl::TopologicalSorting(const ComputeGraphPtr &const_graph_ptr,
                                                  const ConstComputeGraphPtr &const_compute_graph) {
   auto ret = TopologicalSortingGraph(const_compute_graph);
@@ -2135,12 +2173,14 @@ graphStatus ComputeGraphImpl::TopologicalSorting(const ComputeGraphPtr &const_gr
     return ret;
   }
 
-  if (sub_graph_.empty()) {
+  std::vector<std::shared_ptr<ComputeGraph>> all_subgraphs;
+  GetAllSubgraphsWithParentNode(all_subgraphs);
+
+  if (all_subgraphs.empty()) {
     return GRAPH_SUCCESS;
   }
 
-  // partition sub graph
-  for (const auto &sub_graph : sub_graph_) {
+  for (const auto &sub_graph : all_subgraphs) {
     ret = sub_graph->TopologicalSortingGraph();
     if (ret != GRAPH_SUCCESS) {
       GE_DUMP(sub_graph, "black_box" + sub_graph->GetName());
