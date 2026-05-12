@@ -25,6 +25,7 @@ MethodDef *ResourcesFileCodeGenerator::BuildOm2ModelConstructor(const Om2Codegen
   auto work_ptr = ast_.Var("void *", "work_ptr");
   auto session_id = ast_.Var("uint64_t *", "session_id");
   auto i = ast_.Var("size_t", "i");
+  auto session_id_to_device_ids = ast_.Var("void *", "session_id_to_device_ids");
   std::vector<BodyItem> body = {
       ast_.For(ast_.VarDecl(i, 0), i < bin_num, ast_.PreInc(i), {
           ast_.Assign(bin_info_map_[ast_.ToStr(bin_files[i])], {bin_data[i], bin_size[i]}),
@@ -51,7 +52,8 @@ MethodDef *ResourcesFileCodeGenerator::BuildOm2ModelConstructor(const Om2Codegen
       "Om2Model", "Om2Model", {bin_files, bin_data, bin_size, bin_num, constants, work_ptr, session_id}, "",
       {ast_.MemberInit("constants_", constants), ast_.MemberInit("total_dev_mem_ptr_", work_ptr),
        ast_.MemberInit("session_id_", session_id), ast_.MemberInit("kernel_id_", 0),
-       ast_.MemberInit("session_scope_mem_ptr_", nullptr)},
+       ast_.MemberInit("session_scope_mem_ptr_", nullptr),
+       ast_.MemberInit("session_id_to_device_ids_", session_id_to_device_ids)},
       body);
 }
 

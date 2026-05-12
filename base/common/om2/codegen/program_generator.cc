@@ -54,6 +54,7 @@ Status ProgramGenerator::GenerateInterfaceHeader(Om2CodePrinter &code_printer) {
       ast_.Include("sstream", IncludeDecl::Kind::kAngle),
       ast_.Include("vector", IncludeDecl::Kind::kAngle),
       ast_.Include("map", IncludeDecl::Kind::kAngle),
+      ast_.Include("set", IncludeDecl::Kind::kAngle),
       ast_.Include("unordered_map", IncludeDecl::Kind::kAngle),
       ast_.Include("functional", IncludeDecl::Kind::kAngle),
       ast_.Include("cstdint", IncludeDecl::Kind::kAngle),
