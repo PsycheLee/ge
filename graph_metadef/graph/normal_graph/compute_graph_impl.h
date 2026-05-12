@@ -205,6 +205,7 @@ class ComputeGraphImpl {
   void TopologicalSorting(const std::function<bool (const NodePtr &, const NodePtr &)> comp);
   graphStatus TopologicalSorting(const ComputeGraphPtr &const_graph_ptr,
                                  const ConstComputeGraphPtr &const_compute_graph);
+  void GetAllSubgraphsWithParentNodeCheck(std::vector<std::shared_ptr<ComputeGraph>> &result) const;
   graphStatus TopologicalSortingGraph(const ConstComputeGraphPtr &compute_graph,
                                       const bool dfs_reverse = false);
   graphStatus TopologicalSortingGraph(const ConstComputeGraphPtr &compute_graph,

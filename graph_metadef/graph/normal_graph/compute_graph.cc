@@ -2125,6 +2125,38 @@ void ComputeGraphImpl::TopologicalSorting(const std::function<bool (const NodePt
   }
 }
 
+void ComputeGraphImpl::GetAllSubgraphsWithParentNodeCheck(std::vector<std::shared_ptr<ComputeGraph>> &result) const {
+  std::unordered_set<std::shared_ptr<ComputeGraph>> visited;
+
+  for (const auto &sub_graph : sub_graph_) {
+    (void)visited.insert(sub_graph);
+    result.push_back(sub_graph);
+  }
+
+  auto parent_graph = GetParentGraph();
+  while (parent_graph != nullptr) {
+    for (const auto &sub_graph : parent_graph->GetAllSubgraphs()) {
+      if (visited.count(sub_graph) > 0) {
+        continue;
+      }
+
+      const auto parent_node = sub_graph->GetParentNode();
+      if (parent_node == nullptr) {
+        continue;
+      }
+
+      for (const auto &node : nodes_) {
+        if (node.get() == parent_node.get()) {
+          (void)visited.insert(sub_graph);
+          result.push_back(sub_graph);
+          break;
+        }
+      }
+    }
+    parent_graph = parent_graph->GetParentGraph();
+  }
+}
+
 graphStatus ComputeGraphImpl::TopologicalSorting(const ComputeGraphPtr &const_graph_ptr,
                                                  const ConstComputeGraphPtr &const_compute_graph) {
   auto ret = TopologicalSortingGraph(const_compute_graph);
@@ -2135,12 +2167,14 @@ graphStatus ComputeGraphImpl::TopologicalSorting(const ComputeGraphPtr &const_gr
     return ret;
   }
 
-  if (sub_graph_.empty()) {
+  std::vector<std::shared_ptr<ComputeGraph>> all_subgraphs;
+  GetAllSubgraphsWithParentNodeCheck(all_subgraphs);
+
+  if (all_subgraphs.empty()) {
     return GRAPH_SUCCESS;
   }
 
-  // partition sub graph
-  for (const auto &sub_graph : sub_graph_) {
+  for (const auto &sub_graph : all_subgraphs) {
     ret = sub_graph->TopologicalSortingGraph();
     if (ret != GRAPH_SUCCESS) {
       GE_DUMP(sub_graph, "black_box" + sub_graph->GetName());
