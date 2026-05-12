@@ -11,6 +11,7 @@
 #include "framework/common/helper/model_helper.h"
 #include "external/graph/custom_op.h"
 #include "graph/custom_op_factory.h"
+#include "securec.h"
 
 namespace ge {
 Status ModelHelper::CollectUsedCustomOpTypes(const GeRootModelPtr &ge_root_model,
@@ -73,8 +74,15 @@ Status ModelHelper::SerializeCustomOpKernel(PortableOp *serializable_op, const s
   header.name_len = static_cast<uint32_t>(op_type_str.size());
   header.bin_len = static_cast<uint32_t>(buffer.size());
 
-  const auto *header_ptr = reinterpret_cast<const uint8_t *>(&header);
-  merged_buffers.insert(merged_buffers.end(), header_ptr, header_ptr + sizeof(header));
+  const size_t old_size = merged_buffers.size();
+  merged_buffers.resize(old_size + sizeof(header));
+  const auto memcpy_ret = memcpy_s(merged_buffers.data() + old_size, sizeof(header), &header, sizeof(header));
+  if (memcpy_ret != EOK) {
+    merged_buffers.resize(old_size);
+    GELOGE(FAILED, "[CUSTOM OP] copy kernel item header failed, op_type:%s, ret:%d",
+           op_type_str.c_str(), memcpy_ret);
+    return FAILED;
+  }
   merged_buffers.insert(merged_buffers.end(), op_type_str.begin(), op_type_str.end());
   merged_buffers.insert(merged_buffers.end(), buffer.begin(), buffer.end());
   GELOGD("[CUSTOM OP] Serialized custom op '%s', bin size:%zu", op_type_str.c_str(), buffer.size());
