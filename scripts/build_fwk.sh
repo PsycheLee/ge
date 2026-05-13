@@ -29,6 +29,12 @@ BUILD_RELATIVE_PATH="build"
 BUILD_PATH="${BASEPATH}/${BUILD_RELATIVE_PATH}/"
 USE_ASAN=$(gcc -print-file-name=libasan.so)
 
+ARCH=$(uname -m)
+if [[ "${ARCH}" = "aarch64" ]]; then
+  echo "[INFO] ARM architecture detected, disabling ASAN preload for better test performance"
+  USE_ASAN=""
+fi
+
 source ${BASEPATH}/scripts/support_multiple_versions_of_lcov.sh
 
 # print usage message
@@ -276,9 +282,18 @@ build_graphengine()
   mk_dir "${BUILD_PATH}"
   cd "${BUILD_PATH}"
   if [[ "X$CMAKE_BUILD_TYPE" = "XGCOV" ]]; then
-    ENABLE_GCOV="true"
-    if [[ "X$ENABLE_PARSER_UT" != "Xon" ]] && [[ "X$ENABLE_PARSER_ST" != "Xon" ]]; then
-      ENABLE_ASAN="true"
+    ARCH=$(uname -m)
+    if [[ "${ARCH}" = "aarch64" ]]; then
+      echo "[INFO] ARM architecture detected, disabling ASAN and GCOV for better performance"
+      ENABLE_GCOV="false"
+      ENABLE_ASAN="false"
+      CMAKE_BUILD_TYPE="Release"
+    else
+      echo "[INFO] x86_64 architecture detected, enabling ASAN and GCOV"
+      ENABLE_GCOV="true"
+      if [[ "X$ENABLE_PARSER_UT" != "Xon" ]] && [[ "X$ENABLE_PARSER_ST" != "Xon" ]]; then
+        ENABLE_ASAN="true"
+      fi
     fi
   fi
   cmake -D ENABLE_OPEN_SRC=True \

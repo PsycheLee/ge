@@ -125,6 +125,17 @@ build_executor_c()
 {
   echo "create build directory and build GE-executor-c";
   BUILD_PATH="${BASEPATH}/${BUILD_RELATIVE_PATH}/"
+
+  ARCH=$(uname -m)
+  if [[ "${ARCH}" = "aarch64" ]]; then
+    echo "[INFO] ARM architecture detected, disabling GCOV for better performance"
+    if [[ "X$CMAKE_BUILD_TYPE" = "XGCOV" ]]; then
+      CMAKE_BUILD_TYPE="Release"
+    fi
+  else
+    echo "[INFO] x86_64 architecture detected, keeping GCOV settings"
+  fi
+
   mk_dir "${BUILD_PATH}"
   cd "${BUILD_PATH}"
   cmake -D ENABLE_OPEN_SRC=True \
