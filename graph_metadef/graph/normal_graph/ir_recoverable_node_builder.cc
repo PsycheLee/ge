@@ -275,8 +275,8 @@ graphStatus IrRecoverableNodeBuilder::Impl::SetAttrs(const OpDescPtr &op_desc, A
   for (const auto &attr : attrs_) {
     const graphStatus ret = op_desc->AttrHolder::SetAttr(attr.first, attr.second.impl->MutableAnyValue());
     if (ret != GRAPH_SUCCESS) {
-      // 不可达：AttrHolder::SetAttr 对合法类型不会失败
       error_message = AscendString(("Failed to set attr: " + attr.first).c_str());
+      GELOGE(ret, "%s", error_message.GetString());
       return ret;
     }
   }
