@@ -26,8 +26,11 @@ constexpr const char_t *kMC62SocVersions[] = {
 
 // 判断是否为 MC62 系列芯片版本
 inline bool IsMC62SocVersion(const char_t *version) {
+  if (version == nullptr) {
+    return false;
+  }
   for (const auto &soc : kMC62SocVersions) {
-    if (strncmp(version, soc, strlen(soc)) == 0) {
+    if (strncmp_s(version, soc, strlen(soc)) == 0) {
       return true;
     }
   }
