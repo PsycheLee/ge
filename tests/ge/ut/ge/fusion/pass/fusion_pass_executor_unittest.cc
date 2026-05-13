@@ -602,6 +602,11 @@ struct ScopedBadManifest {
 // 进程初始 api_==nullptr，触发完整 artifact 选择路径。
 // 同时在 artifact 目录中放置各种无效/不匹配 manifest，覆盖错误分支。
 TEST_F(UtestFusionPassExecutor, ArtifactSelector_FullSelectionPath) {
+  // 临时清除 LD_LIBRARY_PATH，确保第3类候选路径不会从系统路径找到其他位置的 bridge.so
+  char *old_ld_library_path = getenv("LD_LIBRARY_PATH");
+  std::string ld_library_path_backup = (old_ld_library_path != nullptr) ? old_ld_library_path : "";
+  unsetenv("LD_LIBRARY_PATH");
+  
   const auto artifact_root = GetArtifactRootDir();
   ASSERT_FALSE(artifact_root.empty());
 
@@ -718,6 +723,11 @@ TEST_F(UtestFusionPassExecutor, ArtifactSelector_FullSelectionPath) {
   (void)unlink(root_manifest.c_str());
   (void)unlink((artifact_root + "/fake_bridge.so").c_str());
   (void)unlink((artifact_root + "/fake_native.so").c_str());
+  
+  // 恢复 LD_LIBRARY_PATH
+  if (!ld_library_path_backup.empty()) {
+    setenv("LD_LIBRARY_PATH", ld_library_path_backup.c_str(), 1);
+  }
 }
 TEST_F(UtestFusionPassExecutor, ArtifactSelector_RegisterWithLoadedBridge) {
   const auto ret = RegisterPythonPassesFromPlugin();
