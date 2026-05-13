@@ -488,8 +488,6 @@ Status KernelTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items) {
 Status KernelTaskCodeBuilder::RenderDistHelper(std::vector<DeclNode *> &items) {
   items.push_back(ast_.Field("constexpr const size_t", "max_launch_cfg_num = 8UL"));
   items.push_back(ast_.Field("constexpr int64_t", "kDImEndFlag = std::numeric_limits<int64_t>::min()"));
-  items.push_back(BuildLaunchKernelCfgHolder());
-  items.push_back(BuildLaunchKernelConfig());
   items.push_back(BuildAssembleLaunchConfig());
   items.push_back(BuildKernelTaskDistribute());
   items.push_back(ast_.Field("constexpr uint32_t", "kAicpuArgsExtInfoAddrOffset",
@@ -502,25 +500,6 @@ Status KernelTaskCodeBuilder::RenderDistHelper(std::vector<DeclNode *> &items) {
   items.push_back(BuildAicpuKernelTaskDistribute());
   items.push_back(BuildGetEventIdAddr());
   return SUCCESS;
-}
-
-StructDecl *KernelTaskCodeBuilder::BuildLaunchKernelCfgHolder() const {
-  return ast_.Struct("LaunchKernelCfgHolder", {
-      ast_.Field("aclrtLaunchKernelCfg", "cfg{}"),
-      ast_.Field("aclrtLaunchKernelAttr", "attrs[max_launch_cfg_num]"),
-  });
-}
-
-StructDecl *KernelTaskCodeBuilder::BuildLaunchKernelConfig() const {
-  return ast_.Struct("LaunchKernelConfig", {
-      ast_.Field("uint8_t", "schedule_mode{0U}"),
-      ast_.Field("aclrtEngineType", "engine_type{ACL_RT_ENGINE_TYPE_AIC}"),
-      ast_.Field("uint32_t", "block_dim_offset{0U}"),
-      ast_.Field("bool", "is_block_task_prefetch{false}"),
-      ast_.Field("bool", "is_data_dump{false}"),
-      ast_.Field("uint16_t", "time_out{0U}"),
-      ast_.Field("uint32_t", "local_memory_size{0U}"),
-  });
 }
 
 FunctionDef *KernelTaskCodeBuilder::BuildAssembleLaunchConfig() const {
