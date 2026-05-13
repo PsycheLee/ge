@@ -397,10 +397,19 @@ GeRootModelPtr CreateGeRootModelWithCustAicpuOp() {
 GeRootModelPtr CreateGeRootModelWithTfAicpuOp() {
   auto graph = gert::ShareGraph::Aicpu4thGraph();
   graph->TopologicalSorting();
+  for (const auto &node : graph->GetDirectNode()) {
+    auto op_desc = node->GetOpDesc();
+    if ((op_desc != nullptr) && (op_desc->GetType() == "Add")) {
+      op_desc->AppendIrInput("x1", kIrInputRequired);
+      op_desc->AppendIrInput("x2", kIrInputRequired);
+      op_desc->AppendIrOutput("y", kIrOutputRequired);
+    }
+  }
   gert::GeModelBuilder builder(graph);
   gert::AiCpuTfTaskDefFaker tf_aicpu_task_def_faker;
+  gert::AiCpuCCTaskDefFaker aicpu_task_def_faker;
   auto ge_root_model = builder.AddTaskDef("add1", tf_aicpu_task_def_faker)
-                              .AddTaskDef("add2", tf_aicpu_task_def_faker)
+                              .AddTaskDef("add2", aicpu_task_def_faker.SetNeedMemcpy(false))
                               .BuildGeRootModel();
   auto &compute_graph = ge_root_model->GetRootGraph();
 
@@ -437,6 +446,18 @@ GeRootModelPtr CreateGeRootModelWithTfAicpuOp() {
         kernel_ex_def->set_kernel_ext_info_size(ext_info.size());
         kernel_ex_def->set_task_info("kernel_ex_test_task");
         kernel_ex_def->set_task_info_size(kernel_ex_def->task_info().size());
+      }
+      if ((task_def != nullptr) && task_def->has_kernel()) {
+        task_def->mutable_kernel()->mutable_context()->set_kernel_type(6U);
+        auto ext_info = GetFakeExtInfo();
+        auto kernel_def = task_def->mutable_kernel();
+        AicpuTaskArgs args = {};
+        args.head.length = sizeof(args);
+        args.head.ioAddrNum = 3;
+        kernel_def->set_args(reinterpret_cast<const char *>(&args), args.head.length);
+        kernel_def->set_args_size(args.head.length);
+        kernel_def->set_kernel_ext_info(ext_info.c_str(), ext_info.size());
+        kernel_def->set_kernel_ext_info_size(ext_info.size());
       }
     }
   }
