@@ -41,7 +41,8 @@ graphStatus InferFunctionStub(Operator &op) { return GRAPH_SUCCESS; }
 const char *const kKernelLibName = "DNN_VM_GE_LOCAL";
 class UtestGeGenerator : public testing::Test {
  protected:
-  void SetUp() {
+  // 整个测试套件只执行一次，避免每个用例都执行7次system()调用
+  static void SetUpTestSuite() {
     std::string opp_path = __FILE__;
     opp_path = opp_path.substr(0, opp_path.rfind("/") + 1);
     mmSetEnv(kEnvName, opp_path.c_str(), 1);
@@ -62,21 +63,32 @@ class UtestGeGenerator : public testing::Test {
     inner_tiling_path += kOpMaster;
     system(("touch " + inner_tiling_path).c_str());
     system(("echo 'op tiling:456 ' > " + inner_tiling_path).c_str());
-
-    // register infer func of data/netoutput
-    OperatorFactoryImpl::RegisterInferShapeFunc("Data", InferFunctionStub);
-    OperatorFactoryImpl::RegisterInferShapeFunc("NetOutput", InferFunctionStub);
   }
 
-  void TearDown() {
+  // 整个测试套件结束后清理一次
+  static void TearDownTestSuite() {
     std::string opp_path = __FILE__;
     opp_path = opp_path.substr(0, opp_path.rfind("/") + 1);
-    mmSetEnv(kEnvName, opp_path.c_str(), 1);
 
     std::string path_vendors = opp_path + "vendors";
     system(("rm -rf " + path_vendors).c_str());
     std::string path_so = opp_path + kInner;
     system(("rm -rf " + path_so).c_str());
+  }
+
+  // 每个用例的轻量级初始化
+  void SetUp() {
+    std::string opp_path = __FILE__;
+    opp_path = opp_path.substr(0, opp_path.rfind("/") + 1);
+    mmSetEnv(kEnvName, opp_path.c_str(), 1);
+    
+    // register infer func of data/netoutput
+    OperatorFactoryImpl::RegisterInferShapeFunc("Data", InferFunctionStub);
+    OperatorFactoryImpl::RegisterInferShapeFunc("NetOutput", InferFunctionStub);
+  }
+
+  // 每个用例的轻量级清理
+  void TearDown() {
     OperatorFactoryImpl::operator_infershape_funcs_->erase("Data");
     OperatorFactoryImpl::operator_infershape_funcs_->erase("NetOutput");
   }
