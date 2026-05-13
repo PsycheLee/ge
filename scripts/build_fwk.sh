@@ -275,13 +275,28 @@ build_graphengine()
   BUILD_PATH="${BASEPATH}/${BUILD_RELATIVE_PATH}"
   mk_dir "${BUILD_PATH}"
   cd "${BUILD_PATH}"
-  if [[ "X$CMAKE_BUILD_TYPE" = "XGCOV" ]]; then
+if [[ "X$CMAKE_BUILD_TYPE" = "XGCOV" ]]; then
     if [[ "X$ENABLE_GE_COV" = "Xon" ]]; then
       ENABLE_GCOV="true"
       echo "[INFO] Coverage mode enabled (-c parameter), GCOV=true"
     else
+      ENABLE_GCOV="false"
       echo "[INFO] Coverage mode disabled (no -c parameter), GCOV=false"
     fi
+    # 检测架构，ARM架构上不启用ASAN（性能开销太大，约为x86的5-8倍）
+    ARCH=$(uname -m)
+    if [[ "X$ARCH" != "Xaarch64" ]]; then
+      # x86架构：启用ASAN
+      if [[ "X$ENABLE_PARSER_UT" != "Xon" ]] && [[ "X$ENABLE_PARSER_ST" != "Xon" ]]; then
+        ENABLE_ASAN="true"
+        echo "[INFO] ASAN enabled on x86 architecture (${ARCH})"
+      fi
+    else
+      # ARM架构：不启用ASAN，避免性能问题
+      ENABLE_ASAN="false"
+      echo "[INFO] ASAN disabled on ARM architecture (aarch64) due to high performance overhead (~5-8x vs x86)"
+    fi
+  fi
     if [[ "X$ENABLE_PARSER_UT" != "Xon" ]] && [[ "X$ENABLE_PARSER_ST" != "Xon" ]]; then
       ENABLE_ASAN="true"
     fi
