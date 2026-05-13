@@ -301,6 +301,209 @@ GE作为CANN栈的核心组件，与以下模块交互：
 4. **Workspace传递**：通过Outputs的AdditionalOutputIndex::kWorkSpace传递
 5. **ArgsIoAddrsUpdater刷新范围**：仅刷新I/O地址，不包含workspace
 
+## 类关系设计（Mode B）
+
+### Mode B 核心类 UML 图
+
+```mermaid
+classDiagram
+    %% ===== 算子接口继承（菱形继承） =====
+    class BaseCustomOp {
+        <<interface>>
+    }
+    
+    class EagerExecuteOp {
+        <<interface>>
+        +Execute(ctx) graphStatus
+    }
+    
+    class ArgsUpdateSinkableOp {
+        <<interface>>
+        +UpdateHostArgs(ctx) graphStatus
+    }
+    
+    BaseCustomOp <|-- EagerExecuteOp : virtual
+    BaseCustomOp <|-- ArgsUpdateSinkableOp : virtual
+    
+    %% Mode B 算子同时继承两个接口（解决菱形继承）
+    class MyModeBOp {
+        +Execute(ctx) graphStatus
+        +UpdateHostArgs(ctx) graphStatus
+    }
+    
+    EagerExecuteOp <|-- MyModeBOp
+    ArgsUpdateSinkableOp <|-- MyModeBOp
+    
+    %% ===== Context 继承体系 =====
+    class EagerOpExecutionContext {
+        +GetStream() rtStream
+        +GetInputTensor(index) Tensor*
+        +GetOutputTensor(index) Tensor*
+        +LaunchKernel(func, dim, KernelArgs, stream) graphStatus
+    }
+    
+    class UpdateHostArgsContext {
+        +GetInputTensorAddr(index) uintptr_t
+        +GetOutputTensorAddr(index) uintptr_t
+        +GetWorkspaceAddr() uintptr_t
+        +GetHostArgsBuffer() void*
+        +GetHostArgsSize() size_t
+        +GetDeviceArgs() void*
+    }
+    
+    EagerOpExecutionContext <|-- UpdateHostArgsContext
+    note for UpdateHostArgsContext "POD约束：无新增成员\nsizeof == sizeof(EagerOpExecutionContext)"
+    
+    %% ===== KernelLauncher =====
+    class KernelLauncher {
+        <<interface>>
+        +Launch(func, dim, KernelArgs, stream) graphStatus
+    }
+    
+    class SinkOpKernelLauncher {
+        -task_info_ : CustomTaskInfo*
+        +Launch(func, dim, args, stream) graphStatus
+    }
+    
+    KernelLauncher <|-- SinkOpKernelLauncher
+    
+    %% ===== CustomTaskInfo Mode B 成员 =====
+    class CustomTaskInfo {
+        -kernel_launcher_ : unique_ptr~KernelLauncher~
+        -eager_context_holder_ : KernelContextHolder
+        -args_io_addrs_updater_ : ArgsIoAddrsUpdater
+        -args_update_op_ : ArgsUpdateSinkableOp*
+        -args_memory_info_ : ArgsMemoryInfo
+        -host_args_addr_ : uint64_t
+        -device_args_addr_ : uint64_t
+        -segment_id_ : uint32_t
+        -args_size_ : size_t
+        +DoLaunchKernel(func, dim, KernelArgs, stream) graphStatus
+        +UpdateHostArgs(active_mem_base_addr) graphStatus
+        +Distribute() Status
+    }
+    
+    CustomTaskInfo *-- SinkOpKernelLauncher : kernel_launcher_
+    CustomTaskInfo o-- ArgsMemoryInfo : args_memory_info_
+    CustomTaskInfo --> ArgsUpdateSinkableOp : args_update_op_
+    SinkOpKernelLauncher --> CustomTaskInfo : task_info_（反向指针）
+    
+    %% ===== Mode B 数据结构 =====
+    class KernelArgs {
+        +args_buf : void*
+        +args_size : size_t
+        +placement : Placement
+    }
+    
+    enum Placement {
+        kPlacementHost
+        kPlacementDevice
+    }
+    
+    class ArgsMemoryInfo {
+        +host_addr : void*
+        +args_size : size_t
+        +device_addr : void*
+    }
+    
+    KernelArgs --> Placement : placement
+    ArgsMemoryInfo ..> CustomTaskInfo : args_memory_info_成员
+    
+    %% ===== AdditionalInput placeholder =====
+    note for CustomTaskInfo "Distribute时：\nkArgsMemoryInfo placeholder = nullptr\nDoLaunchKernel时：\n填充 args_memory_info_ 指针"
+```
+
+### Mode B 调用流程
+
+```mermaid
+sequenceDiagram
+    participant Op as ModeB算子
+    participant Ctx as EagerOpExecutionContext
+    participant Launcher as SinkOpKernelLauncher
+    participant TaskInfo as CustomTaskInfo
+    participant VaPool as VaPoolManager
+    participant UpdateCtx as UpdateHostArgsContext
+    
+    %% Distribute 阶段
+    rect rgb(200, 220, 240)
+        Note over TaskInfo: Distribute 阶段
+        TaskInfo->>TaskInfo: args_update_op_ = dynamic_cast&lt;ArgsUpdateSinkableOp*&gt;
+        TaskInfo->>TaskInfo: kernel_launcher_ = make_unique&lt;SinkOpKernelLauncher&gt;(this)
+        TaskInfo->>Ctx: 构造 eager_context_holder_
+        Note right of Ctx: AdditionalInputs:\nkKernelLauncher + kArgsMemoryInfo(nullptr)
+        TaskInfo->>Op: Execute(eager_context)
+    end
+    
+    %% Execute 阶段
+    rect rgb(240, 220, 200)
+        Note over Op: Execute 阶段
+        Op->>Op: 构造 KernelArgs{buf, size, placement}
+        Op->>Ctx: GetStream() → stream
+        Op->>Ctx: LaunchKernel(func, dim, args, stream)
+        Ctx->>Launcher: launcher->Launch(func, dim, args, stream)
+        Launcher->>TaskInfo: task_info_->DoLaunchKernel(...)
+    end
+    
+    %% DoLaunchKernel 阶段
+    rect rgb(220, 240, 220)
+        Note over TaskInfo: DoLaunchKernel 阶段
+        TaskInfo->>VaPool: Allocate(args_size, result)
+        VaPool-->>TaskInfo: {va_ptr, host_addr, size, segment_id}
+        TaskInfo->>TaskInfo: 根据 placement 选择拷贝方式\nmemcpy_s 或 aclrtMemcpy D2H
+        TaskInfo->>TaskInfo: args_memory_info_ = {host_addr, size, va_ptr}
+        TaskInfo->>Ctx: MutableInput(kArgsMemoryInfo)->Set(&args_memory_info_)
+        Note right of Ctx: placeholder 已填充
+        TaskInfo->>TaskInfo: aclrtLaunchKernelWithConfig(func, ...)
+    end
+    
+    %% UpdateHostArgs 阶段（执行时）
+    rect rgb(255, 230, 200)
+        Note over TaskInfo: UpdateHostArgs 阶段（执行时刷新）
+        TaskInfo->>TaskInfo: 判断 args_update_op_ != nullptr（Mode B）
+        TaskInfo->>TaskInfo: ArgsIoAddrsUpdater::GetArgsMemAllocationAndOffset
+        TaskInfo->>TaskInfo: 计算 new_addr = active_mem_base_addr[allocation_id] + offset
+        TaskInfo->>UpdateCtx: reinterpret_cast&lt;UpdateHostArgsContext*&gt;(eager_context)
+        TaskInfo->>UpdateCtx: MutableInput/MutableOutput 更新 I/O 地址
+        TaskInfo->>Op: args_update_op_->UpdateHostArgs(update_ctx)
+        Op->>UpdateCtx: GetInputTensorAddr/GetOutputTensorAddr 获取最新地址
+        Op->>UpdateCtx: GetHostArgsBuffer/GetHostArgsSize 获取 args buffer
+        Op->>Op: 填充 args 内容到 host_args_buffer
+    end
+```
+
+### Placeholder 机制
+
+```mermaid
+flowchart TB
+    subgraph Distribute["Distribute 阶段"]
+        A1["构造 KernelLauncher"]
+        A2["构造 eager_context_holder_"]
+        A3["AdditionalInputs:\nkKernelLauncher = launcher.get()\nkArgsMemoryInfo = nullptr (placeholder)"]
+        A4["算子 Execute"]
+    end
+    
+    subgraph DoLaunch["DoLaunchKernel 阶段"]
+        B1["VaPoolManager::Allocate"]
+        B2["填充 args_memory_info_ 成员变量"]
+        B3["拷贝 args buffer\n(根据 placement)"]
+        B4["MutableInput(kArgsMemoryInfo)->Set\n填充 placeholder"]
+        B5["aclrtLaunchKernelWithConfig"]
+    end
+    
+    subgraph Update["UpdateHostArgs 阶段"]
+        C1["算子调用 GetHostArgsBuffer"]
+        C2["从 ArgsMemoryInfo->host_addr 获取"]
+        C3["算子填充 args 内容"]
+    end
+    
+    Distribute --> DoLaunch
+    DoLaunch --> Update
+    
+    A3 -.->|"nullptr 占位"| B4
+    B2 -.->|"成员变量"| C2
+    B4 -.->|"填充指针"| C2
+```
+
 ---
 
 # Mode B Operator-Controlled Refresh需求分析&设计
@@ -346,29 +549,69 @@ class ArgsUpdateSinkableOp : virtual public BaseCustomOp {
 };
 }  // namespace ge
 
-// 算子继承示例
+// 算子继承示例（Mode B）
 class MyOp : public EagerExecuteOp, public ArgsUpdateSinkableOp {
  public:
-  graphStatus Execute(EagerOpExecutionContext *ctx) override { /* ... */ }
+  // Execute 方法：构造 args 并调用 LaunchKernel
+  graphStatus Execute(EagerOpExecutionContext *ctx) override {
+    // 1. 获取输入输出 Tensor
+    auto *x = ctx->GetInputTensor(0);  // 输入 x
+    auto *z = ctx->GetOutputTensor(0); // 输出 z
+    
+    GE_ASSERT_NOTNULL(x);
+    GE_ASSERT_NOTNULL(z);
+    
+    // 2. 获取 kernel 函数句柄和 block_dim
+    aclrtFuncHandle func = GetKernelFunc();
+    uint32_t block_dim = CalcBlockDim(x->GetShape());
+    
+    // 3. 构造 args buffer（算子自主管理）
+    // Mode B 算子自己准备 args 内容，框架不自动刷新
+    void *buf = PrepareArgsBuffer();  // 算子自定义方法
+    size_t size = GetArgsSize();      // args 大小
+    
+    // 4. 构造 KernelArgs（必须指定 placement）
+    KernelArgs args{buf, size, kPlacementHost};  // args_buf 在 host 内存
+    
+    // 5. 获取执行流
+    rtStream stream = ctx->GetStream();
+    
+    // 6. 调用 LaunchKernel（框架封装 VA 分配、拷贝、kernel launch）
+    graphStatus ret = ctx->LaunchKernel(func, block_dim, args, stream);
+    if (ret != GRAPH_SUCCESS) {
+      GELOGE(ret, "LaunchKernel failed");
+      return ret;
+    }
+    
+    return GRAPH_SUCCESS;
+  }
   
+  // UpdateHostArgs 方法：执行时刷新 args 内容
   graphStatus UpdateHostArgs(UpdateHostArgsContext *ctx) override {
     // 使用便捷接口获取最新I/O地址
     void *input_addr = ctx->GetInputTensorAddr(0);
     void *output_addr = ctx->GetOutputTensorAddr(0);
     
     // 获取workspace地址（封装后的便捷接口）
-    void *workspace_addr = ctx->GetWorkspaceAddr(0);
+    void *workspace_addr = ctx->GetWorkspaceAddr();
     
-    // 获取host args buffer
+    // 获取host args buffer（用于填充刷新内容）
     void *host_args = ctx->GetHostArgsBuffer();
     size_t args_size = ctx->GetHostArgsSize();
     void *device_args = ctx->GetDeviceArgs();  // VA地址（特定场景使用）
     
-    // 填充args内容
+    // 填充 args 内容到 host_args
+    // 算子根据新的 I/O 地址自主更新 args 内容
     // ...
     
     return GRAPH_SUCCESS;
   }
+  
+ private:
+  aclrtFuncHandle GetKernelFunc() { return kernel_func_; }
+  uint32_t CalcBlockDim(const Shape &shape) { /* ... */ }
+  void *PrepareArgsBuffer() { /* 算子自主准备 args buffer */ }
+  size_t GetArgsSize() { /* 返回 args 大小 */ }
 };
 ```
 
@@ -396,7 +639,7 @@ UpdateHostArgsContext完全继承EagerOpExecutionContext，提供I/O地址获取
 | 输入项 | 来源 | 说明 |
 |--------|------|------|
 | EagerOpExecutionContext | 已有 | 提供MutableInput/MutableOutput/GetInputTensor/GetInputValue等接口 |
-| AdditionalInputs | Distribute构造 | kHostArgsBuffer/kHostArgsSize/kDeviceArgs传递args信息（新增） |
+| AdditionalInputs | Distribute构造 | kArgsMemoryInfo传递args信息（ArgsMemoryInfo结构体指针） |
 | workspace | AdditionalOutput | 通过Outputs携带（AdditionalOutputIndex::kWorkSpace） |
 
 #### 3. 处理
@@ -444,22 +687,40 @@ void *UpdateHostArgsContext::GetWorkspaceAddr(size_t index) const {
   return (ws_vec != nullptr && index < ws_vec->size()) ? ws_vec[index]->GetAddr() : nullptr;
 }
 
-// 4. 通过AdditionalInput机制获取（需要Distribute时设置）
+// 4. 通过ArgsMemoryInfo结构体获取（合并placeholder）
 void *UpdateHostArgsContext::GetHostArgsBuffer() const {
   auto additional_input_index = GetAdditionalInputStartIndex();  // 继承自EagerOpExecutionContext
-  return GetInputValue<void*>(additional_input_index + static_cast<size_t>(AdditionalInputIndex::kHostArgsBuffer));
+  if (additional_input_index < 0) {
+    return nullptr;
+  }
+  auto *args_info = GetInputValue<ArgsMemoryInfo*>(
+      static_cast<size_t>(additional_input_index) +
+      static_cast<size_t>(AdditionalInputIndex::kArgsMemoryInfo));
+  return args_info != nullptr ? args_info->host_addr : nullptr;
 }
 
-// 5. 通过AdditionalInput机制获取
+// 5. 通过ArgsMemoryInfo结构体获取
 size_t UpdateHostArgsContext::GetHostArgsSize() const {
   auto additional_input_index = GetAdditionalInputStartIndex();
-  return GetInputValue<size_t>(additional_input_index + static_cast<size_t>(AdditionalInputIndex::kHostArgsSize));
+  if (additional_input_index < 0) {
+    return 0;
+  }
+  auto *args_info = GetInputValue<ArgsMemoryInfo*>(
+      static_cast<size_t>(additional_input_index) +
+      static_cast<size_t>(AdditionalInputIndex::kArgsMemoryInfo));
+  return args_info != nullptr ? args_info->args_size : 0;
 }
 
-// 6. 通过AdditionalInput机制获取VA地址
+// 6. 通过ArgsMemoryInfo结构体获取VA地址
 void *UpdateHostArgsContext::GetDeviceArgs() const {
   auto additional_input_index = GetAdditionalInputStartIndex();
-  return GetInputValue<void*>(additional_input_index + static_cast<size_t>(AdditionalInputIndex::kDeviceArgs));
+  if (additional_input_index < 0) {
+    return nullptr;
+  }
+  auto *args_info = GetInputValue<ArgsMemoryInfo*>(
+      static_cast<size_t>(additional_input_index) +
+      static_cast<size_t>(AdditionalInputIndex::kArgsMemoryInfo));
+  return args_info != nullptr ? args_info->device_addr : nullptr;
 }
 
 **POD约束实现原理**：
@@ -550,7 +811,7 @@ graphStatus MyOp::UpdateHostArgs(UpdateHostArgsContext *ctx) override {
 
 #### 1. 介绍
 
-Mode B算子通过 `LaunchKernel(func, dim, args)` 调用 KernelLauncher，args 为 KernelArgs 结构体（包含 args_buf、args_size、placement）。Context通过AdditionalInput携带Launch信息，LaunchKernel在回调中填充placeholder。
+Mode B算子通过 `LaunchKernel(func, dim, args, stream)` 调用 KernelLauncher，args 为 KernelArgs 结构体（包含 args_buf、args_size、placement），stream 为执行流。Context通过AdditionalInput携带Launch信息，LaunchKernel在回调中填充placeholder。
 
 #### 2. 输入
 
@@ -572,23 +833,23 @@ Distribute阶段:
     ├─ 构造 kernel_launcher_ = make_unique<SinkOpKernelLauncher>(this)
     ├─ 构造 eager_context_holder_
     │   Inputs: [input tensors][output tensors]
-    │   AdditionalInputs: {sink_only_allocator_, stream_, kernel_launcher_.get(), nullptr, nullptr, nullptr}
+    │   AdditionalInputs: {sink_only_allocator_, stream_, kernel_launcher_.get(), nullptr}
     │   Outputs: [output tensors][ws_vec（AdditionalOutput）]
-    │   注：后3个参数为placeholder（kHostArgsBuffer/kHostArgsSize/kDeviceArgs，索引 3/4/5）
+    │   注：第4个参数为placeholder（kArgsMemoryInfo，索引 3）
     ├─ 调用 eager_execute_op_ptr->Execute(eager_context)
     │
 
 Execute阶段（算子内部）:
   算子Execute():
     ├─ 构造 KernelArgs args{buf, size, placement}
-    ├─ ctx->LaunchKernel(func, block_dim, args)
+    ├─ stream = ctx->GetStream()
+    ├─ ctx->LaunchKernel(func, block_dim, args, stream)
     │
 
 LaunchKernel调用链（Context → KernelLauncher）:
-  EagerOpExecutionContext::LaunchKernel(func, dim, args):
+  EagerOpExecutionContext::LaunchKernel(func, dim, args, stream):
     ├─ 从 Context 获取 KernelLauncher:
     │   - launcher = GetInputValue(kKernelLauncher)
-    │   - stream = GetStream() → 执行流
     ├─ 调用 launcher->Launch(func, dim, args, stream)
     │   → SinkOpKernelLauncher::Launch（虚函数）
     │   → CustomTaskInfo::DoLaunchKernel（非静态方法）
@@ -754,8 +1015,8 @@ CustomTaskInfo::Distribute() {
   // 构造eager_context_holder（需要扩展AdditionalInput）
   eager_context_holder_ = gert::KernelRunContextBuilder()
       .Inputs(GetHoldersRawPtr(inputs_holder))  // Normal inputs: [inputs][outputs]
-      .Inputs({sink_only_allocator_, stream_, kernel_launcher_.get(),  // kKernelLauncher
-               nullptr, nullptr, nullptr})  // placeholder: kHostArgsBuffer/kHostArgsSize/kDeviceArgs
+.Inputs({sink_only_allocator_, stream_, kernel_launcher_.get(),  // kKernelLauncher
+                nullptr})  // placeholder: kArgsMemoryInfo
       .Outputs(GetHoldersRawPtr(outputs_holder))
       .Outputs({&ws_vec})  // workspace通过AdditionalOutput传递
       .Build(op_desc_);
@@ -854,7 +1115,7 @@ if (args_update_op != nullptr) {
 
 eager_context_holder_ = gert::KernelRunContextBuilder()
     .Inputs(GetHoldersRawPtr(inputs_holder))
-    .Inputs(additional_inputs)  // 6个参数（前3个固定，后3个placeholder）
+    .Inputs(additional_inputs)  // 4个参数（前3个固定，第4个placeholder）
     .Outputs(GetHoldersRawPtr(outputs_holder))
     .Outputs({&ws_vec})
     .Build(op_desc_);

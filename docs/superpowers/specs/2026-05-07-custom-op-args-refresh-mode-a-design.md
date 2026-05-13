@@ -59,6 +59,177 @@
 3. **依赖 rt model 捕获**：aclrtLaunchKernelWithConfig 在rt model上下文中调用时，device侧args指针被rt model捕获
 4. **依赖现有刷新链路**：ArgsIoAddrsUpdater、TaskArgsRefreshInfo、ModelArgsManager 已完整实现
 
+## 类关系设计（Mode A）
+
+### Mode A 核心类 UML 图
+
+```mermaid
+classDiagram
+    %% ===== LaunchKernel 调用链 =====
+    class EagerExecuteOp {
+        <<interface>>
+        +Execute(ctx) graphStatus
+    }
+    
+    class EagerOpExecutionContext {
+        +GetStream() rtStream
+        +GetInputTensor(index) Tensor*
+        +GetOutputTensor(index) Tensor*
+        +MallocWorkSpace(size) void*
+        +LaunchKernel(func, dim, args, stream) graphStatus
+    }
+    
+    class KernelLauncher {
+        <<interface>>
+        +Launch(func, dim, AnnotatedKernelArgs, stream) graphStatus
+    }
+    
+    class SinkOpKernelLauncher {
+        -task_info_ : CustomTaskInfo*
+        +Launch(func, dim, args, stream) graphStatus
+    }
+    
+    KernelLauncher <|-- SinkOpKernelLauncher
+    EagerExecuteOp ..> EagerOpExecutionContext : Execute使用
+    
+    %% ===== CustomTaskInfo 核心成员 =====
+    class CustomTaskInfo {
+        -kernel_launcher_ : unique_ptr~KernelLauncher~
+        -eager_context_holder_ : KernelContextHolder
+        -args_io_addrs_updater_ : ArgsIoAddrsUpdater
+        -slot_descs_ : vector~ArgSlotDesc~
+        -host_args_addr_ : uint64_t
+        -device_args_addr_ : uint64_t
+        -segment_id_ : uint32_t
+        -args_size_ : size_t
+        +DoLaunchKernel(func, dim, args, stream) graphStatus
+        +SaveSlotDescs(descs) void
+        +GetTaskArgsRefreshInfos(infos) Status
+        +Distribute() Status
+    }
+    
+    CustomTaskInfo *-- SinkOpKernelLauncher : kernel_launcher_
+    CustomTaskInfo *-- ArgsIoAddrsUpdater : args_io_addrs_updater_
+    SinkOpKernelLauncher --> CustomTaskInfo : task_info_（反向指针）
+    
+    %% ===== AnnotatedKernelArgs 数据结构 =====
+    class AnnotatedKernelArgs {
+        -impl_ : AnnotatedKernelArgsImpl*
+        +GetSlotDescs() const vector~ArgSlotDesc~
+    }
+    
+    class AnnotatedKernelArgsImpl {
+        -buffer : vector~uint8_t~
+        -slot_descs : vector~ArgSlotDesc~
+    }
+    
+    class ArgSlotDesc {
+        +type : ArgSlotType
+        +io_index : size_t
+        +byte_offset : size_t
+    }
+    
+    enum ArgSlotType {
+        INPUT
+        OUTPUT
+        WORKSPACE
+    }
+    
+    AnnotatedKernelArgs *-- AnnotatedKernelArgsImpl : impl_
+    AnnotatedKernelArgsImpl o-- ArgSlotDesc : slot_descs
+    ArgSlotDesc --> ArgSlotType : type
+    
+    %% ===== VaPoolManager =====
+    class VaPoolManager {
+        -segments_ : vector~VaPoolSegment~
+        -device_id_ : uint32_t
+        +Init(device_id, initial_pool_size) Status
+        +Allocate(size, result) Status
+        +BindAllPhysicalMemory() Status
+        +Release() void
+    }
+    
+    class VaPoolSegment {
+        +va_base : void*
+        +va_size : size_t
+        +va_used_offset : size_t
+        +host_args : unique_ptr~uint8_t[]~
+        +host_args_ptr : uint8_t*
+        +host_used_offset : size_t
+        +physical_mem : void*
+        +bound : bool
+    }
+    
+    class AllocationResult {
+        +va_ptr : void*
+        +host_addr : void*
+        +size : size_t
+        +segment_id : uint32_t
+    }
+    
+    VaPoolManager o-- VaPoolSegment : segments_
+    VaPoolManager ..> AllocationResult : Allocate返回
+    
+    %% ===== ArgsIoAddrsUpdater =====
+    class ArgsIoAddrsUpdater {
+        -v_mem_allocation_id_and_offset_ : vector~MemAllocationAndOffset~
+        +Init(logical_mem_allocations, logical_addrs, mem_types) Status
+        +GetTaskArgsRefreshInfos(infos, base_offset) void
+        +GetArgsMemAllocationAndOffset(result) void
+    }
+    
+    class TaskArgsRefreshInfo {
+        +id : uint32_t
+        +offset : uint64_t
+        +io_index : uint64_t
+        +args_offset : uint64_t
+        +args_host_addr : uint64_t
+        +args_device_addr : uint64_t
+    }
+    
+    ArgsIoAddrsUpdater ..> TaskArgsRefreshInfo : 构造刷新信息
+```
+
+### Mode A 调用流程
+
+```mermaid
+sequenceDiagram
+    participant Op as EagerExecuteOp（算子）
+    participant Ctx as EagerOpExecutionContext
+    participant Launcher as SinkOpKernelLauncher
+    participant TaskInfo as CustomTaskInfo
+    participant VaPool as VaPoolManager
+    
+    %% Distribute 阶段
+    rect rgb(200, 220, 240)
+        Note over TaskInfo: Distribute 阶段
+        TaskInfo->>TaskInfo: kernel_launcher_ = make_unique&lt;SinkOpKernelLauncher&gt;(this)
+        TaskInfo->>Ctx: 构造 eager_context_holder_
+        TaskInfo->>Op: Execute(eager_context)
+    end
+    
+    %% Execute 阶段
+    rect rgb(240, 220, 200)
+        Note over Op: Execute 阶段（算子内部）
+        Op->>Op: 构造 AnnotatedKernelArgs(InputAddr/OutputAddr + 数据)
+        Op->>Ctx: GetStream() → stream
+        Op->>Ctx: LaunchKernel(func, dim, args, stream)
+        Ctx->>Launcher: GetInputValue(kKernelLauncher) → launcher
+        Ctx->>Launcher: launcher->Launch(func, dim, args, stream)
+    end
+    
+    %% DoLaunchKernel 阶段
+    rect rgb(220, 240, 220)
+        Note over TaskInfo: DoLaunchKernel 阶段
+        Launcher->>TaskInfo: task_info_->DoLaunchKernel(func, dim, args, stream)
+        TaskInfo->>VaPool: Allocate(args_size, result)
+        VaPool-->>TaskInfo: {va_ptr, host_addr, size, segment_id}
+        TaskInfo->>TaskInfo: memcpy(host_addr, buffer, size)
+        TaskInfo->>TaskInfo: SaveSlotDescs(args.GetSlotDescs())
+        TaskInfo->>TaskInfo: aclrtLaunchKernelWithConfig(func, dim, va_ptr, ...)
+    end
+```
+
 ---
 
 # 特性1：VaPoolManager基础设施
@@ -101,6 +272,13 @@ ParseModelTaskDef:
 |--------|------|------|
 | VA基址 | VaPoolManager | 连续VA空间，不消耗物理内存 |
 | host buffer | VaPoolManager | 对应host侧args buffer |
+| args_table_segment_id | ModelArgsManager | **内置算子args所在的segment_id（ParseModelTaskDef时获取，用于后续地址合并判断）** |
+
+**args_table_segment_id定义**：
+- ParseModelTaskDef阶段，VaPoolManager初始化并分配内置算子args
+- 此时获取的segment_id（通常是0）即为args_table_segment_id
+- args_table_segment_id用于ModelArgsManager判断哪些自定义算子地址需要合并到args_table H2D流程
+- 判断逻辑：segment_id == args_table_segment_id → AppendCustomOpPartition
 
 ### 功能需求2：VA地址分配
 
@@ -135,8 +313,13 @@ VaPoolManager::Allocate(size, result):
 |--------|------|------|
 | va_ptr | AllocationResult | device侧地址（rt model捕获） |
 | host_addr | AllocationResult | host侧地址（刷新写入） |
-| size | AllocationResult | 分配的大小 |
+| size | AllocationResult | 分配的大小（记录分配实际大小，便于后续扩展如对齐） |
 | segment_id | AllocationResult | 所属segment（用于外部合并地址） |
+
+**AllocationResult.size字段说明**：
+- 记录VaPoolManager分配的实际大小（当前与请求大小相同）
+- 便于后续扩展（如对齐、内存池管理等）
+- CustomTaskInfo可通过size字段确认分配大小，无需额外存储args_size
 
 ### 功能需求3：PA绑定
 
@@ -308,8 +491,9 @@ struct AllocationResult {
 1. ParseModelTaskDef检测 → VaPoolManager::Init
 2. AllocModelArgs → **所有args（内置算子+自定义算子）从VaPoolManager申请**
 3. **CustomTaskInfo::Distribute**：
-   - 构造 Context（AdditionalInput携带Launch信息）
-   - 调算子Execute → LaunchKernel
+   - 构造 KernelLauncher（SinkOpKernelLauncher持有task_info指针）
+   - 构造 Context（AdditionalInput携带kernel_launcher_.get()）
+   - 算子Execute → ctx->LaunchKernel → KernelLauncher::Launch → CustomTaskInfo::DoLaunchKernel
    - VaPoolManager::Allocate返回segment_id
    - ArgsIoAddrsUpdater::Init（Execute后，slot_descs_已填充）
 4. Distribute后 → BindAllPhysicalMemory
@@ -444,6 +628,64 @@ AnnotatedKernelArgs内嵌地址槽描述，LaunchKernel封装VA分配、H2D、ke
 | buffer | AnnotatedKernelArgs::Impl | 线性byte buffer，存放所有参数 |
 | slot_descs | AnnotatedKernelArgs::Impl | 地址槽描述表 |
 
+#### 5. 算子伪码示例
+
+```cpp
+// Mode A 自定义算子示例（如 Add 算子）
+class AddOp : public EagerExecuteOp {
+ public:
+  // 算子必须实现 Execute 方法
+  graphStatus Execute(EagerOpExecutionContext *ctx) override {
+    // 1. 获取输入输出 Tensor
+    auto *x = ctx->GetInputTensor(0);  // 输入 x
+    auto *y = ctx->GetInputTensor(1);  // 输入 y
+    auto *z = ctx->GetOutputTensor(0); // 输出 z
+    
+    GE_ASSERT_NOTNULL(x);
+    GE_ASSERT_NOTNULL(y);
+    GE_ASSERT_NOTNULL(z);
+    
+    // 2. 获取 kernel 函数句柄和 block_dim
+    aclrtFuncHandle func = GetKernelFunc();  // 算子注册的 kernel 函数
+    uint32_t block_dim = CalcBlockDim(x->GetShape());  // 根据 shape 计算
+    
+    // 3. 构造 AnnotatedKernelArgs
+    // InputAddr/OutputAddr 自动记录地址槽位置，框架执行时会自动刷新
+    // 其他参数（如 alpha）直接追加到 args buffer
+    AnnotatedKernelArgs args(
+      InputAddr{0, x->GetAddr()},     // 输入0地址槽（框架自动刷新）
+      InputAddr{1, y->GetAddr()},     // 输入1地址槽（框架自动刷新）
+      OutputAddr{0, z->GetAddr()},    // 输出0地址槽（框架自动刷新）
+      alpha_                          // 常量参数（追加到 buffer，不刷新）
+    );
+    
+    // 4. 获取执行流
+    rtStream stream = ctx->GetStream();
+    
+    // 5. 调用 LaunchKernel（框架封装 VA 分配、H2D、kernel launch）
+    graphStatus ret = ctx->LaunchKernel(func, block_dim, args, stream);
+    if (ret != GRAPH_SUCCESS) {
+      GELOGE(ret, "LaunchKernel failed");
+      return ret;
+    }
+    
+    return GRAPH_SUCCESS;
+  }
+  
+ private:
+  float alpha_ = 1.0f;  // 常量参数示例
+  aclrtFuncHandle GetKernelFunc() { return kernel_func_; }
+  uint32_t CalcBlockDim(const Shape &shape) { /* ... */ }
+};
+```
+
+**关键点说明**：
+1. **继承 EagerExecuteOp**：Mode A 算子只需继承此接口，不需要继承 ArgsUpdateSinkableOp
+2. **地址槽声明**：通过 `InputAddr{io_index, addr}` / `OutputAddr{io_index, addr}` 声明地址槽
+3. **常量参数追加**：非地址类型直接追加，框架不刷新（如 alpha_）
+4. **框架自动刷新**：Execute 时框架捕获地址槽位置，执行时自动刷新最新地址
+5. **零改造**：算子无需关心 VA 池、地址刷新等内部机制
+
 ### 功能需求2：LaunchKernel调用
 
 #### 1. 介绍
@@ -480,14 +722,14 @@ Distribute阶段:
 Execute阶段（算子内部）:
   算子Execute():
     ├─ 构造 AnnotatedKernelArgs(args...)
-    ├─ ctx->LaunchKernel(func, block_dim, args)
+    ├─ stream = ctx->GetStream()
+    ├─ ctx->LaunchKernel(func, block_dim, args, stream)
     │
 
 LaunchKernel调用链（Context → KernelLauncher）:
-  EagerOpExecutionContext::LaunchKernel(func, dim, args):
+  EagerOpExecutionContext::LaunchKernel(func, dim, args, stream):
     ├─ 从 Context 获取 KernelLauncher:
     │   - launcher = GetInputValue(kKernelLauncher)
-    │   - stream = GetStream() → 执行流
     ├─ 提取 args.impl_->buffer 和 size
     ├─ 调用 launcher->Launch(func, dim, args, stream)
     │   → SinkOpKernelLauncher::Launch（虚函数）
@@ -497,7 +739,7 @@ CustomTaskInfo::DoLaunchKernel（非静态方法）:
   ├─ VaPoolManager::Allocate(args_size)
   │   → host_args_addr_ = host_addr
   │   → device_args_addr_ = va_ptr
-  │   → segment_index_ = result.segment_index
+  │   → segment_id_ = result.segment_id
   ├─ memcpy(host_addr, buf, args_size)
   ├─ SaveSlotDescs(args->GetSlotDescs())  // Mode A: 保存地址槽描述
   ├─ aclrtLaunchKernelWithConfig(func, dim, va_ptr, args_size, nullptr, stream)
@@ -511,6 +753,20 @@ CustomTaskInfo::DoLaunchKernel（非静态方法）:
 | kDeviceAllocator (0) | sink_only_allocator_ | MallocWorkSpace分配器 |
 | kStream (1) | stream_ | 执行流（rtStream） |
 | kKernelLauncher (2) | kernel_launcher_.get() | KernelLauncher基类指针 |
+
+**Mode A vs Mode B AdditionalInput 差异**：
+
+| AdditionalInputIndex | Mode A | Mode B |
+|---------------------|--------|--------|
+| kDeviceAllocator (0) | sink_only_allocator_ | sink_only_allocator_ |
+| kStream (1) | stream_ | stream_ |
+| kKernelLauncher (2) | kernel_launcher_.get() | kernel_launcher_.get() |
+| kArgsMemoryInfo (3) | **不需要** | nullptr（placeholder，DoLaunchKernel时填充） |
+
+**关键说明**：
+- **Mode A**：只有3个 AdditionalInput（Allocator + Stream + KernelLauncher）
+- **Mode B**：有4个 AdditionalInput，第4个为 ArgsMemoryInfo placeholder
+- ArgsMemoryInfo 封装 host_addr、args_size、device_addr，DoLaunchKernel 时填充
 
 **关键设计**：
 - KernelLauncher **基类封装** Launch 行为，Context 只需调用基类接口
@@ -591,9 +847,9 @@ class AnnotatedKernelArgs {
 ```cpp
 class EagerOpExecutionContext : public ExtendedKernelContext {
  public:
-  // 新增
+  // 新增（Mode A）
   graphStatus LaunchKernel(aclrtFuncHandle func, uint32_t block_dim,
-                            const AnnotatedKernelArgs &args);
+                            const AnnotatedKernelArgs &args, rtStream stream);
 };
 ```
 
@@ -791,7 +1047,7 @@ class CustomTaskInfo : public TaskInfo {
   std::vector<AnnotatedKernelArgs::Impl::SlotDesc> slot_descs_;
   uint64_t host_args_addr_ = 0;
   uint64_t device_args_addr_ = 0;
-  uint32_t segment_index_ = 0;
+  uint32_t segment_id_ = 0;
   size_t args_size_ = 0;
 };
 ```

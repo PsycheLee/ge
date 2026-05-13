@@ -59,6 +59,173 @@
 2. **依赖 Mode A/B 测试**：现有 UT/ST 测试覆盖 Launch 流程，重构后测试需同步更新
 3. **假设派生类可扩展**：未来可添加其他 KernelLauncher 派生类（如 V2 路径）
 
+## 类关系设计
+
+### 核心类 UML 图
+
+```mermaid
+classDiagram
+    %% ===== KernelLauncher 继承体系 =====
+    class KernelLauncher {
+        <<interface>>
+        +Launch(func, dim, AnnotatedKernelArgs, stream) graphStatus
+        +Launch(func, dim, KernelArgs, stream) graphStatus
+    }
+    
+    class SinkOpKernelLauncher {
+        -task_info_ : CustomTaskInfo*
+        +Launch(func, dim, AnnotatedKernelArgs, stream) graphStatus
+        +Launch(func, dim, KernelArgs, stream) graphStatus
+    }
+    
+    KernelLauncher <|-- SinkOpKernelLauncher
+    
+    %% ===== CustomTaskInfo 包含关系 =====
+    class CustomTaskInfo {
+        -kernel_launcher_ : unique_ptr~KernelLauncher~
+        -eager_context_holder_ : KernelContextHolder
+        -args_io_addrs_updater_ : ArgsIoAddrsUpdater
+        -args_update_op_ : ArgsUpdateSinkableOp*
+        -args_memory_info_ : ArgsMemoryInfo
+        -slot_descs_ : vector~ArgSlotDesc~
+        -host_args_addr_ : uint64_t
+        -device_args_addr_ : uint64_t
+        -segment_id_ : uint32_t
+        -args_size_ : size_t
+        +DoLaunchKernel(func, dim, AnnotatedKernelArgs, stream) graphStatus
+        +DoLaunchKernel(func, dim, KernelArgs, stream) graphStatus
+        +Distribute() Status
+        +UpdateHostArgs(active_mem_base_addr) graphStatus
+    }
+    
+    CustomTaskInfo *-- SinkOpKernelLauncher : kernel_launcher_
+    CustomTaskInfo *-- ArgsIoAddrsUpdater : args_io_addrs_updater_
+    CustomTaskInfo o-- ArgsMemoryInfo : args_memory_info_
+    CustomTaskInfo --> ArgsUpdateSinkableOp : args_update_op_
+    
+    %% ===== Context 继承体系 =====
+    class KernelContext {
+        +GetInputPointer(index) T*
+        +GetOutputPointer(index) T*
+        +MutableInput(index) Chain*
+        +MutableOutput(index) Chain*
+    }
+    
+    class ExtendedKernelContext {
+        +GetComputeNodeInfo() ComputeNodeInfo*
+        +GetAdditionalInputStartIndex() int64_t
+        +GetAdditionalOutputStartIndex() int64_t
+    }
+    
+    class EagerOpExecutionContext {
+        +GetStream() rtStream
+        +GetInputTensor(index) Tensor*
+        +GetOutputTensor(index) Tensor*
+        +MallocWorkSpace(size) void*
+        +LaunchKernel(func, dim, AnnotatedKernelArgs, stream) graphStatus
+        +LaunchKernel(func, dim, KernelArgs, stream) graphStatus
+    }
+    
+    class UpdateHostArgsContext {
+        +GetInputTensorAddr(index) uintptr_t
+        +GetOutputTensorAddr(index) uintptr_t
+        +GetWorkspaceAddr() uintptr_t
+        +GetHostArgsBuffer() void*
+        +GetHostArgsSize() size_t
+        +GetDeviceArgs() void*
+    }
+    
+    KernelContext <|-- ExtendedKernelContext
+    ExtendedKernelContext <|-- EagerOpExecutionContext
+    EagerOpExecutionContext <|-- UpdateHostArgsContext
+    
+    %% ===== 算子接口继承（Mode B） =====
+    class BaseCustomOp {
+        <<interface>>
+    }
+    
+    class EagerExecuteOp {
+        <<interface>>
+        +Execute(ctx) graphStatus
+    }
+    
+    class ArgsUpdateSinkableOp {
+        <<interface>>
+        +UpdateHostArgs(ctx) graphStatus
+    }
+    
+    BaseCustomOp <|-- EagerExecuteOp
+    BaseCustomOp <|-- ArgsUpdateSinkableOp
+    
+    %% Mode B 算子同时继承两个接口
+    note for EagerExecuteOp "Mode A 算子继承此接口"
+    note for ArgsUpdateSinkableOp "Mode B 算子需同时继承\nEagerExecuteOp + ArgsUpdateSinkableOp"
+    
+    %% ===== 数据结构 =====
+    class AnnotatedKernelArgs {
+        -impl_ : AnnotatedKernelArgsImpl*
+        +GetSlotDescs() vector~ArgSlotDesc~
+    }
+    
+    class KernelArgs {
+        +args_buf : void*
+        +args_size : size_t
+        +placement : Placement
+    }
+    
+    class ArgsMemoryInfo {
+        +host_addr : void*
+        +args_size : size_t
+        +device_addr : void*
+    }
+    
+    class VaPoolManager {
+        -segments_ : vector~VaPoolSegment~
+        +Init(device_id, initial_pool_size) Status
+        +Allocate(size, result) Status
+        +BindAllPhysicalMemory() Status
+        +Release() void
+    }
+    
+    class AllocationResult {
+        +va_ptr : void*
+        +host_addr : void*
+        +size : size_t
+        +segment_id : uint32_t
+    }
+    
+    VaPoolManager ..> AllocationResult : Allocate返回
+```
+
+### 类包含关系说明
+
+| 类名 | 持有的关键成员 | 成员类型 | 生命周期 | 说明 |
+|------|---------------|---------|---------|------|
+| CustomTaskInfo | kernel_launcher_ | unique_ptr<KernelLauncher> | Graph级 | CustomTaskInfo 持有 SinkOpKernelLauncher 实例 |
+| CustomTaskInfo | eager_context_holder_ | KernelContextHolder | Graph级 | 持有 Context 实例，Execute 和 UpdateHostArgs 复用 |
+| CustomTaskInfo | args_memory_info_ | ArgsMemoryInfo | Graph级 | Mode B placeholder 数据，DoLaunchKernel 时填充 |
+| CustomTaskInfo | args_update_op_ | ArgsUpdateSinkableOp* | Graph级 | Mode B 算子指针，Distribute 时 dynamic_cast 获得 |
+| SinkOpKernelLauncher | task_info_ | CustomTaskInfo* | Graph级 | 指向持有者的反向指针，委托执行 DoLaunchKernel |
+
+### 关键设计点
+
+1. **KernelLauncher 基类封装**：
+   - 提供两个 Launch 重载（Mode A: AnnotatedKernelArgs, Mode B: KernelArgs）
+   - EagerOpExecutionContext 只需调用基类接口，不感知派生类
+
+2. **SinkOpKernelLauncher 委托模式**：
+   - 持有 CustomTaskInfo 指针（反向指针）
+   - Launch 虚函数委托执行 task_info_->DoLaunchKernel()
+
+3. **生命周期管理**：
+   - kernel_launcher_ 由 CustomTaskInfo 持有（unique_ptr），Graph 级生命周期
+   - task_info_ 是反向指针，指向持有者，不存在悬垂指针风险
+
+4. **Context 复用（Mode B）**：
+   - UpdateHostArgsContext 无新增成员，sizeof 与 EagerOpExecutionContext 相同
+   - Execute 和 UpdateHostArgs 复用同一个 eager_context_holder_
+   - 通过 reinterpret_cast 强转使用
+
 ---
 
 # 特性1：KernelLauncher 基类设计
@@ -604,12 +771,19 @@ GE_ASSERT_NOTNULL(impl);
    segment_id_ = result.segment_id;
    args_size_ = result.size;
 
-   std::memcpy(result.host_addr, buf, size);
+std::memcpy(result.host_addr, buf, size);
 
-   // Mode A: SaveSlotDescs
-   SaveSlotDescs(args.GetSlotDescs());
+    // Mode A: SaveSlotDescs
+    SaveSlotDescs(args.GetSlotDescs());
 
-   return ge::GRAPH_SUCCESS;
+    // Mode A: Launch kernel with args
+    auto ret = aclrtLaunchKernelWithConfig(func, block_dim, result.va_ptr, size, nullptr, stream);
+    if (ret != ACL_SUCCESS) {
+      GELOGE(FAILED, "aclrtLaunchKernelWithConfig failed, ret=%d", ret);
+      return ge::GRAPH_FAILED;
+    }
+
+    return ge::GRAPH_SUCCESS;
 }
 
 // Mode B
@@ -878,10 +1052,10 @@ Execute阶段:
 
 ```cpp
 if (args_update_op != nullptr) {
-  // Mode B: kKernelLauncher + placeholders（索引调整为 3/4/5）
+  // Mode B: kKernelLauncher + ArgsMemoryInfo placeholder（索引 3）
   additional_inputs = {sink_only_allocator_.get(), stream_,
-                       kernel_launcher_.get(),  // 新增
-                       nullptr, nullptr, nullptr};
+                       kernel_launcher_.get(),
+                       nullptr};  // kArgsMemoryInfo placeholder
 }
 ```
 
@@ -957,12 +1131,13 @@ TEST(SinkOpKernelLauncherTest, LaunchModeA_Success) {
 
 TEST(SinkOpKernelLauncherTest, LaunchModeB_Success) {
   MockCustomTaskInfo task_info;
-  EXPECT_CALL(task_info, DoLaunchKernel(_, _, _, _, _))
+  EXPECT_CALL(task_info, DoLaunchKernel(_, _, _, _))  // 4个参数
       .WillOnce(Return(GRAPH_SUCCESS));
 
   SinkOpKernelLauncher launcher(&task_info);
   void *buf = malloc(1024);
-  EXPECT_EQ(launcher.Launch(nullptr, 0, buf, 1024, nullptr), GRAPH_SUCCESS);
+  KernelArgs args{buf, 1024, kPlacementHost};  // 使用新签名
+  EXPECT_EQ(launcher.Launch(nullptr, 0, args, nullptr), GRAPH_SUCCESS);
   free(buf);
 }
 ```
@@ -980,7 +1155,7 @@ TEST(SinkOpKernelLauncherTest, LaunchModeB_Success) {
    - SinkOpKernelLauncher 委托执行正确
    - EagerOpExecutionContext Launch 简化正确
    - CustomTaskInfo DoLaunchKernel 非静态方法正确
-   - placeholder 索引调整正确（3/4/5）
+   - placeholder 索引调整正确（ArgsMemoryInfo 索引 3）
 
 2. **性能验收**：
    - 加载时长增加 < 1ms
@@ -1008,6 +1183,7 @@ TEST(SinkOpKernelLauncherTest, LaunchModeB_Success) {
 - [x] **Allocate调用变更**：`Allocate(size, result)` 返回 `{va_ptr, host_addr, size, segment_id}`
 - [x] **segment_id用途**：用于 ModelArgsManager 合并地址，同一 segment 的地址合并成连续段后批量 H2D
 - [x] **H2D责任归属**：由 ModelArgsManager 负责，按 segment_id 合并地址后统一处理
+- [x] **args_table_segment_id定义**：ParseModelTaskDef阶段VaPoolManager初始化时获取的segment_id（通常是0），用于判断自定义算子地址是否需要合并到args_table H2D流程
 
 ---
 
@@ -1096,11 +1272,15 @@ Mode B Launch 重载签名变更：从 `(void* host_buf, size_t args_size, strea
 | 重载 | 原签名 | 新签名 |
 |------|--------|--------|
 | Mode A | `Launch(func, dim, AnnotatedKernelArgs, stream)` | **不变** |
-| Mode B | `Launch(func, dim, void* host_buf, size_t args_size, stream)` | `Launch(func, dim, const KernelArgs& args, stream)` |
+| Mode B | `Launch(func, dim, void* host_buf, size_t args_size, stream)` **（已删除）** | `Launch(func, dim, const KernelArgs& args, stream)` **（新增）** |
 
 **两个重载签名统一形式**：
 - Mode A: 结构体 `AnnotatedKernelArgs`（buffer + slot_descs）
 - Mode B: 结构体 `KernelArgs`（buf + size + placement）
+
+**算子适配说明**：
+- Mode B 算子需从旧签名 `LaunchKernel(func, dim, buf, size)` 适配为新签名 `LaunchKernel(func, dim, KernelArgs{buf, size, placement}, stream)`
+- 必须显式指定 `placement` 参数（kPlacementHost 或 kPlacementDevice）
 
 #### 4. 输出
 
