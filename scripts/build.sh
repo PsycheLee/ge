@@ -80,6 +80,7 @@ checkopts()
   NABLE_RTS_LLT="off"
   ENABLE_HCCE_LLT="off"
   ENABLE_LLT_COV="off"
+  ENABLE_GCOV="false"
   PLATFORM="all"
   PRODUCT="normal"
   ENABLE_UT="off"
@@ -135,6 +136,7 @@ checkopts()
         ;;
       c)
         ENABLE_LLT_COV="on"
+        ENABLE_GCOV="true"
         CMAKE_BUILD_TYPE="GCOV"
         ;;
       h)
@@ -328,6 +330,7 @@ build_air()
         -D CANN_3RD_LIB_PATH=${CANN_3RD_LIB_PATH} \
         -D CMAKE_INSTALL_PREFIX=${OUTPUT_PATH} \
         -D ENABLE_ASAN=${ENABLE_ASAN} \
+        -D ENABLE_GCOV=${ENABLE_GCOV} \
         -D CMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE} \
         -D ENABLE_PKG=${ENABLE_PKG} \
         -D ENABLE_LLT_PKG=${ENABLE_LLT_PKG} \

@@ -276,7 +276,9 @@ build_graphengine()
   mk_dir "${BUILD_PATH}"
   cd "${BUILD_PATH}"
   if [[ "X$CMAKE_BUILD_TYPE" = "XGCOV" ]]; then
-    ENABLE_GCOV="true"
+    if [[ "X$ENABLE_GE_COV" = "Xon" ]]; then
+      ENABLE_GCOV="true"
+    fi
     if [[ "X$ENABLE_PARSER_UT" != "Xon" ]] && [[ "X$ENABLE_PARSER_ST" != "Xon" ]]; then
       ENABLE_ASAN="true"
     fi
