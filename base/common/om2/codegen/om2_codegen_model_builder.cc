@@ -670,8 +670,6 @@ Status Om2CodegenModelBuilder::BuildKernelRegistryForAicpu(Om2CodegenModel &code
   return SUCCESS;
 }
 
-<<<<<<< HEAD
-=======
 Status Om2CodegenModelBuilder::BuildKernelRegistryForCustAicpu(Om2CodegenModel &codegen_model,
                                                                const OpDescPtr &op_desc,
                                                                const std::string &op_type,
@@ -694,7 +692,6 @@ Status Om2CodegenModelBuilder::BuildKernelRegistryForCustAicpu(Om2CodegenModel &
   return SUCCESS;
 }
 
->>>>>>> c440869a (om2 support tf ai cpu and cust ai cpu)
 Status Om2CodegenModelBuilder::BuildKernelRegistryForTFAicpu(Om2CodegenModel &codegen_model,
  	                                                              const std::string op_type,
  	                                                              const std::string &tf_aicpu_kernel_sign) {
