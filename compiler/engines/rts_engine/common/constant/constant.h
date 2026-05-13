@@ -30,7 +30,7 @@ inline bool IsMC62SocVersion(const char_t *version) {
     return false;
   }
   for (const auto &soc : kMC62SocVersions) {
-    if (strncmp_s(version, soc, strlen(soc)) == 0) {
+    if ((soc != nullptr) && ((version, soc, strlen(soc))) == 0) {
       return true;
     }
   }
