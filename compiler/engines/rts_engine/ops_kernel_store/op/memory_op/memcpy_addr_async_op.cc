@@ -10,6 +10,7 @@
 #include "memcpy_addr_async_op.h"
 
 #include "common/util.h"
+#include "common/constant/constant.h"
 #include "op_factory.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/args_format_desc.h"
@@ -93,7 +94,7 @@ rtError_t MemcpyAddrAsyncOp::AddArgsFormatDescInfo(domi::MemcpyAsyncDef *const m
   RTS_LOGI("Soc version is [%s]", version);
   std::string res;
   ArgsFormatDesc desc;
-  if ((strncmp(version, "Ascend950", strlen("Ascend950")) == 0)) {
+  if ((strncmp(version, "Ascend950", strlen("Ascend950")) == 0) || IsMC62SocVersion(version)) {
     desc.AppendPlaceholder(ArgsFormatWidth::BIT64);
     desc.AppendPlaceholder(ArgsFormatWidth::BIT64);
     desc.AppendPlaceholder(ArgsFormatWidth::BIT64);

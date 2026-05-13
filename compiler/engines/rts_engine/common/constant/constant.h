@@ -15,6 +15,28 @@
 
 namespace cce {
 namespace runtime {
+
+// MC62 系列芯片版本列表
+constexpr const char_t *kMC62SocVersions[] = {
+  "MC62CM12AA", "MC62CM12AC", "MC62CM12AD", "MC62CM12AE", "MC62CM12AF",
+  "MC62CM13AA", "MC62CM13AB",
+  "MC62DM22AA", "MC62DM22AC", "MC62DM22AD", "MC62DM22AE", "MC62DM22AF",
+  "MC62DM23AA", "MC62DM23AB"
+};
+
+// 判断是否为 MC62 系列芯片版本
+inline bool IsMC62SocVersion(const char_t *version) {
+  if (version == nullptr) {
+    return false;
+  }
+  for (const auto &soc : kMC62SocVersions) {
+    if ((soc != nullptr) && (strncmp(version, soc, strlen(soc)) == 0)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 // engine name
 const std::string RTS_ENGINE_NAME = "DNN_VM_RTS";
 const std::string RTS_OP_KERNEL_LIB_NAME = "DNN_VM_RTS_OP_STORE";
