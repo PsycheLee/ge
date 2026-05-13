@@ -216,6 +216,34 @@ class Om2PackageHelperUt : public testing::Test {
   std::unique_ptr<ScopedEnvVar> lsan_guard_;
 };
 
+TEST_F(Om2PackageHelperUt, SimpleZipArchiveReaderListAndExtractEntries) {
+  ModelBufferData model_data;
+  ZipArchiveWriter zip_writer(PathUtils::Join({test_work_dir, "simple_reader.om2"}));
+  ASSERT_TRUE(zip_writer.IsMemFileOpened());
+  const std::string manifest = R"({"model_num":1})";
+  const std::string meta = R"({"name":"g1"})";
+  ASSERT_TRUE(zip_writer.WriteBytes("manifest.json", manifest.data(), manifest.size(), false));
+  ASSERT_TRUE(zip_writer.WriteBytes("data/model_0/model_meta.json", meta.data(), meta.size(), true));
+  ASSERT_TRUE(zip_writer.SaveModelData(model_data, false));
+
+  SimpleZipArchiveReader archive(model_data.data.get(), model_data.length);
+  ASSERT_TRUE(archive.IsGood());
+  const auto file_names = archive.ListFiles();
+  EXPECT_NE(std::find(file_names.begin(), file_names.end(), "simple_reader/manifest.json"), file_names.end());
+  EXPECT_NE(std::find(file_names.begin(), file_names.end(), "simple_reader/data/model_0/model_meta.json"),
+            file_names.end());
+
+  size_t manifest_size = 0U;
+  const auto manifest_buf = archive.ExtractToMem("simple_reader/manifest.json", manifest_size);
+  ASSERT_NE(manifest_buf, nullptr);
+  EXPECT_EQ(std::string(reinterpret_cast<const char *>(manifest_buf.get()), manifest_size), manifest);
+
+  size_t meta_size = 0U;
+  const auto meta_buf = archive.ExtractToMem("simple_reader/data/model_0/model_meta.json", meta_size);
+  ASSERT_NE(meta_buf, nullptr);
+  EXPECT_EQ(std::string(reinterpret_cast<const char *>(meta_buf.get()), meta_size), meta);
+}
+
 TEST_F(Om2PackageHelperUt, ConvertOm2Model_Ok_GenOm2WithAicoreNode) {
   Om2PackageHelper om2_packager;
   const auto ge_root_model = CreateGeRootModelWithAicoreOp();
@@ -231,7 +259,7 @@ TEST_F(Om2PackageHelperUt, ConvertOm2Model_Ok_GenOm2WithAicoreNode) {
 
   uint32_t model_buf_size = 0;
   const auto model_buf = GetBinDataFromFile(output_file, model_buf_size);
-  RAIIZipArchive archive(reinterpret_cast<const uint8_t *>(model_buf.get()), model_buf_size);
+  SimpleZipArchiveReader archive(reinterpret_cast<const uint8_t *>(model_buf.get()), model_buf_size);
   ASSERT_TRUE(archive.IsGood());
   const auto file_names = archive.ListFiles();
   const std::set<std::string> expect_files = {
@@ -365,6 +393,62 @@ TEST_F(Om2PackageHelperUt, ConvertOm2Model_Ok_GenOm2WithAicoreNode) {
   EXPECT_EQ(consts.at("constant_1").at("size"), JsonFile::json(200704));
 }
 
+TEST_F(Om2PackageHelperUt, SaveToOmModel_SaveModeFalse_ReturnsModelBuffer) {
+  Om2PackageHelper om2_packager;
+  om2_packager.SetSaveMode(false);
+  const auto ge_root_model = CreateGeRootModelWithAicoreOp();
+  ASSERT_NE(ge_root_model, nullptr);
+  ModelBufferData model_data;
+  const std::string output_file = PathUtils::Join({test_work_dir, kZipFileBaseName + "_buffer.om2"});
+  ASSERT_EQ(om2_packager.SaveToOmRootModel(ge_root_model, output_file, model_data, false), SUCCESS);
+  EXPECT_NE(mmAccess2(output_file.c_str(), M_F_OK), EOK);
+  ASSERT_NE(model_data.data, nullptr);
+  ASSERT_GT(model_data.length, 0U);
+
+  SimpleZipArchiveReader archive(model_data.data.get(), model_data.length);
+  ASSERT_TRUE(archive.IsGood());
+  const auto file_names = archive.ListFiles();
+  const std::set<std::string> expect_files = {
+      "fake_test_buffer/data/model_0/runtime/g1_kernel_reg.cpp",
+      "fake_test_buffer/data/model_0/runtime/g1_resources.cpp",
+      "fake_test_buffer/data/model_0/runtime/g1_args_manager.cpp",
+      "fake_test_buffer/data/model_0/runtime/g1_load_and_run.cpp",
+      "fake_test_buffer/data/model_0/runtime/g1_interface.h",
+      "fake_test_buffer/data/model_0/runtime/Makefile",
+      "fake_test_buffer/data/model_0/runtime/libg1_om2.so",
+      "fake_test_buffer/data/constants/constant_0",
+      "fake_test_buffer/data/constants/model_0_constants_config.json",
+      "fake_test_buffer/data/kernels_npu_arch/add1_faked_kernel.o",
+      "fake_test_buffer/data/model_0/model_meta.json",
+      "fake_test_buffer/manifest.json",
+  };
+  EXPECT_EQ(file_names.size(), expect_files.size());
+  for (const auto &file_name : file_names) {
+    EXPECT_EQ(expect_files.count(file_name), 1);
+  }
+}
+
+TEST_F(Om2PackageHelperUt, SaveToOmModel_SaveModeTrue_WritesFile) {
+  Om2PackageHelper om2_packager;
+  om2_packager.SetSaveMode(true);
+  const auto ge_root_model = CreateGeRootModelWithAicoreOp();
+  ASSERT_NE(ge_root_model, nullptr);
+  ModelBufferData model_data;
+  const std::string output_file = PathUtils::Join({test_work_dir, kZipFileBaseName + "_file.om2"});
+  ASSERT_EQ(om2_packager.SaveToOmRootModel(ge_root_model, output_file, model_data, false), SUCCESS);
+  ASSERT_EQ(mmAccess2(output_file.c_str(), M_F_OK), EOK);
+  EXPECT_EQ(model_data.data, nullptr);
+
+  uint32_t model_buf_size = 0;
+  const auto model_buf = GetBinDataFromFile(output_file, model_buf_size);
+  SimpleZipArchiveReader archive(reinterpret_cast<const uint8_t *>(model_buf.get()), model_buf_size);
+  ASSERT_TRUE(archive.IsGood());
+  const auto file_names = archive.ListFiles();
+  EXPECT_NE(std::find(file_names.begin(), file_names.end(), "fake_test_file/manifest.json"), file_names.end());
+  EXPECT_NE(std::find(file_names.begin(), file_names.end(), "fake_test_file/data/model_0/model_meta.json"),
+            file_names.end());
+}
+
 TEST_F(Om2PackageHelperUt, SaveConstants_Ok_SkipEmptyFileName) {
   const std::string output_file = PathUtils::Join({test_work_dir, "fake_constants_only.om2"});
   auto zip_writer = std::make_shared<ZipArchiveWriter>(output_file);
@@ -375,15 +459,15 @@ TEST_F(Om2PackageHelperUt, SaveConstants_Ok_SkipEmptyFileName) {
   ge_model->SetWeight(Buffer::CopyFrom(weights_value.data(), weights_value.size()));
 
   std::vector<Om2ConstMeta> const_metas = {
-      {0U, "INTERNAL", "", 0, 8, ""},
-      {1U, "COMBINED", "weight_combined.bin", 4, 8, "file_const"},
+      {0U, "INTERNAL", "", "", 0, 8, ""},
+      {1U, "COMBINED", "weight_combined.bin", "weight_combined.bin", 4, 8, "file_const"},
   };
   ASSERT_EQ(Om2PackageHelper::SaveConstants(zip_writer, ge_model, 0UL, const_metas), SUCCESS);
   ASSERT_TRUE(zip_writer->SaveModelDataToFile());
 
   uint32_t model_buf_size = 0;
   const auto model_buf = GetBinDataFromFile(output_file, model_buf_size);
-  RAIIZipArchive archive(reinterpret_cast<const uint8_t *>(model_buf.get()), model_buf_size);
+  SimpleZipArchiveReader archive(reinterpret_cast<const uint8_t *>(model_buf.get()), model_buf_size);
   ASSERT_TRUE(archive.IsGood());
 
   size_t constants_config_size = 0;
@@ -401,6 +485,7 @@ TEST_F(Om2PackageHelperUt, SaveConstants_Ok_SkipEmptyFileName) {
   EXPECT_EQ(internal_const.at("type"), JsonFile::json("INTERNAL"));
   EXPECT_EQ(internal_const.at("file_name"), JsonFile::json(""));
   EXPECT_EQ(internal_const.at("op_name"), JsonFile::json(""));
+  EXPECT_FALSE(internal_const.contains("file_path"));
 
   ASSERT_TRUE(consts.contains("file_const"));
   const auto &file_const = consts.at("file_const");
@@ -478,7 +563,7 @@ TEST_F(Om2PackageHelperUt, ConvertOm2Model_Ok_GenOm2WithFileConstMeta) {
 
   uint32_t model_buf_size = 0;
   const auto model_buf = GetBinDataFromFile(output_file, model_buf_size);
-  RAIIZipArchive archive(reinterpret_cast<const uint8_t *>(model_buf.get()), model_buf_size);
+  SimpleZipArchiveReader archive(reinterpret_cast<const uint8_t *>(model_buf.get()), model_buf_size);
   ASSERT_TRUE(archive.IsGood());
   const auto file_names = archive.ListFiles();
   EXPECT_EQ(std::find(file_names.begin(), file_names.end(), "fake_fileconst/data/constants/constant_0"),
@@ -506,12 +591,15 @@ TEST_F(Om2PackageHelperUt, ConvertOm2Model_Ok_GenOm2WithFileConstMeta) {
   EXPECT_EQ(internal_const.at("op_name"), JsonFile::json(""));
   EXPECT_EQ(internal_const.at("offset"), JsonFile::json(0));
   EXPECT_EQ(internal_const.at("size"), JsonFile::json(200704));
+  EXPECT_FALSE(internal_const.contains("file_path"));
 
   const auto &file_const = consts.at("data2");
   EXPECT_EQ(file_const.at("op_name"), JsonFile::json("data2"));
   EXPECT_EQ(file_const.at("index"), JsonFile::json(0));
   EXPECT_EQ(file_const.at("type"), JsonFile::json("COMBINED"));
   EXPECT_EQ(file_const.at("file_name"), JsonFile::json("weight_combined.bin"));
+  ASSERT_TRUE(file_const.contains("file_path"));
+  EXPECT_EQ(file_const.at("file_path"), JsonFile::json("weight_combined.bin"));
   EXPECT_EQ(file_const.at("offset"), JsonFile::json(64));
   EXPECT_EQ(file_const.at("size"), JsonFile::json(200704));
 }
