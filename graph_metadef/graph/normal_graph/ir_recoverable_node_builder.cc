@@ -22,7 +22,9 @@
 #include "graph/op_desc.h"
 #include "graph/operator_factory.h"
 #include "graph/utils/graph_utils_ex.h"
+#include "graph/debug/ge_op_types.h"
 #include "graph/utils/node_adapter.h"
+#include "graph/utils/op_type_utils.h"
 #include "graph/utils/recover_ir_utils.h"
 #include "graph/utils/tensor_adapter.h"
 #include "framework/common/debug/ge_log.h"
@@ -296,6 +298,11 @@ graphStatus IrRecoverableNodeBuilder::Impl::RecoverIrDefinition(const OpDescPtr 
 
 graphStatus IrRecoverableNodeBuilder::Impl::ValidateIrInstance(const OpDescPtr &op_desc,
                                                                AscendString &error_message) const {
+  // Data 和 NetOutput 节点在 RecoverIrDefinition 中被跳过（不恢复 IR 定义），
+  // 此处同步跳过校验，避免对无 IR 信息的节点做实例兼容性检查
+  if ((op_desc->GetType() == ge::NETOUTPUT) || ge::OpTypeUtils::IsDataNode(op_desc->GetType())) {
+    return GRAPH_SUCCESS;
+  }
   if (ValidateIrInputInstances(op_desc->GetIrInputs(), error_message) != GRAPH_SUCCESS) {
     return GRAPH_FAILED;
   }

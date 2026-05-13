@@ -39,8 +39,8 @@ namespace ge {
  *     ir_name0, ir_name1, ... 形式的连续实例名
  *   - Builder 对象调用 Build 后不应再次使用
  *   - 本 Builder 保证返回的 GNode 携带与运行环境 IR 兼容的输入/输出 IR 元信息；
- *     不覆盖属性完备性、TensorDesc 语义合法性、shape/format 推导等完备校验；
- *     如需完备校验，建议使用 ES 构图接口
+ *     不覆盖属性完备性等完备校验；如需完备校验，建议使用 ES 构图接口
+ *
  */
 class GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY IrRecoverableNodeBuilder {
  public:
@@ -69,6 +69,18 @@ class GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY IrRecoverableNodeBuilder {
    * @param name 输入实例名称；普通/可选输入使用 IR 名，动态输入使用 ir_name0, ir_name1, ...
    * 默认 TensorDesc 为 DT_FLOAT + FORMAT_ND，若需指定数据类型或格式请使用带 desc 参数的重载
    * @return 构建器引用，支持链式调用
+   *
+   * @note：
+   *  * 可选输入（OPTIONAL_INPUT）的使用方式：
+   *   假设算子 IR 定义为 INPUT(x), INPUT(w), OPTIONAL_INPUT(bias), OUTPUT(y)：
+   *   1. 不传递可选输入：仅添加必选输入，跳过 bias 即可
+   *      builder.AddInput("x").AddInput("w").AddOutput("y")
+   *   2. 传递有效可选输入：按 IR 顺序在必选输入之后添加，使用默认 TensorDesc
+   *      builder.AddInput("x").AddInput("w").AddInput("bias").AddOutput("y")
+   *   3. 传递占位可选输入：使用带 TensorDesc 的重载，传入 DT_UNDEFINED / FORMAT_RESERVED
+   *      TensorDesc placeholder(Shape(), FORMAT_RESERVED, DT_UNDEFINED);
+   *      builder.AddInput("x").AddInput("w").AddInput("bias", placeholder).AddOutput("y")
+   *   无论哪种方式，可选输入最多只能提供一个实例，重复添加会导致校验失败。
    */
   IrRecoverableNodeBuilder &AddInput(const char_t *name);
 
