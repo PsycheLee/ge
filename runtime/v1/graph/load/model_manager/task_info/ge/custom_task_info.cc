@@ -22,6 +22,9 @@
 #include "graph/load/model_manager/sink_only_allocator.h"
 
 namespace {
+const ge::char_t *const kDumpOutput = "output";
+const ge::char_t *const kDumpInput = "input";
+
 bool IsInputDescValid(const ge::GeTensorDesc &input_desc, size_t &invalid_index_num) {
   if (input_desc.IsValid() != ge::GRAPH_SUCCESS) {
     if (invalid_index_num < std::numeric_limits<size_t>::max()) {
@@ -55,6 +58,90 @@ std::vector<void *> GetHoldersRawPtr(const std::vector<std::unique_ptr<uint8_t[]
 }
 
 namespace ge {
+Status CustomTaskInfo::InsertDumpOp(const std::string &dump_mode) {
+  GE_CHECK_NOTNULL(davinci_model_);
+  GE_CHECK_NOTNULL(op_desc_);
+  GELOGI("Try to insert custom dump op, node: %s, type: %s, requested dump mode: %s.",
+         op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), dump_mode.c_str());
+  if (!davinci_model_->OpNeedDump(op_desc_->GetName())) {
+    GELOGI("Skip custom dump op, node: %s, type: %s is not configured to dump.",
+           op_desc_->GetName().c_str(), op_desc_->GetType().c_str());
+    return SUCCESS;
+  }
+
+  GELOGI("Data Dump is on, dump custom op for node: %s, type: %s.",
+         op_desc_->GetName().c_str(), op_desc_->GetType().c_str());
+  auto custom_dump_properties = davinci_model_->GetDumpProperties();
+  GELOGI("Custom dump properties, node: %s, configured dump mode: %s, dump path: %s, dump step: %s.",
+         op_desc_->GetName().c_str(), custom_dump_properties.GetDumpMode().c_str(),
+         custom_dump_properties.GetDumpPath().c_str(), custom_dump_properties.GetDumpStep().c_str());
+  DumpOp *dump_op = nullptr;
+  if (dump_mode == kDumpInput) {
+    if (custom_dump_properties.GetDumpMode() == kDumpOutput) {
+      GELOGI("Skip custom input dump op, node: %s, configured dump mode is output.",
+             op_desc_->GetName().c_str());
+      return SUCCESS;
+    }
+    GELOGI("Insert input dump op for custom node: %s, type: %s.",
+           op_desc_->GetName().c_str(), op_desc_->GetType().c_str());
+    custom_dump_properties.ClearOpDebugFlag();
+    custom_dump_properties.SetDumpMode(kDumpInput);
+    dump_op = &input_custom_dump_;
+  } else if (dump_mode == kDumpOutput) {
+    if (custom_dump_properties.GetDumpMode() == kDumpInput) {
+      GELOGI("Skip custom output dump op, node: %s, configured dump mode is input.",
+             op_desc_->GetName().c_str());
+      return SUCCESS;
+    }
+    GELOGI("Insert output dump op for custom node: %s, type: %s.",
+           op_desc_->GetName().c_str(), op_desc_->GetType().c_str());
+    custom_dump_properties.ClearOpDebugFlag();
+    custom_dump_properties.SetDumpMode(kDumpOutput);
+    dump_op = &output_custom_dump_;
+  } else {
+    GELOGW("Skip custom dump op, node: %s, unsupported requested dump mode: %s.",
+           op_desc_->GetName().c_str(), dump_mode.c_str());
+    return SUCCESS;
+  }
+
+  std::vector<uintptr_t> input_addrs;
+  std::vector<uintptr_t> output_addrs;
+  input_addrs.reserve(input_data_addrs_.size());
+  output_addrs.reserve(output_data_addrs_.size());
+  for (const auto addr : input_data_addrs_) {
+    input_addrs.emplace_back(static_cast<uintptr_t>(addr));
+  }
+  for (const auto addr : output_data_addrs_) {
+    output_addrs.emplace_back(static_cast<uintptr_t>(addr));
+  }
+
+  dump_op->SetDumpInfo(custom_dump_properties, op_desc_, input_addrs, output_addrs, stream_);
+  if (davinci_model_->IsKnownNode()) {
+    dump_op->SetLoopAddr(davinci_model_->GetGlobalStep(), 0U, 0U);
+  } else {
+    dump_op->SetLoopAddr(davinci_model_->GetGlobalStep(),
+                         davinci_model_->GetLoopPerIter(),
+                         davinci_model_->GetLoopCond());
+  }
+  dump_op->SetDynamicModelInfo(davinci_model_->GetDumpModelName(),
+                               davinci_model_->GetOmName(),
+                               davinci_model_->GetDumpModelId());
+  dump_op->SetRootGraphName(davinci_model_->GetRootGraphName());
+  GELOGI("Launch custom dump op, node: %s, actual dump mode: %s, input addr num: %zu, output addr num: %zu, "
+         "stream: %p.",
+         op_desc_->GetName().c_str(), custom_dump_properties.GetDumpMode().c_str(), input_addrs.size(),
+         output_addrs.size(), stream_);
+  const Status ret = dump_op->LaunchDumpOp(false, false);
+  if (ret != SUCCESS) {
+    GELOGE(ret, "[Launch][CustomDumpOp] failed, node: %s, actual dump mode: %s.",
+           op_desc_->GetName().c_str(), custom_dump_properties.GetDumpMode().c_str());
+    return ret;
+  }
+  GELOGI("Launch custom dump op success, node: %s, actual dump mode: %s.",
+         op_desc_->GetName().c_str(), custom_dump_properties.GetDumpMode().c_str());
+  return SUCCESS;
+}
+
 Status CustomTaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, DavinciModel *const davinci_model,
                                               TaskRunParam &task_run_param) {
   GELOGI("CustomTaskInfo  ParseTaskRunParam start");
@@ -204,7 +291,11 @@ Status CustomTaskInfo::Distribute() {
     GELOGW("%s is custom op but did not implement EagerExecuteOp", eager_context->GetNodeType());
     return ge::GRAPH_FAILED;
   }
+  GE_CHK_STATUS_RET(InsertDumpOp(kDumpInput), "Insert custom input dump op failed, node: %s",
+                    op_desc_->GetNamePtr());
   GE_ASSERT_SUCCESS(eager_execute_op_ptr->Execute(eager_context));
+  GE_CHK_STATUS_RET(InsertDumpOp(kDumpOutput), "Insert custom output dump op failed, node: %s",
+                    op_desc_->GetNamePtr());
   GELOGI(
       "CustomTaskInfo Distribute Success, node: %s, stream_id: %u, stream: %p, task_id: %u",
       op_desc_->GetName().c_str(), stream_id_, stream_, task_id_);
