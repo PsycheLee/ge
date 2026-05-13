@@ -60,6 +60,12 @@ REG_OP(TestDynamicForIRBuilder)
     .ATTR(N, Int, 1)
     .OP_END_FACTORY_REG(TestDynamicForIRBuilder)
 
+// Data 类型算子（RecoverIrDefinition 和 ValidateIrInstance 均跳过 Data/NetOutput）
+REG_OP(Data)
+    .OUTPUT(y, TensorType({DT_FLOAT}))
+    .ATTR(index, Int, 0)
+    .OP_END_FACTORY_REG(Data)
+
 namespace {
 class OpDescChecker {
  public:
@@ -762,6 +768,36 @@ TEST_F(IrRecoverableNodeBuilderTest, OpDescStateMatchesTorchairPattern) {
       .CheckInputInstanceIrInfo({{0U, {0U, 1U}}, {1U, {1U, 1U}}})
       .CheckOutputIrInfo({{0U, {0U, 1U}}})
       .CheckIrAttrs({"axis"});
+}
+
+// ===== Data/NetOutput 跳过校验测试 =====
+
+// Data 类型节点：RecoverIrDefinition 跳过 IR 恢复，ValidateIrInstance 同步跳过校验，Build 成功
+TEST_F(IrRecoverableNodeBuilderTest, BuildDataNode_SkipsIrValidation) {
+  Graph graph("test_graph");
+  AscendString error_msg;
+
+  auto node = IrRecoverableNodeBuilder(graph)
+      .Type("Data")
+      .Name("data_node")
+      .AddOutput("y")
+      .Build(error_msg);
+
+  ASSERT_NE(node, nullptr) << "Build failed: " << (error_msg.GetString() != nullptr ? error_msg.GetString() : "");
+
+  OpDescChecker(*node)
+      .CheckName("data_node")
+      .CheckType("Data")
+      .CheckOutputSize(1U)
+      .CheckOutputDesc(0U, DT_FLOAT, FORMAT_ND, {});
+
+  // Data 节点被 RecoverIrDefinition 跳过，ir_inputs/ir_outputs 不恢复
+  const auto node_ptr = NodeAdapter::GNode2Node(*node);
+  ASSERT_NE(node_ptr, nullptr);
+  const auto op_desc = node_ptr->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+  EXPECT_TRUE(op_desc->GetIrInputs().empty());
+  EXPECT_TRUE(op_desc->GetIrOutputs().empty());
 }
 
 }  // namespace ge
