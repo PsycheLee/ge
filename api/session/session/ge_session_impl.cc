@@ -37,7 +37,7 @@ GeSession::Impl::Impl(const std::map<std::string, std::string> &options) {
   SessionPtr sessionPtr = MakeShared<InnerSession>(next_session_id, options);
   if (sessionPtr == nullptr) {
     GELOGE(GE_CLI_INIT_FAILED, "[Init][Create]GeSession failed");
-    return;
+    return
   }
   Status ret = sessionPtr->Initialize();
   if (ret != SUCCESS) {
