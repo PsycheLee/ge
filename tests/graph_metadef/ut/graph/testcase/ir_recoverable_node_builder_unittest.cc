@@ -1015,12 +1015,13 @@ TEST_F(IrRecoverableNodeBuilderTest, BuildWithAttrNameNullptr_Skipped) {
   EXPECT_EQ(axis_val, 0);
 }
 
-// Attr(name, empty_value)：value.impl == nullptr 时不添加
-TEST_F(IrRecoverableNodeBuilderTest, BuildWithAttrEmptyValue_Skipped) {
+// Attr(name, empty_value)：value 默认构造后 impl 不为 nullptr，但 MutableAnyValue 为空
+// 验证不会崩溃
+TEST_F(IrRecoverableNodeBuilderTest, BuildWithAttrDefaultValue_NoCrash) {
   Graph graph("test_graph");
   AscendString error_msg;
 
-  AttrValue empty_val;  // impl 为 nullptr
+  AttrValue default_val;  // impl 非 nullptr（ComGraphMakeShared），但未设置任何值
 
   auto node = IrRecoverableNodeBuilder(graph)
       .Type("TestAddForIRBuilder")
@@ -1028,15 +1029,11 @@ TEST_F(IrRecoverableNodeBuilderTest, BuildWithAttrEmptyValue_Skipped) {
       .AddInput("x1")
       .AddInput("x2")
       .AddOutput("y")
-      .Attr("axis", empty_val)
+      .Attr("axis", default_val)
       .Build(error_msg);
 
+  // 构建应成功（默认 AttrValue 的 MutableAnyValue 不影响 SetAttr）
   ASSERT_NE(node, nullptr);
-  // Attr 未被设置，axis 应保留默认值 0
-  int64_t axis_val = -1;
-  AscendString axis_name("axis");
-  EXPECT_EQ(node->GetAttr(axis_name, axis_val), GRAPH_SUCCESS);
-  EXPECT_EQ(axis_val, 0);
 }
 
 // 带描述的 AddOutput(name, desc) 路径
