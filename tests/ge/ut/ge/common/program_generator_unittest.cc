@@ -428,6 +428,62 @@ GeRootModelPtr CreateGeRootModelWithAicpuOp() {
   return ge_root_model;
 }
 
+GeRootModelPtr CreateGeRootModelWithTfAicpuOp() {
+  auto graph = gert::ShareGraph::Aicpu4thGraph();
+  graph->TopologicalSorting();
+  gert::GeModelBuilder builder(graph);
+  gert::AiCpuTfTaskDefFaker tf_aicpu_task_def_faker;
+  auto ge_root_model = builder.AddTaskDef("add1", tf_aicpu_task_def_faker)
+                              .BuildGeRootModel();
+  auto &compute_graph = ge_root_model->GetRootGraph();
+
+  compute_graph->SetGraphUnknownFlag(false);
+  for (const auto &node : compute_graph->GetDirectNode()) {
+    auto op_desc = node->GetOpDesc();
+    if (op_desc == nullptr) {
+      return nullptr;
+    }
+    if ((op_desc->GetType() == DATA)) {
+      op_desc->SetOutputOffset({1024});
+    } else if (op_desc->GetType() == NETOUTPUT) {
+      op_desc->SetInputOffset({3072});
+    } else {
+      op_desc->SetInputOffset(std::vector<int64_t>(op_desc->GetInputsSize(), 1024));
+      op_desc->SetOutputOffset(std::vector<int64_t>(op_desc->GetOutputsSize(), 1024));
+    }
+  }
+
+  const auto ge_model = ge_root_model->GetSubgraphInstanceNameToModel().begin()->second;
+  auto *model_task_def = ge_model->GetModelTaskDefPtr().get();
+  if (model_task_def != nullptr) {
+    for (int32_t i = 0; i < model_task_def->task_size(); ++i) {
+      auto *task_def = model_task_def->mutable_task(i);
+      if ((task_def != nullptr) && task_def->has_kernel_ex()) {
+        auto ext_info = GetFakeExtInfo();
+        auto kernel_ex_def = task_def->mutable_kernel_ex();
+        AicpuTaskArgs args = {};
+        args.head.length = sizeof(args);
+        args.head.ioAddrNum = 3;
+        kernel_ex_def->set_args(reinterpret_cast<const char *>(&args), args.head.length);
+        kernel_ex_def->set_args_size(args.head.length);
+        kernel_ex_def->set_kernel_ext_info(ext_info.c_str(), ext_info.size());
+        kernel_ex_def->set_kernel_ext_info_size(ext_info.size());
+        kernel_ex_def->set_task_info("kernel_ex_test_task");
+        kernel_ex_def->set_task_info_size(kernel_ex_def->task_info().size());
+      }
+    }
+  }
+  std::vector<uint64_t> weights_value(64, 1024);
+  const size_t weight_size = weights_value.size() * sizeof(uint64_t);
+  ge_model->SetWeight(Buffer::CopyFrom(reinterpret_cast<uint8_t *>(weights_value.data()), weight_size));
+
+  (void)AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 2048);
+  (void)AttrUtils::SetInt(ge_model, ATTR_MODEL_WEIGHT_SIZE, weight_size);
+  (void)AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 1);
+
+  return ge_root_model;
+}
+
 GeRootModelPtr CreateGeRootModelWithAicoreOpOfDynamicIo() {
   auto graph = std::make_shared<ComputeGraph>("g1");
   GeTensorDesc tensor_desc(GeShape({1, 1, 224, 224}), FORMAT_NCHW, DT_FLOAT);
@@ -1060,6 +1116,24 @@ struct ArgsInfo {
   size_t size;
 };
 
+struct TfAiCpuExInfo {
+  uint32_t fwkKernelType;
+  uint32_t fwkOperateType;
+  uint64_t sessionID;
+  uint64_t stepIDAddr;
+  uint64_t kernelID;
+  uint64_t nodeDefLen;
+  uint64_t nodeDefBuf;
+  uint64_t funDefLibLen;
+  uint64_t funDefLibBuf;
+  uint64_t inputOutputLen;
+  uint64_t inputOutputBuf;
+  uint64_t workspaceBaseAddr;
+  uint64_t inputOutputAddr;
+  uint64_t extInfoLen;
+  uint64_t extInfoAddr;
+};
+
 class ScopeGuard {
   public:
     ScopeGuard(const ScopeGuard &) = delete;
@@ -1182,9 +1256,9 @@ struct AicpuRegisterInfo {
 };
 
 struct CustAicpuRegisterInfo {
-  const char *kernel_name;
+  std::string file;
+  const char *op_type;
   const char *func_name;
-  const char *kernel_file;
 };
 
 BinaryBuffer ReadBinaryFileToBuffer(const std::string &file_path) {
@@ -1274,13 +1348,16 @@ aclError RegisterAicpuKernel(aclrtBinHandle &bin_handle, aclrtFuncHandle &func_h
   return ACL_SUCCESS;
 }
 
-aclError RegisterCustAicpuKernel(aclrtBinHandle &bin_handle, aclrtFuncHandle &func_handle, const CustAicpuRegisterInfo &register_info) {
-  const auto &kernel_buf = ReadBinaryFileToBuffer(register_info.kernel_file);
-  OM2_CHK_TRUE(((kernel_buf.size > 0) && (kernel_buf.data != nullptr)));
+aclError RegisterCustAicpuKernel(aclrtBinHandle &bin_handle, aclrtFuncHandle &func_handle, const CustAicpuRegisterInfo &register_info, std::unordered_map<std::string, BinDataInfo> &bin_info_map) {
+  auto &bin_info = bin_info_map[register_info.file];
   aclrtBinaryLoadOptions load_options;
-  AssembleAicpuLoadOptions(load_options, 2);
-  OM2_CHK_STATUS(aclrtBinaryLoadFromData(kernel_buf.data.get(), kernel_buf.size, &load_options, &bin_handle));
-  OM2_CHK_STATUS(aclrtRegisterCpuFunc(bin_handle, register_info.func_name, register_info.kernel_name, &func_handle));
+  aclrtBinaryLoadOption option;
+  load_options.numOpt = 1;
+  load_options.options = &option;
+  option.type = ACL_RT_BINARY_LOAD_OPT_CPU_KERNEL_MODE;
+  option.value.cpuKernelMode = 2;
+  OM2_CHK_STATUS(aclrtBinaryLoadFromData(bin_info.data, bin_info.size, &load_options, &bin_handle));
+  OM2_CHK_STATUS(aclrtRegisterCpuFunc(bin_handle, register_info.func_name, register_info.op_type, &func_handle));
   return ACL_SUCCESS;
 }
 } // namespace
@@ -1334,7 +1411,6 @@ aclError MallocDeviceMemory(void *&dev_ptr, const size_t size, const uint32_t me
   return ACL_SUCCESS;
 }
 constexpr const size_t max_launch_cfg_num = 8UL;
-constexpr int64_t kDImEndFlag = std::numeric_limits<int64_t>::min();
 struct LaunchKernelCfgHolder {
   aclrtLaunchKernelCfg cfg{};
   aclrtLaunchKernelAttr attrs[max_launch_cfg_num];
@@ -1345,7 +1421,7 @@ struct LaunchKernelConfig {
   aclrtEngineType engine_type{ACL_RT_ENGINE_TYPE_AIC};
   uint32_t block_dim_offset{0U};
   bool is_block_task_prefetch{false};
-  uint8_t is_data_dump{0U};
+  bool is_data_dump{false};
   uint16_t time_out{0U};
   uint32_t local_memory_size{0U};
 };
@@ -1365,7 +1441,7 @@ void AssembleLaunchConfig(LaunchKernelCfgHolder &holder, const LaunchKernelConfi
   holder.attrs[actual_cfg_num].value.isBlockTaskPrefetch = static_cast<uint8_t>(launch_config.is_block_task_prefetch);
   actual_cfg_num++;
   holder.attrs[actual_cfg_num].id = ACL_RT_LAUNCH_KERNEL_ATTR_DATA_DUMP;
-  holder.attrs[actual_cfg_num].value.isDataDump = launch_config.is_data_dump;
+  holder.attrs[actual_cfg_num].value.isDataDump = static_cast<uint8_t>(launch_config.is_data_dump);
   actual_cfg_num++;
   holder.attrs[actual_cfg_num].id = ACL_RT_LAUNCH_KERNEL_ATTR_DYN_UBUF_SIZE;
   holder.attrs[actual_cfg_num].value.dynUBufSize = launch_config.local_memory_size;
@@ -1376,7 +1452,7 @@ void AssembleLaunchConfig(LaunchKernelCfgHolder &holder, const LaunchKernelConfi
   holder.cfg.attrs = &holder.attrs[0];
   holder.cfg.numAttrs = actual_cfg_num;
 }
-
+constexpr int64_t kDImEndFlag = std::numeric_limits<int64_t>::min();
 aclError KernelTaskDistribute(const std::vector<uint64_t> &io_addrs, ArgsInfo *args_info, aclrtFuncHandle func_handle, uint32_t block_dim, aclrtStream stream, aclrtLaunchKernelCfg *config) {
   OM2_CHK_NOTNULL(args_info);
   OM2_CHK_STATUS(memcpy_s(args_info->host_addr, args_info->size, io_addrs.data(), (io_addrs.size() * sizeof(uint64_t))));
@@ -1569,7 +1645,6 @@ aclError MallocDeviceMemory(void *&dev_ptr, const size_t size, const uint32_t me
   return ACL_SUCCESS;
 }
 constexpr const size_t max_launch_cfg_num = 8UL;
-constexpr int64_t kDImEndFlag = std::numeric_limits<int64_t>::min();
 struct LaunchKernelCfgHolder {
   aclrtLaunchKernelCfg cfg{};
   aclrtLaunchKernelAttr attrs[max_launch_cfg_num];
@@ -1580,7 +1655,7 @@ struct LaunchKernelConfig {
   aclrtEngineType engine_type{ACL_RT_ENGINE_TYPE_AIC};
   uint32_t block_dim_offset{0U};
   bool is_block_task_prefetch{false};
-  uint8_t is_data_dump{0U};
+  bool is_data_dump{false};
   uint16_t time_out{0U};
   uint32_t local_memory_size{0U};
 };
@@ -1600,7 +1675,7 @@ void AssembleLaunchConfig(LaunchKernelCfgHolder &holder, const LaunchKernelConfi
   holder.attrs[actual_cfg_num].value.isBlockTaskPrefetch = static_cast<uint8_t>(launch_config.is_block_task_prefetch);
   actual_cfg_num++;
   holder.attrs[actual_cfg_num].id = ACL_RT_LAUNCH_KERNEL_ATTR_DATA_DUMP;
-  holder.attrs[actual_cfg_num].value.isDataDump = launch_config.is_data_dump;
+  holder.attrs[actual_cfg_num].value.isDataDump = static_cast<uint8_t>(launch_config.is_data_dump);
   actual_cfg_num++;
   holder.attrs[actual_cfg_num].id = ACL_RT_LAUNCH_KERNEL_ATTR_DYN_UBUF_SIZE;
   holder.attrs[actual_cfg_num].value.dynUBufSize = launch_config.local_memory_size;
@@ -1611,7 +1686,7 @@ void AssembleLaunchConfig(LaunchKernelCfgHolder &holder, const LaunchKernelConfi
   holder.cfg.attrs = &holder.attrs[0];
   holder.cfg.numAttrs = actual_cfg_num;
 }
-
+constexpr int64_t kDImEndFlag = std::numeric_limits<int64_t>::min();
 aclError KernelTaskDistribute(const std::vector<uint64_t> &io_addrs, ArgsInfo *args_info, aclrtFuncHandle func_handle, uint32_t block_dim, aclrtStream stream, aclrtLaunchKernelCfg *config) {
   OM2_CHK_NOTNULL(args_info);
   OM2_CHK_STATUS(memcpy_s(args_info->host_addr, args_info->size, io_addrs.data(), (io_addrs.size() * sizeof(uint64_t))));
@@ -1824,7 +1899,6 @@ aclError MallocDeviceMemory(void *&dev_ptr, const size_t size, const uint32_t me
   return ACL_SUCCESS;
 }
 constexpr const size_t max_launch_cfg_num = 8UL;
-constexpr int64_t kDImEndFlag = std::numeric_limits<int64_t>::min();
 struct LaunchKernelCfgHolder {
   aclrtLaunchKernelCfg cfg{};
   aclrtLaunchKernelAttr attrs[max_launch_cfg_num];
@@ -1835,7 +1909,7 @@ struct LaunchKernelConfig {
   aclrtEngineType engine_type{ACL_RT_ENGINE_TYPE_AIC};
   uint32_t block_dim_offset{0U};
   bool is_block_task_prefetch{false};
-  uint8_t is_data_dump{0U};
+  bool is_data_dump{false};
   uint16_t time_out{0U};
   uint32_t local_memory_size{0U};
 };
@@ -1855,7 +1929,7 @@ void AssembleLaunchConfig(LaunchKernelCfgHolder &holder, const LaunchKernelConfi
   holder.attrs[actual_cfg_num].value.isBlockTaskPrefetch = static_cast<uint8_t>(launch_config.is_block_task_prefetch);
   actual_cfg_num++;
   holder.attrs[actual_cfg_num].id = ACL_RT_LAUNCH_KERNEL_ATTR_DATA_DUMP;
-  holder.attrs[actual_cfg_num].value.isDataDump = launch_config.is_data_dump;
+  holder.attrs[actual_cfg_num].value.isDataDump = static_cast<uint8_t>(launch_config.is_data_dump);
   actual_cfg_num++;
   holder.attrs[actual_cfg_num].id = ACL_RT_LAUNCH_KERNEL_ATTR_DYN_UBUF_SIZE;
   holder.attrs[actual_cfg_num].value.dynUBufSize = launch_config.local_memory_size;
@@ -1866,7 +1940,7 @@ void AssembleLaunchConfig(LaunchKernelCfgHolder &holder, const LaunchKernelConfi
   holder.cfg.attrs = &holder.attrs[0];
   holder.cfg.numAttrs = actual_cfg_num;
 }
-
+constexpr int64_t kDImEndFlag = std::numeric_limits<int64_t>::min();
 aclError KernelTaskDistribute(const std::vector<uint64_t> &io_addrs, ArgsInfo *args_info, aclrtFuncHandle func_handle, uint32_t block_dim, aclrtStream stream, aclrtLaunchKernelCfg *config) {
   OM2_CHK_NOTNULL(args_info);
   OM2_CHK_STATUS(memcpy_s(args_info->host_addr, args_info->size, io_addrs.data(), (io_addrs.size() * sizeof(uint64_t))));
@@ -2051,7 +2125,6 @@ aclError Om2ModelDestroy(om2::Om2ModelHandle *model_handle) {
   ASSERT_EQ(outputs[GeneratedFileIndex::kLoadingAndRunningFile], expected + "\n");
 }
 
-
 TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSourceForDynamicIo_Ok) {
   GeRootModelPtr ge_root_model = CreateGeRootModelWithAicoreOpOfDynamicIo();
   auto generator = CreateProgramGenerator(ge_root_model);
@@ -2079,7 +2152,6 @@ aclError MallocDeviceMemory(void *&dev_ptr, const size_t size, const uint32_t me
   return ACL_SUCCESS;
 }
 constexpr const size_t max_launch_cfg_num = 8UL;
-constexpr int64_t kDImEndFlag = std::numeric_limits<int64_t>::min();
 struct LaunchKernelCfgHolder {
   aclrtLaunchKernelCfg cfg{};
   aclrtLaunchKernelAttr attrs[max_launch_cfg_num];
@@ -2090,7 +2162,7 @@ struct LaunchKernelConfig {
   aclrtEngineType engine_type{ACL_RT_ENGINE_TYPE_AIC};
   uint32_t block_dim_offset{0U};
   bool is_block_task_prefetch{false};
-  uint8_t is_data_dump{0U};
+  bool is_data_dump{false};
   uint16_t time_out{0U};
   uint32_t local_memory_size{0U};
 };
@@ -2110,7 +2182,7 @@ void AssembleLaunchConfig(LaunchKernelCfgHolder &holder, const LaunchKernelConfi
   holder.attrs[actual_cfg_num].value.isBlockTaskPrefetch = static_cast<uint8_t>(launch_config.is_block_task_prefetch);
   actual_cfg_num++;
   holder.attrs[actual_cfg_num].id = ACL_RT_LAUNCH_KERNEL_ATTR_DATA_DUMP;
-  holder.attrs[actual_cfg_num].value.isDataDump = launch_config.is_data_dump;
+  holder.attrs[actual_cfg_num].value.isDataDump = static_cast<uint8_t>(launch_config.is_data_dump);
   actual_cfg_num++;
   holder.attrs[actual_cfg_num].id = ACL_RT_LAUNCH_KERNEL_ATTR_DYN_UBUF_SIZE;
   holder.attrs[actual_cfg_num].value.dynUBufSize = launch_config.local_memory_size;
@@ -2121,7 +2193,7 @@ void AssembleLaunchConfig(LaunchKernelCfgHolder &holder, const LaunchKernelConfi
   holder.cfg.attrs = &holder.attrs[0];
   holder.cfg.numAttrs = actual_cfg_num;
 }
-
+constexpr int64_t kDImEndFlag = std::numeric_limits<int64_t>::min();
 aclError KernelTaskDistribute(const std::vector<uint64_t> &io_addrs, ArgsInfo *args_info, aclrtFuncHandle func_handle, uint32_t block_dim, aclrtStream stream, aclrtLaunchKernelCfg *config) {
   OM2_CHK_NOTNULL(args_info);
   OM2_CHK_STATUS(memcpy_s(args_info->host_addr, args_info->size, io_addrs.data(), (io_addrs.size() * sizeof(uint64_t))));
@@ -2795,5 +2867,145 @@ TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSourceForAicoreWithoutArgsFormat_Ok
   // GLOBALWORKSPACE_TYPE branch: overflow_addr should be appended
   EXPECT_NE(load_run.find("overflow_addr_"), std::string::npos);
 }
+
+GeRootModelPtr CreateGeRootModelWithCustAicpuOp() {
+  auto graph = gert::ShareGraph::Aicpu4thGraph();
+  graph->TopologicalSorting();
+  gert::GeModelBuilder builder(graph);
+  gert::AiCpuCCTaskDefFaker aicpu_task_def_faker;
+  auto ge_root_model = builder.AddTaskDef("add1", aicpu_task_def_faker.SetNeedMemcpy(false))
+                              .AddTaskDef("add2", aicpu_task_def_faker.SetNeedMemcpy(false))
+                              .BuildGeRootModel();
+  auto &compute_graph = ge_root_model->GetRootGraph();
+
+  compute_graph->SetGraphUnknownFlag(false);
+  for (const auto &node : compute_graph->GetDirectNode()) {
+    auto op_desc = node->GetOpDesc();
+    if (op_desc == nullptr) {
+      return nullptr;
+    }
+    if ((op_desc->GetType() == DATA)) {
+      op_desc->SetOutputOffset({1024});
+    } else if (op_desc->GetType() == NETOUTPUT) {
+      op_desc->SetInputOffset({3072});
+    } else {
+      op_desc->SetInputOffset(std::vector<int64_t>(op_desc->GetInputsSize(), 1024));
+      op_desc->SetOutputOffset(std::vector<int64_t>(op_desc->GetOutputsSize(), 1024));
+    }
+  }
+
+  const auto ge_model = ge_root_model->GetSubgraphInstanceNameToModel().begin()->second;
+  auto *model_task_def = ge_model->GetModelTaskDefPtr().get();
+  if (model_task_def != nullptr) {
+    for (int32_t i = 0; i < model_task_def->task_size(); ++i) {
+      auto *task_def = model_task_def->mutable_task(i);
+      if ((task_def != nullptr) && task_def->has_kernel()) {
+        // kernel_type=7 is CUST_AI_CPU, do NOT override to 6 (AI_CPU)
+        auto ext_info = GetFakeExtInfo();
+        auto kernel_def = task_def->mutable_kernel();
+        AicpuTaskArgs args = {};
+        args.head.length = sizeof(args);
+        args.head.ioAddrNum = 3;
+        kernel_def->set_args(reinterpret_cast<const char *>(&args), args.head.length);
+        kernel_def->set_args_size(args.head.length);
+        kernel_def->set_kernel_ext_info(ext_info.c_str(), ext_info.size());
+        kernel_def->set_kernel_ext_info_size(ext_info.size());
+      }
+    }
+  }
+
+  // Set CUST_AICPU kernel binary on op_desc extended attributes
+  for (const auto &node : compute_graph->GetDirectNode()) {
+    auto op_desc = node->GetOpDesc();
+    if ((op_desc != nullptr) && (op_desc->GetType() != DATA) && (op_desc->GetType() != NETOUTPUT)) {
+      std::vector<char> kernel_bin(64, '\0');
+      auto cust_aicpu_kernel = std::make_shared<ge::OpKernelBin>("libcust_aicpu_kernel.so", std::move(kernel_bin));
+      op_desc->SetExtAttr(ge::OP_EXTATTR_CUSTAICPU_KERNEL, cust_aicpu_kernel);
+      (void)ge::AttrUtils::SetStr(op_desc, "kernelSo", "libcust_aicpu_kernel.so");
+    }
+  }
+
+  std::vector<uint64_t> weights_value(64, 1024);
+  const size_t weight_size = weights_value.size() * sizeof(uint64_t);
+  ge_model->SetWeight(Buffer::CopyFrom(reinterpret_cast<uint8_t *>(weights_value.data()), weight_size));
+
+  (void)AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 2048);
+  (void)AttrUtils::SetInt(ge_model, ATTR_MODEL_WEIGHT_SIZE, weight_size);
+  (void)AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 1);
+
+  return ge_root_model;
+}
+
+TEST_F(ProgramGeneratorUt, GenerateKernelRegistryForCustAicpu_Ok) {
+  GeRootModelPtr ge_root_model = CreateGeRootModelWithCustAicpuOp();
+  auto generator = CreateProgramGenerator(ge_root_model);
+  std::map<GeneratedFileIndex, std::string> outputs;
+  ASSERT_EQ(GenerateProgramFiles(generator, outputs), SUCCESS);
+
+  const auto &kernel_reg = outputs[GeneratedFileIndex::kKernelRegistryFile];
+  std::cout << "=== kernel_reg content ===" << std::endl << kernel_reg << std::endl << "=== end ===" << std::endl;
+  ASSERT_FALSE(kernel_reg.empty());
+  EXPECT_NE(kernel_reg.find("struct CustAicpuRegisterInfo"), std::string::npos);
+  EXPECT_NE(kernel_reg.find("std::string file"), std::string::npos);
+  EXPECT_NE(kernel_reg.find("const char *op_type"), std::string::npos);
+  EXPECT_NE(kernel_reg.find("const char *func_name"), std::string::npos);
+  EXPECT_NE(kernel_reg.find("aclError RegisterCustAicpuKernel(aclrtBinHandle &bin_handle, aclrtFuncHandle &func_handle, const CustAicpuRegisterInfo &register_info, std::unordered_map<std::string, BinDataInfo> &bin_info_map) {"), std::string::npos);
+  EXPECT_NE(kernel_reg.find("auto &bin_info = bin_info_map[register_info.file];"), std::string::npos);
+  EXPECT_NE(kernel_reg.find("aclrtBinaryLoadOptions load_options;"), std::string::npos);
+  EXPECT_NE(kernel_reg.find("aclrtBinaryLoadOption option;"), std::string::npos);
+  EXPECT_NE(kernel_reg.find("load_options.numOpt = 1;"), std::string::npos);
+  EXPECT_NE(kernel_reg.find("load_options.options = &option;"), std::string::npos);
+  EXPECT_NE(kernel_reg.find("option.type = ACL_RT_BINARY_LOAD_OPT_CPU_KERNEL_MODE;"), std::string::npos);
+  EXPECT_NE(kernel_reg.find("option.value.cpuKernelMode = 2;"), std::string::npos);
+  EXPECT_NE(kernel_reg.find("OM2_CHK_STATUS(aclrtBinaryLoadFromData(bin_info.data, bin_info.size, &load_options, &bin_handle));"), std::string::npos);
+  EXPECT_NE(kernel_reg.find("OM2_CHK_STATUS(aclrtRegisterCpuFunc(bin_handle, register_info.func_name, register_info.op_type, &func_handle));"), std::string::npos);
+  EXPECT_NE(kernel_reg.find("OM2_CHK_STATUS(RegisterCustAicpuKernel(bin_handles_[0], func_handles_[0], {\"add1\", \"Add\", \"name\"}, bin_info_map_));"), std::string::npos);
+
+  const auto &load_and_run = outputs[GeneratedFileIndex::kLoadingAndRunningFile];
+  // std::cout << "=== load_and_run content ===" << std::endl << load_and_run << std::endl << "=== end ===" << std::endl;
+  EXPECT_NE(load_and_run.find("std::vector<uint64_t> op2_iow_addr = FlattenHostArgs(op2_input0, op2_input1, op2_output0);"), std::string::npos);
+  EXPECT_NE(load_and_run.find("const char *op2_args_str"), std::string::npos);
+  EXPECT_NE(load_and_run.find("const char *op2_ext_info_str"), std::string::npos);
+  EXPECT_NE(load_and_run.find("std::vector<uint8_t> op2_args;"), std::string::npos);
+  EXPECT_NE(load_and_run.find("op2_args.resize"), std::string::npos);
+  EXPECT_NE(load_and_run.find("AssembleAicpuExtInfo"), std::string::npos);
+  EXPECT_NE(load_and_run.find("AssembleAicpuArgs"), std::string::npos);
+  EXPECT_NE(load_and_run.find("LaunchKernelCfgHolder op2_cfg_holder;"), std::string::npos);
+  EXPECT_NE(load_and_run.find("OM2_CHK_STATUS(AicpuKernelTaskDistribute(op2_args, args_table_.GetArgsInfo(0), func_handles_[0], 8, stream_list_[0], &op2_cfg_holder.cfg));"), std::string::npos);
+}
+
+TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSourceForKernelExTask_Ok) {
+  GeRootModelPtr ge_root_model = CreateGeRootModelWithTfAicpuOp();
+  auto generator = CreateProgramGenerator(ge_root_model);
+  std::map<GeneratedFileIndex, std::string> outputs;
+  ASSERT_EQ(GenerateProgramFiles(generator, outputs), SUCCESS);
+
+  // Verify that the generated code contains kernel_ex_task handling
+  const auto &load_run_code = outputs[GeneratedFileIndex::kLoadingAndRunningFile];
+  std::cout<< "load_run_code :" << load_run_code <<std::endl;
+  ASSERT_FALSE(load_run_code.empty());
+  EXPECT_NE(load_run_code.find("aclError TfAicpuKernelTaskDistribute(const std::vector<uint64_t> &io_addrs, ArgsInfo *args_info, void *kernel_buf, uint32_t kernel_buf_size, aclrtFuncHandle func_handle, uint32_t block_dim, aclrtStream stream, aclrtLaunchKernelCfg *config)"), std::string::npos);
+  EXPECT_NE(load_run_code.find("aclError AssembleTfAicpuExSessionIdInfo(uint64_t *session_id, size_t op_kernel_size, aclrtFuncHandle func_handle, uint32_t block_dim, aclrtStream stream, aclrtLaunchKernelCfg *config, TfAiCpuExInfo *tf_ai_cpu_ex_info, std::vector<void *> &mem_ptrs)"), std::string::npos);
+  EXPECT_NE(load_run_code.find("aclError AssembleTfAicpuExKernelIdInfo(uint64_t *kernel_id, TfAiCpuExInfo *tf_ai_cpu_ex_info) {"), std::string::npos);
+  EXPECT_NE(load_run_code.find("aclError AssembleTfAicpuExWorkSpaceAddrInfo(uint8_t *kernel_ex_task_info, size_t kernel_ex_task_info_len, TfAiCpuExInfo *tf_ai_cpu_ex_info, std::vector<void *> &mem_ptrs)"), std::string::npos);
+  EXPECT_NE(load_run_code.find("aclError AssembleTfAicpuExInputOutputAddrInfo(ArgsInfo *args_info, TfAiCpuExInfo *tf_ai_cpu_ex_info) {"), std::string::npos);
+  EXPECT_NE(load_run_code.find("aclError AssembleTfAicpuExExtInfo(uint8_t *kernel_ex_ext_info, size_t kernel_ex_ext_info_len, TfAiCpuExInfo *tf_ai_cpu_ex_info, std::vector<void *> &mem_ptrs)"), std::string::npos);
+  EXPECT_NE(load_run_code.find("aclError AssembleTfAicpuArgs(uint8_t *kernel_ex_args, size_t kernel_ex_args_len, void *target_args_ptr, size_t target_args_len, TfAiCpuExInfo *tf_ai_cpu_ex_info)"), std::string::npos);
+  EXPECT_NE(load_run_code.find("std::vector<uint8_t> op2_args;"), std::string::npos);
+  EXPECT_NE(load_run_code.find("op2_args.resize(112);"), std::string::npos);
+  EXPECT_NE(load_run_code.find("void *op2_kernel_buf = nullptr;"), std::string::npos);
+  EXPECT_NE(load_run_code.find("TfAiCpuExInfo op2_tf_ai_cpu_ex_info;"), std::string::npos);
+  EXPECT_NE(load_run_code.find("const char *op2_kernel_ex_args_str"), std::string::npos);
+  EXPECT_NE(load_run_code.find("const char *op2_kernel_ex_task_info_str"), std::string::npos);
+  EXPECT_NE(load_run_code.find("const char *op2_kernel_ex_ext_info_str"), std::string::npos);
+  EXPECT_NE(load_run_code.find("OM2_CHK_STATUS(AssembleTfAicpuExSessionIdInfo"), std::string::npos);
+  EXPECT_NE(load_run_code.find("OM2_CHK_STATUS(AssembleTfAicpuExKernelIdInfo"), std::string::npos);
+  EXPECT_NE(load_run_code.find("OM2_CHK_STATUS(AssembleTfAicpuExWorkSpaceAddrInfo"), std::string::npos);
+  EXPECT_NE(load_run_code.find("OM2_CHK_STATUS(AssembleTfAicpuExInputOutputAddrInfo"), std::string::npos);
+  EXPECT_NE(load_run_code.find("OM2_CHK_STATUS(AssembleTfAicpuExExtInfo"), std::string::npos);
+  EXPECT_NE(load_run_code.find("OM2_CHK_STATUS(AssembleTfAicpuArgs"), std::string::npos);
+  EXPECT_NE(load_run_code.find("OM2_CHK_STATUS(TfAicpuKernelTaskDistribute"), std::string::npos);
+}
+
 
 } // namespace
