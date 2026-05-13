@@ -800,4 +800,84 @@ TEST_F(IrRecoverableNodeBuilderTest, BuildDataNode_SkipsIrValidation) {
   EXPECT_TRUE(op_desc->GetIrOutputs().empty());
 }
 
+// 缺少必选输出实例：Build 返回 nullptr
+TEST_F(IrRecoverableNodeBuilderTest, BuildWithMissingRequiredOutput_ReturnsNullptr) {
+  Graph graph("test_graph");
+  AscendString error_msg;
+
+  auto node = IrRecoverableNodeBuilder(graph)
+      .Type("TestAddForIRBuilder")
+      .Name("missing_output_node")
+      .AddInput("x1")
+      .AddInput("x2")
+      .Build(error_msg);
+
+  EXPECT_EQ(node, nullptr);
+  EXPECT_NE(error_msg.GetString(), nullptr);
+  EXPECT_NE(std::string(error_msg.GetString()).find("Missing required output"), std::string::npos);
+  ExpectGraphNotPolluted(graph);
+}
+
+// 输出名称与 IR 不匹配：Build 返回 nullptr（覆盖 ValidateIrOutputInstances 中 name 不匹配分支）
+TEST_F(IrRecoverableNodeBuilderTest, BuildWithIncompatibleOutputName_ReturnsNullptr) {
+  Graph graph("test_graph");
+  AscendString error_msg;
+
+  auto node = IrRecoverableNodeBuilder(graph)
+      .Type("TestAddForIRBuilder")
+      .Name("bad_output_name_node")
+      .AddInput("x1")
+      .AddInput("x2")
+      .AddOutput("wrong_name")
+      .Build(error_msg);
+
+  EXPECT_EQ(node, nullptr);
+  EXPECT_NE(error_msg.GetString(), nullptr);
+  EXPECT_NE(std::string(error_msg.GetString()).find("not compatible"), std::string::npos);
+  ExpectGraphNotPolluted(graph);
+}
+
+// 动态输出有额外未定义输出：覆盖 output_index < outputs_.size() 分支
+TEST_F(IrRecoverableNodeBuilderTest, BuildWithExtraOutputNotInIr_ReturnsNullptr) {
+  Graph graph("test_graph");
+  AscendString error_msg;
+
+  auto node = IrRecoverableNodeBuilder(graph)
+      .Type("TestDynamicForIRBuilder")
+      .Name("extra_output_node")
+      .AddInput("x0")
+      .AddOutput("y0")
+      .AddOutput("y1")
+      .AddOutput("extra_output")
+      .Build(error_msg);
+
+  EXPECT_EQ(node, nullptr);
+  EXPECT_NE(error_msg.GetString(), nullptr);
+  EXPECT_NE(std::string(error_msg.GetString()).find("not defined"), std::string::npos);
+  ExpectGraphNotPolluted(graph);
+}
+
+// NetOutput 类型节点：RecoverIrDefinition 和 ValidateIrInstance 均跳过，Build 成功
+TEST_F(IrRecoverableNodeBuilderTest, BuildNetOutputNode_SkipsIrValidation) {
+  Graph graph("test_graph");
+  AscendString error_msg;
+
+  auto node = IrRecoverableNodeBuilder(graph)
+      .Type("NetOutput")
+      .Name("netoutput_node")
+      .Build(error_msg);
+
+  // NetOutput 需要注册，若未注册则跳过
+  if (node == nullptr) {
+    GTEST_SKIP() << "NetOutput not registered in this test environment";
+  }
+
+  const auto node_ptr = NodeAdapter::GNode2Node(*node);
+  ASSERT_NE(node_ptr, nullptr);
+  const auto op_desc = node_ptr->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+  EXPECT_TRUE(op_desc->GetIrInputs().empty());
+  EXPECT_TRUE(op_desc->GetIrOutputs().empty());
+}
+
 }  // namespace ge

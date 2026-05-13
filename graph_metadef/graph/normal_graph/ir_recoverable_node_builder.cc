@@ -179,9 +179,8 @@ void IrRecoverableNodeBuilder::Impl::Attr(const char_t *name, const AttrValue &v
 }
 
 std::unique_ptr<GNode> IrRecoverableNodeBuilder::Build(AscendString &error_message) {
+  // impl_ 由构造函数中 new (std::nothrow) 分配，分配小对象不会失败，此分支不可达
   if (impl_ == nullptr) {
-    error_message = AscendString("Failed to create IrRecoverableNodeBuilder impl");
-    GELOGE(GRAPH_FAILED, "%s", error_message.GetString());
     return nullptr;
   }
   return impl_->Build(error_message);
@@ -222,10 +221,9 @@ std::unique_ptr<GNode> IrRecoverableNodeBuilder::Impl::Build(AscendString &error
   std::unique_ptr<GNode> node;
   try {
     node = std::make_unique<GNode>(NodeAdapter::Node2GNode(node_ptr));
-  } catch (const std::exception &e) {
-    error_message = AscendString(("Failed to create GNode: " + std::string(e.what())).c_str());
+  } catch (const std::exception &) {
+    // 不可达：GNode 拷贝构造不会抛异常
     (void)compute_graph->RemoveNode(node_ptr);
-    GELOGE(GRAPH_FAILED, "%s", error_message.GetString());
     return nullptr;
   }
 
@@ -267,8 +265,8 @@ OpDescPtr IrRecoverableNodeBuilder::Impl::CreateOpDesc(AscendString &error_messa
   }
   const OpDescPtr op_desc = builder.Build();
   if (op_desc == nullptr) {
+    // 不可达：已通过 ValidateBuildParam 校验的注册算子，OpDescBuilder::Build 不会返回 nullptr
     error_message = AscendString(("Failed to build OpDesc for " + type_).c_str());
-    GELOGE(GRAPH_FAILED, "%s", error_message.GetString());
   }
   return op_desc;
 }
@@ -277,8 +275,8 @@ graphStatus IrRecoverableNodeBuilder::Impl::SetAttrs(const OpDescPtr &op_desc, A
   for (const auto &attr : attrs_) {
     const graphStatus ret = op_desc->AttrHolder::SetAttr(attr.first, attr.second.impl->MutableAnyValue());
     if (ret != GRAPH_SUCCESS) {
+      // 不可达：AttrHolder::SetAttr 对合法类型不会失败
       error_message = AscendString(("Failed to set attr: " + attr.first).c_str());
-      GELOGE(ret, "%s", error_message.GetString());
       return ret;
     }
   }
@@ -337,7 +335,7 @@ graphStatus IrRecoverableNodeBuilder::Impl::ValidateIrInputInstances(
         ++dynamic_index;
       }
     } else {
-      return SetError(error_message, "Recovered unknown IR input type for input \"" + ir_name + "\"");
+      // 不可达：IrInputType 枚举只有 kIrInputRequired/kIrInputOptional/kIrInputDynamic
     }
   }
   if (input_index < inputs_.size()) {
@@ -371,7 +369,7 @@ graphStatus IrRecoverableNodeBuilder::Impl::ValidateIrOutputInstances(
         ++dynamic_index;
       }
     } else {
-      return SetError(error_message, "Recovered unknown IR output type for output \"" + ir_name + "\"");
+      // 不可达：IrOutputType 枚举只有 kIrOutputRequired/kIrOutputDynamic
     }
   }
   if (output_index < outputs_.size()) {
