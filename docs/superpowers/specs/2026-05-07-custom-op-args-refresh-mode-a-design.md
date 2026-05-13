@@ -39,16 +39,16 @@
 
 ## 软件功能
 
-1. **VA池管理**：加载阶段预留连续VA空间（段1默认16MB），Distribute时动态分配子段，完成后统一绑定PA
+1. **VA池管理**：加载阶段预留初始VA空间（大小由外部指定），所有args（内置算子+自定义算子）统一从VaPoolManager申请，按segment_id管理地址
 2. **AnnotatedKernelArgs自动刷新**：算子构造args时内嵌地址槽描述，框架提取并注册刷新映射，执行时自动刷新
-3. **LaunchKernel封装**：屏蔽VA分配、H2D同步、rt model捕获等底层细节
-4. **刷新映射集成**：自定义算子args刷新纳入ModelArgsManager增量刷新策略，段1批量H2D
+3. **LaunchKernel封装**：屏蔽VA分配、kernel launch等底层细节
+4. **刷新映射集成**：自定义算子args刷新纳入ModelArgsManager增量刷新策略，按segment_id合并地址后批量H2D
 
 ## 设计约束
 
 1. **执行热路径零分配**：静态路径执行时禁止动态内存分配、非必要日志、获取时间戳
 2. **VA池必须可用**：aclrtReserveMemAddress 失败时模型加载失败，报错退出
-3. **尽量一次H2D**：段1（初始VA池段）中内置算子和自定义算子的args table做一次H2D拷贝
+3. **地址合并策略**：所有args（内置算子+自定义算子）统一按segment_id合并地址，同一segment的连续地址合并成H2D拷贝区间。**同一segment_id的内置算子和自定义算子地址合并后，统一走args table H2D流程**
 4. **刷新版本约束**：update_version_ 默认值为 2，ModelArgsManager::UpdateForExecute 走 kUpdateVersionH2d 分支
 5. **动态task数量不支持**：模式A要求静态shape下Execute内控制流不依赖运行时输入值
 
@@ -65,7 +65,7 @@
 
 ## 整体介绍
 
-VaPoolManager负责管理VA池的生命周期，包括段1公用（内置算子+自定义算子）和扩展段（追加分配）。
+VaPoolManager负责管理VA池的生命周期，**功能单一**：只负责地址分配，不区分default/extended segment，所有segment地位相同。H2D由外部（ModelArgsManager）负责。
 
 ## 功能需求
 
@@ -73,15 +73,14 @@ VaPoolManager负责管理VA池的生命周期，包括段1公用（内置算子+
 
 #### 1. 介绍
 
-在ModelArgsManager::ParseModelTaskDef中检测自定义算子后，调用VaPoolManager::Init预留段1 VA空间（16MB），并分配对应host buffer。段1 va_used_offset初始化为内置算子段总大小（占位）。
+在ModelArgsManager::ParseModelTaskDef中检测自定义算子后，调用VaPoolManager::Init预留初始VA空间。Init不再需要built_in_total_len参数。**所有args（内置算子+自定义算子）统一从VaPoolManager申请**。
 
 #### 2. 输入
 
 | 输入项 | 来源 | 说明 |
 |--------|------|------|
 | device_id | DavinciModel | 当前设备ID |
-| built_in_total_len | PlanPartitions | 内置算子args段总大小 |
-| initial_pool_size | 框架配置 | 默认16MB |
+| initial_pool_size | 框架配置 | 初始VA池大小（由外部指定） |
 
 #### 3. 处理
 
@@ -89,58 +88,61 @@ VaPoolManager负责管理VA池的生命周期，包括段1公用（内置算子+
 ParseModelTaskDef:
   检测 task.type == MODEL_TASK_CUSTOM_KERNEL
   if (有custom op):
-    has_custom_op_ = true
-    davinci_model_->GetVaPoolManager().Init(device_id, built_in_total_len)
-      → aclrtReserveMemAddress(16MB) → va_base
-      → MakeUnique<uint8_t[]>(16MB) → host_args
-      → va_used_offset = built_in_total_len
-      → host_used_offset = built_in_total_len
+    davinci_model_->GetVaPoolManager().Init(device_id, initial_pool_size)
+      → aclrtReserveMemAddress(initial_pool_size) → va_base
+      → MakeUnique<uint8_t[]>(initial_pool_size) → host_args
+      → va_used_offset = 0
+      → host_used_offset = 0
 ```
 
 #### 4. 输出
 
 | 输出项 | 目标 | 说明 |
 |--------|------|------|
-| 段1 VA基址 | VaPoolManager | 16MB连续VA空间，不消耗物理内存 |
-| 段1 host buffer | VaPoolManager | 对应host侧args buffer |
+| VA基址 | VaPoolManager | 连续VA空间，不消耗物理内存 |
+| host buffer | VaPoolManager | 对应host侧args buffer |
 
-### 功能需求2：VA子段分配
+### 功能需求2：VA地址分配
 
 #### 1. 介绍
 
-自定义算子在Distribute时调用LaunchKernel，内部通过VaPoolManager::Allocate(args_size)获取VA子段+对应host地址。
+所有args（内置算子+自定义算子）统一通过VaPoolManager::Allocate申请。Allocate返回host_addr、device_addr、size、segment_id，外部通过segment_id管理和合并地址。
 
 #### 2. 输入
 
 | 输入项 | 来源 | 说明 |
 |--------|------|------|
-| args_size | CustomTaskInfo | 算子args字节大小 |
+| size | ModelArgsManager/CustomTaskInfo | 申请的字节大小 |
 
 #### 3. 处理
 
 ```
-CustomTaskInfo::LaunchKernel:
-  VaPoolManager::Allocate(args_size)
-    → 当前段剩余空间检查
-    → if (不够): ExpandWithNewSegment(args_size)
-    → 返回 AllocationResult{va_ptr, host_addr, segment_index}
-  memcpy(host_addr, host_buf, args_size)
-  aclrtLaunchKernelWithConfig(func, dim, va_ptr, args_size)
+VaPoolManager::Allocate(size, result):
+  → 当前段剩余空间检查
+  → if (不够): ExpandWithNewSegment(size)
+  → result.va_ptr = va_base + va_used_offset
+  → result.host_addr = host_args_ptr + host_used_offset
+  → result.size = size
+  → result.segment_id = segments_.size() - 1
+  → va_used_offset += size
+  → host_used_offset += size
+  → return SUCCESS
 ```
 
 #### 4. 输出
 
 | 输出项 | 目标 | 说明 |
 |--------|------|------|
-| VA子段地址 | CustomTaskInfo | device侧args基址（rt model捕获） |
-| host子段地址 | CustomTaskInfo | host侧args基址（刷新写入） |
-| segment_index | CustomTaskInfo | 所属段索引 |
+| va_ptr | AllocationResult | device侧地址（rt model捕获） |
+| host_addr | AllocationResult | host侧地址（刷新写入） |
+| size | AllocationResult | 分配的大小 |
+| segment_id | AllocationResult | 所属segment（用于外部合并地址） |
 
 ### 功能需求3：PA绑定
 
 #### 1. 介绍
 
-所有算子Distribute完成后，调用BindAllPhysicalMemory统一绑定PA。段1 PA大小为实际使用量（built_in_total_len + custom_op_total_len），扩展段各自独立分配。
+所有算子Distribute完成后，调用BindAllPhysicalMemory统一绑定PA。绑定所有segment的已分配部分（va_used_offset），不区分default/extended。
 
 #### 2. 输入
 
@@ -151,8 +153,8 @@ CustomTaskInfo::LaunchKernel:
 ```
 DavinciModel::DistributeTask后:
   VaPoolManager::BindAllPhysicalMemory()
-    → 遍历所有段:
-      → aclrtMallocPhysical(actual_used_size)
+    → 遍历所有segment:
+      → aclrtMallocPhysical(va_used_offset)
       → aclrtMapMem(va_base, physical_mem)
 ```
 
@@ -166,19 +168,21 @@ DavinciModel::DistributeTask后:
 
 ### 可维护性
 
-VaPoolManager封装为独立类，职责清晰：VA池预留、子段分配、PA绑定。DavinciModel持有实例并管理生命周期。
+VaPoolManager封装为独立类，**职责单一**：VA池预留、地址分配、PA绑定。不区分segment类型，不感知built_in/custom_op概念。DavinciModel持有实例并管理生命周期。
 
 ### 可测试性
 
 通过单元测试验证：
 - VA预留成功/失败场景
-- 子段分配边界（段1满→自动扩展）
+- 地址分配边界（segment满→自动扩展）
 - PA绑定成功/失败场景
+- segment_id正确性
 
 ### 可靠性
 
 aclrtReserveMemAddress失败 → 返回错误码，模型加载失败
 aclrtMallocPhysical失败 → 返回错误码，Release清理资源
+Allocate失败 → 返回错误码，自动扩展失败时终止
 
 ### 平台化要求
 
@@ -188,7 +192,7 @@ aclrtReserveMemAddress需确认各芯片平台DRV支持能力
 
 | 场景 | 适用性 | 分析说明 |
 |------|--------|----------|
-| 静态Shape | 适用 | 核心场景，VA池绑定后地址刷新生效，段1批量H2D |
+| 静态Shape | 适用 | 核心场景，VA池绑定后地址刷新生效 |
 | 动态Shape | 不适用 | 模式A仅支持静态shape，动态shape算子走V2路径不使用VA池 |
 | 动态Shape静态子图 | 适用 | 自定义算子在静态子图中通过DavinciModelKernel走V1路径，CustomTaskInfo正常管理VA |
 | 离线场景 | 适用 | VA池管理不影响OM序列化，加载时动态预留 |
@@ -202,58 +206,65 @@ VA预留（~1ms）和PA绑定（~1ms）在DoTaskSink中执行，对optimizeStage
 
 ### OM大小和加载占用内存
 
-段1 host_args按16MB预留（不消耗device物理内存），实际使用量通常 << 16MB。PA按实际使用量分配，与VA池共享。扩展段按需分配。
+VA池按需分配，不预留固定大小。PA按实际使用量分配。扩展段按需分配。
 
 ### 执行性能
 
-执行时无VA池相关开销，刷新走ModelArgsManager增量H2D路径。段1一次memcpy完成内置算子+自定义算子args拷贝。
+执行时无VA池相关开销，刷新走ModelArgsManager增量H2D路径。**所有args地址合并在加载阶段完成**（按segment_id分组），执行阶段：
+- segment_id=args_table_segment：合并后走原有args table H2D流程（零额外开销）
+- 其他segment_id：使用预生成的H2D拷贝参数表（零额外开销）
 
 ## 接口设计
 
-### VaPoolManager核心接口
+### VaPoolManager核心接口（重构后）
 
 ```cpp
 class VaPoolManager {
  public:
-  Status Init(uint32_t device_id, size_t built_in_total_len,
-              size_t initial_pool_size = 16UL * 1024UL * 1024UL);
+  VaPoolManager() = default;
+  ~VaPoolManager();
   
+  // 初始化：预留初始VA空间
+  Status Init(uint32_t device_id, size_t initial_pool_size);
+  
+  // 统一分配接口
   struct AllocationResult {
-    void *va_ptr;
-    void *host_addr;
-    uint32_t segment_index;
-    Status status;
+    void *va_ptr = nullptr;      // device地址
+    void *host_addr = nullptr;   // host地址
+    size_t size = 0;             // 分配的大小
+    uint32_t segment_id = 0;     // 所属segment（用于外部合并地址）
   };
-  AllocationResult Allocate(size_t size);
+  Status Allocate(size_t size, AllocationResult &result);
   
-  struct SegDefaultInfo {
-    std::unique_ptr<uint8_t[]> host_args;
-    uint64_t va_base;
-  };
-  SegDefaultInfo GetDefaultSegInfo();
-  
+  // 绑定所有segment的物理内存
   Status BindAllPhysicalMemory();
-  size_t GetSegDefaultUsedOffset() const;
-  size_t GetBuiltInTotalLen() const;
-  bool HasCustomOp() const;
   
-  Status H2DExtendedSegments(void *stream, bool is_async_mode);
+  // 释放资源
   void Release();
 };
 ```
+
+**删除的接口（重构移除）**：
+- `GetDefaultSegInfo()` - 不暴露segment概念
+- `GetSegDefaultUsedOffset()` - 不暴露segment偏移概念
+- `GetBuiltInTotalLen()` - 不感知built_in vs custom_op
+- `H2DExtendedSegments()` - H2D由外部负责
+- `HasCustomOp()` - 不感知是否有custom_op
+- `AllocationResult::segment_index` → 改为 `segment_id`，用于外部合并地址
+- `AllocationResult::status` → 改为函数返回值Status
 
 ### 接口检查项
 
 | 检查项 | 子检查项 | 是否涉及 |
 |--------|----------|----------|
-| 接口说明 | 接口是否需要评审 | 是，VaPoolManager为新增公共类 |
-| 接口说明 | 是否需要补充资料说明 | 是，需说明VA池生命周期管理策略 |
+| 接口说明 | 接口是否需要评审 | 是，VaPoolManager接口重构 |
+| 接口说明 | 是否需要补充资料说明 | 是，需说明segment_id用途和地址合并策略 |
 | 接口说明 | 接口文档中是否明确接口原型、功能、返回值 | 是 |
-| 接口兼容 | 接口行为兼容性 | 是，不影响现有接口 |
-| 接口兼容 | 接口有无兼容性 | 是，新类编译期可见 |
-| 接口兼容 | 接口是否涉及使用场景、调用时序等约束 | 是，Init必须在AllocModelArgs前调用 |
-| 接口约束 | 接口调用不满足约束条件时是否能清晰报错 | 是，Init失败返回错误码 |
-| 接口约束 | 是否需要设计单独的测试用例 | 是 |
+| 接口兼容 | 接口行为兼容性 | 是，Allocate行为不变，返回值调整 |
+| 接口兼容 | 接口有无兼容性 | 是，删除接口需同步更新调用方 |
+| 接口兼容 | 接口是否涉及使用场景、调用时序等约束 | 是，Init必须在Allocate前调用 |
+| 接口约束 | 接口调用不满足约束条件时是否能清晰报错 | 是，Init/Allocate失败返回错误码 |
+| 接口约束 | 是否需要设计单独的测试用例 | 是，验证接口重构正确性 |
 
 ## 软件设计
 
@@ -271,52 +282,91 @@ struct VaPoolSegment {
   void *physical_mem = nullptr;
   bool bound = false;
 };
+
+struct AllocationResult {
+  void *va_ptr = nullptr;      // device地址
+  void *host_addr = nullptr;   // host地址
+  size_t size = 0;             // 分配的大小
+  uint32_t segment_id = 0;     // 所属segment
+};
 ```
+
+**关键设计变更**：
+- AllocationResult不再包含status字段，改为函数返回值
+- segment_index → segment_id，语义更清晰（用于外部合并地址）
+
+### 关键技术/算法
+
+- **按需分配**：不再预留固定大小，按实际需求分配
+- **segment_id管理**：Allocate返回segment_id，外部通过segment_id合并地址
+- **自动扩展**：当前segment空间不足时自动扩展新segment
+- **统一绑定**：BindAllPhysicalMemory绑定所有segment的已分配部分
 
 ### 流程设计
 
 **加载阶段（完整流程）**：
 1. ParseModelTaskDef检测 → VaPoolManager::Init
-2. AllocModelArgs → 获取段1 host_args所有权 + va_base
+2. AllocModelArgs → **所有args（内置算子+自定义算子）从VaPoolManager申请**
 3. **CustomTaskInfo::Distribute**：
    - 构造 Context（AdditionalInput携带Launch信息）
    - 调算子Execute → LaunchKernel
+   - VaPoolManager::Allocate返回segment_id
    - ArgsIoAddrsUpdater::Init（Execute后，slot_descs_已填充）
 4. Distribute后 → BindAllPhysicalMemory
+5. **地址合并** → ModelArgsManager::MergeAddrsBySegmentId（所有args按segment_id分组）
+6. **AppendCustomOpPartition** → 仅针对 args_table_segment_id 的自定义算子
+7. **ReConstructH2DCopyParams** → 重新计算 args_table_segment 的 H2D 参数
 
-**执行阶段**：
-- UpdateForExecute刷新host_args → H2D段1（含自定义算子段）
-- H2DExtendedSegments刷新扩展段
+**加载阶段（地址合并）**：
+- Distribute完成后，ModelArgsManager收集所有args地址信息（内置算子+自定义算子）
+- 每个地址包含：segment_id、host_addr、va_ptr、size
+- 按segment_id分组，合并成连续H2D拷贝区间
+- **判断自定义算子的 segment_id**：
+  - segment_id == args_table_segment_id（与内置算子同一 segment）→ 需要 AppendCustomOpPartition，合并到 args table H2D 流程
+  - segment_id != args_table_segment_id → 不需要 AppendCustomOpPartition，存入 extended_h2d_ranges_
 
-**Distribute详细流程（Context构造 + LaunchKernel交互）**：
+**执行阶段（H2D）**：
+- args_table_segment：使用 args_table_h2d_ranges_（内置算子+部分自定义算子合并），走原有 args table H2D 流程
+- 其他 segment_id：使用 extended_h2d_ranges_，单独 H2D 拷贝
+- 零额外开销（地址合并在加载阶段完成）
+
+**ModelArgsManager地址合并流程**：
 
 ```
-CustomTaskInfo::Distribute():
-  ├─ 构造 inputs_holder 和 outputs_holder（Tensor holders）
-  ├─ 构造 ws_vec（workspace vector，初始为空）
-  ├─ 构造 eager_context_holder_:
-  │   KernelRunContextBuilder()
-  │     .Inputs(GetHoldersRawPtr(inputs_holder))         // [input tensors]
-  │     .Inputs({sink_only_allocator_, stream_, this, LaunchKernel})  // AdditionalInputs
-  │     .Outputs(GetHoldersRawPtr(outputs_holder))       // [output tensors]
-  │     .Outputs({&ws_vec})                               // AdditionalOutput::kWorkSpace
-  │     .Build(op_desc_)
-  ├─ 获取 eager_context = reinterpret_cast<EagerOpExecutionContext*>(holder.context_)
-  ├─ 调用 eager_execute_op_ptr->Execute(eager_context):
-  │   ├─ 算子内部：构造 AnnotatedKernelArgs
-  │   ├─ 算子内部：ctx->LaunchKernel(func, dim, args)
-  │   │   → 从Context获取self_ptr、launch_func、stream
-  │   │   → 调用CustomTaskInfo::LaunchKernel（静态回调）
-  │   │   → VaPoolManager::Allocate + SaveSlotDescs + aclrtLaunchKernelWithConfig
-  │   ├─ 算子内部：ctx->MallocWorkSpace(size)（可选）
-  │   │   → 从Context获取allocator
-  │   │   → 分配workspace内存，填充ws_vec
-  │   └─ return GRAPH_SUCCESS
-  ├─ ArgsIoAddrsUpdater::Init（Execute后，slot_descs_已填充）
-  │   - 遍历 slot_descs_，建立 allocation_id 映射
-  │   - logical_addrs 和 mem_types 按 slot_descs_ 顺序构造
-  └─ return SUCCESS
+加载阶段（地址合并）:
+  ModelArgsManager::MergeAddrsBySegmentId():
+    ├─ 收集所有args地址信息（内置算子+自定义算子）
+    │   - 每个地址包含：va_ptr, host_addr, size, segment_id
+    ├─ 按segment_id分组
+    │   std::map<uint32_t, std::vector<AddrInfo>> segment_groups
+    ├─ 合并连续地址段（静态计算）
+    │   for (auto &[seg_id, addrs] : segment_groups):
+    │     - 按host_addr排序
+    │     - 检查是否连续，合并成H2D拷贝区间
+    ├─ 生成H2D拷贝参数表（按segment_id分类）
+    │   if (seg_id == args_table_segment_id):  // 内置算子segment
+    │     - 合并到args_table_h2d_ranges_（走原有流程）
+    │     - **需要 AppendCustomOpPartition**（将这部分自定义算子加入 args table partition）
+    │   else:
+    │     - 存入extended_h2d_ranges_（单独拷贝）
+    │     - **不需要 AppendCustomOpPartition**
+
+执行阶段（H2D，零额外开销）:
+  ModelArgsManager::UpdateForExecute():
+    ├─ args_table H2D（segment_id=args_table_segment_id）
+    │   └─ 使用args_table_h2d_ranges_（内置算子+部分自定义算子合并）
+    │   └─ 走原有args table H2D流程
+    ├─ 扩展段H2D（其他segment_id）
+    │   └─ 使用extended_h2d_ranges_，单独H2D拷贝
+    │   └─ for (auto &copy_range : extended_h2d_ranges_):
+    │       - aclrtMemcpyAsync(va_base, size, host_addr, ...)
 ```
+
+### 对子模块的修改
+
+- **runtime/v1/graph/load/model_manager/va_pool_manager.h/.cc**：接口重构
+- **runtime/v1/graph/load/model_manager/model_args_manager.h/.cc**：新增地址合并逻辑
+- **runtime/v1/graph/load/model_manager/davinci_model.cc**：更新调用方式
 
 ### 错误处理
 
@@ -348,7 +398,12 @@ CustomTaskInfo::Distribute():
 
 ## 兼容性检查
 
-老OM在新版本下可执行：VaPoolManager为新增逻辑，不影响老OM加载流程（has_custom_op_为false时不初始化）
+老OM在新版本下可执行：VaPoolManager为新增逻辑，不影响老OM加载流程（无custom op时不初始化）
+
+**接口变更兼容性**：
+- 删除接口（GetDefaultSegInfo、GetSegDefaultUsedOffset等）需同步更新所有调用方
+- Allocate返回值变更（Status改为函数返回值）需同步更新调用方
+- Init参数变更（删除built_in_total_len）需同步更新调用方
 
 ---
 
@@ -393,7 +448,10 @@ AnnotatedKernelArgs内嵌地址槽描述，LaunchKernel封装VA分配、H2D、ke
 
 #### 1. 介绍
 
-EagerOpExecutionContext新增LaunchKernel重载，接收AnnotatedKernelArgs，内部调用CustomTaskInfo::LaunchKernel静态回调。Context通过AdditionalInput携带Launch所需信息（self_ptr、launch_func）。
+EagerOpExecutionContext新增LaunchKernel重载，接收AnnotatedKernelArgs。**通过SinkOpKernelLauncher基类封装Launch行为**：
+- SinkOpKernelLauncher继承KernelLauncher基类
+- SinkOpKernelLauncher持有CustomTaskInfo指针
+- Context调用 launcher->Launch()，SinkOpKernelLauncher委托执行 CustomTaskInfo::DoLaunchKernel
 
 #### 2. 输入
 
@@ -411,7 +469,7 @@ EagerOpExecutionContext新增LaunchKernel重载，接收AnnotatedKernelArgs，�
 ```
 Distribute阶段:
   CustomTaskInfo::Distribute():
-    ├─ 构造 kernel_launcher_ = make_unique<CustomKernelLauncher>(this)
+    ├─ 构造 kernel_launcher_ = make_unique<SinkOpKernelLauncher>(this)
     ├─ 构造 eager_context_holder_
     │   Inputs: [input tensors][output tensors]
     │   AdditionalInputs: {sink_only_allocator_, stream_, kernel_launcher_.get()}
@@ -432,9 +490,8 @@ LaunchKernel调用链（Context → KernelLauncher）:
     │   - stream = GetStream() → 执行流
     ├─ 提取 args.impl_->buffer 和 size
     ├─ 调用 launcher->Launch(func, dim, args, stream)
-    │   → CustomKernelLauncher::Launch（虚函数）
+    │   → SinkOpKernelLauncher::Launch（虚函数）
     │   → CustomTaskInfo::DoLaunchKernel（非静态方法）
-    │
 
 CustomTaskInfo::DoLaunchKernel（非静态方法）:
   ├─ VaPoolManager::Allocate(args_size)
@@ -457,8 +514,8 @@ CustomTaskInfo::DoLaunchKernel（非静态方法）:
 
 **关键设计**：
 - KernelLauncher **基类封装** Launch 行为，Context 只需调用基类接口
-- CustomKernelLauncher **派生类**持有 CustomTaskInfo 指针，委托执行 DoLaunchKernel
-- Distribute 时构造 KernelLauncher，Execute 时调用 launcher->Launch()
+- SinkOpKernelLauncher **派生类**持有 CustomTaskInfo 指针，委托执行 DoLaunchKernel
+- Distribute 时构造 SinkOpKernelLauncher，Execute 时调用 launcher->Launch()
 - AdditionalOutput::kWorkSpace 携带 workspace 地址 vector（通过 MallocWorkSpace 填充）
 
 #### 4. 输出
@@ -586,7 +643,7 @@ class KernelLauncher {
 - **Pimpl设计**：隐藏vector成员，ABI兼容
 - **模板元编程**：可变参数构造，编译期类型检查（裸指针禁止、非平凡拷贝禁止）
 - **friend访问**：EagerOpExecutionContext通过friend访问Impl，提取buffer和slot_descs
-- **KernelLauncher封装**：基类虚函数封装Launch行为，派生类委托执行
+- **KernelLauncher封装**：SinkOpKernelLauncher继承KernelLauncher基类，虚函数封装Launch行为，委托执行CustomTaskInfo::DoLaunchKernel
 
 ### 流程设计
 
@@ -597,7 +654,7 @@ class KernelLauncher {
     → EagerOpExecutionContext::LaunchKernel
       → 从Additional Inputs获取 KernelLauncher 指针
       → 调用 launcher->Launch(func, dim, args, stream)
-        → CustomKernelLauncher::Launch（虚函数）
+        → SinkOpKernelLauncher::Launch（虚函数）
           → task_info_->DoLaunchKernel(func, dim, args, stream)
             → VaPoolManager::Allocate(size)
             → memcpy(host_addr, buf, size)
@@ -835,29 +892,39 @@ RegisterCustomOpRefreshInfos:
 
 刷新映射注册完成
 
-### 功能需求2：AppendCustomOpPartition
+### 功能需求2：AppendCustomOpPartition（仅针对 args_table_segment_id 的自定义算子）
 
 #### 1. 介绍
 
-Distribute后追加kTriggerByCustomOp分区到model_args_partitions，更新model_args_len_。
+地址合并后，判断自定义算子的 segment_id。**只有与内置算子同一 segment_id 的自定义算子才需要 AppendCustomOpPartition**，将其合并到 args table H2D 流程。不在 args_table_segment_id 的自定义算子不需要此流程，使用单独的 extended_h2d_ranges_ 保存。
 
 #### 2. 输入
 
 | 输入项 | 来源 | 说明 |
 |--------|------|------|
-| built_in_total_len | VaPoolManager | 内置算子段大小 |
-| custom_op_total_len | VaPoolManager | 自定义算子段大小 |
+| args_table_segment_id | ModelArgsManager | 内置算子所在的 segment_id |
+| custom_op_segment_ids | 地址合并结果 | 各自定义算子的 segment_id |
+| merged_args_table_len | 地址合并结果 | args_table_segment 内的总大小（内置+部分自定义） |
 
 #### 3. 处理
 
 ```
-AppendCustomOpPartition:
-  新增分区：
-    partition_type = kTriggerByCustomOp
-    offset = built_in_total_len
-    len = custom_op_total_len
-  model_args_[idx_hbm].model_args_partitions.push_back(partition)
-  model_args_len_[idx_hbm] += custom_op_total_len
+AppendCustomOpPartition（仅针对 args_table_segment_id 的自定义算子）:
+  ├─ 判断：遍历所有自定义算子地址信息
+  │   for (auto &addr : custom_op_addrs):
+  │     if (addr.segment_id == args_table_segment_id):
+  │       - 需要 AppendCustomOpPartition
+  │       - 记录这部分自定义算子的总大小
+  │     else:
+  │       - 不需要 AppendCustomOpPartition
+  │       - 加入 extended_h2d_ranges_（单独 H2D）
+  ├─ 计算 partition 参数：
+  │   partition_type = kTriggerByCustomOp
+  │   offset = args_table_segment 内自定义算子起始偏移
+  │   len = args_table_segment 内自定义算子总大小
+  ├─ 追加 partition：
+  │   model_args_[idx_hbm].model_args_partitions.push_back(partition)
+  │   model_args_len_[idx_hbm] += custom_op_len_in_args_table_segment
 ```
 
 #### 4. 输出
@@ -868,24 +935,28 @@ model_args_partitions更新，model_args_len_扩展
 
 #### 1. 介绍
 
-重新计算H2D范围，此时kTriggerByCustomOp分区已存在，H2D范围包含内置算子+自定义算子段。
+重新计算H2D范围，**仅针对 args_table_segment_id 的自定义算子**（已通过 AppendCustomOpPartition 合并）。不在 args_table_segment_id 的自定义算子使用 extended_h2d_ranges_ 单独保存，不走此流程。
 
 #### 2. 输入
 
-model_args_partitions（包含kTriggerByCustomOp）
+model_args_partitions（包含 kTriggerByCustomOp，仅 args_table_segment_id 的自定义算子）
 
 #### 3. 处理
 
 ```
-ReConstructH2DCopyParams:
-  for (policy in update_policies_to_model_data_):
-    重新调用ConstructH2DCopyParams
-    update_policies_to_model_data_[policy].h2d_copy_datas[idx_hbm] = cp_arg
+ReConstructH2DCopyParams（仅 args_table_segment_id 的自定义算子）:
+  ├─ args_table_segment 的 H2D 参数：
+  │   for (policy in update_policies_to_model_data_):
+  │     重新调用 ConstructH2DCopyParams
+  │     update_policies_to_model_data_[policy].h2d_copy_datas[idx_hbm] = cp_arg
+  ├─ 其他 segment_id 的 H2D 参数：
+  │   已在 MergeAddrsBySegmentId 中生成 extended_h2d_ranges_
+  │   不走此流程
 ```
 
 #### 4. 输出
 
-H2D范围扩展，包含自定义算子段
+H2D范围扩展，包含 args_table_segment_id 的自定义算子部分（内置算子+部分自定义算子合并）
 
 ## 非功能需求
 
@@ -990,10 +1061,12 @@ DavinciModel::DistributeTask后:
 
 **测试出口**：
 - VA预留成功/失败场景校验
+- Allocate返回值正确性校验（va_ptr, host_addr, size, segment_id）
+- segment_id正确性校验
 - slot_descs提取正确性校验
 - args_host_addr/device_addr计算正确性校验
 - 刷新注册正确性校验
-- H2D范围正确性校验
+- H2D范围正确性校验（按segment_id合并）
 
 **打桩模块**：
 - aclrtReserveMemAddress/aclrtMallocPhysical/aclrtMapMem
@@ -1003,39 +1076,100 @@ DavinciModel::DistributeTask后:
 
 | 测试类别 | 关键测试项 | 测试方法 | 用例类型 |
 |----------|------------|----------|----------|
-| 功能 | VaPoolManager Init/Allocate/Bind | Mock aclrt API，验证状态 | UT |
+| 功能 | VaPoolManager Init | Mock aclrtReserveMemAddress，验证初始化 | UT |
+| 功能 | VaPoolManager Allocate | 验证返回值（va_ptr, host_addr, size, segment_id） | UT |
+| 功能 | VaPoolManager Allocate边界 | segment满→自动扩展 | UT |
+| 功能 | VaPoolManager BindAllPhysicalMemory | 验证绑定所有segment | UT |
 | 功能 | AnnotatedKernelArgs构造 | 验证buffer和slot_descs | UT |
 | 功能 | CustomTaskInfo刷新信息获取 | 完整加载流程，验证刷新信息 | ST |
-| 功能 | ModelArgsManager刷新注册 | Distribute后验证注册数据 | ST |
+| 功能 | ModelArgsManager地址合并 | 加载阶段按segment_id合并所有args地址 | ST |
+| 功能 | AppendCustomOpPartition判断 | 验证仅针对 args_table_segment_id 的自定义算子 | ST |
+| 功能 | H2D流程正确性 | args_table走原有流程，扩展段单独拷贝 | ST |
 | 性能 | 加载时长 | 对比有无自定义算子的加载时长 | ST |
 | 性能 | 执行刷新性能 | 对比刷新开销 | ST |
 | 兼容性 | 老OM在新版本执行 | 加载阶段2.1算子的OM | ST |
 | 特性交叉 | 静态子图 | 动态shape模型中静态子图自定义算子 | ST |
 
+### 新增 UT 测试用例（VaPoolManager 重构）
+
+```cpp
+// VaPoolManager 重构相关测试
+TEST(VaPoolManagerTest, Init_Success) {
+  VaPoolManager mgr;
+  EXPECT_EQ(mgr.Init(0, 4UL * 1024UL * 1024UL), SUCCESS);
+}
+
+TEST(VaPoolManagerTest, Allocate_ReturnSegmentId) {
+  VaPoolManager mgr;
+  mgr.Init(0, 4UL * 1024UL * 1024UL);
+  
+  AllocationResult result;
+  EXPECT_EQ(mgr.Allocate(1024, result), SUCCESS);
+  EXPECT_NE(result.va_ptr, nullptr);
+  EXPECT_NE(result.host_addr, nullptr);
+  EXPECT_EQ(result.size, 1024);
+  EXPECT_EQ(result.segment_id, 0);  // 第一个segment
+}
+
+TEST(VaPoolManagerTest, Allocate_ExpandNewSegment) {
+  VaPoolManager mgr;
+  mgr.Init(0, 1024);  // 小初始大小
+  
+  AllocationResult result1;
+  mgr.Allocate(1024, result1);
+  EXPECT_EQ(result1.segment_id, 0);
+  
+  AllocationResult result2;
+  mgr.Allocate(1024, result2);  // 触发扩展
+  EXPECT_EQ(result2.segment_id, 1);  // 新segment
+}
+
+TEST(VaPoolManagerTest, BindAllPhysicalMemory_AllSegments) {
+  VaPoolManager mgr;
+  mgr.Init(0, 1024);
+  
+  AllocationResult result1, result2;
+  mgr.Allocate(512, result1);
+  mgr.Allocate(1024, result2);  // 触发扩展
+  
+  EXPECT_EQ(mgr.BindAllPhysicalMemory(), SUCCESS);
+}
+```
+
 ## 测试框架设计
 
-当前测试框架满足要求，无需新增测试类。
+当前测试框架满足要求，需更新 va_pool_manager_unittest.cc 以适配接口重构。
 
 ---
 
 # 验收标准
 
 1. **功能验收**：
-   - VaPoolManager预留、分配、绑定功能完整
+   - VaPoolManager Init/Allocate/BindAllPhysicalMemory功能完整
+   - Allocate返回值正确（va_ptr, host_addr, size, segment_id）
+   - segment_id正确性验证（同一segment连续分配，新segment自动扩展）
    - AnnotatedKernelArgs构造正确，slot_descs提取正确
    - CustomTaskInfo刷新信息获取正确
-   - ModelArgsManager刷新注册正确，H2D范围包含自定义算子段
+   - ModelArgsManager加载阶段地址合并正确（所有args按segment_id分组）
+   - **AppendCustomOpPartition判断正确**：仅针对 args_table_segment_id 的自定义算子
+   - 同一segment_id的地址合并后，H2D流程正确（args_table走原有流程，扩展段单独拷贝）
    - 静态shape自定义算子执行正确，地址刷新生效
 
-2. **性能验收**：
-   - 加载时长增加 < 5ms
-   - 执行刷新开销与内置算子一致（零额外查找）
+2. **接口重构验收**：
+   - 删除接口同步更新所有调用方
+   - Allocate返回值变更正确适配
+   - Init参数变更正确适配
 
-3. **兼容性验收**：
+3. **性能验收**：
+   - 加载时长增加 < 5ms（地址合并开销 ~μs级）
+   - 执行刷新开销与内置算子一致（零额外查找）
+   - 地址合并开销 ~μs级
+
+4. **兼容性验收**：
    - 老OM（阶段2.1算子）在新版本可执行
    - 无自定义算子的模型加载流程不变
 
-4. **代码质量验收**：
+5. **代码质量验收**：
    - 遵循编码军规
    - 单元测试覆盖率 > 80%
    - 集成测试通过率 100%
@@ -1044,8 +1178,21 @@ DavinciModel::DistributeTask后:
 
 # 设计文档检查结果
 
-- [x] 跨特性交叉影响：已按 cross_feature_check.md 逐场景分析，方案涉及 runtime/v1/，已检查静态Shape、动态Shape静态子图、离线场景、在线场景，方案与现有刷新机制兼容，不影响RT2动态shape执行流程。
-- [x] 关键特性设计原则：已加载 memory-constraints.md，方案遵循执行热路径零分配、VA池管理统一刷新、段1批量H2D原则，无突破已有设计原则。
+## VaPoolManager 重构检查
+
+- [x] **跨特性交叉影响**：已按 cross_feature_check.md 逐场景分析，方案涉及 runtime/v1/，已检查静态Shape、动态Shape静态子图、离线场景、在线场景，方案与现有刷新机制兼容，不影响RT2动态shape执行流程。
+  - 静态Shape：核心场景，VaPoolManager 功能单一化，按 segment_id 合并地址后批量 H2D
+  - 动态Shape静态子图：自定义算子在静态子图中正常使用 VaPoolManager
+  - 离线场景：VaPoolManager 不影响 OM 序列化
+  - 在线场景：加载流程一致
+
+- [x] **关键特性设计原则**：已加载 memory-constraints.md，方案遵循执行热路径零分配原则，VA池管理职责单一化，H2D由ModelArgsManager按segment_id合并后统一处理，无突破已有设计原则。
+
+## 接口变更影响分析
+
+- [x] **接口兼容性**：删除接口需同步更新所有调用方（DavinciModel、ModelArgsManager、CustomTaskInfo、UT测试）
+- [x] **生命周期管理**：VaPoolManager 为 Graph 级资源，DavinciModel 持有，模型销毁时 Release
+- [x] **segment_id用途**：用于 ModelArgsManager 合并地址，同一 segment 的地址合并成连续段后批量 H2D
 
 ---
 
@@ -1186,6 +1333,72 @@ Mode B（阶段2） → 在Mode A基础上叠加算子控制能力
 
 ---
 
-**文档版本**：v1.1（含实现状态、Mode B关系、检视记录）  
+# VaPoolManager 重构记录（2026-05-13）
+
+## 重构动机
+
+**原设计问题**：
+1. 暴露过多内部概念（default segment、built_in_total_len、extended segment）
+2. H2D职责不清（VaPoolManager负责H2DExtendedSegments，但段1 H2D由ModelArgsManager负责）
+3. Init需要built_in_total_len参数，外部需要感知内置算子args大小
+
+**重构目标**：
+- **功能单一**：VaPoolManager只负责地址分配
+- **所有segment地位相同**：不区分default/extended
+- **外部不感知内部概念**：删除所有暴露segment概念的接口
+- **H2D由外部负责**：ModelArgsManager按segment_id合并地址后统一H2D
+
+## 接口变更清单
+
+| 变更类型 | 原接口 | 新接口 | 说明 |
+|----------|--------|--------|------|
+| 删除 | `GetDefaultSegInfo()` | - | 不暴露segment概念 |
+| 删除 | `GetSegDefaultUsedOffset()` | - | 不暴露segment偏移概念 |
+| 删除 | `GetBuiltInTotalLen()` | - | 不感知built_in vs custom_op |
+| 删除 | `H2DExtendedSegments()` | - | H2D由外部负责 |
+| 删除 | `HasCustomOp()` | - | 不感知是否有custom_op |
+| 修改 | `Init(device_id, built_in_total_len, initial_pool_size)` | `Init(device_id, initial_pool_size)` | 删除built_in_total_len参数 |
+| 修改 | `AllocationResult Allocate(size)` | `Status Allocate(size, AllocationResult &result)` | 改为函数返回值Status |
+| 修改 | `AllocationResult{va_ptr, host_addr, segment_index, status}` | `AllocationResult{va_ptr, host_addr, size, segment_id}` | 删除status，新增size，改名segment_id |
+
+## 调用方更新清单
+
+| 调用方 | 文件 | 更新内容 |
+|--------|------|----------|
+| DavinciModel | `davinci_model.cc` | Init参数变更，删除GetBuiltInTotalLen/GetSegDefaultUsedOffset调用 |
+| ModelArgsManager | `model_args_manager.cc` | 删除H2DExtendedSegments调用，新增地址合并逻辑 |
+| CustomTaskInfo | `custom_task_info.cc` | Allocate调用方式变更 |
+| UT测试 | `va_pool_manager_unittest.cc` | 更新测试用例适配接口变更 |
+
+## 新增逻辑
+
+### ModelArgsManager地址合并
+
+```cpp
+class ModelArgsManager {
+  // 新增：收集所有args地址信息
+  std::vector<AddrInfo> allocated_addrs_;
+  
+  struct AddrInfo {
+    void *va_ptr;
+    void *host_addr;
+    size_t size;
+    uint32_t segment_id;
+  };
+  
+  // 新增：按segment_id合并地址
+  void MergeAddrsBySegmentId() {
+    std::map<uint32_t, std::vector<AddrInfo>> segment_groups;
+    for (auto &addr : allocated_addrs_) {
+      segment_groups[addr.segment_id].push_back(addr);
+    }
+    // 合并成连续段后H2D
+  }
+};
+```
+
+---
+
+**文档版本**：v1.2（含VaPoolManager重构记录）  
 **创建日期**：2026-05-07  
-**更新日期**：2026-05-09（添加实现状态和检视章节）
+**更新日期**：2026-05-13（添加VaPoolManager重构章节）

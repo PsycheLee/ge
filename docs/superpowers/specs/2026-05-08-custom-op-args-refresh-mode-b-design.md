@@ -114,21 +114,25 @@ static_assert(sizeof(UpdateHostArgsContext) == sizeof(EagerOpExecutionContext),
 
 **D5详细设计**：
 ```cpp
-// AdditionalInputIndex扩展（追加索引）
+// AdditionalInputIndex扩展（已重构）
 enum class AdditionalInputIndex : size_t {
   kDeviceAllocator = 0,
   kStream = 1,
-  kLaunchSelfPtr = 2,
-  kLaunchFuncPtr = 3,
-  kHostArgsBuffer = 4,  // 新增：Host args buffer指针
-  kHostArgsSize = 5,    // 新增：Host args buffer大小
-  kDeviceArgs = 6       // 新增：Device args指针
+  kKernelLauncher = 2,   // 新增：SinkOpKernelLauncher基类指针
+  kArgsMemoryInfo = 3    // 新增：ArgsMemoryInfo结构体指针（合并placeholder）
+};
+
+// ArgsMemoryInfo 结构体（新增）
+struct ArgsMemoryInfo {
+  void *host_addr;     // VaPoolManager 分配的 host 地址
+  size_t args_size;    // args 大小
+  void *device_addr;   // VaPoolManager 分配的 VA 地址
 };
 
 // AdditionalInput值传递路径：
-// 1. Distribute时构造EagerOpExecutionContext，先占位（无值）
-// 2. KernelLaunch时获取args table长度和临时host内存
-// 3. CustomOp KernelLaunch调用va pool申请host/device内存，填充到Context
+// 1. Distribute时构造EagerOpExecutionContext，构造SinkOpKernelLauncher，placeholder先占位（nullptr）
+// 2. LaunchKernel时调用VaPoolManager申请host/device内存，填充args_memory_info_成员变量
+// 3. UpdateHostArgs时算子通过便捷接口获取args_memory_info_中的字段
 ```
 
 **D6-D7关键要点**：
@@ -477,19 +481,16 @@ int64_t GetAdditionalInputStartIndex() const {
 // 4. 可安全reinterpret_cast强转（内存布局一致）
 ```
 
-**KernelContext.values数组布局**：
+**KernelContext.values数组布局（已重构）**：
 
 ```
 [0, input_count)                         → Normal Inputs（tensor数据）
 [input_count, input_count+output_count)  → Outputs作为Inputs传递
-[input_count+output_count, additional_start) → Additional Inputs（Allocator/Stream/LaunchPtr等）
+[input_count+output_count, additional_start) → Additional Inputs（Allocator/Stream/KernelLauncher等）
 [additional_start+0]                     → kDeviceAllocator
 [additional_start+1]                     → kStream
-[additional_start+2]                     → kLaunchSelfPtr
-[additional_start+3]                     → kLaunchFuncPtr
-[additional_start+4]                     → kHostArgsBuffer（新增）
-[additional_start+5]                     → kHostArgsSize（新增）
-[additional_start+6]                     → kDeviceArgs（新增）
+[additional_start+2]                     → kKernelLauncher
+[additional_start+3]                     → kArgsMemoryInfo（ArgsMemoryInfo*，placeholder）
 [output_start, output_start+output_count) → Normal Outputs
 [output_start+output_count, ws_vec_index) → Additional Outputs（workspace vector）
 ```
@@ -549,7 +550,7 @@ graphStatus MyOp::UpdateHostArgs(UpdateHostArgsContext *ctx) override {
 
 #### 1. 介绍
 
-Mode B算子通过 `LaunchKernel(func, dim, host_buf, args_size)` 调用静态回调，Context通过AdditionalInput携带Launch信息，LaunchKernel在回调中填充placeholder。
+Mode B算子通过 `LaunchKernel(func, dim, args)` 调用 KernelLauncher，args 为 KernelArgs 结构体（包含 args_buf、args_size、placement）。Context通过AdditionalInput携带Launch信息，LaunchKernel在回调中填充placeholder。
 
 #### 2. 输入
 
@@ -557,9 +558,8 @@ Mode B算子通过 `LaunchKernel(func, dim, host_buf, args_size)` 调用静态�
 |--------|------|------|
 | func | 算子 | kernel函数句柄 |
 | block_dim | 算子 | kernel block维度 |
-| host_buf | 算子 | host args buffer指针（算子自主构造） |
-| args_size | 算子 | args buffer大小 |
-| Context AdditionalInputs | Distribute构造 | kDeviceAllocator, kStream, kLaunchSelfPtr, kLaunchFuncPtr, placeholders |
+| args | 算子 | KernelArgs结构体（args_buf + args_size + placement） |
+| Context AdditionalInputs | Distribute构造 | kDeviceAllocator, kStream, kKernelLauncher, placeholders |
 
 #### 3. 处理
 
@@ -569,7 +569,7 @@ Mode B算子通过 `LaunchKernel(func, dim, host_buf, args_size)` 调用静态�
 Distribute阶段:
   CustomTaskInfo::Distribute():
     ├─ dynamic_cast<ArgsUpdateSinkableOp*>检测Mode B
-    ├─ 构造 kernel_launcher_ = make_unique<CustomKernelLauncher>(this)
+    ├─ 构造 kernel_launcher_ = make_unique<SinkOpKernelLauncher>(this)
     ├─ 构造 eager_context_holder_
     │   Inputs: [input tensors][output tensors]
     │   AdditionalInputs: {sink_only_allocator_, stream_, kernel_launcher_.get(), nullptr, nullptr, nullptr}
@@ -580,32 +580,37 @@ Distribute阶段:
 
 Execute阶段（算子内部）:
   算子Execute():
-    ├─ 构造 host_buf（算子自主构造args内容）
-    ├─ ctx->LaunchKernel(func, block_dim, host_buf, args_size)
+    ├─ 构造 KernelArgs args{buf, size, placement}
+    ├─ ctx->LaunchKernel(func, block_dim, args)
     │
 
 LaunchKernel调用链（Context → KernelLauncher）:
-  EagerOpExecutionContext::LaunchKernel(func, dim, host_buf, args_size):
+  EagerOpExecutionContext::LaunchKernel(func, dim, args):
     ├─ 从 Context 获取 KernelLauncher:
     │   - launcher = GetInputValue(kKernelLauncher)
     │   - stream = GetStream() → 执行流
-    ├─ 调用 launcher->Launch(func, dim, host_buf, args_size, stream)
-    │   → CustomKernelLauncher::Launch（虚函数）
+    ├─ 调用 launcher->Launch(func, dim, args, stream)
+    │   → SinkOpKernelLauncher::Launch（虚函数）
     │   → CustomTaskInfo::DoLaunchKernel（非静态方法）
     │
 
 CustomTaskInfo::DoLaunchKernel（非静态方法，Mode B分支）:
-  ├─ VaPoolManager::Allocate(args_size)
-  │   → host_args_addr_ = host_addr
-  │   → device_args_addr_ = va_ptr
-  │   → segment_index_ = result.segment_index
-  ├─ memcpy(host_addr, host_buf, args_size)
-  ├─ **填充 AdditionalInput placeholder**（索引 3/4/5）:
-  │   ├─ MutableInput(additional_input_start + 3)->Set(host_addr)  → kHostArgsBuffer
-  │   ├─ MutableInput(additional_input_start + 4)->GetValue<size_t>() = args_size  → kHostArgsSize
-  │   ├─ MutableInput(additional_input_start + 5)->Set(va_ptr)  → kDeviceArgs
-  │   注：placeholder在Distribute时为nullptr，DoLaunchKernel时填充真实值
-  ├─ aclrtLaunchKernelWithConfig(func, dim, va_ptr, args_size, nullptr, stream)
+  ├─ VaPoolManager::Allocate(args.args_size, result)
+  │   → host_args_addr_ = result.host_addr
+  │   → device_args_addr_ = result.va_ptr
+  │   → segment_id_ = result.segment_id
+  │   → args_size_ = result.size
+  ├─ 根据 args.placement 选择拷贝方式:
+  │   ├─ kPlacementHost: memcpy_s(host_addr, args.args_buf, args.args_size)
+  │   ├─ kPlacementDevice: aclrtMemcpy(host_addr, args.args_buf, ACL_MEMCPY_DEVICE_TO_HOST)
+  ├─ 填充 args_memory_info_ 成员变量:
+  │   ├─ args_memory_info_.host_addr = result.host_addr
+  │   ├─ args_memory_info_.args_size = result.size
+  │   ├─ args_memory_info_.device_addr = result.va_ptr
+  ├─ 填充 placeholder（索引 3）:
+  │   └─ MutableInput(additional_input_start + 3)->Set(&args_memory_info_)
+  │   注：args_memory_info_ 为成员变量，生命周期为 Graph 级
+  ├─ aclrtLaunchKernelWithConfig(func, dim, va_ptr, args.args_size, nullptr, stream)
   └─ return GRAPH_SUCCESS
 ```
 
@@ -615,27 +620,24 @@ CustomTaskInfo::DoLaunchKernel（非静态方法，Mode B分支）:
 |---------------------|--------------|---------------------|------|
 | kDeviceAllocator (0) | sink_only_allocator_ | - | MallocWorkSpace分配器 |
 | kStream (1) | stream_ | - | 执行流（rtStream） |
-| kKernelLauncher (2) | kernel_launcher_.get() | - | KernelLauncher基类指针 |
-| kHostArgsBuffer (3) | nullptr | VaPoolManager::Allocate host_addr | UpdateHostArgs获取args buffer |
-| kHostArgsSize (4) | nullptr | args_size | UpdateHostArgs获取args大小 |
-| kDeviceArgs (5) | nullptr | VaPoolManager::Allocate va_ptr | UpdateHostArgs获取device args（特定场景） |
-
-**关键设计**：
-- KernelLauncher **基类封装** Launch 行为，Context 只需调用基类接口
-- CustomKernelLauncher **派生类**持有 CustomTaskInfo 指针，委托执行 DoLaunchKernel
-- Distribute时预留3个placeholder（nullptr），DoLaunchKernel时填充真实值
+| kKernelLauncher (2) | kernel_launcher_.get() | - | SinkOpKernelLauncher基类指针 |
+...
+- SinkOpKernelLauncher **派生类**持有 CustomTaskInfo 指针，委托执行 DoLaunchKernel
+- Distribute时预留placeholder（nullptr），DoLaunchKernel时填充真实值
 - UpdateHostArgs时算子通过便捷接口获取已填充的值（GetHostArgsBuffer/GetHostArgsSize/GetDeviceArgs）
 - Context在Execute和UpdateHostArgs之间复用（一个holder两用）
 - AdditionalOutput::kWorkSpace 携带 workspace 地址 vector（通过 MallocWorkSpace 填充）
+- **segment_id用于ModelArgsManager合并地址**
 
 #### 4. 输出
 
 | 输出项 | 目标 | 说明 |
 |--------|------|------|
 | kernel执行 | device | rt model捕获VA指针 |
-| placeholder填充 | Context AdditionalInputs | kHostArgsBuffer/kHostArgsSize/kDeviceArgs已填充 |
+| placeholder填充 | Context AdditionalInputs | kArgsMemoryInfo已填充 |
 | host_args_addr_ | CustomTaskInfo | host args基址（刷新写入） |
 | device_args_addr_ | CustomTaskInfo | device args基址（VA） |
+| segment_id_ | CustomTaskInfo | 所属segment（用于地址合并）
 
 ---
 
@@ -742,17 +744,18 @@ Workspace通过AdditionalOutput（AdditionalOutputIndex::kWorkSpace）传递，�
 #### 3. 处理
 
 ```cpp
-// Distribute时构造context（需要扩展AdditionalInput传递host_args信息）
+// Distribute时构造context（需要扩展AdditionalInput）
 CustomTaskInfo::Distribute() {
   // ...
+  
+  // 新增：构造 KernelLauncher
+  kernel_launcher_ = std::make_unique<SinkOpKernelLauncher>(this);
   
   // 构造eager_context_holder（需要扩展AdditionalInput）
   eager_context_holder_ = gert::KernelRunContextBuilder()
       .Inputs(GetHoldersRawPtr(inputs_holder))  // Normal inputs: [inputs][outputs]
-      .Inputs({sink_only_allocator_, stream_, this, LaunchKernel,
-               reinterpret_cast<void*>(host_args_addr_),  // AdditionalInput::kHostArgsBuffer
-               reinterpret_cast<void*>(args_size_),        // AdditionalInput::kHostArgsSize
-               reinterpret_cast<void*>(device_args_addr_)}) // AdditionalInput::kDeviceArgs
+      .Inputs({sink_only_allocator_, stream_, kernel_launcher_.get(),  // kKernelLauncher
+               nullptr, nullptr, nullptr})  // placeholder: kHostArgsBuffer/kHostArgsSize/kDeviceArgs
       .Outputs(GetHoldersRawPtr(outputs_holder))
       .Outputs({&ws_vec})  // workspace通过AdditionalOutput传递
       .Build(op_desc_);
@@ -771,17 +774,17 @@ CustomTaskInfo::Distribute() {
 eager_context_holder（Execute和UpdateHostArgs共用）：
 Normal Input布局：[inputs][outputs]
 Additional Input布局：
-  [kDeviceAllocator, kStream, kLaunchSelfPtr, kLaunchFuncPtr]  // 已有
-  [kHostArgsBuffer, kHostArgsSize, kDeviceArgs]                // 新增（Mode B）
+  [kDeviceAllocator, kStream, kKernelLauncher]  // 前三个固定
+  [kArgsMemoryInfo]                              // Mode B placeholder（索引 3）
 Output布局：[output tensors][ws_vec（AdditionalOutput）]
 
 UpdateHostArgsContext新增接口实现方式：
 - GetInputTensorAddr：调用继承的GetInputTensor()->GetData()
 - GetOutputTensorAddr：调用继承的GetOutputTensor()->GetData()
 - GetWorkspaceAddr：调用继承的GetOutputPointer<ws_vec>(kWorkSpace)->GetAddr()
-- GetHostArgsBuffer：调用继承的GetInputValue(kHostArgsBuffer)
-- GetHostArgsSize：调用继承的GetInputValue(kHostArgsSize)
-- GetDeviceArgs：调用继承的GetInputValue(kDeviceArgs)
+- GetHostArgsBuffer：获取 ArgsMemoryInfo->host_addr（索引 3）
+- GetHostArgsSize：获取 ArgsMemoryInfo->args_size（索引 3）
+- GetDeviceArgs：获取 ArgsMemoryInfo->device_addr（索引 3）
 ```
 
 **Workspace地址获取（代码实现）**：
@@ -840,13 +843,13 @@ Mode B通过placeholder机制传递host args信息：Distribute时预留nullptr�
 // Mode B分支
 if (args_update_op != nullptr) {
   // 新增：构造 KernelLauncher
-  kernel_launcher_ = std::make_unique<CustomKernelLauncher>(this);
+  kernel_launcher_ = std::make_unique<SinkOpKernelLauncher>(this);
   
-  // kKernelLauncher + placeholders（索引调整为 3/4/5）
+  // kKernelLauncher + kArgsMemoryInfo placeholder（索引 3）
   additional_inputs = {sink_only_allocator_.get(), stream_,
-                       kernel_launcher_.get(),  // 新增
-                       nullptr, nullptr, nullptr};  // placeholders for kHostArgsBuffer/kHostArgsSize/kDeviceArgs
-  GELOGI("Mode B operator detected, reserving AdditionalInput placeholders");
+                       kernel_launcher_.get(),
+                       nullptr};  // kArgsMemoryInfo placeholder
+  GELOGI("Mode B operator detected, reserving ArgsMemoryInfo placeholder");
 }
 
 eager_context_holder_ = gert::KernelRunContextBuilder()
@@ -861,32 +864,23 @@ eager_context_holder_ = gert::KernelRunContextBuilder()
 
 ```cpp
 // CustomTaskInfo::DoLaunchKernel（Mode B分支）
-// 索引调整为 3/4/5
-if (args_update_op_ != nullptr) {
-  auto* eager_context = reinterpret_cast<gert::EagerOpExecutionContext*>(eager_context_holder_.context_);
-  if (eager_context != nullptr) {
-    const auto compute_node_info = eager_context->GetComputeNodeInfo();
-    if (compute_node_info != nullptr) {
-      size_t additional_input_start = static_cast<size_t>(compute_node_info->GetInputsNum());
 
-      // Update kHostArgsBuffer (index 3)
-      auto* chain_host_buf = eager_context_holder_.context_->MutableInput(additional_input_start + 3U);
-      if (chain_host_buf != nullptr) {
-        chain_host_buf->Set(result.host_addr, nullptr);  // 填充真实值
-      }
+// 填充 args_memory_info_ 成员变量
+args_memory_info_.host_addr = result.host_addr;
+args_memory_info_.args_size = args.args_size;
+args_memory_info_.device_addr = result.va_ptr;
 
-      // Update kHostArgsSize (index 4)
-      auto* chain_size = eager_context_holder_.context_->MutableInput(additional_input_start + 4U);
-      if (chain_size != nullptr) {
-        size_t& size_ref = chain_size->GetValue<size_t>();
-        size_ref = args_size;  // 填充真实值
-      }
-
-      // Update kDeviceArgs (index 5)
-      auto* chain_device = eager_context_holder_.context_->MutableInput(additional_input_start + 5U);
-      if (chain_device != nullptr) {
-        chain_device->Set(result.va_ptr, nullptr);  // 填充真实值
-      }
+// 填充 kArgsMemoryInfo placeholder（索引 3）
+auto* eager_context = reinterpret_cast<gert::EagerOpExecutionContext*>(eager_context_holder_.context_);
+if (eager_context != nullptr) {
+  const auto compute_node_info = eager_context->GetComputeNodeInfo();
+  if (compute_node_info != nullptr) {
+    size_t additional_input_start = static_cast<size_t>(compute_node_info->GetInputsNum());
+    
+    // Update kArgsMemoryInfo (index 3)
+    auto* chain_args_info = eager_context_holder_.context_->MutableInput(additional_input_start + 3U);
+    if (chain_args_info != nullptr) {
+      chain_args_info->Set(&args_memory_info_, nullptr);
     }
   }
 }
@@ -895,47 +889,56 @@ if (args_update_op_ != nullptr) {
 **UpdateHostArgs时获取填充后的值**：
 
 ```cpp
-// UpdateHostArgsContext便捷接口（算子调用）
-void* GetHostArgsBuffer() const {
-  auto additional_input_start = GetAdditionalInputStartIndex();
-  if (additional_input_start < 0) {
-    return nullptr;
-  }
-  return GetInputValue<void*>(static_cast<size_t>(additional_input_start) +
-                              static_cast<size_t>(AdditionalInputIndex::kHostArgsBuffer));
-}
+// UpdateHostArgsContext便捷接口（算子调用，签名不变）
 
-size_t GetHostArgsSize() const {
+inline uintptr_t GetHostArgsBuffer() const {
   auto additional_input_start = GetAdditionalInputStartIndex();
   if (additional_input_start < 0) {
     return 0;
   }
-  return GetInputValue<size_t>(static_cast<size_t>(additional_input_start) +
-                               static_cast<size_t>(AdditionalInputIndex::kHostArgsSize));
+  auto* args_info = GetInputValue<ArgsMemoryInfo*>(
+      static_cast<size_t>(additional_input_start) +
+      static_cast<size_t>(AdditionalInputIndex::kArgsMemoryInfo));
+  return args_info != nullptr ? reinterpret_cast<uintptr_t>(args_info->host_addr) : 0;
 }
 
-void* GetDeviceArgs() const {
+inline size_t GetHostArgsSize() const {
   auto additional_input_start = GetAdditionalInputStartIndex();
   if (additional_input_start < 0) {
-    return nullptr;
+    return 0;
   }
-  return GetInputValue<void*>(static_cast<size_t>(additional_input_start) +
-                              static_cast<size_t>(AdditionalInputIndex::kDeviceArgs));
+  auto* args_info = GetInputValue<ArgsMemoryInfo*>(
+      static_cast<size_t>(additional_input_start) +
+      static_cast<size_t>(AdditionalInputIndex::kArgsMemoryInfo));
+  return args_info != nullptr ? args_info->args_size : 0;
+}
+
+inline uintptr_t GetDeviceArgs() const {
+  auto additional_input_start = GetAdditionalInputStartIndex();
+  if (additional_input_start < 0) {
+    return 0;
+  }
+  auto* args_info = GetInputValue<ArgsMemoryInfo*>(
+      static_cast<size_t>(additional_input_start) +
+      static_cast<size_t>(AdditionalInputIndex::kArgsMemoryInfo));
+  return args_info != nullptr ? reinterpret_cast<uintptr_t>(args_info->device_addr) : 0;
 }
 ```
 
 **关键设计点**：
-- **Placeholder机制**：Distribute时为nullptr，LaunchKernel时填充真实值
+- **Placeholder机制**：Distribute时为nullptr，DoLaunchKernel时填充 ArgsMemoryInfo 指针
 - **时机分离**：args地址在LaunchKernel时由VaPoolManager分配，Distribute时尚未分配
 - **Context复用**：Execute和UpdateHostArgs共用同一个eager_context_holder_
-- **填充时机**：LaunchKernel（静态回调）通过MutableInput填充placeholder
+- **填充时机**：DoLaunchKernel 通过 MutableInput 填充 args_memory_info_ 指针（索引 3）
+- **args_memory_info_生命周期**：为CustomTaskInfo成员变量，Graph级生命周期，保证UpdateHostArgs时指针有效
+- **便捷接口签名不变**：算子调用方式不变，内部从 ArgsMemoryInfo 结构体获取字段
 
 #### 4. 输出
 
 | 输出项 | 目标 | 说明 |
 |--------|------|------|
-| AdditionalInput扩展 | EagerOpExecutionContext | 新增3个索引传递host args信息 |
-| 便捷接口数据来源 | UpdateHostArgsContext | GetHostArgsBuffer等接口通过AdditionalInput获取数据 |
+| AdditionalInput扩展 | EagerOpExecutionContext | 合并为1个索引（ArgsMemoryInfo） |
+| 便捷接口数据来源 | UpdateHostArgsContext | GetHostArgsBuffer等接口从ArgsMemoryInfo获取字段 |
 
 #### 1. 介绍
 
@@ -1100,6 +1103,30 @@ void ArgsIoAddrsUpdater::GenArgsRefreshInfos(
 
 ### 新增/修改接口描述
 
+#### Placement 枚举和 KernelArgs 结构体
+
+**头文件**：`inc/graph_metadef/external/exe_graph/runtime/kernel_launcher.h`
+
+```cpp
+enum Placement {
+  kPlacementHost = 0,     // host data addr
+  kPlacementDevice = 1,   // device data addr
+  kPlacementEnd,
+};
+
+struct KernelArgs {
+  void *args_buf;
+  size_t args_size;
+  Placement placement;
+};
+```
+
+**接口说明**：
+- `Placement`：标识 args_buf 内存位置
+  - `kPlacementHost`：args_buf 为 host 内存，使用 memcpy_s 拷贝
+  - `kPlacementDevice`：args_buf 为 device 内存，使用 aclrtMemcpy D2H 拷贝
+- `KernelArgs`：封装 Mode B Launch 参数（args_buf + args_size + placement），无默认值
+
 #### ArgsUpdateSinkableOp接口
 
 **头文件**：`inc/graph_metadef/external/graph/custom_op.h`
@@ -1248,43 +1275,48 @@ for (size_t i = 0; i < input_count_; i++) {
 CustomTaskInfo::Distribute():
   ├─ dynamic_cast<ArgsUpdateSinkableOp*>(custom_op_ptr) → args_update_op_
   ├─ 从op_desc获取input_count_, output_count_
+  ├─ 构造 kernel_launcher_ = make_unique<SinkOpKernelLauncher>(this)
   ├─ 构造 inputs_holder 和 outputs_holder（Tensor holders）
   ├─ 构造 ws_vec（workspace vector，初始为空）
   ├─ if (args_update_op_ != nullptr):  // Mode B分支
   │    ├─ 构造 additional_inputs（placeholder机制）:
-  │    │    {sink_only_allocator_.get(), stream_, this, LaunchKernel,
-  │    │     nullptr, nullptr, nullptr}  // 前4个固定，后3个placeholder
+  │    │    {sink_only_allocator_.get(), stream_, kernel_launcher_.get(),
+  │    │     nullptr}  // kArgsMemoryInfo placeholder（索引 3）
   │    ├─ 构造 eager_context_holder（Execute和UpdateHostArgs共用）
-  │    │    Inputs: [inputs][outputs][allocator,stream,self,func,placeholder1-3]
-  │    │    Outputs: [output_tensors][ws_vec（AdditionalOutput）]
-  │    ├─ 调用 args_update_op_ptr->Execute(eager_context_holder_.context_)
-  │    │    → Execute内部：算子构造 host_buf
-  │    │    → Execute内部：ctx->LaunchKernel(func, dim, host_buf, args_size)
-  │    │    → LaunchKernel内部：
-  │    │         ├─ 从Context获取self_ptr、launch_func、stream
-  │    │         ├─ 调用CustomTaskInfo::LaunchKernel（静态回调）
-  │    │         ├─ VaPoolManager::Allocate(args_size)
-  │    │         ├─ memcpy(host_addr, host_buf, args_size)
-  │    │         ├─ **填充placeholder**:
-  │    │         │    MutableInput(additional_start+4)->Set(host_addr)
-  │    │         │    MutableInput(additional_start+5)->GetValue<size_t>() = args_size
-  │    │         │    MutableInput(additional_start+6)->Set(va_ptr)
-  │    │         ├─ aclrtLaunchKernelWithConfig(...)
-  │    ├─ ArgsIoAddrsUpdater::Init（Execute后）
-  │    │    - logical_addrs: [inputs][outputs][workspace（可选）]
-  │    │    - mem_types: [input_types][output_types][kMemoryTypeFix（workspace）]
-  │    │    - workspace_addr加入logical_addrs，但mem_type=kMemoryTypeFix标记固定
+  │    │    Inputs: [inputs][outputs][allocator,stream,launcher,placeholder]
+│    │    Outputs: [output_tensors][ws_vec（AdditionalOutput）]
+   │    ├─ 调用 args_update_op_ptr->Execute(eager_context_holder_.context_)
+   │    │    → Execute内部：算子构造 KernelArgs args{buf, size, placement}
+   │    │    → Execute内部：ctx->LaunchKernel(func, dim, args)
+   │    │    → LaunchKernel内部：
+   │    │         ├─ 从Context获取 KernelLauncher 指针、stream
+   │    │         ├─ 调用 launcher->Launch(func, dim, args, stream)
+   │    │         ├─ SinkOpKernelLauncher::Launch → task_info_->DoLaunchKernel
+   │    │         ├─ VaPoolManager::Allocate(args.args_size, result)
+   │    │         ├─ 根据 args.placement 选择拷贝方式:
+   │    │         │    kPlacementHost: memcpy_s(host_addr, args.args_buf, args.args_size)
+   │    │         │    kPlacementDevice: aclrtMemcpy D2H(host_addr, args.args_buf)
+   │    │         ├─ 填充 args_memory_info_ 成员变量
+   │    │         ├─ 存储 segment_id（用于后续地址合并）
+   │    │         ├─ 填充placeholder（索引 3）:
+   │    │         │    MutableInput(additional_start+3)->Set(&args_memory_info_)
+   │    │         ├─ aclrtLaunchKernelWithConfig(...)
+   │    ├─ ArgsIoAddrsUpdater::Init（Execute后）
+   │    │    - logical_addrs: [inputs][outputs][workspace（可选）]
+   │    │    - mem_types: [input_types][output_types][kMemoryTypeFix（workspace）]
+   │    │    - workspace_addr加入logical_addrs，但mem_type=kMemoryTypeFix标记固定
   │    ├─ args_update_op_非nullptr标识为Mode B
   └─ else:  // Mode A分支（已在Mode A文档描述）
        └─ ...
 ```
 
 **关键设计**：
-- **Placeholder机制**：Distribute时预留nullptr占位，LaunchKernel时填充真实值
+- **Placeholder机制**：Distribute时预留nullptr占位，DoLaunchKernel时填充 ArgsMemoryInfo 指针
 - **一个holder两用**：eager_context_holder_用于Execute和UpdateHostArgs
 - **Context强转**：UpdateHostArgs时直接强转eager_context_holder_.context_为UpdateHostArgsContext*
 - **节省内存**：不需要重新构造holder（UpdateHostArgsContext无新增成员，内存布局一致）
-- **填充时机**：LaunchKernel（静态回调）通过MutableInput填充placeholder，算子在UpdateHostArgs时获取
+- **args_memory_info_生命周期**：为CustomTaskInfo成员变量，Graph级生命周期，保证UpdateHostArgs时指针有效
+- **Placement拷贝**：根据 args.placement 选择 memcpy_s（host）或 aclrtMemcpy D2H（device）
 
 #### UpdateHostArgs流程（Mode B分支）
 
@@ -1313,17 +1345,17 @@ ModelArgsManager::RefreshArgs():
   │    │      │      │    tensor->SetData(new_addr)  // 更新output tensor地址
   │    │      │      注：workspace不更新（地址固定，mem_allocs中mem_type=kMemoryTypeFix）
   │    │      ├─ **Context强转并调用operator callback**:
-  │    │      │    ctx = reinterpret_cast<UpdateHostArgsContext*>(eager_context_holder_.context_)
-  │    │      │    args_update_op_->UpdateHostArgs(ctx)
-  │    │      │      ├─ 算子获取更新后的I/O地址：GetInputTensorAddr(io_index)
-  │    │      │      ├─ 算子获取workspace地址：GetWorkspaceAddr()
-  │    │      │      ├─ 算子获取args buffer信息：GetHostArgsBuffer/GetHostArgsSize/GetDeviceArgs
-  │    │      │      ├─ 算子填充args内容到host_args_buffer
-  │    │      │      └─ return GRAPH_SUCCESS
-  │    │      └─ return SUCCESS
-  │    └─ VaPoolManager::H2DExtendedSegments()  // 扩展段H2D拷贝
-  └─ else (up_ == kNoNeedUpdate):
-       └─ 不触发UpdateHostArgs（零开销）
+│    │      │    ctx = reinterpret_cast<UpdateHostArgsContext*>(eager_context_holder_.context_)
+   │    │      │    args_update_op_->UpdateHostArgs(ctx)
+   │    │      │      ├─ 算子获取更新后的I/O地址：GetInputTensorAddr(io_index)
+   │    │      │      ├─ 算子获取workspace地址：GetWorkspaceAddr()
+   │    │      │      ├─ 算子获取args buffer信息：GetHostArgsBuffer/GetHostArgsSize/GetDeviceArgs
+   │    │      │      ├─ 算子填充args内容到host_args_buffer
+   │    │      │      └─ return GRAPH_SUCCESS
+   │    │      └─ return SUCCESS
+   │    └─ ModelArgsManager按segment_id合并地址并H2D  // H2D由ModelArgsManager负责
+   └─ else (up_ == kNoNeedUpdate):
+        └─ 不触发UpdateHostArgs（零开销）
 ```
 
 **Context复用机制详解**：
@@ -1579,19 +1611,26 @@ void *device_args = ctx->GetDeviceArgs();            // 内部从AdditionalInput
   ├─ dynamic_cast<ArgsUpdateSinkableOp*> → args_update_op_
   │    ├─ 成功 → Mode B
   │    └─ 失败 → Mode A或不支持
+  ├─ 构造 kernel_launcher_ = make_unique<SinkOpKernelLauncher>(this)
   ├─ 构造eager_context_holder（Execute和UpdateHostArgs共用）
   │    ├─ Normal Inputs: [inputs][outputs]
-  │    ├─ Additional Inputs: [Allocator,Stream,Self,Func,HostArgsBuffer,HostArgsSize,DeviceArgs]
-  │    ├─ Normal Outputs: [output_tensors]
-  │    └─ Additional Outputs: [ws_vec（workspace）]
-  ├─ args_update_op_->Execute(ctx)
-  │    └─ 算子内部调用ctx->LaunchKernel(func, dim, host_buf, args_size)
-  │         └─ CustomTaskInfo::LaunchKernel
-  │              ├─ VaPoolManager::Allocate(args_size) → {host_addr, va_ptr}
-  │              ├─ host_args_addr_ = host_addr
-  │              ├─ device_args_addr_ = va_ptr
-  │              ├─ memcpy(host_addr, host_buf, args_size)
-  │              └─ aclrtLaunchKernelWithConfig(func, dim, va_ptr, args_size, stream)
+│    ├─ Additional Inputs: [Allocator,Stream,KernelLauncher,ArgsMemoryInfo]
+   │    │    └─ ArgsMemoryInfo为placeholder（nullptr），DoLaunchKernel时填充
+   │    ├─ Normal Outputs: [output_tensors]
+   │    └─ Additional Outputs: [ws_vec（workspace）]
+   ├─ args_update_op_->Execute(ctx)
+   │    └─ 算子内部构造 KernelArgs args{buf, size, placement}
+   │    └─ ctx->LaunchKernel(func, dim, args)
+   │         └─ launcher->Launch(func, dim, args, stream)
+   │              └─ CustomTaskInfo::DoLaunchKernel
+   │                   ├─ VaPoolManager::Allocate(args.args_size, result) → {host_addr, va_ptr, size, segment_id}
+   │                   ├─ 根据 args.placement 选择拷贝方式:
+   │                   │    ├─ kPlacementHost: memcpy_s(host_addr, args.args_buf, args.args_size)
+   │                   │    └─ kPlacementDevice: aclrtMemcpy(host_addr, args.args_buf, ACL_MEMCPY_DEVICE_TO_HOST)
+   │                   ├─ 填充 args_memory_info_ 成员变量
+   │                   ├─ 存储 segment_id（用于后续地址合并）
+   │                   ├─ 填充placeholder（索引 3）: MutableInput(3)->Set(&args_memory_info_)
+  │                   └─ aclrtLaunchKernelWithConfig(func, dim, va_ptr, args.args_size, stream)
   └─ args_update_op_非nullptr → 标记为Mode B
 
 执行期（每次NnExecute）：
@@ -1612,22 +1651,22 @@ void *device_args = ctx->GetDeviceArgs();            // 内部从AdditionalInput
   │    ├─ workspace不更新（地址固定，通过GetWorkspaceAddr获取）
   │    └─ args_update_op_->UpdateHostArgs(ctx)
   │         ├─ 算子获取地址：
-  │         │    ├─ ctx->GetInputTensorAddr(i) → 最新input地址
-  │         │    ├─ ctx->GetOutputTensorAddr(i) → 最新output地址
-  │         │    ├─ ctx->GetWorkspaceAddr(0) → 固定workspace地址
-  │         │    ├─ ctx->GetHostArgsBuffer() → host args buffer
-  │         │    ├─ ctx->GetHostArgsSize() → args大小
-  │         │    └─ ctx->GetDeviceArgs() → VA地址
-  │         ├─ 算子填充args内容到host_args
-  │         └─ return GRAPH_SUCCESS
-  │
-  └─ VaPoolManager::H2DExtendedSegments() → H2D拷贝扩展段
-       └─ rtDevVA2PA(device_args_addr) → VA→PA刷新
+│         │    ├─ ctx->GetInputTensorAddr(i) → 最新input地址
+   │         │    ├─ ctx->GetOutputTensorAddr(i) → 最新output地址
+   │         │    ├─ ctx->GetWorkspaceAddr(0) → 固定workspace地址
+   │         │    ├─ ctx->GetHostArgsBuffer() → host args buffer
+   │         │    ├─ ctx->GetHostArgsSize() → args大小
+   │         │    └─ ctx->GetDeviceArgs() → VA地址
+   │         ├─ 算子填充args内容到host_args
+   │         └─ return GRAPH_SUCCESS
+   │
+   └─ ModelArgsManager按segment_id合并地址并H2D
+        └─ rtDevVA2PA(device_args_addr) → VA→PA刷新
 
 卸载期：
-  ├─ VaPoolManager::Release() → 释放VA池
-  ├─ eager_context_holder_.reset() → 清理context
-  └─ args_update_op_ = nullptr（析构）
+   ├─ VaPoolManager::Release() → 释放VA池
+   ├─ eager_context_holder_.reset() → 清理context
+   └─ args_update_op_ = nullptr（析构）
 ```
 
 **关键设计要点回顾**：
@@ -1636,6 +1675,7 @@ void *device_args = ctx->GetDeviceArgs();            // 内部从AdditionalInput
 3. **AdditionalInput传递信息**：HostArgsBuffer/Size/DeviceArgs通过AdditionalInput传递
 4. **Workspace固定**：通过AdditionalOutput传递，地址不变
 5. **POD约束**：UpdateHostArgsContext无新增成员，所有能力通过封装接口+AdditionalInput实现
+6. **H2D由ModelArgsManager负责**：按segment_id合并地址后统一H2D
 
 ---
 
@@ -1722,7 +1762,7 @@ if (custom_task_info != nullptr && custom_task_info->GetArgsUpdateOp() != nullpt
 
 ---
 
-**文档版本**：v1.1（含D1-D30确认结果）  
+**文档版本**：v1.4（VaPoolManager重构同步更新）  
 **创建日期**：2026-05-07  
-**更新日期**：2026-05-08（D1-D30设计点确认完成）  
+**更新日期**：2026-05-13（Allocate调用方式变更、segment_id、H2D责任归属更新）  
 **作者**：GE框架开发团队

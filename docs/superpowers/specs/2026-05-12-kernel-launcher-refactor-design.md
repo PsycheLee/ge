@@ -8,7 +8,7 @@
 
 **包括**：
 - KernelLauncher 基类接口设计（两个 Launch 重载）
-- CustomKernelLauncher 派生类实现
+- SinkOpKernelLauncher 派生类实现
 - EagerOpExecutionContext AdditionalInputIndex 变更
 - EagerOpExecutionContext LaunchKernel 实现简化
 - CustomTaskInfo 新增 kernel_launcher_ 成员和 DoLaunchKernel 非静态方法
@@ -43,7 +43,7 @@
 
 1. **KernelLauncher 基类封装**：提供两个 Launch 重载（Mode A/B），统一 Launch 行为接口
 2. **Context 调用简化**：EagerOpExecutionContext 只需获取 KernelLauncher 指针并调用 Launch
-3. **派生类委托执行**：CustomKernelLauncher 持有 CustomTaskInfo 指针，委托执行实际 Launch 逻辑
+3. **派生类委托执行**：SinkOpKernelLauncher 持有 CustomTaskInfo 指针，委托执行实际 Launch 逻辑
 4. **AdditionalInput 简化**：删除 kLaunchSelfPtr/kLaunchFuncPtr，新增 kKernelLauncher，减少 1 个 AdditionalInput
 
 ## 设计约束
@@ -65,7 +65,7 @@
 
 ## 整体介绍
 
-KernelLauncher 基类封装 Launch 行为，提供两个 Launch 重载（Mode A/B）。派生类 CustomKernelLauncher 持有 CustomTaskInfo 指针，委托执行实际 Launch 逻辑。
+KernelLauncher 基类封装 Launch 行为，提供两个 Launch 重载（Mode A/B）。派生类 SinkOpKernelLauncher 持有 CustomTaskInfo 指针，委托执行实际 Launch 逻辑。
 
 ## 功能需求
 
@@ -88,7 +88,7 @@ namespace gert {
 class KernelLauncher {
  public:
   virtual ~KernelLauncher() = default;
-  
+
   /**
    * Mode A: Launch with AnnotatedKernelArgs (address slot annotation)
    * @param func Kernel function handle
@@ -100,7 +100,7 @@ class KernelLauncher {
   virtual ge::graphStatus Launch(aclrtFuncHandle func, uint32_t block_dim,
                                  const AnnotatedKernelArgs &args,
                                  rtStream stream) = 0;
-  
+
   /**
    * Mode B: Launch with raw buffer (operator-controlled)
    * @param func Kernel function handle
@@ -124,11 +124,11 @@ class KernelLauncher {
 |--------|------|------|
 | KernelLauncher 基类 | graph_metadef | 统一 Launch 行为接口 |
 
-### 功能需求2：CustomKernelLauncher 派生类实现
+### 功能需求2：SinkOpKernelLauncher 派生类实现
 
 #### 1. 介绍
 
-CustomKernelLauncher 持有 CustomTaskInfo 指针，委托执行 CustomTaskInfo::DoLaunchKernel 非静态方法。
+SinkOpKernelLauncher 持有 CustomTaskInfo 指针，委托执行 CustomTaskInfo::DoLaunchKernel 非静态方法。
 
 #### 2. 输入
 
@@ -144,21 +144,21 @@ namespace ge {
 
 class CustomTaskInfo;
 
-class CustomKernelLauncher : public gert::KernelLauncher {
+class SinkOpKernelLauncher : public gert::KernelLauncher {
  public:
-  explicit CustomKernelLauncher(CustomTaskInfo *task_info);
-  ~CustomKernelLauncher() override = default;
-  
+  explicit SinkOpKernelLauncher(CustomTaskInfo *task_info);
+  ~SinkOpKernelLauncher() override = default;
+
   // Mode A
   ge::graphStatus Launch(gert::aclrtFuncHandle func, uint32_t block_dim,
                          const gert::AnnotatedKernelArgs &args,
                          gert::rtStream stream) override;
-  
+
   // Mode B
   ge::graphStatus Launch(gert::aclrtFuncHandle func, uint32_t block_dim,
-                         void *host_buf, size_t args_size,
+                         const gert::KernelArgs &args,
                          gert::rtStream stream) override;
-  
+
  private:
   CustomTaskInfo *task_info_;  // 持有 taskinfo 指针
 };
@@ -170,11 +170,11 @@ class CustomKernelLauncher : public gert::KernelLauncher {
 // graph_metadef/exe_graph/runtime/custom_kernel_launcher.cc
 namespace ge {
 
-CustomKernelLauncher::CustomKernelLauncher(CustomTaskInfo *task_info)
+SinkOpKernelLauncher::SinkOpKernelLauncher(CustomTaskInfo *task_info)
     : task_info_(task_info) {}
 
 // Mode A
-ge::graphStatus CustomKernelLauncher::Launch(gert::aclrtFuncHandle func,
+ge::graphStatus SinkOpKernelLauncher::Launch(gert::aclrtFuncHandle func,
                                               uint32_t block_dim,
                                               const gert::AnnotatedKernelArgs &args,
                                               gert::rtStream stream) {
@@ -183,13 +183,12 @@ ge::graphStatus CustomKernelLauncher::Launch(gert::aclrtFuncHandle func,
 }
 
 // Mode B
-ge::graphStatus CustomKernelLauncher::Launch(gert::aclrtFuncHandle func,
+ge::graphStatus SinkOpKernelLauncher::Launch(gert::aclrtFuncHandle func,
                                               uint32_t block_dim,
-                                              void *host_buf,
-                                              size_t args_size,
+                                              const gert::KernelArgs &args,
                                               gert::rtStream stream) {
   GE_ASSERT_NOTNULL(task_info_);
-  return task_info_->DoLaunchKernel(func, block_dim, host_buf, args_size, stream);
+  return task_info_->DoLaunchKernel(func, block_dim, args, stream);
 }
 
 }  // namespace ge
@@ -199,7 +198,7 @@ ge::graphStatus CustomKernelLauncher::Launch(gert::aclrtFuncHandle func,
 
 | 输出项 | 目标 | 说明 |
 |--------|------|------|
-| CustomKernelLauncher | graph_metadef | 委托执行 CustomTaskInfo Launch |
+| SinkOpKernelLauncher | graph_metadef | 委托执行 CustomTaskInfo Launch |
 
 ## 非功能需求
 
@@ -252,12 +251,12 @@ namespace gert {
 class KernelLauncher {
  public:
   virtual ~KernelLauncher() = default;
+virtual ge::graphStatus Launch(aclrtFuncHandle func, uint32_t block_dim,
+                               const AnnotatedKernelArgs &args,
+                               rtStream stream) = 0;
   virtual ge::graphStatus Launch(aclrtFuncHandle func, uint32_t block_dim,
-                                 const AnnotatedKernelArgs &args,
-                                 rtStream stream) = 0;
-  virtual ge::graphStatus Launch(aclrtFuncHandle func, uint32_t block_dim,
-                                 void *host_buf, size_t args_size,
-                                 rtStream stream) = 0;
+                               const KernelArgs &args,
+                               rtStream stream) = 0;
 };
 }
 ```
@@ -266,9 +265,9 @@ class KernelLauncher {
 
 ```cpp
 namespace ge {
-class CustomKernelLauncher : public gert::KernelLauncher {
+class SinkOpKernelLauncher : public gert::KernelLauncher {
  public:
-  explicit CustomKernelLauncher(CustomTaskInfo *task_info);
+  explicit SinkOpKernelLauncher(CustomTaskInfo *task_info);
   ge::graphStatus Launch(...) override;  // 两个重载
 };
 }
@@ -303,7 +302,7 @@ class CustomKernelLauncher : public gert::KernelLauncher {
 ```
 Distribute阶段:
   CustomTaskInfo::Distribute():
-    ├─ 构造 kernel_launcher_ = make_unique<CustomKernelLauncher>(this)
+    ├─ 构造 kernel_launcher_ = make_unique<SinkOpKernelLauncher>(this)
     ├─ 传递 kernel_launcher_.get() 到 Context AdditionalInput
 
 Execute阶段（算子内部）:
@@ -350,23 +349,24 @@ enum class AdditionalInputIndex : uint32_t {
   kDeviceAllocator = 0,
   kStream,
   kKernelLauncher,   // 新增：替代 kLaunchSelfPtr + kLaunchFuncPtr
-  kHostArgsBuffer,   // Mode B: 索引调整为 3（原 4）
-  kHostArgsSize,     // Mode B: 索引调整为 4（原 5）
-  kDeviceArgs        // Mode B: 索引调整为 5（原 6）
+  kArgsMemoryInfo,   // Mode B placeholder: ArgsMemoryInfo 结构体指针
 };
 ```
 
 删除：
 - `kLaunchSelfPtr`（原索引 2）
 - `kLaunchFuncPtr`（原索引 3）
+- `kHostArgsBuffer`（原索引 4）
+- `kHostArgsSize`（原索引 5）
+- `kDeviceArgs`（原索引 6）
 
 新增：
 - `kKernelLauncher`（索引 2）
+- `kArgsMemoryInfo`（索引 3，ArgsMemoryInfo 结构体指针）
 
-Mode B placeholder 索引调整：
-- `kHostArgsBuffer`：原索引 4 → 新索引 3
-- `kHostArgsSize`：原索引 5 → 新索引 4
-- `kDeviceArgs`：原索引 6 → 新索引 5
+Mode B placeholder 合并：
+- 三个独立字段合并为单个 ArgsMemoryInfo 结构体指针
+- AdditionalInput 数量从 6 个减少到 4 个
 
 #### 4. 输出
 
@@ -402,34 +402,33 @@ ge::graphStatus EagerOpExecutionContext::LaunchKernel(aclrtFuncHandle func,
                                                        const AnnotatedKernelArgs &args) {
   auto additional_start_index = GetAdditionalInputStartIndex();
   GE_ASSERT_TRUE(additional_start_index >= 0);
-  
+
   auto *launcher = GetInputValue<KernelLauncher*>(
       additional_start_index + static_cast<int64_t>(AdditionalInputIndex::kKernelLauncher));
   GE_ASSERT_NOTNULL(launcher);
-  
+
   auto stream = GetStream();
-  
+
   return launcher->Launch(func, block_dim, args, stream);
 }
 
 // Mode B（简化）
 ge::graphStatus EagerOpExecutionContext::LaunchKernel(aclrtFuncHandle func,
-                                                       uint32_t block_dim,
-                                                       void *host_buf,
-                                                       size_t args_size) {
+                                                        uint32_t block_dim,
+                                                        const KernelArgs &args) {
   auto additional_start_index = GetAdditionalInputStartIndex();
   GE_ASSERT_TRUE(additional_start_index >= 0);
-  
+
   auto *launcher = GetInputValue<KernelLauncher*>(
       additional_start_index + static_cast<int64_t>(AdditionalInputIndex::kKernelLauncher));
   GE_ASSERT_NOTNULL(launcher);
-  
+
   auto stream = GetStream();
-  
-  GE_ASSERT_NOTNULL(host_buf);
-  GE_ASSERT_TRUE(args_size > 0U);
-  
-  return launcher->Launch(func, block_dim, host_buf, args_size, stream);
+
+  GE_ASSERT_NOTNULL(args.args_buf);
+  GE_ASSERT_TRUE(args.args_size > 0U);
+
+  return launcher->Launch(func, block_dim, args, stream);
 }
 ```
 
@@ -526,7 +525,7 @@ class CustomTaskInfo : public TaskInfo {
  private:
   // 新增
   std::unique_ptr<gert::KernelLauncher> kernel_launcher_;
-  
+
   // 已有成员保持不变
   gert::KernelContextHolder eager_context_holder_;
   std::shared_ptr<gert::memory::SinkOnlyAllocator> sink_only_allocator_;
@@ -566,12 +565,12 @@ class CustomTaskInfo : public TaskInfo {
   ge::graphStatus DoLaunchKernel(aclrtFuncHandle func, uint32_t block_dim,
                                  const gert::AnnotatedKernelArgs &args,
                                  rtStream stream);
-  
-  // 新增：Mode B
+
+// 新增：Mode B
   ge::graphStatus DoLaunchKernel(aclrtFuncHandle func, uint32_t block_dim,
-                                 void *host_buf, size_t args_size,
-                                 rtStream stream);
-  
+                                  const gert::KernelArgs &args,
+                                  rtStream stream);
+
   // 删除：静态 LaunchKernel
   // static ge::graphStatus LaunchKernel(void *self_ptr, ...) - 删除
 };
@@ -586,82 +585,95 @@ ge::graphStatus CustomTaskInfo::DoLaunchKernel(aclrtFuncHandle func,
                                                 const gert::AnnotatedKernelArgs &args,
                                                 rtStream stream) {
   GE_ASSERT_NOTNULL(davinci_model_);
-  
+
   auto *impl = args.impl_;
-  GE_ASSERT_NOTNULL(impl);
-  
-  void *buf = const_cast<void*>(impl->buffer.data());
-  size_t size = impl->buffer.size();
-  
-  auto &va_pool = davinci_model_->GetVaPoolManager();
-  auto result = va_pool.Allocate(size);
-  if (result.status != SUCCESS) {
-    return static_cast<ge::graphStatus>(result.status);
-  }
-  
-  host_args_addr_ = reinterpret_cast<uint64_t>(result.host_addr);
-  device_args_addr_ = reinterpret_cast<uint64_t>(result.va_ptr);
-  segment_index_ = result.segment_index;
-  args_size_ = size;
-  
-  std::memcpy(result.host_addr, buf, size);
-  
-  // Mode A: SaveSlotDescs
-  SaveSlotDescs(args.GetSlotDescs());
-  
-  return ge::GRAPH_SUCCESS;
+GE_ASSERT_NOTNULL(impl);
+
+   void *buf = const_cast<void*>(impl->buffer.data());
+   size_t size = impl->buffer.size();
+
+   auto &va_pool = davinci_model_->GetVaPoolManager();
+   VaPoolManager::AllocationResult result;
+   Status st = va_pool.Allocate(size, result);
+   if (st != SUCCESS) {
+     return static_cast<ge::graphStatus>(st);
+   }
+
+   host_args_addr_ = reinterpret_cast<uint64_t>(result.host_addr);
+   device_args_addr_ = reinterpret_cast<uint64_t>(result.va_ptr);
+   segment_id_ = result.segment_id;
+   args_size_ = result.size;
+
+   std::memcpy(result.host_addr, buf, size);
+
+   // Mode A: SaveSlotDescs
+   SaveSlotDescs(args.GetSlotDescs());
+
+   return ge::GRAPH_SUCCESS;
 }
 
 // Mode B
 ge::graphStatus CustomTaskInfo::DoLaunchKernel(aclrtFuncHandle func,
                                                 uint32_t block_dim,
-                                                void *host_buf,
-                                                size_t args_size,
+                                                const gert::KernelArgs &args,
                                                 rtStream stream) {
   GE_ASSERT_NOTNULL(davinci_model_);
-  GE_ASSERT_NOTNULL(host_buf);
-  
-  auto &va_pool = davinci_model_->GetVaPoolManager();
-  auto result = va_pool.Allocate(args_size);
-  if (result.status != SUCCESS) {
-    return static_cast<ge::graphStatus>(result.status);
+  GE_ASSERT_NOTNULL(args.args_buf);
+  GE_ASSERT_TRUE(args.args_size > 0U);
+
+   auto &va_pool = davinci_model_->GetVaPoolManager();
+   VaPoolManager::AllocationResult result;
+   Status st = va_pool.Allocate(args.args_size, result);
+   if (st != SUCCESS) {
+     return static_cast<ge::graphStatus>(st);
+}
+
+    host_args_addr_ = reinterpret_cast<uint64_t>(result.host_addr);
+   device_args_addr_ = reinterpret_cast<uint64_t>(result.va_ptr);
+   segment_id_ = result.segment_id;
+   args_size_ = result.size;  // 从Allocate返回值获取
+
+   // 根据 args.placement 选择拷贝方式
+   if (args.placement == gert::kPlacementHost) {
+     auto ret = memcpy_s(result.host_addr, args.args_size,
+                         args.args_buf, args.args_size);
+     if (ret != EOK) {
+       GELOGE(FAILED, "memcpy_s failed, ret=%d", ret);
+       return ge::GRAPH_FAILED;
+     }
+   } else if (args.placement == gert::kPlacementDevice) {
+     auto ret = aclrtMemcpy(result.host_addr, args.args_size,
+                            args.args_buf, args.args_size,
+                            ACL_MEMCPY_DEVICE_TO_HOST);
+     if (ret != ACL_SUCCESS) {
+      GELOGE(FAILED, "aclrtMemcpy D2H failed, ret=%d", ret);
+      return ge::GRAPH_FAILED;
+    }
+  } else {
+    GELOGE(FAILED, "Invalid placement=%d", args.placement);
+    return ge::GRAPH_FAILED;
   }
-  
-  host_args_addr_ = reinterpret_cast<uint64_t>(result.host_addr);
-  device_args_addr_ = reinterpret_cast<uint64_t>(result.va_ptr);
-  segment_index_ = result.segment_index;
-  args_size_ = args_size;
-  
-  std::memcpy(result.host_addr, host_buf, args_size);
-  
-  // Mode B: 填充 placeholder（索引调整为 3/4/5）
+
+  // 填充 args_memory_info_ 成员变量
+  args_memory_info_.host_addr = result.host_addr;
+  args_memory_info_.args_size = args.args_size;
+  args_memory_info_.device_addr = result.va_ptr;
+
+  // Mode B: 填充 kArgsMemoryInfo placeholder（索引 3）
   auto* eager_context = reinterpret_cast<gert::EagerOpExecutionContext*>(eager_context_holder_.context_);
   if (eager_context != nullptr) {
     const auto compute_node_info = eager_context->GetComputeNodeInfo();
     if (compute_node_info != nullptr) {
       size_t additional_input_start = static_cast<size_t>(compute_node_info->GetInputsNum());
-      
-      // Update kHostArgsBuffer (index 3)
-      auto* chain_host_buf = eager_context_holder_.context_->MutableInput(additional_input_start + 3U);
-      if (chain_host_buf != nullptr) {
-        chain_host_buf->Set(result.host_addr, nullptr);
-      }
-      
-      // Update kHostArgsSize (index 4)
-      auto* chain_size = eager_context_holder_.context_->MutableInput(additional_input_start + 4U);
-      if (chain_size != nullptr) {
-        size_t& size_ref = chain_size->GetValue<size_t>();
-        size_ref = args_size;
-      }
-      
-      // Update kDeviceArgs (index 5)
-      auto* chain_device = eager_context_holder_.context_->MutableInput(additional_input_start + 5U);
-      if (chain_device != nullptr) {
-        chain_device->Set(result.va_ptr, nullptr);
+
+      // Update kArgsMemoryInfo (index 3)
+      auto* chain_args_info = eager_context_holder_.context_->MutableInput(additional_input_start + 3U);
+      if (chain_args_info != nullptr) {
+        chain_args_info->Set(&args_memory_info_, nullptr);
       }
     }
   }
-  
+
   return ge::GRAPH_SUCCESS;
 }
 ```
@@ -692,20 +704,20 @@ Distribute 时构造 KernelLauncher 并传递到 Context AdditionalInput。
 Status CustomTaskInfo::Distribute() {
   GE_ASSERT_NOTNULL(op_desc_);
   GELOGI("CustomTaskInfo Distribute Start, op: %s", op_desc_->GetName().c_str());
-  
+
   AscendString op_type(op_desc_->GetType().c_str());
   auto custom_op_ptr = CustomOpFactory::CreateOrGetCustomOp(op_type);
   GE_ASSERT_NOTNULL(custom_op_ptr);
-  
+
   auto* args_update_op = dynamic_cast<ArgsUpdateSinkableOp*>(custom_op_ptr);
-  
+
   // ... ConstructCustomKernelContextInputsOutputs ...
-  
+
   std::vector<void *> ws_vec;
-  
+
   // 新增：构造 KernelLauncher
-  kernel_launcher_ = std::make_unique<CustomKernelLauncher>(this);
-  
+  kernel_launcher_ = std::make_unique<SinkOpKernelLauncher>(this);
+
   // 修改：AdditionalInput 构造
   std::vector<void*> additional_inputs;
   if (args_update_op != nullptr) {
@@ -718,14 +730,14 @@ Status CustomTaskInfo::Distribute() {
     additional_inputs = {sink_only_allocator_.get(), stream_,
                          kernel_launcher_.get()};  // 新增
   }
-  
+
   eager_context_holder_ = gert::KernelRunContextBuilder()
       .Inputs(GetHoldersRawPtr(inputs_holder))
       .Inputs(additional_inputs)
       .Outputs(GetHoldersRawPtr(outputs_holder))
       .Outputs({&ws_vec})
       .Build(op_desc_);
-  
+
   // ... 后续逻辑保持不变 ...
 }
 ```
@@ -779,15 +791,15 @@ ge::graphStatus DoLaunchKernel(aclrtFuncHandle func, uint32_t block_dim,
                                rtStream stream);
 
 ge::graphStatus DoLaunchKernel(aclrtFuncHandle func, uint32_t block_dim,
-                               void *host_buf, size_t args_size,
+                               const gert::KernelArgs &args,
                                rtStream stream);
 ```
 
 **删除**：
 ```cpp
 static ge::graphStatus LaunchKernel(void *self_ptr, aclrtFuncHandle func,
-                                     uint32_t block_dim, void *host_buf,
-                                     size_t args_size, rtStream stream);
+                                    uint32_t block_dim, void *host_buf,
+                                    size_t args_size, rtStream stream);
 ```
 
 ### 接口检查项
@@ -810,14 +822,14 @@ std::unique_ptr<gert::KernelLauncher> kernel_launcher_;
 
 ```
 Distribute阶段:
-  ├─ 构造 kernel_launcher_ = make_unique<CustomKernelLauncher>(this)
+  ├─ 构造 kernel_launcher_ = make_unique<SinkOpKernelLauncher>(this)
   ├─ additional_inputs = {allocator, stream, kernel_launcher_.get(), ...}
   ├─ 传递到 Context
 
 Execute阶段:
   ├─ 算子 ctx->LaunchKernel(...)
   ├─ Context: launcher->Launch(...)
-  ├─ CustomKernelLauncher: task_info_->DoLaunchKernel(...)
+  ├─ SinkOpKernelLauncher: task_info_->DoLaunchKernel(...)
   ├─ CustomTaskInfo: DoLaunchKernel 直接访问成员
 ```
 
@@ -842,7 +854,7 @@ Execute阶段:
 新增 LaunchKernel 调用链（KernelLauncher 封装）描述：
 - Context 获取 KernelLauncher 指针
 - Context 调用 launcher->Launch()
-- CustomKernelLauncher 委托执行 DoLaunchKernel
+- SinkOpKernelLauncher 委托执行 DoLaunchKernel
 
 #### Context 携带 Launch 信息 表格更新
 
@@ -880,17 +892,24 @@ if (args_update_op != nullptr) {
 | kKernelLauncher (2) | **新增** kernel_launcher_.get() | - |
 | ~~kLaunchSelfPtr~~ (2) | **删除** | ~~this~~ |
 | ~~kLaunchFuncPtr~~ (3) | **删除** | ~~LaunchKernel~~ |
-| kHostArgsBuffer (3) | nullptr | host_addr（原索引 4） |
-| kHostArgsSize (4) | nullptr | args_size（原索引 5） |
-| kDeviceArgs (5) | nullptr | va_ptr（原索引 6） |
+| ~~kHostArgsBuffer~~ (3) | **删除** | ~~host_addr~~ |
+| ~~kHostArgsSize~~ (4) | **删除** | ~~args_size~~ |
+| ~~kDeviceArgs~~ (5) | **删除** | ~~va_ptr~~ |
+| **kArgsMemoryInfo** (3) | **新增** nullptr | &args_memory_info_ |
 
-#### LaunchKernel 填充 placeholder 索引调整
+#### LaunchKernel 填充 placeholder（合并）
 
 ```cpp
-// 索引调整为 3/4/5
-auto* chain_host_buf = MutableInput(additional_input_start + 3U);  // kHostArgsBuffer
-auto* chain_size = MutableInput(additional_input_start + 4U);      // kHostArgsSize
-auto* chain_device = MutableInput(additional_input_start + 5U);    // kDeviceArgs
+// 填充 args_memory_info_ 成员变量
+args_memory_info_.host_addr = result.host_addr;
+args_memory_info_.args_size = args.args_size;
+args_memory_info_.device_addr = result.va_ptr;
+
+// 填充 kArgsMemoryInfo placeholder（索引 3）
+auto* chain_args_info = MutableInput(additional_input_start + 3U);
+if (chain_args_info != nullptr) {
+  chain_args_info->Set(&args_memory_info_, nullptr);
+}
 ```
 
 ---
@@ -917,7 +936,7 @@ auto* chain_device = MutableInput(additional_input_start + 5U);    // kDeviceArg
 | 测试类别 | 关键测试项 | 测试方法 | 用例类型 |
 |----------|------------|----------|----------|
 | 功能 | KernelLauncher Launch 调用 | Mock CustomTaskInfo | UT |
-| 功能 | CustomKernelLauncher 委托执行 | 验证 DoLaunchKernel 调用 | UT |
+| 功能 | SinkOpKernelLauncher 委托执行 | 验证 DoLaunchKernel 调用 | UT |
 | 功能 | placeholder 索引调整 | Mode B Distribute 验证 | ST |
 | 功能 | DoLaunchKernel 非静态方法 | 完整 Launch 流程 | UT |
 | 兼容性 | Mode A/B 行为不变 | 对比重构前后 | ST |
@@ -926,22 +945,22 @@ auto* chain_device = MutableInput(additional_input_start + 5U);    // kDeviceArg
 
 ```cpp
 // custom_kernel_launcher_unittest.cc
-TEST(CustomKernelLauncherTest, LaunchModeA_Success) {
+TEST(SinkOpKernelLauncherTest, LaunchModeA_Success) {
   MockCustomTaskInfo task_info;
   EXPECT_CALL(task_info, DoLaunchKernel(_, _, _, _))
       .WillOnce(Return(GRAPH_SUCCESS));
-  
-  CustomKernelLauncher launcher(&task_info);
+
+  SinkOpKernelLauncher launcher(&task_info);
   AnnotatedKernelArgs args(...);
   EXPECT_EQ(launcher.Launch(nullptr, 0, args, nullptr), GRAPH_SUCCESS);
 }
 
-TEST(CustomKernelLauncherTest, LaunchModeB_Success) {
+TEST(SinkOpKernelLauncherTest, LaunchModeB_Success) {
   MockCustomTaskInfo task_info;
   EXPECT_CALL(task_info, DoLaunchKernel(_, _, _, _, _))
       .WillOnce(Return(GRAPH_SUCCESS));
-  
-  CustomKernelLauncher launcher(&task_info);
+
+  SinkOpKernelLauncher launcher(&task_info);
   void *buf = malloc(1024);
   EXPECT_EQ(launcher.Launch(nullptr, 0, buf, 1024, nullptr), GRAPH_SUCCESS);
   free(buf);
@@ -958,7 +977,7 @@ TEST(CustomKernelLauncherTest, LaunchModeB_Success) {
 
 1. **功能验收**：
    - KernelLauncher 基类两个 Launch 重载正确
-   - CustomKernelLauncher 委托执行正确
+   - SinkOpKernelLauncher 委托执行正确
    - EagerOpExecutionContext Launch 简化正确
    - CustomTaskInfo DoLaunchKernel 非静态方法正确
    - placeholder 索引调整正确（3/4/5）
@@ -980,11 +999,800 @@ TEST(CustomKernelLauncherTest, LaunchModeB_Success) {
 
 # 设计文档检查结果
 
-- [x] 跨特性交叉影响：已按 cross_feature_check.md 逐场景分析，方案涉及 graph_metadef/ 和 runtime/v1/，已检查静态Shape、动态Shape静态子图、离线场景、在线场景，方案与现有刷新机制兼容，不影响RT2动态shape执行流程。
-- [x] 关键特性设计原则：已加载 memory-constraints.md，方案遵循执行热路径零分配原则（新增虚函数调用开销 ~ns 级），遵循生命周期管理原则（kernel_launcher_ 为 Graph 级），无突破已有设计原则。
+## KernelLauncher 重构检查
+
+- [x] **跨特性交叉影响**：已按 cross_feature_check.md 逐场景分析，方案涉及 graph_metadef/ 和 runtime/v1/，已检查静态Shape、动态Shape静态子图、离线场景、在线场景，方案与现有刷新机制兼容，不影响RT2动态shape执行流程。- [x] **关键特性设计原则**：已加载 memory-constraints.md，方案遵循执行热路径零分配原则（新增虚函数调用开销 ~ns 级），遵循生命周期管理原则（kernel_launcher_ 为 Graph 级），无突破已有设计原则。
+
+## VaPoolManager 重构关联
+
+- [x] **Allocate调用变更**：`Allocate(size, result)` 返回 `{va_ptr, host_addr, size, segment_id}`
+- [x] **segment_id用途**：用于 ModelArgsManager 合并地址，同一 segment 的地址合并成连续段后批量 H2D
+- [x] **H2D责任归属**：由 ModelArgsManager 负责，按 segment_id 合并地址后统一处理
 
 ---
 
-**文档版本**：v1.0  
-**创建日期**：2026-05-12  
+---
+
+# 特性5：Launch Placement 参数支持
+
+## 整体介绍
+
+Mode B Launch 增加 Placement 参数，支持 args_buf 来源于 host 或 device 内存。通过 KernelArgs 结构体封装参数，减少函数参数数量。
+
+## 功能需求
+
+### 功能需求1：Placement 枚举定义
+
+#### 1. 介绍
+
+Placement 枚举标识 args_buf 的内存位置，定义在 kernel_launcher.h 中。
+
+#### 2. 输入
+
+无（枚举定义）
+
+#### 3. 处理
+
+```cpp
+// kernel_launcher.h
+
+enum Placement {
+  kPlacementHost = 0,     // host data addr
+  kPlacementDevice = 1,   // device data addr
+  kPlacementEnd,
+};
+```
+
+#### 4. 输出
+
+| 输出项 | 目标 | 说明 |
+|--------|------|------|
+| Placement 枚举 | kernel_launcher.h | 标识 args_buf 内存位置 |
+
+### 功能需求2：KernelArgs 结构体定义
+
+#### 1. 介绍
+
+KernelArgs 结构体封装 Mode B Launch 的三个参数（args_buf、args_size、placement），减少函数参数数量。
+
+#### 2. 输入
+
+无（结构体定义）
+
+#### 3. 处理
+
+```cpp
+// kernel_launcher.h
+
+struct KernelArgs {
+  void *args_buf;
+  size_t args_size;
+  Placement placement;
+};
+```
+
+#### 4. 输出
+
+| 输出项 | 目标 | 说明 |
+|--------|------|------|
+| KernelArgs 结构体 | kernel_launcher.h | 封装 Mode B Launch 参数 |
+
+### 功能需求3：Mode B Launch 签名变更
+
+#### 1. 介绍
+
+Mode B Launch 重载签名变更：从 `(void* host_buf, size_t args_size, stream)` 改为 `(const KernelArgs& args, stream)`。
+
+#### 2. 输入
+
+| 输入项 | 来源 | 说明 |
+|--------|------|------|
+| args | 算子 | KernelArgs 结构体（buf + size + placement） |
+
+#### 3. 处理
+
+**签名对比**：
+
+| 重载 | 原签名 | 新签名 |
+|------|--------|--------|
+| Mode A | `Launch(func, dim, AnnotatedKernelArgs, stream)` | **不变** |
+| Mode B | `Launch(func, dim, void* host_buf, size_t args_size, stream)` | `Launch(func, dim, const KernelArgs& args, stream)` |
+
+**两个重载签名统一形式**：
+- Mode A: 结构体 `AnnotatedKernelArgs`（buffer + slot_descs）
+- Mode B: 结构体 `KernelArgs`（buf + size + placement）
+
+#### 4. 输出
+
+| 输出项 | 目标 | 说明 |
+|--------|------|------|
+| Mode B Launch 签名 | KernelLauncher | 结构体封装参数 |
+
+### 功能需求4：DoLaunchKernel Placement 拷贝逻辑
+
+#### 1. 介绍
+
+DoLaunchKernel 根据 `args.placement` 选择拷贝方式：host 内存用 memcpy_s，device 内存用 aclrtMemcpy。
+
+#### 2. 输入
+
+| 输入项 | 来源 | 说明 |
+|--------|------|------|
+| args.placement | 算子 | 标识 args_buf 内存位置 |
+| args.args_buf | 算子 | args buffer 地址 |
+| args.args_size | 算子 | args buffer 大小 |
+| result.host_addr | VaPoolManager | VA池分配的 host 地址 |
+
+#### 3. 处理
+
+```cpp
+// Mode B DoLaunchKernel
+
+ge::graphStatus CustomTaskInfo::DoLaunchKernel(aclrtFuncHandle func,
+uint32_t block_dim,
+                                                const gert::KernelArgs &args,
+                                                rtStream stream) {
+  GE_ASSERT_NOTNULL(davinci_model_);
+  GE_ASSERT_NOTNULL(args.args_buf);
+  GE_ASSERT_TRUE(args.args_size > 0U);
+
+   auto &va_pool = davinci_model_->GetVaPoolManager();
+   VaPoolManager::AllocationResult result;
+   Status st = va_pool.Allocate(args.args_size, result);
+   if (st != SUCCESS) {
+     return static_cast<ge::graphStatus>(st);
+   }
+
+   host_args_addr_ = reinterpret_cast<uint64_t>(result.host_addr);
+   device_args_addr_ = reinterpret_cast<uint64_t>(result.va_ptr);
+   segment_id_ = result.segment_id;
+   args_size_ = result.size;
+
+   // 根据 placement 选择拷贝方式
+   if (args.placement == gert::kPlacementHost) {
+     // Host memory: memcpy_s
+     auto ret = memcpy_s(result.host_addr, args.args_size,
+                         args.args_buf, args.args_size);
+     if (ret != EOK) {
+       GELOGE(FAILED, "memcpy_s failed, ret=%d", ret);
+       return ge::GRAPH_FAILED;
+     }
+   } else if (args.placement == gert::kPlacementDevice) {
+     // Device memory: aclrtMemcpy D2H
+     auto ret = aclrtMemcpy(result.host_addr, args.args_size,
+                           args.args_buf, args.args_size,
+                           ACL_MEMCPY_DEVICE_TO_HOST);
+    if (ret != ACL_SUCCESS) {
+      GELOGE(FAILED, "aclrtMemcpy D2H failed, ret=%d", ret);
+      return ge::GRAPH_FAILED;
+    }
+  } else {
+    GELOGE(FAILED, "Invalid placement=%d", args.placement);
+    return ge::GRAPH_FAILED;
+  }
+
+  // Mode B: 填充 placeholder（索引 3/4/5）
+  // ...
+
+  return ge::GRAPH_SUCCESS;
+}
+```
+
+#### 4. 输出
+
+| 输出项 | 目标 | 说明 |
+|--------|------|------|
+| args buffer 拷贝 | VA pool host_addr | 根据 placement 选择拷贝方式 |
+
+## 非功能需求
+
+### 可维护性
+
+Placement 参数显式标识内存位置，避免隐式假设，代码更清晰。
+
+### 可测试性
+
+可通过 Mock 验证 placement 分支逻辑，测试 host/device 两种场景。
+
+### 特性交叉分析
+
+| 场景 | 适用性 | 分析说明 |
+|------|--------|----------|
+| 静态 Shape | 适用 | 核心场景，placement 在 Launch 时传入 |
+| 动态 Shape | 不适用 | 不涉及 |
+| 动态 Shape 静态子图 | 适用 | 静态子图中 Launch 流程一致 |
+| 离线场景 | 适用 | 不影响 OM 序列化 |
+| 在线场景 | 适用 | Launch 调用路径一致 |
+
+## 性能
+
+### 执行性能
+
+- Host 拷贝：memcpy_s（~μs 级，取决于 args_size）
+- Device 拷贝：aclrtMemcpy D2H（~μs 级，取决于 args_size 和 PCIe 带宽）
+
+Device 拷贝比 Host 拷贝慢，算子应尽量使用 host 内存构造 args。
+
+## 接口设计
+
+### 新增数据结构
+
+**头文件**：`inc/graph_metadef/external/exe_graph/runtime/kernel_launcher.h`
+
+```cpp
+enum Placement {
+  kPlacementHost = 0,
+  kPlacementDevice = 1,
+  kPlacementEnd,
+};
+
+struct KernelArgs {
+  void *args_buf;
+  size_t args_size;
+  Placement placement;
+};
+```
+
+### 接口签名变更
+
+**Mode B Launch 签名变更**：
+
+```cpp
+// 原签名（删除）
+virtual ge::graphStatus Launch(aclrtFuncHandle func, uint32_t block_dim,
+                               void *host_buf, size_t args_size,
+                               rtStream stream) = 0;
+
+// 新签名
+virtual ge::graphStatus Launch(aclrtFuncHandle func, uint32_t block_dim,
+                               const KernelArgs &args,
+                               rtStream stream) = 0;
+```
+
+### 接口检查项
+
+| 检查项 | 子检查项 | 是否涉及 |
+|--------|----------|----------|
+| 接口说明 | 接口是否需要评审 | 是，Placement 和 KernelArgs 为新增公共类型 |
+| 接口说明 | 是否需要补充资料说明 | 是，需说明 placement 使用场景 |
+| 接口说明 | 接口文档中是否明确接口原型、功能、返回值 | 是 |
+| 接口兼容 | 接口行为兼容性 | 是，Launch 签名变更，算子需适配 |
+| 接口兼容 | 接口有无兼容性 | 是，新签名编译期可见 |
+| 接口兼容 | 接口是否涉及使用场景、调用时序等约束 | 是，placement 无默认值，算子必须显式传 |
+| 接口约束 | 接口调用不满足约束条件时是否能清晰报错 | 是，placement 无效返回错误 |
+| 接口约束 | 是否需要设计单独的测试用例 | 是，验证 placement 分支逻辑 |
+
+## 软件设计
+
+### 关键数据结构
+
+```cpp
+struct KernelArgs {
+  void *args_buf;
+  size_t args_size;
+  Placement placement;
+};
+```
+
+### 流程设计
+
+```
+算子Execute():
+   ├─ 构造 KernelArgs args{buf, size, placement}
+   ├─ ctx->LaunchKernel(func, dim, args)
+   │   → launcher->Launch(func, dim, args, stream)
+   │     → task_info_->DoLaunchKernel(func, dim, args, stream)
+   │       ├─ VaPoolManager::Allocate(args.args_size, result)
+   │       ├─ 根据 args.placement 选择拷贝方式:
+   │       │   ├─ kPlacementHost: memcpy_s(args.args_buf → result.host_addr)
+   │       │   ├─ kPlacementDevice: aclrtMemcpy D2H(args.args_buf → result.host_addr)
+   │       ├─ 存储 segment_id（用于后续地址合并）
+   │       ├─ 填充 args_memory_info_ 成员变量
+```
+
+### 对子模块的修改
+
+- **kernel_launcher.h**：新增 Placement 枚举、KernelArgs 结构体，修改 Mode B Launch 签名
+- **custom_kernel_launcher.h/.cc**：修改 Mode B Launch 方法签名
+- **custom_task_info.h/.cc**：修改 DoLaunchKernel 签名，新增 placement 分支拷贝逻辑，segment_index → segment_id
+- **eager_op_execution_context.h/.cc**：修改 Mode B LaunchKernel 签名
+
+---
+
+# DT设计（更新）
+
+## 测试设计（新增 Placement 测试）
+
+| 测试类别 | 关键测试项 | 测试方法 | 用例类型 |
+|----------|------------|----------|----------|
+| 功能 | Placement Host 拷贝 | 验证 memcpy_s 调用 | UT |
+| 功能 | Placement Device 拷贝 | Mock aclrtMemcpy，验证 D2H | UT |
+| 功能 | Placement 无效值 | 验证错误返回 | UT |
+| 功能 | KernelArgs 结构体封装 | 验证参数传递正确性 | UT |
+
+### 新增 UT 测试用例
+
+```cpp
+TEST(SinkOpKernelLauncherTest, LaunchModeB_PlacementHost) {
+  MockCustomTaskInfo task_info;
+  EXPECT_CALL(task_info, DoLaunchKernel(_, _, _, _))
+      .WillOnce(Return(GRAPH_SUCCESS));
+
+  SinkOpKernelLauncher launcher(&task_info);
+  void *buf = malloc(1024);
+  KernelArgs args{buf, 1024, kPlacementHost};
+  EXPECT_EQ(launcher.Launch(nullptr, 0, args, nullptr), GRAPH_SUCCESS);
+  free(buf);
+}
+
+TEST(SinkOpKernelLauncherTest, LaunchModeB_PlacementDevice) {
+  MockCustomTaskInfo task_info;
+  EXPECT_CALL(task_info, DoLaunchKernel(_, _, _, _))
+      .WillOnce(Return(GRAPH_SUCCESS));
+
+  SinkOpKernelLauncher launcher(&task_info);
+  void *buf = malloc(1024);
+  KernelArgs args{buf, 1024, kPlacementDevice};
+  EXPECT_EQ(launcher.Launch(nullptr, 0, args, nullptr), GRAPH_SUCCESS);
+  free(buf);
+}
+
+TEST(CustomTaskInfoTest, DoLaunchKernel_PlacementHost_Success) {
+  // Mock VaPoolManager
+  // 验证 memcpy_s 调用
+}
+
+TEST(CustomTaskInfoTest, DoLaunchKernel_PlacementDevice_Success) {
+  // Mock VaPoolManager + aclrtMemcpy
+  // 验证 ACL_MEMCPY_DEVICE_TO_HOST
+}
+
+TEST(CustomTaskInfoTest, DoLaunchKernel_InvalidPlacement) {
+  KernelArgs args{nullptr, 0, kPlacementEnd};
+  EXPECT_EQ(task_info.DoLaunchKernel(nullptr, 0, args, nullptr), GRAPH_FAILED);
+}
+```
+
+---
+
+# 验收标准（更新）
+
+1. **功能验收**：
+   - Placement 枚举定义正确
+   - KernelArgs 结构体封装正确
+   - Mode B Launch 签名变更正确
+   - DoLaunchKernel placement 分支拷贝逻辑正确（host/device）
+   - Mode A Launch 签名不变
+
+2. **性能验收**：
+   - Host 拷贝开销 ~μs 级（memcpy_s）
+   - Device 拷贝开销 ~μs 级（aclrtMemcpy D2H）
+
+3. **兼容性验收**：
+   - Mode A 行为不变
+   - Mode B 算子需适配新签名（KernelArgs 结构体）
+
+---
+
+# 特性6：合并 AdditionalInput placeholder
+
+## 整体介绍
+
+Mode B 的三个 placeholder（kHostArgsBuffer/kHostArgsSize/kDeviceArgs）合并为单个 ArgsMemoryInfo 结构体指针，简化 AdditionalInput 数量和填充逻辑。
+
+## 功能需求
+
+### 功能需求1：ArgsMemoryInfo 结构体定义
+
+#### 1. 介绍
+
+ArgsMemoryInfo 封装 VaPoolManager 分配的三个字段：host_addr、args_size、device_addr。
+
+#### 2. 输入
+
+无（结构体定义）
+
+#### 3. 处理
+
+```cpp
+// kernel_launcher.h
+
+struct ArgsMemoryInfo {
+  void *host_addr;     // VaPoolManager 分配的 host 地址
+  size_t args_size;    // args 大小
+  void *device_addr;   // VaPoolManager 分配的 VA 地址
+};
+```
+
+#### 4. 输出
+
+| 输出项 | 目标 | 说明 |
+|--------|------|------|
+| ArgsMemoryInfo 结构体 | kernel_launcher.h | 封装 placeholder 三个字段 |
+
+### 功能需求2：AdditionalInputIndex 变更
+
+#### 1. 介绍
+
+删除 kHostArgsBuffer/kHostArgsSize/kDeviceArgs，新增 kArgsMemoryInfo，从 6 个 AdditionalInput 减少到 4 个。
+
+#### 2. 输入
+
+无（枚举变更）
+
+#### 3. 处理
+
+| 索引 | 原字段 | 新字段 |
+|------|--------|--------|
+| 0 | kDeviceAllocator | kDeviceAllocator |
+| 1 | kStream | kStream |
+| 2 | kKernelLauncher | kKernelLauncher |
+| 3 | kHostArgsBuffer | **kArgsMemoryInfo**（ArgsMemoryInfo*） |
+| 4 | kHostArgsSize | **删除** |
+| 5 | kDeviceArgs | **删除** |
+
+```cpp
+enum class AdditionalInputIndex : uint32_t {
+  kDeviceAllocator = 0,
+  kStream = 1,
+  kKernelLauncher = 2,
+  kArgsMemoryInfo = 3,  // 新增：ArgsMemoryInfo 结构体指针
+};
+```
+
+#### 4. 输出
+
+| 输出项 | 目标 | 说明 |
+|--------|------|------|
+| AdditionalInputIndex | EagerOpExecutionContext | 简化为 4 个 |
+
+### 功能需求3：CustomTaskInfo 成员变量新增
+
+#### 1. 介绍
+
+新增 args_memory_info_ 成员变量（ArgsMemoryInfo 类型），存储 DoLaunchKernel 时填充的信息，供 UpdateHostArgs 使用。
+
+#### 2. 输入
+
+无（成员定义）
+
+#### 3. 处理
+
+```cpp
+// custom_task_info.h
+
+class CustomTaskInfo : public TaskInfo {
+ private:
+  // 新增：Mode B args memory info
+  ArgsMemoryInfo args_memory_info_;
+
+  // 已有成员保持不变
+  std::unique_ptr<gert::KernelLauncher> kernel_launcher_;
+  gert::KernelContextHolder eager_context_holder_;
+  ...
+};
+```
+
+**关键**：args_memory_info_ 为成员变量，非临时栈对象，保证 UpdateHostArgs 时指针有效。
+
+#### 4. 输出
+
+| 输出项 | 目标 | 说明 |
+|--------|------|------|
+| args_memory_info_ | CustomTaskInfo | 存储分配的 args 内存信息 |
+
+### 功能需求4：Distribute placeholder 构造变更
+
+#### 1. 介绍
+
+Distribute 时 placeholder 从 3 个减少到 1 个（ArgsMemoryInfo 指针，初始为 nullptr）。
+
+#### 2. 输入
+
+无（构造逻辑）
+
+#### 3. 处理
+
+```cpp
+// CustomTaskInfo::Distribute()
+
+// Mode B
+if (args_update_op != nullptr) {
+  kernel_launcher_ = std::make_unique<SinkOpKernelLauncher>(this);
+
+  // placeholder: kArgsMemoryInfo（索引 3）
+  additional_inputs = {sink_only_allocator_.get(), stream_,
+                       kernel_launcher_.get(),
+                       nullptr};  // ArgsMemoryInfo placeholder
+}
+```
+
+#### 4. 输出
+
+| 输出项 | 目标 | 说明 |
+|--------|------|------|
+| AdditionalInput 构造 | Context | 简化为 4 个参数 |
+
+### 功能需求5：DoLaunchKernel 填充逻辑变更
+
+#### 1. 介绍
+
+DoLaunchKernel 填充 args_memory_info_ 成员变量，并通过 MutableInput 更新 placeholder。
+
+#### 2. 输入
+
+| 输入项 | 来源 | 说明 |
+|--------|------|------|
+| result.host_addr | VaPoolManager | host 地址 |
+| args.args_size | 算子传入 | args 大小 |
+| result.va_ptr | VaPoolManager | VA 地址 |
+
+#### 3. 处理
+
+```cpp
+// CustomTaskInfo::DoLaunchKernel（Mode B）
+
+ge::graphStatus CustomTaskInfo::DoLaunchKernel(aclrtFuncHandle func,
+                                                uint32_t block_dim,
+                                                const gert::KernelArgs &args,
+                                                rtStream stream) {
+  // ... VaPoolManager::Allocate ...
+
+  // 填充 args_memory_info_ 成员变量
+  args_memory_info_.host_addr = result.host_addr;
+  args_memory_info_.args_size = args.args_size;
+  args_memory_info_.device_addr = result.va_ptr;
+
+  // ... placement 拷贝逻辑 ...
+
+  // 填充 placeholder（索引 3）
+  auto* eager_context = reinterpret_cast<gert::EagerOpExecutionContext*>(eager_context_holder_.context_);
+  if (eager_context != nullptr) {
+    const auto compute_node_info = eager_context->GetComputeNodeInfo();
+    if (compute_node_info != nullptr) {
+      size_t additional_input_start = static_cast<size_t>(compute_node_info->GetInputsNum());
+
+      // Update kArgsMemoryInfo (index 3)
+      auto* chain_args_info = eager_context_holder_.context_->MutableInput(additional_input_start + 3U);
+      if (chain_args_info != nullptr) {
+        chain_args_info->Set(&args_memory_info_, nullptr);
+      }
+    }
+  }
+
+  return ge::GRAPH_SUCCESS;
+}
+```
+
+#### 4. 输出
+
+| 输出项 | 目标 | 说明 |
+|--------|------|------|
+| args_memory_info_ | CustomTaskInfo | 已填充分配信息 |
+| placeholder | Context | 已更新为 args_memory_info_ 指针 |
+
+### 功能需求6：便捷接口实现变更
+
+#### 1. 介绍
+
+三个便捷接口（GetHostArgsBuffer/GetHostArgsSize/GetDeviceArgs）签名不变，内部从 ArgsMemoryInfo 结构体获取字段。
+
+#### 2. 输入
+
+| 输入项 | 来源 | 说明 |
+|--------|------|------|
+| args_info | AdditionalInput | ArgsMemoryInfo 结构体指针 |
+
+#### 3. 处理
+
+```cpp
+// UpdateHostArgsContext 便捷接口（签名不变）
+
+inline uintptr_t GetHostArgsBuffer() const {
+  auto additional_start = GetAdditionalInputStartIndex();
+  if (additional_start < 0) {
+    return 0;
+  }
+  auto* args_info = GetInputValue<ArgsMemoryInfo*>(
+      static_cast<size_t>(additional_start) +
+      static_cast<size_t>(AdditionalInputIndex::kArgsMemoryInfo));
+  return args_info != nullptr ? reinterpret_cast<uintptr_t>(args_info->host_addr) : 0;
+}
+
+inline size_t GetHostArgsSize() const {
+  auto additional_start = GetAdditionalInputStartIndex();
+  if (additional_start < 0) {
+    return 0;
+  }
+  auto* args_info = GetInputValue<ArgsMemoryInfo*>(
+      static_cast<size_t>(additional_start) +
+      static_cast<size_t>(AdditionalInputIndex::kArgsMemoryInfo));
+  return args_info != nullptr ? args_info->args_size : 0;
+}
+
+inline uintptr_t GetDeviceArgs() const {
+  auto additional_start = GetAdditionalInputStartIndex();
+  if (additional_start < 0) {
+    return 0;
+  }
+  auto* args_info = GetInputValue<ArgsMemoryInfo*>(
+      static_cast<size_t>(additional_start) +
+      static_cast<size_t>(AdditionalInputIndex::kArgsMemoryInfo));
+  return args_info != nullptr ? reinterpret_cast<uintptr_t>(args_info->device_addr) : 0;
+}
+```
+
+**关键设计**：
+- 便捷接口签名不变，算子调用方式不变
+- 内部从 ArgsMemoryInfo 结构体指针获取字段
+- args_info 指针指向 CustomTaskInfo 成员变量 args_memory_info_，生命周期为 Graph 级
+
+#### 4. 输出
+
+| 输出项 | 目标 | 说明 |
+|--------|------|------|
+| GetHostArgsBuffer | 算子 | 返回 host_addr |
+| GetHostArgsSize | 算子 | 返回 args_size |
+| GetDeviceArgs | 算子 | 返回 device_addr |
+
+## 非功能需求
+
+### 可维护性
+
+合并 placeholder 简化 AdditionalInput 管理，从 6 个减少到 4 个，填充逻辑更清晰。
+
+### 可测试性
+
+可通过 Mock ArgsMemoryInfo 测试便捷接口，验证字段获取正确性。
+
+### 特性交叉分析
+
+| 场景 | 适用性 | 分析说明 |
+|------|--------|----------|
+| 静态 Shape | 适用 | 核心场景，args_memory_info_ 生命周期为 Graph 级 |
+| 动态 Shape | 不适用 | 不涉及 |
+| 动态 Shape 静态子图 | 适用 | 静态子图中 args_memory_info_ 正常管理 |
+| 离线场景 | 适用 | 不影响 OM 序列化 |
+| 在线场景 | 适用 | Distribute 流程一致 |
+
+## 性能
+
+### 执行性能
+
+- placeholder 填充：从 3 次 MutableInput 调用减少到 1 次
+- 便捷接口：增加一次指针解引用开销（~ns 级，无显著差异）
+- args_memory_info_ 为成员变量，无动态内存分配
+
+## 接口设计
+
+### 新增数据结构
+
+```cpp
+struct ArgsMemoryInfo {
+  void *host_addr;
+  size_t args_size;
+  void *device_addr;
+};
+```
+
+### AdditionalInputIndex 变更
+
+```cpp
+enum class AdditionalInputIndex : uint32_t {
+  kDeviceAllocator = 0,
+  kStream = 1,
+  kKernelLauncher = 2,
+  kArgsMemoryInfo = 3,
+};
+```
+
+### 接口检查项
+
+| 检查项 | 子检查项 | 是否涉及 |
+|--------|----------|----------|
+| 接口说明 | 接口是否需要评审 | 是，ArgsMemoryInfo 为新增公共类型 |
+| 接口说明 | 是否需要补充资料说明 | 是，需说明合并动机 |
+| 接口说明 | 接口文档中是否明确接口原型、功能、返回值 | 是 |
+| 接口兼容 | 接口行为兼容性 | 是，便捷接口签名不变 |
+| 接口兼容 | 接口有无兼容性 | 是，编译期可见 |
+| 接口约束 | 是否需要设计单独的测试用例 | 是，验证 args_memory_info_ 生命周期 |
+
+## 软件设计
+
+### 关键数据结构
+
+```cpp
+struct ArgsMemoryInfo {
+  void *host_addr;
+  size_t args_size;
+  void *device_addr;
+};
+```
+
+### 流程设计
+
+```
+Distribute阶段:
+  ├─ 构造 additional_inputs = {allocator, stream, launcher, nullptr}
+  ├─ placeholder: kArgsMemoryInfo（索引 3）
+
+DoLaunchKernel阶段:
+  ├─ args_memory_info_.host_addr = result.host_addr
+  ├─ args_memory_info_.args_size = args.args_size
+  ├─ args_memory_info_.device_addr = result.va_ptr
+  ├─ MutableInput(additional_start + 3)->Set(&args_memory_info_)
+
+UpdateHostArgs阶段（算子调用）:
+  ├─ GetHostArgsBuffer() → args_info->host_addr
+  ├─ GetHostArgsSize() → args_info->args_size
+  ├─ GetDeviceArgs() → args_info->device_addr
+```
+
+### 对子模块的修改
+
+- **kernel_launcher.h**：新增 ArgsMemoryInfo 结构体
+- **custom_task_info.h**：新增 args_memory_info_ 成员变量
+- **custom_task_info.cc**：Distribute placeholder 构造、DoLaunchKernel 填充逻辑
+- **eager_op_execution_context.h**：AdditionalInputIndex 枚举变更
+- **update_host_args_context.cc**：便捷接口实现变更
+
+---
+
+# DT设计（更新）
+
+## 测试设计（新增 ArgsMemoryInfo 测试）
+
+| 测试类别 | 关键测试项 | 测试方法 | 用例类型 |
+|----------|------------|----------|----------|
+| 功能 | ArgsMemoryInfo 结构体封装 | 验证字段正确性 | UT |
+| 功能 | placeholder 填充逻辑 | 验证 MutableInput 调用 | UT |
+| 功能 | args_memory_info_ 生命周期 | 验证成员变量存储 | UT |
+| 功能 | 便捷接口正确性 | Mock ArgsMemoryInfo，验证返回值 | UT |
+
+### 新增 UT 测试用例
+
+```cpp
+TEST(CustomTaskInfoTest, DoLaunchKernel_FillArgsMemoryInfo) {
+  CustomTaskInfo task_info;
+  KernelArgs args{buf, 1024, kPlacementHost};
+
+  EXPECT_EQ(task_info.DoLaunchKernel(nullptr, 0, args, nullptr), GRAPH_SUCCESS);
+  EXPECT_EQ(task_info.args_memory_info_.args_size, 1024);
+  EXPECT_NE(task_info.args_memory_info_.host_addr, nullptr);
+  EXPECT_NE(task_info.args_memory_info_.device_addr, nullptr);
+}
+
+TEST(UpdateHostArgsContextTest, GetHostArgsBuffer_FromArgsMemoryInfo) {
+  ArgsMemoryInfo args_info{host_buf, 1024, va_ptr};
+  // Mock Context AdditionalInput
+  EXPECT_EQ(ctx.GetHostArgsBuffer(), reinterpret_cast<uintptr_t>(host_buf));
+  EXPECT_EQ(ctx.GetHostArgsSize(), 1024);
+  EXPECT_EQ(ctx.GetDeviceArgs(), reinterpret_cast<uintptr_t>(va_ptr));
+}
+```
+
+---
+
+# 验收标准（更新）
+
+1. **功能验收**：
+   - ArgsMemoryInfo 结构体定义正确
+   - AdditionalInputIndex 简化为 4 个
+   - DoLaunchKernel 填充 args_memory_info_ 正确
+   - placeholder 填充逻辑简化（单次 MutableInput）
+   - 便捷接口签名不变，返回值正确
+
+2. **性能验收**：
+   - placeholder 填充开销减少（3 次 → 1 次）
+   - 便捷接口增加一次指针解引用（~ns 级）
+
+3. **兼容性验收**：
+   - 算子调用便捷接口方式不变
+   - args_memory_info_ 生命周期正确（Graph 级）
+
+---
+
+**文档版本**：v1.3（VaPoolManager重构同步更新）
+**创建日期**：2026-05-12
+**更新日期**：2026-05-13（Allocate调用方式变更、segment_id更新）
 **作者**：Agent
