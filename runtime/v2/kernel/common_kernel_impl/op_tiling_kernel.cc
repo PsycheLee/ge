@@ -73,7 +73,7 @@ ge::graphStatus BuildOpTilingTensorDataInner(const void *input_addr, const uint3
 }
 
 ge::graphStatus BuildOpTilingUnmanagedTensorData(KernelContext *context) {
-  // the node before is tiling fuction. Using tiling output to construct current input
+  // the node before is tiling function. Using tiling output to construct current input
   int32_t tiling_cond = context->GetInputValue<int32_t>(TilingContext::kOutputTilingCond);
   if (tiling_cond < 0) {
     GELOGE(ge::GRAPH_PARAM_INVALID, "kOutputTilingCond value：%d is invalid which should be >= 0.", tiling_cond);
@@ -98,10 +98,10 @@ REGISTER_KERNEL(BuildOpTilingUnmanagedTensorData)
     .OutputsCreator(CreateTensorDataOutputs);
 
 ge::graphStatus BuildOpTilingOutputShape(KernelContext *context) {
-  // the node before is tiling fuction. Using tiling output to construct current input
+  // the node before is tiling function. Using tiling output to construct current input
   auto tiling_data = context->GetInputValue<TilingData *>(TilingContext::kOutputTilingData);
   if (tiling_data == nullptr) {
-    GELOGE(ge::FAILED, "Get tilling data nullptr result for build output shape failed.");
+    GELOGE(ge::FAILED, "Get tilling data nullptr result for build output shape not success.");
     return ge::GRAPH_PARAM_INVALID;
   }
   const size_t data_size = tiling_data->GetDataSize();
