@@ -29,6 +29,7 @@ class LoadAndRunFileCodeGenerator : public Om2ModelClassGeneratorBase {
   MethodDef *BuildRunMethod(const Om2CodegenModel &codegen_model);
   StructDecl *BuildLaunchKernelCfgHolder() const;
   StructDecl *BuildLaunchKernelConfig() const;
+  FunctionDef *BuildAssembleLaunchConfig() const;
 
  private:
   Status BuildLoadBody(std::vector<BodyItem> &body, const Om2CodegenModel &codegen_model,

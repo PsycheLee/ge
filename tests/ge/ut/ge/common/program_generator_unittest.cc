@@ -1411,7 +1411,6 @@ aclError MallocDeviceMemory(void *&dev_ptr, const size_t size, const uint32_t me
   return ACL_SUCCESS;
 }
 constexpr const size_t max_launch_cfg_num = 8UL;
-constexpr int64_t kDImEndFlag = std::numeric_limits<int64_t>::min();
 struct LaunchKernelCfgHolder {
   aclrtLaunchKernelCfg cfg{};
   aclrtLaunchKernelAttr attrs[max_launch_cfg_num];
@@ -1453,7 +1452,7 @@ void AssembleLaunchConfig(LaunchKernelCfgHolder &holder, const LaunchKernelConfi
   holder.cfg.attrs = &holder.attrs[0];
   holder.cfg.numAttrs = actual_cfg_num;
 }
-
+constexpr int64_t kDImEndFlag = std::numeric_limits<int64_t>::min();
 aclError KernelTaskDistribute(const std::vector<uint64_t> &io_addrs, ArgsInfo *args_info, aclrtFuncHandle func_handle, uint32_t block_dim, aclrtStream stream, aclrtLaunchKernelCfg *config) {
   OM2_CHK_NOTNULL(args_info);
   OM2_CHK_STATUS(memcpy_s(args_info->host_addr, args_info->size, io_addrs.data(), (io_addrs.size() * sizeof(uint64_t))));
@@ -1646,7 +1645,6 @@ aclError MallocDeviceMemory(void *&dev_ptr, const size_t size, const uint32_t me
   return ACL_SUCCESS;
 }
 constexpr const size_t max_launch_cfg_num = 8UL;
-constexpr int64_t kDImEndFlag = std::numeric_limits<int64_t>::min();
 struct LaunchKernelCfgHolder {
   aclrtLaunchKernelCfg cfg{};
   aclrtLaunchKernelAttr attrs[max_launch_cfg_num];
@@ -1688,7 +1686,7 @@ void AssembleLaunchConfig(LaunchKernelCfgHolder &holder, const LaunchKernelConfi
   holder.cfg.attrs = &holder.attrs[0];
   holder.cfg.numAttrs = actual_cfg_num;
 }
-
+constexpr int64_t kDImEndFlag = std::numeric_limits<int64_t>::min();
 aclError KernelTaskDistribute(const std::vector<uint64_t> &io_addrs, ArgsInfo *args_info, aclrtFuncHandle func_handle, uint32_t block_dim, aclrtStream stream, aclrtLaunchKernelCfg *config) {
   OM2_CHK_NOTNULL(args_info);
   OM2_CHK_STATUS(memcpy_s(args_info->host_addr, args_info->size, io_addrs.data(), (io_addrs.size() * sizeof(uint64_t))));
@@ -1901,7 +1899,6 @@ aclError MallocDeviceMemory(void *&dev_ptr, const size_t size, const uint32_t me
   return ACL_SUCCESS;
 }
 constexpr const size_t max_launch_cfg_num = 8UL;
-constexpr int64_t kDImEndFlag = std::numeric_limits<int64_t>::min();
 struct LaunchKernelCfgHolder {
   aclrtLaunchKernelCfg cfg{};
   aclrtLaunchKernelAttr attrs[max_launch_cfg_num];
@@ -1943,7 +1940,7 @@ void AssembleLaunchConfig(LaunchKernelCfgHolder &holder, const LaunchKernelConfi
   holder.cfg.attrs = &holder.attrs[0];
   holder.cfg.numAttrs = actual_cfg_num;
 }
-
+constexpr int64_t kDImEndFlag = std::numeric_limits<int64_t>::min();
 aclError KernelTaskDistribute(const std::vector<uint64_t> &io_addrs, ArgsInfo *args_info, aclrtFuncHandle func_handle, uint32_t block_dim, aclrtStream stream, aclrtLaunchKernelCfg *config) {
   OM2_CHK_NOTNULL(args_info);
   OM2_CHK_STATUS(memcpy_s(args_info->host_addr, args_info->size, io_addrs.data(), (io_addrs.size() * sizeof(uint64_t))));
@@ -2155,7 +2152,6 @@ aclError MallocDeviceMemory(void *&dev_ptr, const size_t size, const uint32_t me
   return ACL_SUCCESS;
 }
 constexpr const size_t max_launch_cfg_num = 8UL;
-constexpr int64_t kDImEndFlag = std::numeric_limits<int64_t>::min();
 struct LaunchKernelCfgHolder {
   aclrtLaunchKernelCfg cfg{};
   aclrtLaunchKernelAttr attrs[max_launch_cfg_num];
@@ -2197,7 +2193,7 @@ void AssembleLaunchConfig(LaunchKernelCfgHolder &holder, const LaunchKernelConfi
   holder.cfg.attrs = &holder.attrs[0];
   holder.cfg.numAttrs = actual_cfg_num;
 }
-
+constexpr int64_t kDImEndFlag = std::numeric_limits<int64_t>::min();
 aclError KernelTaskDistribute(const std::vector<uint64_t> &io_addrs, ArgsInfo *args_info, aclrtFuncHandle func_handle, uint32_t block_dim, aclrtStream stream, aclrtLaunchKernelCfg *config) {
   OM2_CHK_NOTNULL(args_info);
   OM2_CHK_STATUS(memcpy_s(args_info->host_addr, args_info->size, io_addrs.data(), (io_addrs.size() * sizeof(uint64_t))));
@@ -2987,6 +2983,7 @@ TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSourceForKernelExTask_Ok) {
 
   // Verify that the generated code contains kernel_ex_task handling
   const auto &load_run_code = outputs[GeneratedFileIndex::kLoadingAndRunningFile];
+  std::cout<< "load_run_code :" << load_run_code <<std::endl;
   ASSERT_FALSE(load_run_code.empty());
   EXPECT_NE(load_run_code.find("aclError TfAicpuKernelTaskDistribute(const std::vector<uint64_t> &io_addrs, ArgsInfo *args_info, void *kernel_buf, uint32_t kernel_buf_size, aclrtFuncHandle func_handle, uint32_t block_dim, aclrtStream stream, aclrtLaunchKernelCfg *config)"), std::string::npos);
   EXPECT_NE(load_run_code.find("aclError AssembleTfAicpuExSessionIdInfo(uint64_t *session_id, size_t op_kernel_size, aclrtFuncHandle func_handle, uint32_t block_dim, aclrtStream stream, aclrtLaunchKernelCfg *config, TfAiCpuExInfo *tf_ai_cpu_ex_info, std::vector<void *> &mem_ptrs)"), std::string::npos);
