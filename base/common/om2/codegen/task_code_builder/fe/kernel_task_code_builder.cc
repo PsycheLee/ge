@@ -492,8 +492,6 @@ Status KernelTaskCodeBuilder::RenderDistribution(std::vector<BodyItem> &items) {
 Status KernelTaskCodeBuilder::RenderDistHelper(std::vector<DeclNode *> &items) {
   items.push_back(ast_.Field("constexpr const size_t", "max_launch_cfg_num = 8UL"));
   items.push_back(ast_.Field("constexpr int64_t", "kDImEndFlag = std::numeric_limits<int64_t>::min()"));
-  items.push_back(BuildLaunchKernelCfgHolder());
-  items.push_back(BuildLaunchKernelConfig());
   items.push_back(BuildAssembleLaunchConfig());
   items.push_back(BuildKernelTaskDistribute());
   items.push_back(ast_.Field("constexpr uint32_t", "kAicpuArgsExtInfoAddrOffset",

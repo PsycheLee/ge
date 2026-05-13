@@ -192,6 +192,27 @@ Status LoadAndRunFileCodeGenerator::BuildCommonHelperFunctions(std::vector<DeclN
       mem_ptrs.PushBack(dev_ptr),
       ast_.Return("ACL_SUCCESS"),
   }));
+  items.push_back(BuildLaunchKernelCfgHolder());
+  items.push_back(BuildLaunchKernelConfig());
   return SUCCESS;
+}
+
+StructDecl *LoadAndRunFileCodeGenerator::BuildLaunchKernelCfgHolder() const {
+  return ast_.Struct("LaunchKernelCfgHolder", {
+      ast_.Field("aclrtLaunchKernelCfg", "cfg{}"),
+      ast_.Field("aclrtLaunchKernelAttr", "attrs[max_launch_cfg_num]"),
+  });
+}
+
+StructDecl *LoadAndRunFileCodeGenerator::BuildLaunchKernelConfig() const {
+  return ast_.Struct("LaunchKernelConfig", {
+      ast_.Field("uint8_t", "schedule_mode{0U}"),
+      ast_.Field("aclrtEngineType", "engine_type{ACL_RT_ENGINE_TYPE_AIC}"),
+      ast_.Field("uint32_t", "block_dim_offset{0U}"),
+      ast_.Field("bool", "is_block_task_prefetch{false}"),
+      ast_.Field("bool", "is_data_dump{false}"),
+      ast_.Field("uint16_t", "time_out{0U}"),
+      ast_.Field("uint32_t", "local_memory_size{0U}"),
+  });
 }
 }  // namespace ge
