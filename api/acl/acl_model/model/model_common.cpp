@@ -16,7 +16,7 @@
 #include <vector>
 #include "common/log_inner.h"
 #include "model_desc_internal.h"
-#include "framework/common/types.h"
+#include "framework/common/framework_types_internal.h"
 #include "securec.h"
 
 namespace {
@@ -47,6 +47,7 @@ aclError CheckOm2UserLoadConfigOptValid(const aclmdlConfigHandle* handle) {
     }
     return ACL_SUCCESS;
 }
+
 
 namespace acl {
 // Parse batch info helper (inline implementation)
@@ -315,4 +316,3 @@ aclError GetDimsFromModelDesc(const aclmdlDesc *const modelDesc, const TensorTyp
 
     return ACL_SUCCESS;
 }
-
