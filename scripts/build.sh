@@ -305,6 +305,15 @@ build_air()
         fi
     fi
   fi
+
+  ARCH=$(uname -m)
+  if [[ "${ARCH}" = "aarch64" ]]; then
+    echo "[INFO] ARM architecture detected, disabling ASAN for better performance"
+    ENABLE_ASAN="false"
+  else
+    echo "[INFO] x86_64 architecture detected, keeping ASAN settings"
+  fi
+
   mk_dir "${BUILD_PATH}"
   cd "${BUILD_PATH}"
   cmake -D BUILD_OPEN_PROJECT=True \
