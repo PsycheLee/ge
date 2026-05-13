@@ -29,9 +29,11 @@
 #include "graph/utils/tensor_utils_ex.h"
 #include "memory_app_type_classifier.h"
 #include "model_args_layout_planner.h"
+#include "graph/load/model_manager/task_info/ge/custom_task_info.h"  // Mode B: CustomTaskInfo for UpdateHostArgs
 #include "runtime/mem.h"
 #include "task_args_refresh_type_classifier.h"
 #include "task_node_map.h"
+#include "task_info/ge/custom_task_info.h"
 
 namespace {
   constexpr uint32_t k32BitsMask = 0xFFFFFFFFU;  // 32 bits, 1111,1111,1111,1111,1111,1111,1111,1111
@@ -912,6 +914,27 @@ Status ModelArgsManager::ReportKernelLaunchOpProfilingData(const uint64_t begin_
       UpdateHostArgs(active_mem_base_addr);
     }
     up_ = ((model_io_hit_count_ == 0U) && (up_ == kUpdateModelIo)) ? kNoNeedUpdate : up_;
+    
+    // Mode B: Trigger UpdateHostArgs for custom operators when I/O addresses change
+    if ((up_ >= kUpdateModelIo) && (model_io_hit_count_ != 0U)) {
+      // Iterate through custom_op_policies_to_task_infos_ and call UpdateHostArgs
+      for (auto& [policy, task_infos] : custom_op_policies_to_task_infos_) {
+        if (policy <= up_) {
+          for (TaskInfo* task_info : task_infos) {
+            auto* custom_task_info = static_cast<CustomTaskInfo*>(task_info);
+            graphStatus ret = custom_task_info->UpdateHostArgs(
+                active_mem_base_addr,
+                davinci_model_->GetLogicalMemAllocation().size());
+            if (ret != GRAPH_SUCCESS) {
+              GELOGE(ret, "CustomTaskInfo::UpdateHostArgs failed, task_id=%u", task_info->GetTaskID());
+              return static_cast<Status>(ret);
+            }
+            GELOGD("Mode B UpdateHostArgs succeeded, task_id=%u", task_info->GetTaskID());
+          }
+        }
+      }
+    }
+    
     if (logLevel_ <= DLOG_INFO) {
       GELOGI("Begin to update model args, policy %s, fm_hit_count 0x%" PRIx64 ", model_io_hit_count:0x%" PRIx64
         ", update_addr_num:%" PRIu64 ", va_2_pa:%d.", GetUpdatePolicyStr(up_), fm_hit_count_, model_io_hit_count_,
@@ -1049,6 +1072,15 @@ Status ModelArgsManager::ReportKernelLaunchOpProfilingData(const uint64_t begin_
       if (need_dev_va_2_pa_) {
         GE_ASSERT_RT_OK(rtDevVA2PA(cp_data.device_addr, cp_data.len, stm, davinci_model_->GetAsyncMode()));
       }
+    }
+    
+    // H2D extended segments (段2及以后的VA池扩展段)
+    // 条件与段1H2D相同，确保段1和段2拷贝时机一致
+    if (davinci_model_->HasCustomOp()) {
+      auto &va_pool = davinci_model_->GetVaPoolManager();
+      bool is_async_mode = davinci_model_->GetAsyncMode();
+      GE_ASSERT_SUCCESS(va_pool.H2DExtendedSegments(stm, is_async_mode));
+      GELOGD("H2D extended segments completed, async_mode=%d", static_cast<int>(is_async_mode));
     }
   }
 
@@ -1604,6 +1636,23 @@ Status ModelArgsManager::OnTaskDistributed(const size_t task_index, const TaskIn
       func(task_info);
     }
   }
+  
+  // Mode B: Check if this is a Mode B custom operator and store task_info pointer
+  auto* custom_task_info = dynamic_cast<const CustomTaskInfo*>(task_info);
+  if (custom_task_info != nullptr) {
+    // Check if operator implements ArgsUpdateSinkableOp (Mode B)
+    if (custom_task_info->GetArgsUpdateOp() != nullptr) {
+      // Store task_info pointer to custom_op_policies_to_task_infos_[kUpdateModelIo]
+      // Reason: Mode B is triggered when up >= kUpdateModelIo, so storing under kUpdateModelIo
+      // ensures it will be called when up_=kUpdateModelIo or up_=kUpdateFmAndModelIo
+      UpdatePolicy policy = kUpdateModelIo;
+      // Note: We need to const_cast because custom_op_policies_to_task_infos_ stores TaskInfo* (non-const)
+      custom_op_policies_to_task_infos_[policy].push_back(const_cast<TaskInfo*>(task_info));
+      GELOGI("Mode B operator detected in OnTaskDistributed: task_index=%zu, stored to custom_op_policies_to_task_infos_[kUpdateModelIo]",
+             task_index);
+    }
+  }
+  
   return SUCCESS;
 }
 ModelArgsManager::TriggerTypesToPolicies ModelArgsManager::GenerateTriggerTypesToCorrespondingUpdatePolicies() const {
@@ -1664,6 +1713,83 @@ Status ModelArgsManager::GetHostInputMem(uint64_t &host_addr, uint64_t &device_a
   }
 
   GE_ASSERT_TRUE((host_addr != 0U) && (device_addr != 0U));
+  return SUCCESS;
+}
+
+Status ModelArgsManager::RegisterCustomOpRefreshInfos() {
+  for (const auto &task_info_ptr : *task_list_ptr_) {
+    auto *custom_task_info = dynamic_cast<CustomTaskInfo*>(task_info_ptr.get());
+    if (custom_task_info == nullptr) {
+      continue;
+    }
+
+    if (!custom_task_info->IsModeA()) {
+      continue;
+    }
+
+    std::vector<TaskArgsRefreshInfo> infos;
+    GE_ASSERT_SUCCESS(custom_task_info->GetTaskArgsRefreshInfos(infos));
+
+    for (const auto &info : infos) {
+      ModelArgsRefreshInfo model_info;
+      model_info.id = info.id;
+      model_info.offset = info.offset;
+      model_info.host_args_addr = ValueToPtr(info.args_host_addr);
+      model_info.device_args_addr = info.args_device_addr;
+
+      allocation_ids_to_model_args_refresh_infos_addr_all[model_info.id].push_back(model_info);
+      GELOGI("[RegisterCustomOp] id=%u, offset=0x%" PRIx64 ", host=0x%" PRIx64 ", dev=0x%" PRIx64,
+             model_info.id, model_info.offset, PtrToValue(model_info.host_args_addr), model_info.device_args_addr);
+    }
+  }
+  return SUCCESS;
+}
+
+Status ModelArgsManager::AppendCustomOpPartition(size_t built_in_len, size_t custom_op_len) {
+  size_t idx_hbm = 0;
+  for (size_t i = 0; i < model_args_.size(); i++) {
+    if (model_args_[i].placement == ArgsPlacement::kArgsPlacementHbm) {
+      idx_hbm = i;
+      break;
+    }
+  }
+
+  ModelArgPartition partition;
+  partition.partition_type = UpdateTriggerType::kTriggerByCustomOp;
+  partition.offset = static_cast<int64_t>(built_in_len);
+  partition.len = static_cast<int64_t>(custom_op_len);
+
+  model_args_[idx_hbm].model_args_partitions.push_back(partition);
+  model_args_len_[idx_hbm] += custom_op_len;
+
+  GELOGI("[AppendCustomOpPartition] offset=%zu, len=%zu, total_len=%zu",
+         built_in_len, custom_op_len, model_args_len_[idx_hbm]);
+  return SUCCESS;
+}
+
+Status ModelArgsManager::ReConstructH2DCopyParams() {
+  for (size_t policy = 0; policy < kUpdatePolicyEnd; policy++) {
+    auto &model_update_data = update_policies_to_model_data_[policy];
+    if (model_update_data == nullptr) {
+      continue;
+    }
+
+    size_t idx_hbm = 0;
+    for (size_t i = 0; i < model_args_.size(); i++) {
+      if (model_args_[i].placement == ArgsPlacement::kArgsPlacementHbm) {
+        idx_hbm = i;
+        break;
+      }
+    }
+
+    H2DCopyArg cp_arg;
+    GE_ASSERT_SUCCESS(ConstructH2DCopyParams(model_args_[idx_hbm],
+                                             static_cast<UpdatePolicy>(policy), cp_arg));
+
+    model_update_data->h2d_copy_datas[idx_hbm] = cp_arg;
+    GELOGI("[ReConstructH2D] policy=%zu, len=%zu, dev_addr=0x%" PRIx64 ", host_addr=0x%" PRIx64,
+           policy, cp_arg.len, cp_arg.device_addr, PtrToValue(cp_arg.host_addr));
+  }
   return SUCCESS;
 }
 

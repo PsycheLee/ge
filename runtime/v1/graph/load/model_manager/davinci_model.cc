@@ -6177,6 +6177,21 @@ Status DavinciModel::DistributeTask(const domi::ModelTaskDef &model_task_def) {
     args_manager_.GenModelArgsAaddrAfterDistributed();
   }
 
+  // Custom op args refresh mode A integration
+  if (HasCustomOp()) {
+    size_t custom_op_len = va_pool_manager_->GetSegDefaultUsedOffset() - 
+                            va_pool_manager_->GetBuiltInTotalLen();
+    
+    GE_ASSERT_SUCCESS(args_manager_.AppendCustomOpPartition(
+        va_pool_manager_->GetBuiltInTotalLen(), custom_op_len));
+    GE_ASSERT_SUCCESS(args_manager_.ReConstructH2DCopyParams());
+    GE_ASSERT_SUCCESS(args_manager_.RegisterCustomOpRefreshInfos());
+    GE_ASSERT_SUCCESS(va_pool_manager_->BindAllPhysicalMemory());
+    
+    GELOGI("[DistributeTask] Custom op integrated: built_in_len=%zu, custom_op_len=%zu",
+           va_pool_manager_->GetBuiltInTotalLen(), custom_op_len);
+  }
+
   // launch dump kernel to aicpu
   GE_CHK_STATUS_RET(data_dumper_.LoadDumpInfo(), "[Load][DumpInfo] failed, model_id: %u.", model_id_);
   GELOGI("DistributeTask out");

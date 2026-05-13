@@ -51,6 +51,7 @@ set(DAVINCI_SRC_LIST
     graph/load/model_manager/task_node_map.cc
     graph/load/model_manager/model_args_layout_planner.cc
     graph/load/model_manager/model_args_manager.cc
+    graph/load/model_manager/va_pool_manager.cc
     graph/load/model_manager/aicpu_resources.cc
     graph/load/model_manager/model_utils.cc
     graph/load/model_manager/sink_only_allocator.cc

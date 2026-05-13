@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -14,9 +14,15 @@
 #include <type_traits>
 #include "graph/tensor.h"
 #include "exe_graph/runtime/extended_kernel_context.h"
+#include "exe_graph/runtime/annotated_kernel_args.h"
+#include "graph/ge_error_codes.h"
 
 namespace gert {
 using rtStream = void *;
+using aclrtFuncHandle = void *;
+using LaunchKernelFunc = ge::graphStatus (*)(void *self_ptr, aclrtFuncHandle func,
+                                              uint32_t block_dim, void *host_buf,
+                                              size_t args_size, rtStream stream);
 class EagerOpExecutionContext : public ExtendedKernelContext {
  public:
   /**
@@ -101,10 +107,36 @@ class EagerOpExecutionContext : public ExtendedKernelContext {
     return GetOutputPointer<Tensor>(index);
   }
 
- private:
+  /**
+   * Launch kernel with address slot annotation (Mode A)
+   * @param func Kernel function handle
+   * @param block_dim Block dimension for kernel launch
+   * @param args Annotated kernel args containing address slots and other params
+   * @return Status of kernel launch
+   */
+ge::graphStatus LaunchKernel(aclrtFuncHandle func, uint32_t block_dim,
+                                const AnnotatedKernelArgs &args);
+  
+  /**
+   * Launch kernel without address slot description (Mode B / dynamic path)
+   * Mode B operators use this to launch kernel with their own args content
+   * @param func Kernel function handle
+   * @param block_dim Block dimension for kernel launch
+   * @param host_buf Host buffer containing kernel args (operator-managed)
+   * @param args_size Size of host buffer in bytes
+   * @return Status of kernel launch
+   */
+  ge::graphStatus LaunchKernel(aclrtFuncHandle func, uint32_t block_dim,
+                                void *host_buf, size_t args_size);
+
   enum class AdditionalInputIndex : uint32_t {
     kDeviceAllocator = 0,
     kStream,
+    kLaunchSelfPtr,
+    kLaunchFuncPtr,
+    kHostArgsBuffer,   // Mode B: Host args buffer pointer
+    kHostArgsSize,     // Mode B: Host args buffer size
+    kDeviceArgs        // Mode B: Device args pointer
   };
 
   enum class AdditionalOutputIndex : uint32_t {
@@ -113,6 +145,7 @@ class EagerOpExecutionContext : public ExtendedKernelContext {
     kNum
   };
 
+  private:
   int64_t GetAdditionalInputStartIndex() const {
     const auto compute_node_info = GetComputeNodeInfo();
     if (compute_node_info == nullptr) {
