@@ -18,35 +18,69 @@
 
 #include "ge/ge_api_types.h"
 #include "framework/common/debug/ge_log.h"
+#include "framework/common/scope_guard.h"
 #include "graph_metadef/graph/utils/file_utils.h"
 #include "pass_registry.h"
 #include "python_pass_adapter.h"
 #include "python_pass_bridge_c_api.h"
+#include "python_pass_bridge_loader_detail.h"
 
 namespace ge {
 namespace fusion {
 namespace {
-constexpr const char *kPythonFusionPassBridgeLibName = "libge_python_pass_bridge.so";
 
-std::string DirName(const std::string &path) {
-  const auto pos = path.find_last_of('/');
-  if (pos == std::string::npos) {
-    return ".";
-  }
-  if (pos == 0U) {
-    return "/";
-  }
-  return path.substr(0U, pos);
+using detail::BridgeLibraryCandidate;
+using detail::PythonPassArtifactSet;
+using detail::PythonRuntimeKey;
+using detail::kPythonFusionPassBridgeLibName;
+
+using detail::BaseName;
+using detail::AppendMatchedArtifactCandidate;
+using detail::BuildArtifactManifestCandidates;
+using detail::BuildGePackageDirCandidates;
+using detail::CheckLoadedPythonRuntimeKey;
+using detail::CurrentPlatformTag;
+using detail::DirName;
+using detail::GetLoaderLibraryPathBySymbol;
+using detail::JoinPath;
+using detail::LoadArtifactManifest;
+using detail::ResolveTargetPythonRuntimeKey;
+
+std::string GetLoaderLibraryPath() {
+  return GetLoaderLibraryPathBySymbol(reinterpret_cast<const void *>(&RegisterPythonPassesFromPlugin));
 }
 
-std::vector<std::string> BuildBridgeLibraryCandidates() {
-  std::vector<std::string> candidates;
-  Dl_info dl_info{};
-  if ((dladdr(reinterpret_cast<void *>(&RegisterPythonPassesFromPlugin), &dl_info) != 0) &&
-      (dl_info.dli_fname != nullptr) && (dl_info.dli_fname[0] != '\0')) {
-    candidates.emplace_back(DirName(dl_info.dli_fname) + "/" + kPythonFusionPassBridgeLibName);
+std::vector<BridgeLibraryCandidate> BuildPrebuiltBridgeLibraryCandidates(const PythonRuntimeKey &runtime_key,
+                                                                         const std::string &loader_library_path) {
+  std::vector<BridgeLibraryCandidate> candidates;
+  if (runtime_key.python_tag.empty()) {
+    GELOGI("Skip python pass prebuilt artifact selection because runtime python tag is unresolved.");
+    return candidates;
   }
-  candidates.emplace_back(kPythonFusionPassBridgeLibName);
+
+  const auto platform_tag = CurrentPlatformTag();
+  for (const auto &manifest_path : BuildArtifactManifestCandidates(loader_library_path)) {
+    PythonPassArtifactSet artifact;
+    if (!LoadArtifactManifest(manifest_path, artifact)) {
+      continue;
+    }
+    AppendMatchedArtifactCandidate(runtime_key, artifact, platform_tag, candidates);
+  }
+  return candidates;
+}
+
+std::vector<BridgeLibraryCandidate> BuildBridgeLibraryCandidates(const PythonRuntimeKey &runtime_key) {
+  const auto loader_library_path = GetLoaderLibraryPath();
+  std::vector<BridgeLibraryCandidate> candidates =
+      BuildPrebuiltBridgeLibraryCandidates(runtime_key, loader_library_path);
+  if (!loader_library_path.empty()) {
+    candidates.push_back(BridgeLibraryCandidate{
+        JoinPath(DirName(loader_library_path), kPythonFusionPassBridgeLibName),
+        "",
+        "",
+    });
+  }
+  candidates.push_back(BridgeLibraryCandidate{kPythonFusionPassBridgeLibName, "", ""});
   return candidates;
 }
 
@@ -110,51 +144,82 @@ class PythonFusionPassBridgeLoader {
   }
 
  private:
+  static const PythonFusionPassBridgeApi *ResolveApi(void *handle, const std::string &real_path,
+                                                     const BridgeLibraryCandidate &candidate) {
+    auto *get_api = reinterpret_cast<const PythonFusionPassBridgeApi *(*)()>(
+        dlsym(handle, kPythonFusionPassBridgeGetApiSymbol));
+    if (get_api == nullptr) {
+      GELOGW("Get python pass bridge api symbol failed from [%s]: %s",
+             real_path.c_str(), dlerror());
+      return nullptr;
+    }
+    const auto *api = get_api();
+    if ((api == nullptr) || (api->abi_version != kPythonFusionPassBridgeAbiVersion) ||
+        (api->set_artifact_config == nullptr) || (api->register_passes == nullptr) ||
+        (api->reset_bridge_state == nullptr) || (api->shutdown_bridge == nullptr)) {
+      GELOGW("Python pass bridge api is invalid from [%s].", real_path.c_str());
+      return nullptr;
+    }
+    const PythonFusionPassBridgeArtifactConfig artifact_config = {
+        candidate.artifact_root.empty() ? nullptr : candidate.artifact_root.c_str(),
+        candidate.native_module_path.empty() ? nullptr : candidate.native_module_path.c_str(),
+    };
+    if (api->set_artifact_config(&artifact_config) != SUCCESS) {
+      GELOGW("Set python pass bridge artifact config failed from [%s].", real_path.c_str()); return nullptr;
+    }
+    return api;
+  }
+
+  static bool TryLoadCandidate(const BridgeLibraryCandidate &candidate,
+                        const PythonRuntimeKey &runtime_key,
+                        void *&out_handle, const PythonFusionPassBridgeApi *&out_api,
+                        std::string &out_path) {
+    const auto real_path = RealPath(candidate.bridge_path.c_str());
+    if (real_path.empty()) {
+      GELOGI("Skip loading python pass bridge candidate[%s] because real path is invalid.",
+             candidate.bridge_path.c_str());
+      return false;
+    }
+    // bridge 会把 libpython 一并拉起并嵌入 CPython。这里使用 RTLD_GLOBAL，
+    // 这样 embedded interpreter 后续导入标准库或 native extension 时，
+    // 才能从已加载的 libpython 中继续解析 Python C-API 符号。
+    void *handle = dlopen(real_path.c_str(), RTLD_NOW | RTLD_GLOBAL);
+    if (handle == nullptr) {
+      GELOGI("Skip loading python pass bridge candidate[%s]: %s",
+             real_path.c_str(), dlerror());
+      return false;
+    }
+    GE_DISMISSABLE_GUARD(dl_guard, [&handle]() { (void)dlclose(handle); });
+    if (!CheckLoadedPythonRuntimeKey(runtime_key, real_path)) { return false; }
+    const auto *api = ResolveApi(handle, real_path, candidate);
+    if (api == nullptr) { return false; }
+    GE_DISMISS_GUARD(dl_guard);
+    out_handle = handle;
+    out_api = api;
+    out_path = real_path;
+    return true;
+  }
+
   Status EnsureLoaded() {
     if (api_ != nullptr) {
       GELOGI("Reuse already loaded python pass bridge library[%s].", loaded_path_.c_str());
       return SUCCESS;
     }
 
-    const auto candidates = BuildBridgeLibraryCandidates();
+    const auto runtime_key = ResolveTargetPythonRuntimeKey();
+    GELOGI("Python pass runtime key before loading bridge: %s.", runtime_key.ToString().c_str());
+    const auto candidates = BuildBridgeLibraryCandidates(runtime_key);
     for (const auto &candidate : candidates) {
-      const auto real_path = RealPath(candidate.c_str());
-      if (real_path.empty()) {
-        GELOGI("Skip loading python pass bridge candidate[%s] because real path is invalid.", candidate.c_str());
-        continue;
+      void *handle = nullptr;
+      const PythonFusionPassBridgeApi *api = nullptr;
+      std::string loaded_path;
+      if (TryLoadCandidate(candidate, runtime_key, handle, api, loaded_path)) {
+        handle_ = handle;
+        api_ = api;
+        loaded_path_ = loaded_path;
+        GELOGI("Load python pass bridge from [%s] success.", loaded_path_.c_str());
+        return SUCCESS;
       }
-      // bridge 会把 libpython 一并拉起并嵌入 CPython。这里使用 RTLD_GLOBAL，
-      // 这样 embedded interpreter 后续导入标准库或 native extension 时，
-      // 才能从已加载的 libpython 中继续解析 Python C-API 符号。
-      void *handle = dlopen(real_path.c_str(), RTLD_NOW | RTLD_GLOBAL);
-      if (handle == nullptr) {
-        GELOGI("Skip loading python pass bridge candidate[%s]: %s",
-               real_path.c_str(),
-               dlerror());
-        continue;
-      }
-      auto *get_api = reinterpret_cast<const PythonFusionPassBridgeApi *(*)()>(
-          dlsym(handle, kPythonFusionPassBridgeGetApiSymbol));
-      if (get_api == nullptr) {
-        GELOGW("Get python pass bridge api symbol failed from [%s]: %s",
-               real_path.c_str(),
-               dlerror());
-        (void)dlclose(handle);
-        continue;
-      }
-      const auto *api = get_api();
-      if ((api == nullptr) || (api->abi_version != kPythonFusionPassBridgeAbiVersion) ||
-          (api->register_passes == nullptr) || (api->reset_bridge_state == nullptr) ||
-          (api->shutdown_bridge == nullptr)) {
-        GELOGW("Python pass bridge api is invalid from [%s].", real_path.c_str());
-        (void)dlclose(handle);
-        continue;
-      }
-      handle_ = handle;
-      api_ = api;
-      loaded_path_ = real_path;
-      GELOGI("Load python pass bridge from [%s] success.", loaded_path_.c_str());
-      return SUCCESS;
     }
     GELOGE(FAILED, "Load python pass bridge library failed.");
     return FAILED;
