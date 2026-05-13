@@ -206,6 +206,8 @@ OpDesc 对输入/输出提供了两种访问方式：**按索引**和**按名称
 
 不同前端框架对同一算子的输入命名不同。通过 `UpdateInputName` 方法，OpDesc 可以在运行时替换名称映射（从 Factory 获取的标准名称覆盖 Parser 设置的名称），而不改变实际的输入索引和描述。
 
+在编译期自定义算子场景中，`OpCompileContext` 会基于 `OpDesc` 的输入/输出描述构造编译期 `Tensor` 视图。调用方既可以按实例化后的物理 index 读取输入、输出，也可以按 IR 原型中的 `REQUIRED_*` / `DYNAMIC_*` 索引读取对应 tensor 元信息。
+
 ### 4.3 属性系统
 
 AscendIR 的属性系统基于 `AttrStore`，底层使用 protobuf 的 `map<string, AttrDef>` 存储。支持多种属性类型（int、float、string、bool、list、tensor 等），通过 `AttrUtils` 工具类提供类型安全的访问接口。
