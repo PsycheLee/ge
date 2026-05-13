@@ -44,7 +44,7 @@ void CloseMemFdFiles(std::vector<MemFdFile> &files) {
 Status CreateMemFdFile(const std::string &name, const std::string &data, MemFdFile &file) {
   file.fd = static_cast<int32_t>(syscall(__NR_memfd_create, name.c_str(), 0));
   GE_ASSERT_TRUE(file.fd >= 0, "[OM2] memfd_create failed for %s", name.c_str());
-  GE_DISMISSABLE_GUARD(memfd_file_cleanup, [&]() { CloseMemFdFile(file); });
+  GE_DISMISSABLE_GUARD(memfd_file_cleanup, []() { CloseMemFdFile(file); });
 
   if (!data.empty()) {
     const auto write_count = mmWrite(file.fd, const_cast<char_t *>(data.data()), data.size());
@@ -233,7 +233,7 @@ Status Om2Utils::CompileGeneratedCppToSo(const Om2CodegenArtifacts &artifacts, c
   std::vector<MemFdFile> cpp_files;
   MemFdFile so_file;
   MemFdFile makefile_file;
-  GE_MAKE_GUARD(memfd_cleanup, [&]() {
+  GE_MAKE_GUARD(memfd_cleanup, []() {
     CloseMemFdFile(header_file);
     CloseMemFdFiles(cpp_files);
     CloseMemFdFile(so_file);
