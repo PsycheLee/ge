@@ -24,7 +24,6 @@
 #include "elewise/compare_api_call.h"
 #include "elewise/unary_bitwidth_change_api_call.h"
 #include "elewise/unary_tmp_api_call.h"
-#include "elewise/neg_api_call.h"
 #include "elewise/unary_api_call.h"
 #include "elewise/ub2ub_api_call.h"
 #include "autofuse_config/auto_fuse_config.h"
