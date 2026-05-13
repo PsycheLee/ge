@@ -88,7 +88,7 @@ if(CMAKE_BUILD_COMPONENT STREQUAL "ge-compiler")
             ascend_protobuf_build
             ascend_protobuf_static_build
             third_party_json
-            openssl_build
+            openssl_project
             protoc_build
             boost_build
             symengine_build
@@ -165,7 +165,7 @@ else()
             ascend_protobuf_static_build
             grpc_build
             third_party_json
-            openssl_build
+            openssl_project
             protobuf_static_build
             protoc_build
             protoc_grpc_build
