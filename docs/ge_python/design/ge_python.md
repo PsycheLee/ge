@@ -117,7 +117,7 @@ graph TB
 **功能**: 图节点操作接口类
 
 **主要方法**:
-- `get_attr(key)` - 获取节点属性
+- `get_attr(key)` - 获取节点属性（可返回 string / number / list / `Tensor` 等 Python 值）
 - `set_attr(key, value)` - 设置节点属性
 - `get_in_data_nodes_and_port_indexes(in_index)` - 获取输入节点和端口
 - `get_out_data_nodes_and_port_indexes(out_index)` - 获取输出节点和端口
@@ -379,11 +379,14 @@ GeApi.ge_finalize()
 
 ├── __init__.py      # 模块初始化，导出公共 API
 ├── base.py          # Pass 基类定义（FusionBasePass、PatternFusionPass、DecomposePass 等）
+├── pattern.py       # Pattern / NodeIo / capture_tensor 等模式匹配辅助接口
+├── replacement.py   # replacement graph 构建辅助接口
 ├── registry.py      # Pass 注册中心与装饰器
 ├── bootstrap.py     # 插件发现与加载
 └── _bridge.py       # Bridge 运行时辅助（Pass 实例管理，供 C++ bridge .so 回调）
 ```
 注：下划线开头的为 Python 风格下的对内模块
+注：`PassContext`、`MatchResult`、`Pattern`、`PatternMatcherConfig` 等对象由 `_ge_pass_native.so` 提供 native-backed 实现，`base.py` / `pattern.py` 负责对外导出与少量 Python 辅助封装。
 
 #### 类详细说明
 
@@ -400,40 +403,84 @@ GeApi.ge_finalize()
 - `AFTER_BUILTIN_FUSION_PASS` - 在内置融合 Pass 之后执行
 - `AFTER_ORIGIN_GRAPH_OPTIMIZE` - 在原始图优化之后执行
 
-##### 2. PassContext 数据类
+##### 2. PassContext native-backed wrapper
 
 **文件位置**: `base.py`
 
 **功能**: Python 侧的 Pass 上下文视图
 
-**属性**:
-- `pass_name` - Pass 名称
-- `options` - Pass 选项字典
+**主要方法**:
+- `get_pass_name()` - 获取 Pass 名称
+- `set_pass_name(pass_name)` - 设置 Pass 名称
+- `get_option_value(option_key)` - 获取编译选项
+- `get_error_message()` - 获取错误信息
+- `set_error_message(error_message)` - 设置错误信息
 
-##### 3. MatchResult 数据类
+##### 3. MatchResult native-backed wrapper
 
 **文件位置**: `base.py`
 
 **功能**: 模式匹配结果
 
-**属性**:
-- `captured_nodes` - 捕获的节点字典
-- `captured_tensors` - 捕获的张量字典
+**主要方法**:
+- `get_matched_nodes()` - 获取当前匹配命中的节点列表
+- `get_captured_tensor(capture_index)` - 获取指定 capture 的 `NodeIo`
+- `get_pattern_graph_name()` - 获取 pattern graph 名称
+- `__str__()` - 返回可读字符串表示
 
-##### 4. FusionBasePass 类
+##### 4. SubgraphRewriter native-backed wrappers
+
+**文件位置**: `graph_rewriter_binding.cc`
+
+**功能**: Python 侧的子图边界描述与子图替换接口，用于支持 graph base 类 pass 的“子图替换”能力。
+
+**主要类/方法**:
+- `SubgraphInput` - 描述一个 subgraph 输入（一个输入可对应多个边界上的 node input）
+  - `SubgraphInput() / SubgraphInput([(node, out_index), ...])` - 构造 subgraph 输入
+  - `add_input(node, out_index)` - 追加一个输入锚点（`node` 为 `ge.graph.Node`，`out_index` 为其输出 index）
+- `SubgraphOutput` - 描述一个 subgraph 输出
+  - `SubgraphOutput() / SubgraphOutput(node, out_index)` - 构造 subgraph 输出
+  - `set_output(node, out_index)` - 设置输出锚点
+- `SubgraphBoundary` - 描述待替换子图的输入/输出边界
+  - `add_input(index, input)` - 绑定第 `index` 个 boundary input 到 `SubgraphInput`
+  - `add_output(index, output)` - 绑定第 `index` 个 boundary output 到 `SubgraphOutput`
+- `SubgraphRewriter.replace(boundary, replacement)` - 执行子图替换
+  - `boundary`：`SubgraphBoundary`
+  - `replacement`：`ge.graph.Graph`（replacement 图会在 C++ 侧拷贝并完成重连）
+
+##### 5. Pattern / NodeIo / PatternMatcherConfig
+
+**文件位置**: `pattern.py`、`base.py`
+
+**功能**:
+- `Pattern` - native-backed pattern wrapper，负责持有 pattern graph 与 capture 信息
+- `NodeIo` - Python 侧描述节点输出位置的轻量 helper
+- `PatternMatcherConfig` / `PatternMatcherConfigBuilder` - 模式匹配配置对象与 builder
+
+**主要接口**:
+- `Pattern(graph)` - 从 `ge.graph.Graph` 构造 pattern
+- `Pattern.capture_tensor(source, index=0)` - 记录 capture tensor
+- `Pattern.get_captured_tensors()` - 获取 capture 列表
+- `capture_tensor(source, index=0)` - 将 `Node` / `TensorHolder` / `NodeIo` 规范化为 `NodeIo`
+- `create_pattern(graph)` - 显式构造 `Pattern`
+- `PatternMatcherConfigBuilder.enable_const_value_match()` - 打开常量值匹配
+- `PatternMatcherConfigBuilder.enable_ir_attr_match()` - 打开 IR 属性匹配
+- `PatternMatcherConfigBuilder.build()` - 生成配置对象
+
+##### 6. FusionBasePass 类
 
 **文件位置**: `base.py`
 
 **功能**: 基础融合 Pass 基类，直接操作图结构
 
 **主要方法**:
-- `run(graph, context)` - 执行 Pass，接收图对象和 PassContext，返回修改后的图
+- `run(graph, context)` - 执行 Pass，接收图对象和 `PassContext`，返回 `None` / `bool` / `int` 状态值
 
 **关系**:
 - `PatternFusionPass` 和 `DecomposePass` 的父类
 - 通过 `register_fusion_pass` 装饰器注册到全局 Pass 注册中心
 
-##### 5. PatternFusionPass 类
+##### 7. PatternFusionPass 类
 
 **文件位置**: `base.py`
 
@@ -442,17 +489,22 @@ GeApi.ge_finalize()
 **主要方法**:
 - `patterns()` - 定义匹配模式，返回模式列表
 - `meet_requirements(match_result)` - 判断匹配结果是否满足融合条件，默认返回 True
-- `replacement(match_result)` - 根据匹配结果生成替换子图
+- `replacement(match_result)` - 根据匹配结果生成替换子图，必须返回 `Graph`
+
+**可选构造参数**:
+- `matcher_config` - `PatternMatcherConfig`，用于控制常量值匹配、IR 属性匹配等 matcher 选项
 
 **设计约束**:
 - **不支持用户自定义 `run()` 方法**：`PatternFusionPass` 复用 C++ 的 `Run()` 实现来执行标准的 pattern-match-replacement 流程。Python 侧只需实现 `patterns()`、`meet_requirements()` 和 `replacement()` 三个 hook 即可。
+- **若子类覆写 `run()` 会在类定义阶段直接抛出 `TypeError`**：避免用户误以为 `run()` 会在 `PatternFusionPass` 路径中被调用。
+- **不支持在 `replacement()` 中返回 `None` 表示跳过**：若希望放弃当前匹配，需在 `meet_requirements()` 中返回 `False`。
 - **需要完全自定义 `run()` 逻辑的场景**：请直接使用 `FusionBasePass` 基类。
 
 **关系**:
 - 继承自 `FusionBasePass`
 - 通过 `register_fusion_pass` 装饰器注册
 
-##### 6. DecomposePass 类
+##### 8. DecomposePass 类
 
 **文件位置**: `base.py`
 
@@ -463,13 +515,19 @@ GeApi.ge_finalize()
 
 **主要方法**:
 - `meet_requirements(node)` - 判断节点是否满足分解条件，默认返回 True
-- `replacement(node)` - 将节点分解为多个子节点
+- `replacement(node)` - 将节点分解为多个子节点，必须返回 `Graph`
+
+**设计约束**:
+- **不支持用户自定义 `run()` 方法**：`DecomposePass` 复用 C++ 的 `Run()` 实现来执行标准的 node-filter-replacement 流程。Python 侧只需实现 `meet_requirements()` 和 `replacement()` 两个 hook 即可。
+- **若子类覆写 `run()` 会在类定义阶段直接抛出 `TypeError`**：避免用户误以为 `run()` 会在 `DecomposePass` 路径中被调用。
+- **不支持在 `replacement()` 中返回 `None` 表示跳过**：若希望放弃当前节点，需在 `meet_requirements()` 中返回 `False`。
+- **`op_types` 由 `register_decompose_pass(..., op_types=[...])` 声明并固化到 descriptor**：Python 基类不再自行维护另一套构造参数。
 
 **关系**:
 - 继承自 `FusionBasePass`
 - 通过 `register_decompose_pass` 装饰器注册
 
-##### 7. PassDescriptor 数据类
+##### 9. PassDescriptor 数据类
 
 **文件位置**: `registry.py`
 

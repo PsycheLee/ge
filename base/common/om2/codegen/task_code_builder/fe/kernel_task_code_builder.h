@@ -55,14 +55,14 @@ class KernelTaskCodeBuilder : public TaskCodeBuilder {
     std::vector<std::vector<int64_t>> shape_infos;
     size_t level1_addr_cnt{0UL};
   };
-  StructDecl *BuildLaunchKernelCfgHolder();
-  StructDecl *BuildLaunchKernelConfig();
-  FunctionDef *BuildAssembleLaunchConfig();
-  FunctionDef *BuildKernelTaskDistribute();
-  FunctionDef *BuildUpdateExtInfoSession();
-  FunctionDef *BuildAssembleAicpuExtInfo();
-  FunctionDef *BuildAssembleAicpuArgs();
-  FunctionDef *BuildAicpuKernelTaskDistribute();
+  StructDecl *BuildLaunchKernelCfgHolder() const;
+  StructDecl *BuildLaunchKernelConfig() const;
+  FunctionDef *BuildAssembleLaunchConfig() const;
+  FunctionDef *BuildKernelTaskDistribute() const;
+  FunctionDef *BuildUpdateExtInfoSession() const;
+  FunctionDef *BuildAssembleAicpuExtInfo() const;
+  FunctionDef *BuildAssembleAicpuArgs() const;
+  FunctionDef *BuildAicpuKernelTaskDistribute() const;
   Status AppendAicpuArgsCode(Arg iow_addr, const VarRef &args_var, std::vector<BodyItem> &items);
   Status GenArgsCode();
   Status InitAicpuTaskExtInfo(uint8_t *ext_info, size_t ext_info_len, const OpDescPtr op_desc,
@@ -77,7 +77,7 @@ class KernelTaskCodeBuilder : public TaskCodeBuilder {
   size_t GetExtraArgsSize(const OpDescPtr &op_desc, const ccKernelType kernel_type,
                           const ArgsFormatInfo &args_format_holder) const;
   void InitArgsTableEntry(const TaskSemanticContributeContext &context, const uint32_t args_size);
-  Status FillLevel1DescTargetOffsets();
+  Status ValidateLevel1DescTargetOffsets() const;
   std::vector<size_t> BuildMaterializedOutputIndices(const KernelTaskSemantic &kernel_semantic) const;
   void AppendOrderedPlaceholder(const TaskSemanticContributeContext &context);
   void AppendOrderedCustomValue(const TaskSemanticContributeContext &context, const uint64_t custom_value);
@@ -86,10 +86,12 @@ class KernelTaskCodeBuilder : public TaskCodeBuilder {
                                        const TaskSemanticContributeContext &context);
   Status AppendOrderedWorkspace(const ArgDesc &arg_format);
   Status AppendOrderedArgsByFormat(const TaskSemanticContributeContext &context, const ArgsFormatInfo &args_format_holder,
-                                   std::vector<ArgDesc> &dynamic_args_desc);
+                                   std::vector<ArgDesc> &dynamic_args_desc,
+                                   std::vector<size_t> &level1_desc_indices);
   Status AppendShapeInfoOrderedArgs(const TaskSemanticContributeContext &context,
                                     const ArgsFormatInfo &args_format_holder,
-                                    const std::vector<ArgDesc> &dynamic_args_desc);
+                                    const std::vector<ArgDesc> &dynamic_args_desc,
+                                    const std::vector<size_t> &level1_desc_indices);
   Status BuildOrderedArgValuesForAicore(const TaskSemanticContributeContext &context,
                                         ArgsFormatInfo &args_format_holder);
   Status BuildOrderedArgValuesForAicpu(const TaskSemanticContributeContext &context);
@@ -106,13 +108,13 @@ class KernelTaskCodeBuilder : public TaskCodeBuilder {
   VarRef AppendLaunchConfigSetup(size_t op_index, std::vector<BodyItem> &items) const;
   std::string SerializeBytesToOctalString(const std::vector<uint8_t> &buffer) const;
   Status ParseExtShape(AicpuExtInfo &aicpu_ext_info, const uint32_t num_tensor,
-    const std::string &node_name, const bool all_shape, const OpDescPtr &op_desc);
+    const std::string &node_name, const bool all_shape, const OpDescPtr &op_desc) const;
   Status ParseExtBitmap(AicpuExtInfo &aicpu_ext_info, const std::string &node_name) const;
   Status ParseExtTopicType(AicpuExtInfo &aicpu_ext_info, const std::string &node_name) const;
   Status ParseExtAsyncWait(AicpuExtInfo &aicpu_ext_info, const std::string &node_name) const;
   Status ParseExtInfo(uint8_t *ext_info, const size_t ext_info_len, const OpDescPtr &op_desc,
     int32_t &session_info_offset, const uint32_t num_inputs, const uint32_t num_outputs, const std::string &node_name,
-    const bool all_shape);
+    const bool all_shape) const;
   Status AppendDistributionForAicpu(const std::vector<Arg> &args_vars, std::vector<BodyItem> &items);
   void AppendOrderedArgValueForAicpu(const AddrSemantic &semantic, const uint64_t addr_offset);
  private:

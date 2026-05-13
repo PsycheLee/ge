@@ -13,7 +13,7 @@ GE (Graph Engine) 是华为 CANN (Compute Architecture for Neural Networks) 的�
 | `api/` | 公共 API 接口（ACL、ATC、session、Python 绑定） |
 | `base/` | 基础组件（图结构、工具、主机 CPU 引擎） |
 | `compiler/` | 图编译（分析器、引擎、图编译器、算子编译器） |
-| `runtime/` | 运行时执行（C API、算子实现） |
+| `runtime/` | 运行时执行（V1静态执行器、V2动态执行器RT2.0） |
 | `dflow/` | 分布式流框架（LLM 数据分发、UDF） |
 | `parser/` | 模型格式解析器（ONNX、PB、Caffe、MindSpore） |
 | `graph_metadef/` | 图元数据定义和算子注册 |
@@ -65,6 +65,12 @@ bash build_third_party.sh
 rm -rf build_ut/ build_st/ output/ build/ build_out/ cov/ build_cmake_gcov/
 ```
 
+### 需求开发与新增功能
+> **触发词**：新增功能/需求/特性、开发新功能/需求/特性、实现功能/需求/特性
+
+**使用技能**: `superpower brainstorming skill`
+
+
 ## 架构文档加载
 
 **重要**： 在探索仓库/项目、回答问题、修改代码、输出设计文档、需求Spec或做代码检视时，根据下表加载对应文档。每个文档只需加载一次，匹配触发词、涉及目录或场景中任意一条即加载。同时，修改了代码后，要更新`docs/architecture/features/`和`docs/architecture/modules`下的对应文档。
@@ -87,6 +93,15 @@ rm -rf build_ut/ build_st/ output/ build/ build_out/ cov/ build_cmake_gcov/
 | [`variable_manager.md`](docs/architecture/features/variable_manager.md) | 变量管理、Variable、变量内存、VarRef、变量生命周期、常量、FileConstant、外置权重 | `*var_manager*`、`*variable_optimize*` |
 | [`zero_copy.md`](docs/architecture/features/zero_copy.md) | 零拷贝、zero copy、模型输入/输出、用户输入/输出、用户内存/地址 | `*zero_copy*` |
 | [`concat_no_task.md`](docs/architecture/features/concat_no_task.md) | Concat No Task、concat优化、连续内存拼接、虚拟算子、不生成Task | `*concat_notask*` |
+| [`ge_local_operator.md`](docs/architecture/features/ge_local_operator.md) | GE Local算子、本地算子、GeLocal引擎、NoOp、GeDeletedOp、PhonyConcat、PhonySplit | `*local_engine*`、`*ge_local*` |
+| [`engine.md`](docs/architecture/features/engine.md) | 引擎、Engine、引擎选择、引擎注册、引擎分区、EnginePlacer、EnginePartitioner、DNNEngine、OpsKernelInfoStore | `compiler/engines/`、`*engine_placer*`、`*dnnengine*` |
+| [`tiling_sink.md`](docs/architecture/features/tiling_sink.md) | Tiling下沉、tiling sink、AICPU Tiling、tiling_schedule_optimize | `*tiling_sink*`、`*fe_gentask_utils*` |
+| [`graph_spliter.md`](docs/architecture/features/graph_spliter.md) | 图拆分、Graph Split、动静拆分、DynamicShapePartitioner、EnginePartitioner、cluster、PartitionedCall | `compiler/graph/partition/`、`*dynamic_shape_partition*` |
+| [`known_shape_executor.md`](docs/architecture/features/known_shape_executor.md) | 静态执行器、Known Shape Executor、Task Sink、DavinciModel、地址刷新、模型下沉 | `runtime/v1/graph/load/model_manager/` |
+| [`unknown_shape_executor.md`](docs/architecture/features/unknown_shape_executor.md) | 动态执行器、Unknown Shape Executor、RT2.0、Lowering、ExecuteGraph、ModelV2Executor、动态shape执行 | `runtime/v2/`、`runtime/v1/hybrid/executor/` |
+| [`stream_allocator.md`](docs/architecture/features/stream_allocator.md) | 流分配、stream、多流、流复用、event同步、流激活 | `compiler/graph/build/stream/` |
+| [`infer_shape.md`](docs/architecture/features/infer_shape.md) | InferShape、Shape推导、OriginShape、StorageShape、动态Shape、符号化推导 | `*infer_shape*`、`*symbolic_shape*` |
+| [`infer_format.md`](docs/architecture/features/infer_format.md) | 格式推导、Format推导、InferFormat、OriginFormat、StorageFormat、TransData、格式传播 | `*format_refiner*`、`*format_optimize*` |
 
 | 关键特性设计原则和软件约束 | 触发词 | 涉及目录 |
 |------|----------------|----------|
@@ -103,28 +118,9 @@ rm -rf build_ut/ build_st/ output/ build/ build_out/ cov/ build_cmake_gcov/
 @.claude/skills/default-skills/SKILL.md
 
 ### 代码检视检查项（Code Review Checklist）
+> **触发词**：检视代码，检视pr
 
-> **触发词**：代码检视、代码审查、code review、review 代码、检视代码、PR 审查、CR、代码走查、检视意见、review comment
-
-进行代码检视时，**必须**逐项检查以下内容，并输出检查结果：
-
-- [ ] **编码红线**：读取 [编码红线.md](docs/guidelines/编码红线.md)，逐条核对修改是否违反红线规则
-- [ ] **关键特性设计原则和软件约束**：根据修改涉及的目录，加载上表"关键特性设计原则和软件约束"中对应的架构文档，确认修改不违反已有设计约束（如内存模型、流分配规则、图拆分策略等），也不要一次性加载全部文档，避免占用过多context，而是匹配触发词、涉及目录或场景中任意一条即加载。。
-- [ ] **跨特性交叉影响（cross-feature-check）**：检查本次修改是否影响其他特性的行为。**必须**先读取 [cross_feature_check.md](docs/guidelines/cross_feature_check.md)，按其指引逐场景分析。具体步骤：
-  1. 识别本次修改涉及的所有模块/目录
-  2. 在"关键特性设计原则和软件约束"文档表中查找与这些模块相关的**其他特性文档**
-  3. 按 cross_feature_check.md 中的场景表逐项评估适用性和影响
-  4. 输出评估结论，如有风险需明确标注
-
-**示例输出格式**：
-```
-### 代码检视检查结果
-- [x] 编码红线：已检查，无违反
-- [x] 关键特性设计原则：已加载 memory-constraints.md，修改符合内存复用约束
-- [x] 跨特性交叉影响：已按 cross_feature_check.md 逐场景分析，
-      修改涉及 compiler/graph/build/memory/，已检查 stream_allocator.md，
-      确认本次内存分配改动不影响流分配逻辑
-```
+**使用技能**: `ge-code-reviewer`
 
 ### 设计文档检查项（Design Document Checklist）
 

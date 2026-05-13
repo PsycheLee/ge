@@ -15,8 +15,9 @@
 #include "graph/def_types.h"
 #include "graph/ge_context.h"
 #include "graph/manager/mem_manager.h"
-#include "graph/utils/tensor_utils.h"
+#include "graph/utils/tensor_utils_ex.h"
 #include "runtime/rt.h"
+#include "runtime/v1/common/aclrt_malloc_helper.h"
 #include "hybrid/common/npu_memory_allocator.h"
 #include "acl/acl_rt.h"
 
@@ -192,7 +193,7 @@ void *NpuMemoryAllocator::AllocateCachingMem(const std::size_t size, void *const
   if (caching_allocator_ != nullptr) {
     buffer = caching_allocator_->Malloc(size, PtrToPtr<void, uint8_t>(try_reuse_addr), device_id_);
   } else {
-    const aclError rt_ret = aclrtMalloc(&buffer, size, ACL_MEM_TYPE_HIGH_BAND_WIDTH); // check buffer null after call
+    const aclError rt_ret = ge::AclrtMalloc(&buffer, size, RT_MEMORY_HBM, GE_MODULE_NAME_U16); // check buffer null after call
     if (rt_ret != ACL_SUCCESS) {
       GELOGE(rt_ret, "[Call][aclrtMalloc] failed, size:%lu, ret = 0x%X", size, rt_ret);
       return nullptr;
@@ -221,9 +222,12 @@ void *NpuMemoryAllocator::AllocateHbmBuffer(const uint64_t size, const Allocatio
     GELOGD("Padding size [%" PRIu64 "] by user specified %d. final size = [%" PRIu64 "].",
            size, padding, allocate_size);
   } else {
-    const size_t platform_padding = static_cast<size_t>(ge::TensorUtils::GetPaddingSize());
+    const size_t platform_padding = static_cast<size_t>(ge::TensorUtilsEx::GetPaddingSize());
     const uint64_t append_size = kAlignSize + static_cast<uint64_t>(platform_padding);
     allocate_size = ((size + append_size - 1U) / kAlignSize) * kAlignSize;
+    if (allocate_size == 0) {
+      allocate_size = kAlignSize;
+    }
     GELOGD("Padding size [%" PRIu64 "] by platform padding [%zu]. final size = [%" PRIu64 "].",
            size, platform_padding, allocate_size);
   }

@@ -174,6 +174,7 @@ set(SRC_BASE_LIST
     "common/helper/mobile/model_file_saver.cc"
     "common/helper/mobile/model.cc"
     "common/error_registry/error_registry.cc"
+    "common/ge_api_error_codes.cc"
 )
 
 if (NOT ENABLE_D AND NOT ENABLE_ACL)
@@ -601,7 +602,8 @@ target_compile_definitions(ge_common_stub PRIVATE
 )
 
 target_compile_options(ge_common_stub PRIVATE
-    -fvisibility=default -O2 -fno-common -Wfloat-equal
+    -fvisibility=default
+    $<$<CONFIG:Release>:-O2> -fno-common -Wfloat-equal
     -Werror=return-type
     -Wno-unused-parameter
 )

@@ -13,7 +13,6 @@
 #include <mutex>
 #include <sstream>
 #include <cstdio>
-#include <cstdlib>
 #include <unistd.h>
 #include "common/share_graph.h"
 #include "es_ge_test_ops.h"
@@ -50,6 +49,17 @@ std::string GetCodeDir() {
 }
 
 constexpr const char *kEnvPythonPassPath = "ASCEND_GE_PY_PASS_PATH";
+
+class PythonPassProcessShutdownEnvironment final : public ::testing::Environment {
+ public:
+  void TearDown() override {
+    (void)unsetenv(kEnvPythonPassPath);
+    ShutdownPythonPassesForProcess();
+  }
+};
+
+::testing::Environment *const kPythonPassProcessShutdownEnvironment =
+    ::testing::AddGlobalTestEnvironment(new PythonPassProcessShutdownEnvironment());
 
 class ScopedTempDir {
  public:
@@ -141,6 +151,37 @@ const std::string &GetSharedPybindMarkerFilePath() {
   return path;
 }
 
+const std::string &GetSharedPybindPatternPassFilePath() {
+  static const std::string path = GetSharedPybindPassDir().CreateFilePath("pybind_pattern_passes.py");
+  return path;
+}
+
+const std::string &GetSharedPybindPatternMarkerFilePath() {
+  static const std::string path = GetSharedPybindPassDir().CreateFilePath("pattern_bridge_success_marker.txt");
+  return path;
+}
+
+const std::string &GetSharedPybindPatternMatcherConfigPassFilePath() {
+  static const std::string path = GetSharedPybindPassDir().CreateFilePath("pybind_pattern_matcher_config_passes.py");
+  return path;
+}
+
+const std::string &GetSharedPybindPatternMatcherConfigMarkerFilePath() {
+  static const std::string path =
+      GetSharedPybindPassDir().CreateFilePath("pattern_matcher_config_bridge_marker.txt");
+  return path;
+}
+
+const std::string &GetSharedPybindDecomposePassFilePath() {
+  static const std::string path = GetSharedPybindPassDir().CreateFilePath("pybind_decompose_passes.py");
+  return path;
+}
+
+const std::string &GetSharedPybindDecomposeMarkerFilePath() {
+  static const std::string path = GetSharedPybindPassDir().CreateFilePath("decompose_bridge_success_marker.txt");
+  return path;
+}
+
 void EnsureSharedPybindPassFile() {
   static std::once_flag once;
   std::call_once(once, []() {
@@ -161,6 +202,123 @@ void EnsureSharedPybindPassFile() {
               << "    def run(self, graph, context):\n"
               << "        raise RuntimeError('python bridge run failed')\n";
     WriteFile(GetSharedPybindPassFilePath(), pass_code.str());
+  });
+}
+
+void EnsureSharedPybindPatternPassFile() {
+  static std::once_flag once;
+  std::call_once(once, []() {
+    std::ostringstream pass_code;
+    pass_code << "from pathlib import Path\n"
+              << "from ge.es.graph_builder import GraphBuilder\n"
+              << "from es_ut_test import Add\n"
+              << "from ge.passes import (\n"
+              << "    PassStage,\n"
+              << "    PatternFusionPass,\n"
+              << "    PatternMatcherConfigBuilder,\n"
+              << "    capture_tensor,\n"
+              << "    create_pattern,\n"
+              << "    create_replacement,\n"
+              << "    register_fusion_pass,\n"
+              << ")\n\n"
+              << "MARKER_FILE = r'" << GetSharedPybindPatternMarkerFilePath() << "'\n\n"
+              << "@register_fusion_pass(name='PythonPybindPatternAddZeroPass', stage=PassStage.AFTER_INFER_SHAPE)\n"
+              << "class PythonPybindPatternAddZeroPass(PatternFusionPass):\n"
+              << "    def __init__(self):\n"
+              << "        super().__init__(\n"
+              << "            PatternMatcherConfigBuilder().enable_const_value_match().build()\n"
+              << "        )\n\n"
+              << "    def patterns(self):\n"
+              << "        pattern_builder = GraphBuilder('add_zero_pattern')\n"
+              << "        data = pattern_builder.create_input(0)\n"
+              << "        zero = pattern_builder.create_scalar_float(0.0)\n"
+              << "        add = Add(data, zero)\n"
+              << "        pattern_builder.set_graph_output(add, 0)\n"
+              << "        pattern = create_pattern(pattern_builder.build_and_reset())\n"
+              << "        pattern.capture_tensor(capture_tensor(data))\n"
+              << "        return [pattern]\n\n"
+              << "    def meet_requirements(self, match_result):\n"
+              << "        return True\n\n"
+              << "    def replacement(self, match_result):\n"
+              << "        captured = match_result.get_captured_tensor(0)\n"
+              << "        Path(MARKER_FILE).write_text(\n"
+              << "            f\"{match_result.get_pattern_graph_name()}|{captured.node.name}:{captured.index}\",\n"
+              << "            encoding='utf-8'\n"
+              << "        )\n"
+              << "        replacement_builder = GraphBuilder('add_zero_replacement')\n"
+              << "        passthrough = replacement_builder.create_input(0)\n"
+              << "        replacement_builder.set_graph_output(passthrough, 0)\n"
+              << "        return create_replacement(replacement_builder.build_and_reset())\n";
+    WriteFile(GetSharedPybindPatternPassFilePath(), pass_code.str());
+  });
+}
+
+void EnsureSharedPybindPatternMatcherConfigPassFile() {
+  static std::once_flag once;
+  std::call_once(once, []() {
+    std::ostringstream pass_code;
+    pass_code << "from pathlib import Path\n"
+              << "from ge.es.graph_builder import GraphBuilder\n"
+              << "from es_ut_test import Add\n"
+              << "from ge.passes import (\n"
+              << "    PassStage,\n"
+              << "    PatternFusionPass,\n"
+              << "    PatternMatcherConfigBuilder,\n"
+              << "    create_pattern,\n"
+              << "    create_replacement,\n"
+              << "    register_fusion_pass,\n"
+              << ")\n\n"
+              << "MARKER_FILE = r'" << GetSharedPybindPatternMatcherConfigMarkerFilePath() << "'\n\n"
+              << "@register_fusion_pass(name='PythonPybindPatternMatcherConfigPass', "
+                 "stage=PassStage.AFTER_INFER_SHAPE)\n"
+              << "class PythonPybindPatternMatcherConfigPass(PatternFusionPass):\n"
+              << "    def __init__(self):\n"
+              << "        super().__init__(\n"
+              << "            PatternMatcherConfigBuilder().enable_const_value_match().build()\n"
+              << "        )\n\n"
+              << "    def patterns(self):\n"
+              << "        pattern_builder = GraphBuilder('const_one_pattern')\n"
+              << "        data = pattern_builder.create_input(0)\n"
+              << "        one = pattern_builder.create_const_float(1.0)\n"
+              << "        add = Add(data, one)\n"
+              << "        pattern_builder.set_graph_output(add, 0)\n"
+              << "        return [create_pattern(pattern_builder.build_and_reset())]\n\n"
+              << "    def replacement(self, match_result):\n"
+              << "        Path(MARKER_FILE).write_text(match_result.get_pattern_graph_name(), encoding='utf-8')\n"
+              << "        replacement_builder = GraphBuilder('const_one_replacement')\n"
+              << "        passthrough = replacement_builder.create_input(0)\n"
+              << "        replacement_builder.set_graph_output(passthrough, 0)\n"
+              << "        return create_replacement(replacement_builder.build_and_reset())\n";
+    WriteFile(GetSharedPybindPatternMatcherConfigPassFilePath(), pass_code.str());
+  });
+}
+
+void EnsureSharedPybindDecomposePassFile() {
+  static std::once_flag once;
+  std::call_once(once, []() {
+    std::ostringstream pass_code;
+    pass_code << "from pathlib import Path\n"
+              << "from ge.es.graph_builder import GraphBuilder\n"
+              << "from ge.passes import (\n"
+              << "    DecomposePass,\n"
+              << "    PassStage,\n"
+              << "    create_replacement,\n"
+              << "    register_decompose_pass,\n"
+              << ")\n\n"
+              << "MARKER_FILE = r'" << GetSharedPybindDecomposeMarkerFilePath() << "'\n\n"
+              << "@register_decompose_pass(name='PythonPybindDecomposeAddPass', "
+                 "stage=PassStage.AFTER_INFER_SHAPE, op_types=['Add'])\n"
+              << "class PythonPybindDecomposeAddPass(DecomposePass):\n"
+              << "    def meet_requirements(self, node):\n"
+              << "        Path(MARKER_FILE).write_text(f\"{node.name}|{node.type}\", encoding='utf-8')\n"
+              << "        return node.type == 'Add'\n\n"
+              << "    def replacement(self, node):\n"
+              << "        replacement_builder = GraphBuilder('decompose_add_replacement')\n"
+              << "        passthrough = replacement_builder.create_input(0)\n"
+              << "        replacement_builder.create_input(1)\n"
+              << "        replacement_builder.set_graph_output(passthrough, 0)\n"
+              << "        return create_replacement(replacement_builder.build_and_reset())\n";
+    WriteFile(GetSharedPybindDecomposePassFilePath(), pass_code.str());
   });
 }
 
@@ -212,20 +370,58 @@ void DestroyPatternFusionPassHolderForUt(void *holder) {
   delete static_cast<PythonFusionBasePassHolderForUt *>(holder);
 }
 
-Status GetPatternsForUt(void *holder, std::vector<PatternUniqPtr> &patterns) {
+Status GetPatternsForUt(const void *holder, std::vector<PatternUniqPtr> &patterns) {
   ++g_pattern_fusion_runtime_snapshot.patterns_count;
   return g_pattern_fusion_runtime_snapshot.patterns_status;
 }
 
-bool MeetRequirementsForUt(void *holder, const std::unique_ptr<MatchResult> &match_result) {
+bool MeetRequirementsForUt(const void *holder, const std::unique_ptr<MatchResult> &match_result) {
   ++g_pattern_fusion_runtime_snapshot.meet_requirements_count;
   return g_pattern_fusion_runtime_snapshot.meet_requirements_result;
 }
 
-Status ReplacementForUt(void *holder, const std::unique_ptr<MatchResult> &match_result,
+Status ReplacementForUt(const void *holder, const std::unique_ptr<MatchResult> &match_result,
                         GraphUniqPtr &replacement_graph) {
   ++g_pattern_fusion_runtime_snapshot.replacement_count;
   return g_pattern_fusion_runtime_snapshot.replacement_status;
+}
+
+struct DecomposePassRuntimeSnapshot {
+  int create_count{0};
+  int destroy_count{0};
+  int meet_requirements_count{0};
+  int replacement_count{0};
+  bool meet_requirements_result{true};
+  Status replacement_status{SUCCESS};
+};
+
+DecomposePassRuntimeSnapshot g_decompose_runtime_snapshot;
+
+void ResetDecomposeRuntimeSnapshot() {
+  g_decompose_runtime_snapshot = {};
+}
+
+void *CreateDecomposePassHolderForUt(const PythonPassDescriptor *pass_desc) {
+  ++g_decompose_runtime_snapshot.create_count;
+  if (pass_desc == nullptr) {
+    return nullptr;
+  }
+  return new (std::nothrow) PythonFusionBasePassHolderForUt{pass_desc->descriptor_key, pass_desc->pass_name};
+}
+
+void DestroyDecomposePassHolderForUt(void *holder) {
+  ++g_decompose_runtime_snapshot.destroy_count;
+  delete static_cast<PythonFusionBasePassHolderForUt *>(holder);
+}
+
+bool DecomposeMeetRequirementsForUt(const void *holder, const GNode &matched_node) {
+  ++g_decompose_runtime_snapshot.meet_requirements_count;
+  return g_decompose_runtime_snapshot.meet_requirements_result;
+}
+
+Status DecomposeReplacementForUt(const void *holder, const GNode &matched_node, GraphUniqPtr &replacement_graph) {
+  ++g_decompose_runtime_snapshot.replacement_count;
+  return g_decompose_runtime_snapshot.replacement_status;
 }
 
 void ResetPythonFusionBasePassRuntimeSnapshot() {
@@ -246,9 +442,9 @@ void DestroyPythonFusionBasePassHolderForUt(void *holder) {
   delete static_cast<PythonFusionBasePassHolderForUt *>(holder);
 }
 
-Status RunPythonFusionBasePassHolderForUt(void *holder, GraphPtr &graph, CustomPassContext &pass_context) {
+Status RunPythonFusionBasePassHolderForUt(const void *holder, GraphPtr &graph, CustomPassContext &pass_context) {
   ++g_python_fusion_base_runtime_snapshot.run_count;
-  const auto *typed_holder = static_cast<PythonFusionBasePassHolderForUt *>(holder);
+  const auto *typed_holder = static_cast<const PythonFusionBasePassHolderForUt *>(holder);
   if (typed_holder != nullptr) {
     g_python_fusion_base_runtime_snapshot.last_descriptor_key = typed_holder->descriptor_key;
     g_python_fusion_base_runtime_snapshot.last_pass_name = typed_holder->pass_name;
@@ -261,15 +457,10 @@ Status RunPythonFusionBasePassHolderForUt(void *holder, GraphPtr &graph, CustomP
 using namespace ge::es;
 class UtestFusionPassExecutor : public testing::Test {
  public:
-  static void TearDownTestSuite() {
-    // Python bridge 的显式 dlclose 放到 suite 结束时做一次，
-    // 避免每个用例都把进程级 bridge 热卸载掉。
-    ShutdownPythonPassesForProcess();
-  }
-
   void SetUp() override {
     PreparePythonPathForSt();
     (void)unsetenv(kEnvPythonPassPath);
+    // 逐 case 只清理 Python pass 业务态，避免在同一测试进程内反复 finalize/dlclose。
     UnloadPythonPasses();
     PassRegistry::GetInstance().name_2_fusion_pass_regs_.clear();
     PassRegistry::GetInstance().descriptor_key_2_python_pass_descs_.clear();
@@ -278,6 +469,7 @@ class UtestFusionPassExecutor : public testing::Test {
     ClearPythonPassRuntimeRegistry();
     ResetPythonFusionBasePassRuntimeSnapshot();
     ResetPatternFusionRuntimeSnapshot();
+    ResetDecomposeRuntimeSnapshot();
     global_options_bak_ = ge::GetThreadLocalContext().GetAllGlobalOptions();
     session_options_bak_ = ge::GetThreadLocalContext().GetAllSessionOptions();
     graph_options_bak_ = ge::GetThreadLocalContext().GetAllGraphOptions();
@@ -292,6 +484,7 @@ class UtestFusionPassExecutor : public testing::Test {
     ClearPythonPassRuntimeRegistry();
     ResetPythonFusionBasePassRuntimeSnapshot();
     ResetPatternFusionRuntimeSnapshot();
+    ResetDecomposeRuntimeSnapshot();
 
     GetThreadLocalContext().SetGlobalOption(global_options_bak_);
     GetThreadLocalContext().SetSessionOption(session_options_bak_);
@@ -954,6 +1147,113 @@ TEST_F(UtestFusionPassExecutor, PythonFusionBasePass_PybindBridge_RunFailedOnPyt
   EXPECT_EQ(pass_executor.RunPasses(target_compute_graph, CustomPassStage::kAfterBuiltinFusionPass), FAILED);
 }
 
+TEST_F(UtestFusionPassExecutor, PythonPatternFusionPass_PybindBridge_RunSuccess) {
+  EnsureSharedPybindPatternPassFile();
+  const auto &marker_file = GetSharedPybindPatternMarkerFilePath();
+  (void)remove(marker_file.c_str());
+
+  ScopedEnvVar scoped_py_pass_path(kEnvPythonPassPath, GetSharedPybindPatternPassFilePath());
+  ASSERT_EQ(RegisterPythonPassesFromPlugin(), SUCCESS);
+
+  auto target_graph = ge::es::EsGraphBuilder("python_pattern_target");
+  auto *esb_graph = target_graph.GetCGraphBuilder();
+  auto data = EsCreateGraphInput(esb_graph, 0);
+  auto zero = EsCreateScalarFloat(esb_graph, 0.0f);
+  auto add = EsAdd(data, zero);
+  esb_graph->SetGraphOutput(add, 0);
+  auto target_ge_graph = target_graph.BuildAndReset();
+  auto target_compute_graph = GraphUtilsEx::GetComputeGraph(*target_ge_graph);
+  ASSERT_NE(target_compute_graph, nullptr);
+
+  FusionPassExecutor pass_executor;
+  EXPECT_EQ(pass_executor.RunPasses(target_compute_graph, CustomPassStage::kAfterInferShape), SUCCESS);
+  EXPECT_EQ(ReadFile(marker_file), "add_zero_pattern|input_0:0");
+
+  uint32_t add_node_count = 0;
+  uint32_t const_node_count = 0;
+  for (const auto &node : target_compute_graph->GetDirectNode()) {
+    if (node->GetType() == "Add") {
+      ++add_node_count;
+    }
+    if (node->GetType() == CONSTANT) {
+      ++const_node_count;
+    }
+  }
+  EXPECT_EQ(add_node_count, 0U);
+  EXPECT_EQ(const_node_count, 0U);
+  EXPECT_EQ(pass_executor.RunPasses(target_compute_graph, CustomPassStage::kAfterInferShape), SUCCESS);
+}
+
+TEST_F(UtestFusionPassExecutor, PythonPatternFusionPass_PybindBridge_MatcherConfigTakesEffect) {
+  EnsureSharedPybindPatternMatcherConfigPassFile();
+  const auto &marker_file = GetSharedPybindPatternMatcherConfigMarkerFilePath();
+  (void)remove(marker_file.c_str());
+
+  ScopedEnvVar scoped_py_pass_path(kEnvPythonPassPath, GetSharedPybindPatternMatcherConfigPassFilePath());
+  ASSERT_EQ(RegisterPythonPassesFromPlugin(), SUCCESS);
+
+  auto target_graph = ge::es::EsGraphBuilder("python_pattern_matcher_config_target");
+  auto *esb_graph = target_graph.GetCGraphBuilder();
+  auto data = EsCreateGraphInput(esb_graph, 0);
+  auto zero = EsCreateScalarFloat(esb_graph, 0.0f);
+  auto add = EsAdd(data, zero);
+  esb_graph->SetGraphOutput(add, 0);
+  auto target_ge_graph = target_graph.BuildAndReset();
+  auto target_compute_graph = GraphUtilsEx::GetComputeGraph(*target_ge_graph);
+  ASSERT_NE(target_compute_graph, nullptr);
+
+  FusionPassExecutor pass_executor;
+  EXPECT_EQ(pass_executor.RunPasses(target_compute_graph, CustomPassStage::kAfterInferShape), SUCCESS);
+  EXPECT_EQ(access(marker_file.c_str(), F_OK), -1);
+
+  uint32_t add_node_count = 0;
+  uint32_t const_node_count = 0;
+  for (const auto &node : target_compute_graph->GetDirectNode()) {
+    if (node->GetType() == "Add") {
+      ++add_node_count;
+    }
+    if (node->GetType() == CONSTANT) {
+      ++const_node_count;
+    }
+  }
+  EXPECT_EQ(add_node_count, 1U);
+  EXPECT_EQ(const_node_count, 1U);
+}
+
+TEST_F(UtestFusionPassExecutor, PythonDecomposePass_PybindBridge_RunSuccess) {
+  EnsureSharedPybindDecomposePassFile();
+  const auto &marker_file = GetSharedPybindDecomposeMarkerFilePath();
+  (void)remove(marker_file.c_str());
+
+  ScopedEnvVar scoped_py_pass_path(kEnvPythonPassPath, GetSharedPybindDecomposePassFilePath());
+  ASSERT_EQ(RegisterPythonPassesFromPlugin(), SUCCESS);
+
+  auto target_graph = ge::es::EsGraphBuilder("python_decompose_target");
+  auto *esb_graph = target_graph.GetCGraphBuilder();
+  auto data = EsCreateGraphInput(esb_graph, 0);
+  auto zero = EsCreateScalarFloat(esb_graph, 0.0f);
+  auto add = EsAdd(data, zero);
+  esb_graph->SetGraphOutput(add, 0);
+  auto target_ge_graph = target_graph.BuildAndReset();
+  auto target_compute_graph = GraphUtilsEx::GetComputeGraph(*target_ge_graph);
+  ASSERT_NE(target_compute_graph, nullptr);
+
+  FusionPassExecutor pass_executor;
+  EXPECT_EQ(pass_executor.RunPasses(target_compute_graph, CustomPassStage::kAfterInferShape), SUCCESS);
+
+  const auto marker = ReadFile(marker_file);
+  EXPECT_NE(marker.find("|Add"), std::string::npos);
+
+  uint32_t add_node_count = 0;
+  for (const auto &node : target_compute_graph->GetDirectNode()) {
+    if (node->GetType() == "Add") {
+      ++add_node_count;
+    }
+  }
+  EXPECT_EQ(add_node_count, 0U);
+  EXPECT_EQ(pass_executor.RunPasses(target_compute_graph, CustomPassStage::kAfterInferShape), SUCCESS);
+}
+
 TEST_F(UtestFusionPassExecutor, PythonPatternFusionPass_CreateAndDestroy) {
   PythonPassDescriptor pass_desc;
   pass_desc.descriptor_key = "python.pattern.fusion.create";
@@ -981,6 +1281,31 @@ TEST_F(UtestFusionPassExecutor, PythonPatternFusionPass_CreateAndDestroy) {
     EXPECT_EQ(g_pattern_fusion_runtime_snapshot.patterns_count, 1);
   }
   EXPECT_EQ(g_pattern_fusion_runtime_snapshot.destroy_count, 1);
+}
+
+TEST_F(UtestFusionPassExecutor, PythonDecomposePass_CreateAndDestroy) {
+  PythonPassDescriptor pass_desc;
+  pass_desc.descriptor_key = "python.decompose.create";
+  pass_desc.pass_name = "PythonDecomposeCreatePass";
+  pass_desc.module_name = "python.pass.sample";
+  pass_desc.class_name = "PythonDecomposeCreatePass";
+  pass_desc.stage = CustomPassStage::kAfterInferShape;
+  pass_desc.kind = PythonPassKind::kDecompose;
+  pass_desc.op_types = {"Add"};
+
+  PythonFusionPassCallbacks callbacks;
+  callbacks.create = CreateDecomposePassHolderForUt;
+  callbacks.destroy = DestroyDecomposePassHolderForUt;
+  callbacks.decompose_replacement = DecomposeReplacementForUt;
+
+  ASSERT_TRUE(RegisterPythonPass(pass_desc, callbacks));
+
+  {
+    auto adapter = std::make_unique<PythonDecomposePassAdapter>(pass_desc);
+    ASSERT_TRUE(adapter->IsValid());
+    EXPECT_EQ(g_decompose_runtime_snapshot.create_count, 1);
+  }
+  EXPECT_EQ(g_decompose_runtime_snapshot.destroy_count, 1);
 }
 
 TEST_F(UtestFusionPassExecutor, PythonPatternFusionPass_MeetRequirements_DefaultFallback) {
@@ -1012,6 +1337,38 @@ TEST_F(UtestFusionPassExecutor, PythonPatternFusionPass_MeetRequirements_Default
   EXPECT_EQ(g_pattern_fusion_runtime_snapshot.meet_requirements_count, 0);
 }
 
+TEST_F(UtestFusionPassExecutor, PythonDecomposePass_MeetRequirements_DefaultFallback) {
+  PythonPassDescriptor pass_desc;
+  pass_desc.descriptor_key = "python.decompose.meetreq";
+  pass_desc.pass_name = "PythonDecomposeMeetReqPass";
+  pass_desc.module_name = "python.pass.sample";
+  pass_desc.class_name = "PythonDecomposeMeetReqPass";
+  pass_desc.stage = CustomPassStage::kAfterInferShape;
+  pass_desc.kind = PythonPassKind::kDecompose;
+  pass_desc.op_types = {"Add"};
+
+  PythonFusionPassCallbacks callbacks;
+  callbacks.create = CreateDecomposePassHolderForUt;
+  callbacks.destroy = DestroyDecomposePassHolderForUt;
+  callbacks.decompose_replacement = DecomposeReplacementForUt;
+
+  ASSERT_TRUE(RegisterPythonPass(pass_desc, callbacks));
+
+  auto adapter = std::make_unique<PythonDecomposePassAdapter>(pass_desc);
+  ASSERT_TRUE(adapter->IsValid());
+
+  auto target_compute_graph = gert::ShareGraph::BuildSingleNodeGraph();
+  ge::NodePtr matched_node_ptr = nullptr;
+  for (const auto &node : target_compute_graph->GetDirectNode()) {
+    matched_node_ptr = node;
+    break;
+  }
+  ASSERT_NE(matched_node_ptr, nullptr);
+  const auto matched_node = NodeAdapter::Node2GNode(matched_node_ptr);
+  EXPECT_TRUE(adapter->MeetRequirements(matched_node));
+  EXPECT_EQ(g_decompose_runtime_snapshot.meet_requirements_count, 0);
+}
+
 TEST_F(UtestFusionPassExecutor, PythonPatternFusionPass_InvalidOnMissingRequiredCallbacks) {
   PythonPassDescriptor pass_desc;
   pass_desc.descriptor_key = "python.pattern.fusion.invalid";
@@ -1026,6 +1383,24 @@ TEST_F(UtestFusionPassExecutor, PythonPatternFusionPass_InvalidOnMissingRequired
   callbacks.create = CreatePatternFusionPassHolderForUt;
   callbacks.destroy = DestroyPatternFusionPassHolderForUt;
   // patterns and replacement are nullptr
+
+  EXPECT_FALSE(callbacks.IsValid(pass_desc.kind));
+  EXPECT_FALSE(RegisterPythonPass(pass_desc, callbacks));
+}
+
+TEST_F(UtestFusionPassExecutor, PythonDecomposePass_InvalidOnMissingRequiredCallbacks) {
+  PythonPassDescriptor pass_desc;
+  pass_desc.descriptor_key = "python.decompose.invalid";
+  pass_desc.pass_name = "PythonDecomposeInvalidPass";
+  pass_desc.module_name = "python.pass.sample";
+  pass_desc.class_name = "PythonDecomposeInvalidPass";
+  pass_desc.stage = CustomPassStage::kAfterInferShape;
+  pass_desc.kind = PythonPassKind::kDecompose;
+  pass_desc.op_types = {"Add"};
+
+  PythonFusionPassCallbacks callbacks;
+  callbacks.create = CreateDecomposePassHolderForUt;
+  callbacks.destroy = DestroyDecomposePassHolderForUt;
 
   EXPECT_FALSE(callbacks.IsValid(pass_desc.kind));
   EXPECT_FALSE(RegisterPythonPass(pass_desc, callbacks));
@@ -1088,9 +1463,17 @@ TEST_F(UtestFusionPassExecutor, PythonPassHolder_ReusedAcrossAdapters) {
 
 // CPython 内部分配器（_PyObject_Malloc / PyThread_allocate_lock）在 Py_Finalize()
 // 后仍有残余内存不被回收，这是 CPython 的已知行为，不是业务代码的泄漏。
+// pybind11 的内部类型对象（make_static_property_type / make_object_base_type）
+// 在 get_internals() 中创建，在解释器关闭时也不会被释放，这是 pybind11 的已知行为。
+// _ge_pass_native.so 中的 pybind11 绑定在模块卸载时的少量残余内存是 Python C 扩展的已知行为。
 // 通过 LSan 抑制规则让 ut_fusion_pass_executor_utest 不因此失败。
 extern "C" const char *__lsan_default_suppressions() {
   return "leak:_PyObject_Malloc\n"
          "leak:PyThread_allocate_lock\n"
-         "leak:_PyObject_Realloc\n";
+         "leak:_PyObject_Realloc\n"
+         "leak:PyType_GenericAlloc\n"
+         "leak:pybind11::detail::make_static_property_type\n"
+         "leak:pybind11::detail::make_object_base_type\n"
+         "leak:pybind11::detail::get_internals\n"
+         "leak:pybind11::detail::get_local_internals\n";
 }

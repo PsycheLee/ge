@@ -116,8 +116,8 @@ ge::graphStatus AicpuArgsHandler::AddHostInput(const size_t idx, void *data, con
 
   args_.hostInputInfoNum += 1U;
   auto host_addr_offset = io_addr_offset_ + idx * sizeof(void *);
-  host_input_info_.emplace_back(rtHostInputInfo_t({static_cast<uint16_t>(host_addr_offset),
-                                                   static_cast<uint16_t>(host_data_offset)}));
+  host_input_info_.emplace_back(rtHostInputInfo_t({static_cast<uint32_t>(host_addr_offset),
+                                                   static_cast<uint32_t>(host_data_offset)}));
   args_.hostInputInfoPtr = host_input_info_.data();
   GE_ASSERT_TRUE(args_.hostInputInfoNum == host_input_info_.size());
 
@@ -379,7 +379,7 @@ ge::graphStatus BuildCCArgsBinHandle(KernelContext *context) {
     (void)ge::AttrUtils::GetStr(op_desc, kAttrJsonPath, json_path);
     if (json_path == "") {
       *bin_handle = nullptr;
-      GELOGI("Node[%s] attr ops_json_path is empty, can not get bin handle.", node_type);
+      GELOGI("Node[%s] attr ops_json_path is empty, cannot get bin handle.", node_type);
       return ge::GRAPH_SUCCESS;
     }
     GELOGI("Building aicpu bin handle, node_type=%s, json_path=%s", node_type, json_path.c_str());
@@ -402,7 +402,7 @@ ge::graphStatus BuildTfArgsBinHandle(KernelContext *context) {
   (void)ge::AttrUtils::GetStr(op_desc, kAttrJsonPath, json_path);
   if (json_path == "") {
     *bin_handle = nullptr;
-    GELOGI("Node[%s] attr ops_json_path is empty, can not get bin handle.", node_type);
+    GELOGI("Node[%s] attr ops_json_path is empty, cannot get bin handle.", node_type);
     return ge::GRAPH_SUCCESS;
   }
   GELOGI("Building aicpu tf bin handle, node_type=%s, json_path=%s", node_type, json_path.c_str());

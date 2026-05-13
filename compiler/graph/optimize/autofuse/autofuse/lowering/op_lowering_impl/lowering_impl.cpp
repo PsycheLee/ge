@@ -37,6 +37,9 @@ constexpr int gather_mode_two = 2;
 constexpr int gather_data_num_two = 2;
 constexpr int gather_data_num_three = 3;
 constexpr int len_of_num_to_str = 20;
+const std::vector<std::string> kControlOpTypes = {"If", "Case", "While", "Switch", "RefSwitch", "Merge", "RefMerge",
+                                                  "Enter", "RefEnter", "NextIteration", "RefNextIteration",
+                                                  "Exit", "RefExit", "StreamActive", "StreamSwitch", "StreamMerge", "LoopCond"};
 
 // 检查是否因为尾轴太小而跳过lowering
 // 返回true表示应该跳过，false表示继续lowering
@@ -542,7 +545,7 @@ bool CheckEndDimHasOne(const NodePtr &node) {
 
 graphStatus LowerSplitToStridedSlices(const NodePtr &node, const vector<Expression> &x_dims,
                                      int64_t &split_dim, const InDataAnchorPtr &x_anchor) {
-  GELOGI("lowering split node %s as StridedSlices", node->GetName().c_str());
+  GELOGI("Start lowering split node %s as StridedSlices", node->GetName().c_str());
   vector<Expression> start;
   vector<Expression> stride;
   vector<Expression> size_splits;
@@ -563,10 +566,10 @@ graphStatus LowerSplitToStridedSlices(const NodePtr &node, const vector<Expressi
   string not_lowering_reason;
   for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
     start[split_dim] = offset;
-    // LOWERING_WARN_RECORD_REASON 兼容
     auto split_lowering = loop::StoreStridedSlice(out_anchor, x_anchor, start, stride, x_dims, not_lowering_reason);
     if (!not_lowering_reason.empty()) {
-      GELOGI("Skip lowering node %s, as: %s", node->GetNamePtr(), not_lowering_reason.c_str());
+      GraphFusionReasonStore::CountNodeFuseFailReason(node->GetName(), not_lowering_reason,
+                                                      GraphFusionReasonStore::FailReasonCategory::NODE_INFO_ERROR);
       loop::StoreExtern(out_anchor);
       continue;
     }
@@ -576,30 +579,38 @@ graphStatus LowerSplitToStridedSlices(const NodePtr &node, const vector<Expressi
   return GRAPH_SUCCESS;
 }
 
+bool InputIsConditionNode(const NodePtr &node) {
+  bool node_peerin_node_is_branch = false;
+  for (auto in_node : node->GetInNodesPtr()) {  
+    GE_ASSERT_NOTNULL(in_node);
+    if (find(kControlOpTypes.begin(), kControlOpTypes.end(), in_node->GetType()) != kControlOpTypes.end()) {
+      node_peerin_node_is_branch = true;
+      GELOGI("peerin nodes is branch type: %s", node->GetName().c_str());
+      break;
+    }
+  }
+  return node_peerin_node_is_branch;
+}
+
 graphStatus LowerSplitToNormalSplit(const NodePtr &node, std::vector<ge::Expression> &x_dims, int64_t split_dim, const InDataAnchorPtr &x_anchor) {
-  GELOGI("split node %s do normal split lowering.", node->GetName().c_str());
-  // TODO: LOWERING_WARN_RECORD_REASON
-  if ((node->GetAllOutDataAnchorsSize() > loop::StoreSplitOp::kSplitCanFuseMaxOutput)
-      || ((x_dims.size() != 1U) && (static_cast<uint32_t>(split_dim) == (x_dims.size() - 1))
-          && (CheckEndDimHasOne(node) == true) && (node->GetAllOutDataAnchorsSize() > loop::StoreSplitOp::kSplitCanLowerEndDimMaxOutput))) {
-    GELOGI("Skip lowering node %s(%s), as: split node %s has output size %zu > %zu",
-           node->GetName().c_str(), node->GetType().c_str(), node->GetName().c_str(), node->GetAllOutDataAnchorsSize(),
-           loop::StoreSplitOp::kSplitCanFuseMaxOutput);
-    return GRAPH_FAILED;
+  GELOGI("Start lowering split node %s as normal split.", node->GetNamePtr());
+  LOWERING_WARN_RECORD_REASON(!InputIsConditionNode(node), node, "Input is condition node.");
+  LOWERING_WARN_RECORD_REASON((node->GetAllOutDataAnchorsSize() < loop::StoreSplitOp::kSplitCanFuseMaxOutput),
+                              node, "Split node outdata anchors size exceed kSplitCanFuseMaxOutput %zu", loop::StoreSplitOp::kSplitCanFuseMaxOutput);
+  if ((x_dims.size() != 1U) && (static_cast<uint32_t>(split_dim) == (x_dims.size() - 1))
+      && (CheckEndDimHasOne(node) == true) && (node->GetAllOutDataAnchorsSize() > loop::StoreSplitOp::kSplitCanLowerEndDimMaxOutput)) {
+    LOWERING_WARN_RECORD_REASON(false, node, "Split node meet (1) x_dims size is not 1,(2) end dim has one,"
+                                "(3) node outdata anchors size exceed kSplitCanLowerEndDimMaxOutput %zu",
+                                loop::StoreSplitOp::kSplitCanLowerEndDimMaxOutput);
   }
 
   vector<OutDataAnchorPtr> outputs;
   for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
     outputs.emplace_back(out_anchor);
   }
-
   string not_lowering_reason;
   auto split = loop::StoreSplit(outputs, x_anchor, static_cast<size_t>(split_dim), not_lowering_reason);
-  if (!not_lowering_reason.empty()) {
-    GELOGI("Skip lowering node %s, as: %s", node->GetNamePtr(), not_lowering_reason.c_str());
-    loop::StoreExtern(node->GetOutDataAnchor(0));
-  }
-
+  LOWERING_WARN_RECORD_REASON(not_lowering_reason.empty(), node, not_lowering_reason.c_str());
   return GRAPH_SUCCESS;
 }
 }  // namespace
@@ -660,7 +671,6 @@ graphStatus LowerPointwise(const NodePtr &node,
   GE_ASSERT_NOTNULL(out_anchor);
 
   (void)loop::Store(out_anchor, kernel(vars));
-
   return GRAPH_SUCCESS;
 }
 
@@ -676,7 +686,7 @@ graphStatus GetReduceDims(const NodePtr &node, std::vector<int64_t> &reduce_axes
   const auto op = ge::OpDescUtils::CreateOperatorFromNode(node);
   ge::Tensor axes_tensor;
   LOWERING_WARN_RECORD_REASON(op.GetInputConstData(input.c_str(), axes_tensor) == ge::SUCCESS, node,
-                              "GetInputConstData failed, input is dynamic axes");
+                              "Failed to get input const data, input is dynamic axes");
 
   const std::vector<int64_t> dims = axes_tensor.GetTensorDesc().GetShape().GetDims();
   LOWERING_WARN_RECORD_REASON(dims.size() <= 1U, node, "Reduce axis must be a scalar or vector");
@@ -718,12 +728,12 @@ graphStatus LowerReduction(const NodePtr &node, loop::ReduceType reduce_type) {
   const auto out_anchor = node->GetOutDataAnchor(0);
   std::vector<Expression> dst_dims;
   LOWERING_WARN_RECORD_REASON(loop::GetBufferShape(out_anchor, dst_dims) == GRAPH_SUCCESS, node,
-                              "Output %s no sym shape",	loop::BufferName(out_anchor).c_str());
+                              "Output %s has no sym shape",	loop::BufferName(out_anchor).c_str());
   vector<size_t> reduce_axes_u;
   for (auto reduce_dim : reduce_axes) {
     if (reduce_dim < 0) {
       LOWERING_WARN_RECORD_REASON(reduce_dim + static_cast<int64_t>(src_dims.size()) >= 0, node,
-                                 "Reduce axis %ld over rank %zu", reduce_dim, src_dims.size());
+                                  "Reduce axis %ld over rank %zu", reduce_dim, src_dims.size());
       reduce_dim += static_cast<int64_t>(src_dims.size());
     }
     LOWERING_WARN_RECORD_REASON(
@@ -761,13 +771,8 @@ graphStatus LowerSlice(const NodePtr &node) {
   }
 
   string not_lowering_reason;
-  // TODO: LOWERING_WARN_RECORD_REASON
   auto slice = loop::StoreStridedSlice(node->GetOutDataAnchor(0), x_anchor, start, stride, x_dims, not_lowering_reason);
-  if (!not_lowering_reason.empty()) {
-    GELOGI("Skip lowering node %s, as: %s", node->GetNamePtr(), not_lowering_reason.c_str());
-    loop::StoreExtern(node->GetOutDataAnchor(0));
-    return GRAPH_SUCCESS;
-  }
+  LOWERING_WARN_RECORD_REASON(not_lowering_reason.empty(), node, not_lowering_reason.c_str());
   loop::Store(node->GetOutDataAnchor(0), slice);
   return GRAPH_SUCCESS;
 }
@@ -811,18 +816,16 @@ graphStatus LowerStridedSlice(const NodePtr &node) {
   GE_ASSERT(!x_dims.empty());
   bool is_redundant_node = IsRedundantNode(node, x_dims);
   if (is_redundant_node) {
-    LOWERING_WARN_RECORD_REASON(ConvertToDirectLoad(node) == GRAPH_SUCCESS, node, "ConvertToDirectLoad failed");
+    LOWERING_WARN_RECORD_REASON(ConvertToDirectLoad(node) == GRAPH_SUCCESS, node, "Failed to convert to direct load when this node is redundant.");
     return GRAPH_SUCCESS;
   }
   vector<int64_t> begin_list = {};
   vector<int64_t> stride_list = {};
-  LOWERING_WARN_RECORD_REASON(
-    AutofuseUtils::GetListIntByInputOrAttr(node, begin_list, "begin", "begin") == GRAPH_SUCCESS,
-    node, "Failed to get begin.");
+  LOWERING_WARN_RECORD_REASON(AutofuseUtils::GetListIntByInputOrAttr(node, begin_list, "begin", "begin") == GRAPH_SUCCESS,
+                              node, "Failed to get begin.");
   GE_ASSERT(!begin_list.empty());
-  LOWERING_WARN_RECORD_REASON(
-    AutofuseUtils::GetListIntByInputOrAttr(node, stride_list, "strides", "strides") == GRAPH_SUCCESS,
-    node, "Failed to get strides.");
+  LOWERING_WARN_RECORD_REASON(AutofuseUtils::GetListIntByInputOrAttr(node, stride_list, "strides", "strides") == GRAPH_SUCCESS,
+                              node, "Failed to get strides.");
   GE_ASSERT(!stride_list.empty());
   StridedSliceMaskAttr mask_attr;
   StrdedSliceIndexInputs index_input;
@@ -834,7 +837,8 @@ graphStatus LowerStridedSlice(const NodePtr &node) {
 
   auto stride_list_end_index = stride_list.size() - 1;
   LOWERING_WARN_RECORD_REASON(stride_list[stride_list_end_index] == 1, node,
-    "The end stride is %ld, it must be equal to one.", stride_list[stride_list_end_index]);
+                              "The end stride is %ld, it must be equal to one.",
+                              stride_list[stride_list_end_index]);
 
   for (size_t i = 0; i < begin_list.size(); ++i) {
     LOWERING_WARN_RECORD_REASON(stride_list[i] >= 0, node,
@@ -845,21 +849,14 @@ graphStatus LowerStridedSlice(const NodePtr &node) {
   LOWERING_WARN_RECORD_REASON(InferShapeStridedSlice(x_dims, mask_attr, index_input) == GRAPH_SUCCESS, node,
     "Failed to InferShapeStridedSlice, please see stridedslice.cpp log");
   string not_lowering_reason;
-  // TODO: LOWERING_WARN_RECORD_REASON
   auto stride_slice = loop::StoreStridedSlice(node->GetOutDataAnchor(0), x_anchor, index_input.start_indexes,
                                               index_input.strides_indexes, x_dims, not_lowering_reason);
-  if (!not_lowering_reason.empty()) {
-    GELOGI("Skip lowering node %s, as: %s", node->GetNamePtr(), not_lowering_reason.c_str());
-    loop::StoreExtern(node->GetOutDataAnchor(0));
-    return GRAPH_SUCCESS;
-  }
+  LOWERING_WARN_RECORD_REASON(not_lowering_reason.empty(), node, not_lowering_reason.c_str());
   loop::Store(node->GetOutDataAnchor(0), stride_slice);
   return GRAPH_SUCCESS;
 }
 
 graphStatus LowerSplit(const NodePtr &node) {
-  GELOGI("LowerSplit start lowering node %s.", node->GetNamePtr());
-  string not_lowering_reason;
   int64_t split_dim = 0L;
   InDataAnchorPtr x_anchor;
   vector<ge::Expression> x_dims;
@@ -1123,13 +1120,13 @@ graphStatus InnerLowerMatMul(const NodePtr &node, bool is_batch) {
     (void)AttrUtils::GetBool(node->GetOpDesc(), "enable_hf32", enable_hf32);
     matmul_attr.enable_hf32 = static_cast<int64_t>(enable_hf32);
     if (TryLowerBatchMatMulToVector(node, matmul_attr) == GRAPH_SUCCESS) {
-      GELOGI("batch matmul lowrring to elemwise.");
+      GELOGI("batch matmul lowering to elemwise.");
       return GRAPH_SUCCESS;
     }
   } else {
     (void)AttrUtils::GetInt(node->GetOpDesc(), "opImplMode", matmul_attr.enable_hf32);
     if (TryLowerMatMulToVector(node, matmul_attr) == GRAPH_SUCCESS) {
-      GELOGI("matmul lowrring to elemwise.");
+      GELOGI("matmul lowering to elemwise.");
       return GRAPH_SUCCESS;
     }
   }
@@ -1183,6 +1180,104 @@ graphStatus LowerMatMul(const NodePtr &node) {
 
 graphStatus BatchLowerMatMul(const NodePtr &node) {
   return InnerLowerMatMul(node, true);
+}
+
+namespace {
+void BuildConv2DAttr(const OpDescPtr &op_desc, Conv2DAttr &conv2d_attr) {
+  (void)AttrUtils::GetListInt(op_desc, "strides", conv2d_attr.strides);
+  (void)AttrUtils::GetListInt(op_desc, "pads", conv2d_attr.pads);
+  (void)AttrUtils::GetListInt(op_desc, "dilations", conv2d_attr.dilations);
+  (void)AttrUtils::GetInt(op_desc, "groups", conv2d_attr.groups);
+  (void)AttrUtils::GetStr(op_desc, "data_format", conv2d_attr.data_format);
+  (void)AttrUtils::GetInt(op_desc, "offset_x", conv2d_attr.offset_x);
+  (void)AttrUtils::GetStr(op_desc, "padding", conv2d_attr.pad_mode);
+  (void)AttrUtils::GetBool(op_desc, "enable_hf32", conv2d_attr.enable_hf32);
+}
+
+graphStatus GetConv2DDims(const NodePtr &node, const ge::InDataAnchorPtr &x_anchor,
+                          const ge::InDataAnchorPtr &w_anchor) {
+  std::vector<Expression> x_dims;
+  std::vector<Expression> w_dims;
+  auto ret = loop::GetBufferShape(x_anchor, x_dims);
+  LOWERING_WARN_RECORD_REASON(ret == GRAPH_SUCCESS, node, "Failed to get input x shape for node %s", node->GetNamePtr());
+  LOWERING_WARN_RECORD_REASON(x_dims.size() == 4U, node, "Conv2D input x must be 4D for node %s", node->GetNamePtr());
+
+  ret = loop::GetBufferShape(w_anchor, w_dims);
+  LOWERING_WARN_RECORD_REASON(ret == GRAPH_SUCCESS, node, "Failed to get filter shape for node %s", node->GetNamePtr());
+  LOWERING_WARN_RECORD_REASON(w_dims.size() == 4U, node, "Conv2D filter must be 4D for node %s", node->GetNamePtr());
+  return GRAPH_SUCCESS;
+}
+
+void SetConv2DBiasAndOffsetW(const NodePtr &node, const OpDescPtr &op_desc, Conv2DAttr &conv2d_attr) {
+  auto bias_index = op_desc->GetInputIndexByName("bias");
+  if (bias_index >= 0) {
+    const auto bias_anchor = node->GetInDataAnchor(bias_index);
+    if (bias_anchor != nullptr && bias_anchor->GetPeerOutAnchor() != nullptr) {
+      conv2d_attr.has_bias = true;
+    }
+  }
+
+  auto offset_w_index = op_desc->GetInputIndexByName("offset_w");
+  if (offset_w_index >= 0) {
+    const auto offset_w_anchor = node->GetInDataAnchor(offset_w_index);
+    if (offset_w_anchor != nullptr && offset_w_anchor->GetPeerOutAnchor() != nullptr) {
+      conv2d_attr.has_offset_w = true;
+    }
+  }
+}
+
+std::vector<ge::InDataAnchorPtr> CollectConv2DInputs(const NodePtr &node) {
+  std::vector<ge::InDataAnchorPtr> inputs;
+  for (const auto &in_anchor : node->GetAllInDataAnchors()) {
+    GE_ASSERT_NOTNULL(in_anchor);
+    if (in_anchor->GetPeerOutAnchor() == nullptr) {
+      continue;
+    }
+    inputs.emplace_back(in_anchor);
+  }
+  return inputs;
+}
+}  // anonymous namespace
+
+graphStatus LowerConv2D(const NodePtr &node) {
+  const auto x_anchor = node->GetInDataAnchor(0);
+  const auto w_anchor = node->GetInDataAnchor(1);
+  GE_ASSERT_NOTNULL(x_anchor);
+  GE_ASSERT_NOTNULL(w_anchor);
+
+  GE_WARN_ASSERT(GetConv2DDims(node, x_anchor, w_anchor) == GRAPH_SUCCESS,
+                 "Skip lowering node %s, as: Failed to get dims.", node->GetNamePtr());
+
+  Conv2DAttr conv2d_attr;
+  auto op_desc = node->GetOpDesc();
+  GE_ASSERT_NOTNULL(op_desc);
+
+  BuildConv2DAttr(op_desc, conv2d_attr);
+  SetConv2DBiasAndOffsetW(node, op_desc, conv2d_attr);
+
+  auto output_desc = op_desc->GetOutputDescPtr(0);
+  if (output_desc != nullptr) {
+    conv2d_attr.output_dtype = output_desc->GetDataType();
+  }
+
+  auto inputs = CollectConv2DInputs(node);
+
+  GELOGI("Conv2D lowering: output_dtype=%s, strides=[%s], pads=[%s], dilations=[%s], "
+         "groups=%ld, data_format=%s, offset_x=%ld, pad_mode=%s, enable_hf32=%d, has_bias=%d, has_offset_w=%d",
+         TypeUtils::DataTypeToSerialString(conv2d_attr.output_dtype).c_str(),
+         loop::StrJoin(conv2d_attr.strides).c_str(),
+         loop::StrJoin(conv2d_attr.pads).c_str(),
+         loop::StrJoin(conv2d_attr.dilations).c_str(),
+         conv2d_attr.groups,
+         conv2d_attr.data_format.c_str(),
+         conv2d_attr.offset_x,
+         conv2d_attr.pad_mode.c_str(),
+         conv2d_attr.enable_hf32,
+         conv2d_attr.has_bias,
+         conv2d_attr.has_offset_w);
+
+  auto kernel_box = loop::StoreConv2D(node->GetOutDataAnchor(0), inputs, conv2d_attr);
+  return GRAPH_SUCCESS;
 }
 
 REGISTER_POINTWISE_LOWER(Abs, loop::Abs);
@@ -1260,6 +1355,9 @@ REGISTER_LOWERING_WITH_EXISTED(MatMulV3, LowerMatMul);
 REGISTER_LOWERING_WITH_EXISTED(BatchMatMul, BatchLowerMatMul);
 REGISTER_LOWERING_WITH_EXISTED(BatchMatMulV2, BatchLowerMatMul);
 REGISTER_LOWERING_WITH_EXISTED(BatchMatMulV3, BatchLowerMatMul);
+
+REGISTER_LOWERING_WITH_EXISTED(Conv2D, LowerConv2D);
+REGISTER_LOWERING_WITH_EXISTED(Conv2DV2, LowerConv2D);
 
 REGISTER_LOWERING(ClipByValue) {
   loop::Index broadcasted;
@@ -1691,7 +1789,7 @@ REGISTER_LOWERING(Unsqueeze) {
   for (const auto vec_axe : vec_axes) {
     x = loop::Unsqueeze(x, vec_axe);
   }
-  loop::Store(node->GetOutDataAnchor(0), x);
+  loop::StoreReshape(node->GetOutDataAnchor(0), x);
   return GRAPH_SUCCESS;
 }
 
@@ -1912,7 +2010,7 @@ REGISTER_LOWERING(Reshape) {
   auto x = loop::Load(node->GetInDataAnchor(0));
   auto reshape = loop::Reshape(x, dims, output_dims);
   LOWERING_WARN_RECORD_REASON(reshape.IsValid(), node, "no specific reshape pattern matched");
-  loop::Store(node->GetOutDataAnchor(0), reshape);
+  loop::StoreReshape(node->GetOutDataAnchor(0), reshape);
   return GRAPH_SUCCESS;
 }
 
@@ -1942,7 +2040,7 @@ REGISTER_LOWERING(ExpandDims) {
   }
 
   x = loop::Unsqueeze(x, dim);
-  loop::Store(node->GetOutDataAnchor(0), x);
+  loop::StoreReshape(node->GetOutDataAnchor(0), x);
   return GRAPH_SUCCESS;
 }
 
