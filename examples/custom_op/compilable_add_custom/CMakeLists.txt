@@ -69,7 +69,6 @@ if(COMPILABLE_ADD_BUILD_CUSTOM_OP)
   # 一并编入同一个 libcust_opapi.so，便于按单一交付件给 GE/ATC 使用。
   add_library(cust_opapi SHARED
     ge/utils/compile_utils.cpp
-    ge/custom_op.cpp
     ge/utils/kernel_binary_map_utils.cpp
   )
   target_compile_options(cust_opapi PRIVATE ${COMMON_COMPILE_OPTIONS})
