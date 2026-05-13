@@ -594,9 +594,16 @@ static GeRootModelPtr ConstructGeRootModel(bool is_dynamic_shape = true,
 
 class UtestModelHelper : public testing::Test {
  protected:
-  void SetUp() override {}
+  void SetUp() override {
+    old_global_options_ = GetThreadLocalContext().GetAllGlobalOptions();
+  }
 
-  void TearDown() override {}
+  void TearDown() override {
+    GetThreadLocalContext().SetGlobalOption(old_global_options_);
+  }
+
+ private:
+  std::map<std::string, std::string> old_global_options_;
 };
 
 TEST_F(UtestModelHelper, save_size_to_modeldef)
