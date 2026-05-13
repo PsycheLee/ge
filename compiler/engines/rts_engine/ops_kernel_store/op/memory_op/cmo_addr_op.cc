@@ -11,6 +11,7 @@
 #include "cmo_addr_op.h"
 
 #include "op_factory.h"
+#include "common/constant/constant.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/args_format_desc.h"
 #include "common/util.h"
@@ -80,7 +81,7 @@ Status CmoAddrOp::AddArgsFormatDescInfo(domi::CmoAddrTaskDef *const cmoAddrDef) 
   RTS_LOGI("Soc version is [%s]", version);
   std::string res;
   ArgsFormatDesc desc;
-  if ((strncmp(version, "Ascend950", strlen("Ascend950")) == 0)) {
+  if ((strncmp(version, "Ascend950", strlen("Ascend950")) == 0) || IsMC62SocVersion(version)) {
     desc.AppendPlaceholder(ArgsFormatWidth::BIT64);
     desc.AppendPlaceholder(ArgsFormatWidth::BIT64);
     desc.AppendPlaceholder(ArgsFormatWidth::BIT64);
