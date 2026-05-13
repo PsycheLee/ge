@@ -287,7 +287,6 @@ build_graphengine()
       echo "[INFO] ARM architecture detected, disabling ASAN and GCOV for better performance"
       ENABLE_GCOV="false"
       ENABLE_ASAN="false"
-      CMAKE_BUILD_TYPE="Release"
     else
       echo "[INFO] x86_64 architecture detected, enabling ASAN and GCOV"
       ENABLE_GCOV="true"

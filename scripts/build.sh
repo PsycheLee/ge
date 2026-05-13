@@ -308,13 +308,10 @@ build_air()
 
   ARCH=$(uname -m)
   if [[ "${ARCH}" = "aarch64" ]]; then
-    echo "[INFO] ARM architecture detected, disabling ASAN and GCOV for better performance"
+    echo "[INFO] ARM architecture detected, disabling ASAN for better performance"
     ENABLE_ASAN="false"
-    if [[ "X$CMAKE_BUILD_TYPE" = "XGCOV" ]]; then
-      CMAKE_BUILD_TYPE="Release"
-    fi
   else
-    echo "[INFO] x86_64 architecture detected, keeping ASAN and GCOV settings"
+    echo "[INFO] x86_64 architecture detected, keeping ASAN settings"
   fi
 
   mk_dir "${BUILD_PATH}"

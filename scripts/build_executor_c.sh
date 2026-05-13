@@ -128,12 +128,9 @@ build_executor_c()
 
   ARCH=$(uname -m)
   if [[ "${ARCH}" = "aarch64" ]]; then
-    echo "[INFO] ARM architecture detected, disabling GCOV for better performance"
-    if [[ "X$CMAKE_BUILD_TYPE" = "XGCOV" ]]; then
-      CMAKE_BUILD_TYPE="Release"
-    fi
+    echo "[INFO] ARM architecture detected (executor_c tests, keeping CMAKE_BUILD_TYPE)"
   else
-    echo "[INFO] x86_64 architecture detected, keeping GCOV settings"
+    echo "[INFO] x86_64 architecture detected"
   fi
 
   mk_dir "${BUILD_PATH}"
