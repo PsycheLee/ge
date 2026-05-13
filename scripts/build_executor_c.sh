@@ -128,6 +128,11 @@ build_executor_c()
 {
   echo "create build directory and build GE-executor-c";
   BUILD_PATH="${BASEPATH}/${BUILD_RELATIVE_PATH}/"
+  if [[ "X$ENABLE_GCOV" = "Xtrue" ]]; then
+    echo "[INFO] Coverage mode enabled (-c parameter), GCOV=true"
+  else
+    echo "[INFO] Coverage mode disabled (no -c parameter), GCOV=false"
+  fi
   mk_dir "${BUILD_PATH}"
   cd "${BUILD_PATH}"
   cmake -D ENABLE_OPEN_SRC=True \

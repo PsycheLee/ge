@@ -278,6 +278,9 @@ build_graphengine()
   if [[ "X$CMAKE_BUILD_TYPE" = "XGCOV" ]]; then
     if [[ "X$ENABLE_GE_COV" = "Xon" ]]; then
       ENABLE_GCOV="true"
+      echo "[INFO] Coverage mode enabled (-c parameter), GCOV=true"
+    else
+      echo "[INFO] Coverage mode disabled (no -c parameter), GCOV=false"
     fi
     if [[ "X$ENABLE_PARSER_UT" != "Xon" ]] && [[ "X$ENABLE_PARSER_ST" != "Xon" ]]; then
       ENABLE_ASAN="true"

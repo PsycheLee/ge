@@ -307,6 +307,11 @@ build_air()
         fi
     fi
   fi
+  if [[ "X$ENABLE_GCOV" = "Xtrue" ]]; then
+    echo "[INFO] Coverage mode enabled (-c parameter), GCOV=true"
+  else
+    echo "[INFO] Coverage mode disabled (no -c parameter), GCOV=false"
+  fi
   mk_dir "${BUILD_PATH}"
   cd "${BUILD_PATH}"
   cmake -D BUILD_OPEN_PROJECT=True \
