@@ -297,10 +297,6 @@ if [[ "X$CMAKE_BUILD_TYPE" = "XGCOV" ]]; then
       echo "[INFO] ASAN disabled on ARM architecture (aarch64) due to high performance overhead (~5-8x vs x86)"
     fi
   fi
-    if [[ "X$ENABLE_PARSER_UT" != "Xon" ]] && [[ "X$ENABLE_PARSER_ST" != "Xon" ]]; then
-      ENABLE_ASAN="true"
-    fi
-  fi
   cmake -D ENABLE_OPEN_SRC=True \
         -D ENABLE_TEST=${ENABLE_TEST} \
         -D ENABLE_GE_BENCHMARK=$ENABLE_GE_BENCHMARK \
