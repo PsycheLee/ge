@@ -527,6 +527,168 @@ class UtestFusionPassExecutor : public testing::Test {
   std::string python_path_bak_;
   bool has_python_path_bak_{false};
 };
+// =====================================================================
+// Python pass artifact selector / bridge loader coverage tests
+//
+// python_pass_bridge_loader.cc 中的 artifact 选择函数都在匿名命名空间中，
+// 只能通过 RegisterPythonPassesFromPlugin() 间接触发。
+// 这些测试用例覆盖以下路径:
+// - ResolveTargetPythonRuntimeKey / ProbePythonRuntimeFromCommand
+// - BuildBridgeLibraryCandidates / BuildPrebuiltBridgeLibraryCandidates
+// - BuildGePackageDirCandidates / BuildArtifactManifestCandidates
+// - AppendManifestCandidatesFromRoot / AppendUniquePath
+// - LoadArtifactManifest / AppendMatchedArtifactCandidate
+// - CurrentPlatformTag / BaseName / JoinPath
+// - ReadTextFile / GetJsonString / GetJsonUint32
+// =====================================================================
+
+// ArtifactSelector 测试放在所有其他 UtestFusionPassExecutor 测试之前，
+// 确保第一个测试在进程初始 api_==nullptr 状态下运行，自然触发完整 artifact 选择路径。
+
+namespace {
+#include <dlfcn.h>
+#include <sys/stat.h>
+
+std::string TestDirName(const std::string &path) {
+  const auto pos = path.find_last_of('/');
+  if (pos == std::string::npos) { return "."; }
+  if (pos == 0U) { return "/"; }
+  return path.substr(0U, pos);
+}
+
+std::string GetArtifactRootDir() {
+  Dl_info dl_info{};
+  if (dladdr(reinterpret_cast<void *>(RegisterPythonPassesFromPlugin), &dl_info) == 0) { return ""; }
+  if (dl_info.dli_fname == nullptr) { return ""; }
+  const auto lib_dir = TestDirName(dl_info.dli_fname);
+  const auto install_root = TestDirName(lib_dir);
+  return install_root + "/python/site-packages/ge/passes/python_pass_artifacts";
+}
+
+void WriteTextFile(const std::string &path, const std::string &content) {
+  std::ofstream ofs(path, std::ios::trunc);
+  if (ofs.is_open()) { ofs << content; }
+}
+
+bool EnsureDir(const std::string &path) {
+  return mkdir(path.c_str(), 0755) == 0 || errno == EEXIST;
+}
+
+// RAII: 在 artifact 目录下创建子目录+manifest.json，析构时清理
+struct ScopedBadManifest {
+  std::string dir_path;
+  bool valid;
+  explicit ScopedBadManifest(const std::string &artifact_root, const std::string &subdir,
+                             const std::string &manifest_content,
+                             bool with_dummy_artifacts = false)
+      : dir_path(artifact_root + "/" + subdir), valid(false) {
+    valid = EnsureDir(dir_path);
+    if (valid) {
+      WriteTextFile(dir_path + "/manifest.json", manifest_content);
+      if (with_dummy_artifacts) {
+        WriteTextFile(dir_path + "/dummy_bridge.so", "");
+        WriteTextFile(dir_path + "/dummy_native.so", "");
+      }
+    }
+  }
+  ~ScopedBadManifest() {
+    if (valid) { (void)system(("rm -rf " + dir_path).c_str()); }
+  }
+  ScopedBadManifest(const ScopedBadManifest &) = delete;
+  ScopedBadManifest &operator=(const ScopedBadManifest &) = delete;
+};
+} // namespace
+
+// 进程初始 api_==nullptr，触发完整 artifact 选择路径。
+// 同时在 artifact 目录中放置各种无效/不匹配 manifest，覆盖错误分支。
+TEST_F(UtestFusionPassExecutor, ArtifactSelector_FullSelectionPath) {
+  const auto artifact_root = GetArtifactRootDir();
+  ASSERT_FALSE(artifact_root.empty());
+
+  // 1. 无效 JSON → 覆盖 LoadArtifactManifest JSON 解析失败分支
+  ScopedBadManifest bad_json(artifact_root, "ut_bad_json", "this is not json!!!");
+
+  // 2. 缺少必要字段 → 覆盖 GetJsonString/GetJsonUint32 缺字段分支
+  ScopedBadManifest bad_fields(artifact_root, "ut_bad_fields",
+      R"({"python_tag": "cp313"})");
+
+  // 3. 缺少 artifacts 对象 → 覆盖 artifacts 缺失分支
+  ScopedBadManifest bad_artifacts(artifact_root, "ut_bad_artifacts",
+      R"({"python_tag": "cp313", "platform": "linux-x86_64", "bridge_abi": 1})");
+
+  // 4. bridge/native 路径不存在 → 覆盖 RealPath 返回空分支
+  ScopedBadManifest missing_files(artifact_root, "ut_missing_files",
+      R"({"python_tag": "cp313", "platform": "linux-x86_64", "bridge_abi": 1,)"
+      R"( "artifacts": {"bridge": "no_such_bridge.so", "native": "no_such_native.so"}})");
+
+  // 5. python_tag 不匹配 → 覆盖 AppendMatchedArtifactCandidate tag 不匹配分支
+  ScopedBadManifest wrong_tag(artifact_root, "ut_wrong_tag",
+      R"({"python_tag": "cp27", "platform": "linux-x86_64", "bridge_abi": 1,)"
+      R"( "artifacts": {"bridge": "dummy_bridge.so", "native": "dummy_native.so"}})",
+      true);
+
+  // 6. platform 不匹配 → 覆盖 AppendMatchedArtifactCandidate platform 不匹配分支
+  ScopedBadManifest wrong_platform(artifact_root, "ut_wrong_platform",
+      R"({"python_tag": "cp313", "platform": "linux-abc123", "bridge_abi": 1,)"
+      R"( "artifacts": {"bridge": "dummy_bridge.so", "native": "dummy_native.so"}})",
+      true);
+
+  // 7. bridge_abi 不匹配 → 覆盖 AppendMatchedArtifactCandidate abi 不匹配分支
+  ScopedBadManifest wrong_abi(artifact_root, "ut_wrong_abi",
+      R"({"python_tag": "cp313", "platform": "linux-x86_64", "bridge_abi": 99999,)"
+      R"( "artifacts": {"bridge": "dummy_bridge.so", "native": "dummy_native.so"}})",
+      true);
+
+  // 8. 空字符串字段 → 覆盖 GetJsonString 空值分支
+  ScopedBadManifest empty_tag(artifact_root, "ut_empty_tag",
+      R"({"python_tag": "", "platform": "linux-x86_64", "bridge_abi": 1,)"
+      R"( "artifacts": {"bridge": "dummy_bridge.so", "native": "dummy_native.so"}})",
+      true);
+
+  // 9. bridge_abi 类型错误（字符串而非整数）→ 覆盖 GetJsonUint32 失败分支
+  ScopedBadManifest bad_abi_type(artifact_root, "ut_bad_abi_type",
+      R"({"python_tag": "cp313", "platform": "linux-x86_64", "bridge_abi": "not_a_number",)"
+      R"( "artifacts": {"bridge": "dummy_bridge.so", "native": "dummy_native.so"}})",
+      true);
+
+  // 10. artifacts 不是对象 → 覆盖 is_object 检查分支
+  ScopedBadManifest bad_artifacts_type(artifact_root, "ut_bad_art_type",
+      R"({"python_tag": "cp313", "platform": "linux-x86_64", "bridge_abi": 1, "artifacts": "string"})");
+
+  // 11. 不可读的 manifest → 覆盖 ReadTextFile ifstream 打开失败分支
+  ScopedBadManifest unreadable(artifact_root, "ut_unreadable",
+      R"({"python_tag": "cp313", "platform": "linux-x86_64", "bridge_abi": 1,)"
+      R"( "artifacts": {"bridge": "dummy_bridge.so", "native": "dummy_native.so"}})",
+      true);
+  chmod((unreadable.dir_path + "/manifest.json").c_str(), 0000);
+
+  const auto ret = RegisterPythonPassesFromPlugin();
+  EXPECT_EQ(ret, SUCCESS);
+}
+
+// api_ 已加载，Register 复用 singleton 直接返回 SUCCESS。
+TEST_F(UtestFusionPassExecutor, ArtifactSelector_RegisterWithLoadedBridge) {
+  const auto ret = RegisterPythonPassesFromPlugin();
+  EXPECT_EQ(ret, SUCCESS);
+}
+
+// 连续两次 Register：首次 EnsureLoaded，第二次复用 singleton。
+TEST_F(UtestFusionPassExecutor, ArtifactSelector_DoubleRegister) {
+  const auto ret1 = RegisterPythonPassesFromPlugin();
+  EXPECT_EQ(ret1, SUCCESS);
+  const auto ret2 = RegisterPythonPassesFromPlugin();
+  EXPECT_EQ(ret2, SUCCESS);
+}
+
+// Unload 后 Register：Unload 不重置 api_，Register 复用已加载 bridge。
+TEST_F(UtestFusionPassExecutor, ArtifactSelector_UnloadThenRegister) {
+  const auto ret1 = RegisterPythonPassesFromPlugin();
+  EXPECT_EQ(ret1, SUCCESS);
+  UnloadPythonPasses();
+  const auto ret2 = RegisterPythonPassesFromPlugin();
+  EXPECT_EQ(ret2, SUCCESS);
+}
+
 /**
  * single node match
  *      data

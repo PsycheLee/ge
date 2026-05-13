@@ -203,6 +203,15 @@ add_executable(graph_engine_compile_test
 # 安装 ge_py wheel 到 ST 测试专用目录（用于 fusion_pass_executor_unittest）
 set(ST_FUSION_PASS_PY_INSTALL_DIR ${CMAKE_CURRENT_BINARY_DIR}/st_fusion_pass_py_install)
 
+# Compute python pass artifact set name for bridge loader path derivation
+execute_process(
+    COMMAND ${HI_PYTHON} -c "import sys; print(f'cp{sys.version_info.major}{sys.version_info.minor}')"
+    OUTPUT_VARIABLE ST_PY_PASS_PYTHON_TAG
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+)
+string(TOLOWER "${CMAKE_SYSTEM_NAME}" ST_PY_PASS_SYSTEM_NAME)
+set(ST_PY_PASS_ARTIFACT_SET_NAME "${ST_PY_PASS_PYTHON_TAG}-${ST_PY_PASS_SYSTEM_NAME}-${CMAKE_SYSTEM_PROCESSOR}")
+
 add_custom_command(
     OUTPUT ${ST_FUSION_PASS_PY_INSTALL_DIR}/.installed
     COMMAND ${CMAKE_COMMAND} -E remove_directory ${ST_FUSION_PASS_PY_INSTALL_DIR}
@@ -214,6 +223,8 @@ add_custom_command(
     COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:eager_style_graph_builder_base> ${ST_FUSION_PASS_PY_INSTALL_DIR}/ge/_capi/
     COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_BINARY_DIR}/tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test/output/lib64/libes_ut_test.so ${ST_FUSION_PASS_PY_INSTALL_DIR}/ge/_capi/
     COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:_ge_pass_native> ${ST_FUSION_PASS_PY_INSTALL_DIR}/ge/passes/
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${ST_FUSION_PASS_PY_INSTALL_DIR}/ge/passes/python_pass_artifacts/ ${CMAKE_BINARY_DIR}/python/site-packages/ge/passes/python_pass_artifacts/
+    COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_BINARY_DIR}/api/python/ge/python_pass_artifact_manifest.json ${CMAKE_BINARY_DIR}/python/site-packages/ge/passes/python_pass_artifacts/${ST_PY_PASS_ARTIFACT_SET_NAME}/manifest.json
     COMMAND ${CMAKE_COMMAND} -E touch ${ST_FUSION_PASS_PY_INSTALL_DIR}/.installed
     DEPENDS ge_python eager_style_graph_builder_base es_ut_test _ge_pass_native
     COMMENT "Installing ge-py wheel for graph_engine_compile_test"

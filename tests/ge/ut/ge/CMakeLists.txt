@@ -986,6 +986,15 @@ target_link_options(ut_fusion_pass_executor_utest PRIVATE
 # 安装 ge_py wheel 到测试专用目录
 set(FUSION_PASS_PY_INSTALL_DIR ${CMAKE_CURRENT_BINARY_DIR}/fusion_pass_py_install)
 
+# Compute python pass artifact set name for bridge loader path derivation
+execute_process(
+    COMMAND ${HI_PYTHON} -c "import sys; print(f'cp{sys.version_info.major}{sys.version_info.minor}')"
+    OUTPUT_VARIABLE UT_PY_PASS_PYTHON_TAG
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+)
+string(TOLOWER "${CMAKE_SYSTEM_NAME}" UT_PY_PASS_SYSTEM_NAME)
+set(UT_PY_PASS_ARTIFACT_SET_NAME "${UT_PY_PASS_PYTHON_TAG}-${UT_PY_PASS_SYSTEM_NAME}-${CMAKE_SYSTEM_PROCESSOR}")
+
 add_custom_command(
     OUTPUT ${FUSION_PASS_PY_INSTALL_DIR}/.installed
     COMMAND ${CMAKE_COMMAND} -E remove_directory ${FUSION_PASS_PY_INSTALL_DIR}
@@ -997,6 +1006,11 @@ add_custom_command(
     COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:eager_style_graph_builder_base> ${FUSION_PASS_PY_INSTALL_DIR}/ge/_capi/
     COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_BINARY_DIR}/tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test/output/lib64/libes_ut_test.so ${FUSION_PASS_PY_INSTALL_DIR}/ge/_capi/
     COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:_ge_pass_native> ${FUSION_PASS_PY_INSTALL_DIR}/ge/passes/
+    # Create artifact directory structure for python pass bridge loader
+    # dladdr(&RegisterPythonPassesFromPlugin) returns build_ut/compiler/libge_compiler.so,
+    # so install_root=build_ut, first candidate=build_ut/python/site-packages/ge/passes/python_pass_artifacts
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${FUSION_PASS_PY_INSTALL_DIR}/ge/passes/python_pass_artifacts/ ${CMAKE_BINARY_DIR}/python/site-packages/ge/passes/python_pass_artifacts/
+    COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_BINARY_DIR}/api/python/ge/python_pass_artifact_manifest.json ${CMAKE_BINARY_DIR}/python/site-packages/ge/passes/python_pass_artifacts/${UT_PY_PASS_ARTIFACT_SET_NAME}/manifest.json
     COMMAND ${CMAKE_COMMAND} -E touch ${FUSION_PASS_PY_INSTALL_DIR}/.installed
     DEPENDS ge_python eager_style_graph_builder_base es_ut_test _ge_pass_native
     COMMENT "Installing ge-py wheel for fusion_pass_executor_utest"
