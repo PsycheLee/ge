@@ -246,8 +246,8 @@ bool CheckMdlConfigHandle(const aclmdlConfigHandle *const handle)
 }
 } // namespace acl
 
-aclError GetDynamicTensorInfoHelp(aclmdlDesc *const modelDesc, const int32_t dynamicType,
-                                  const std::vector<std::vector<int64_t>> &batchInfo)
+static aclError GetDynamicTensorInfoHelp(aclmdlDesc *const modelDesc, const int32_t dynamicType,
+                                         const std::vector<std::vector<int64_t>> &batchInfo)
 {
     if (batchInfo.empty()) {
         ACL_LOG_INFO("model is not dynamic, batchInfo is empty, modelId[%u]", modelDesc->modelId);
