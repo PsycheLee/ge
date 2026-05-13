@@ -75,10 +75,17 @@ Status ModelDumpManager::IsDataDumpEnabled(const char* op_name, uint8_t* is_data
   }
 
   const char* safe_op_name = (op_name != nullptr) ? op_name : "";
-  const bool need_dump = DumpConfig::Instance().IsDataDumpEnabled() &&
-                         DumpConfig::Instance().IsOpNeedDump(safe_op_name);
-  GELOGD("IsDataDumpEnabled: op_name=%s, need_dump=%u", safe_op_name, need_dump);
-  *is_data_dump = need_dump ? 1U : 0U;
+
+  // 对齐 v1 KernelTaskInfo.is_data_dump_ 的判断逻辑：
+  // is_data_dump_ 是纯 data dump 相关的，只判断：
+  // 1. data dump 开关已启用
+  // 2. 算子在 dump layer/list 配置中
+  const bool need_data_dump = DumpConfig::Instance().IsDataDumpEnabled() &&
+                              DumpConfig::Instance().IsOpNeedDump(safe_op_name);
+
+  GELOGD("IsDataDumpEnabled: op_name=%s, need_data_dump=%u",
+         safe_op_name, static_cast<uint32_t>(need_data_dump));
+  *is_data_dump = need_data_dump ? 1U : 0U;
   return SUCCESS;
 }
 
