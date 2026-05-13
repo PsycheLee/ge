@@ -1297,7 +1297,7 @@ HcclResult HcomOpsKernelInfoStore::GetInputCCLbufPtrAndIndirectInCCLbufPtr(const
     }
   } else {
     char *group = nullptr;
-    CHK_RET(GetGroupNameByOpBaseHcom(hcomComm, &group));
+    CHK_RET(HcomGetGroupNameByOpBase(hcomComm, &group));
     CHK_RET(GetInCCLbuffer(group, commInputPtr, commInputSize));
     if (commInputPtr == nullptr || commInputSize == 0) {
       CHK_RET(HcomCreateCommCCLbuffer(group));
