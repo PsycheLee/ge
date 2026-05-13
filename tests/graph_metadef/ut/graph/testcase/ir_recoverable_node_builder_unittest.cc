@@ -880,4 +880,221 @@ TEST_F(IrRecoverableNodeBuilderTest, BuildNetOutputNode_SkipsIrValidation) {
   EXPECT_TRUE(op_desc->GetIrOutputs().empty());
 }
 
+// ===== nullptr guard 分支测试 =====
+
+// Type(nullptr)：不应设置 type_，Build 时应报 "Type must be set"
+TEST_F(IrRecoverableNodeBuilderTest, BuildWithTypeNullptr_ReturnsNullptr) {
+  Graph graph("test_graph");
+  AscendString error_msg;
+
+  auto node = IrRecoverableNodeBuilder(graph)
+      .Type(nullptr)
+      .Name("node")
+      .AddInput("x1")
+      .AddOutput("y")
+      .Build(error_msg);
+
+  EXPECT_EQ(node, nullptr);
+  EXPECT_NE(error_msg.GetString(), nullptr);
+  EXPECT_NE(std::string(error_msg.GetString()).find("Type"), std::string::npos);
+}
+
+// Name(nullptr)：不应设置 name_，但 Build 仍可成功（name_ 为空合法）
+TEST_F(IrRecoverableNodeBuilderTest, BuildWithNameNullptr_StillSucceeds) {
+  Graph graph("test_graph");
+  AscendString error_msg;
+
+  auto node = IrRecoverableNodeBuilder(graph)
+      .Type("TestAddForIRBuilder")
+      .Name(nullptr)
+      .AddInput("x1")
+      .AddInput("x2")
+      .AddOutput("y")
+      .Build(error_msg);
+
+  ASSERT_NE(node, nullptr);
+}
+
+// AddInput(nullptr)：不应添加输入，导致缺少必选输入
+TEST_F(IrRecoverableNodeBuilderTest, BuildWithAddInputNullptr_MissingInput) {
+  Graph graph("test_graph");
+  AscendString error_msg;
+
+  auto node = IrRecoverableNodeBuilder(graph)
+      .Type("TestAddForIRBuilder")
+      .Name("node")
+      .AddInput(nullptr)
+      .AddInput("x1")
+      .AddInput("x2")
+      .AddOutput("y")
+      .Build(error_msg);
+
+  // nullptr input 被跳过，inputs_ 只有 x1, x2，构建应成功
+  ASSERT_NE(node, nullptr);
+}
+
+// AddInput(nullptr, desc)：不应添加输入
+TEST_F(IrRecoverableNodeBuilderTest, BuildWithAddInputDescNullptr_Skipped) {
+  Graph graph("test_graph");
+  AscendString error_msg;
+
+  TensorDesc desc(Shape({3, 4}), FORMAT_ND, DT_FLOAT);
+
+  auto node = IrRecoverableNodeBuilder(graph)
+      .Type("TestAddForIRBuilder")
+      .Name("node")
+      .AddInput(nullptr, desc)
+      .AddInput("x1")
+      .AddInput("x2")
+      .AddOutput("y")
+      .Build(error_msg);
+
+  ASSERT_NE(node, nullptr);
+}
+
+// AddOutput(nullptr)：不应添加输出
+TEST_F(IrRecoverableNodeBuilderTest, BuildWithAddOutputNullptr_MissingOutput) {
+  Graph graph("test_graph");
+  AscendString error_msg;
+
+  auto node = IrRecoverableNodeBuilder(graph)
+      .Type("TestAddForIRBuilder")
+      .Name("node")
+      .AddInput("x1")
+      .AddInput("x2")
+      .AddOutput(nullptr)
+      .Build(error_msg);
+
+  // nullptr output 被跳过，outputs_ 为空，缺少必选输出 y
+  EXPECT_EQ(node, nullptr);
+  EXPECT_NE(error_msg.GetString(), nullptr);
+  EXPECT_NE(std::string(error_msg.GetString()).find("Missing required output"), std::string::npos);
+}
+
+// AddOutput(nullptr, desc)：不应添加输出
+TEST_F(IrRecoverableNodeBuilderTest, BuildWithAddOutputDescNullptr_Skipped) {
+  Graph graph("test_graph");
+  AscendString error_msg;
+
+  TensorDesc desc(Shape({3, 4}), FORMAT_ND, DT_FLOAT);
+
+  auto node = IrRecoverableNodeBuilder(graph)
+      .Type("TestAddForIRBuilder")
+      .Name("node")
+      .AddInput("x1")
+      .AddInput("x2")
+      .AddOutput(nullptr, desc)
+      .Build(error_msg);
+
+  EXPECT_EQ(node, nullptr);
+  EXPECT_NE(error_msg.GetString(), nullptr);
+}
+
+// Attr(nullptr, value)：不应添加属性
+TEST_F(IrRecoverableNodeBuilderTest, BuildWithAttrNameNullptr_Skipped) {
+  Graph graph("test_graph");
+  AscendString error_msg;
+
+  AttrValue val;
+  val.SetAttrValue(static_cast<int64_t>(42));
+
+  auto node = IrRecoverableNodeBuilder(graph)
+      .Type("TestAddForIRBuilder")
+      .Name("node")
+      .AddInput("x1")
+      .AddInput("x2")
+      .AddOutput("y")
+      .Attr(nullptr, val)
+      .Build(error_msg);
+
+  ASSERT_NE(node, nullptr);
+  // Attr 未被设置，axis 应保留默认值 0
+  int64_t axis_val = -1;
+  AscendString axis_name("axis");
+  EXPECT_EQ(node->GetAttr(axis_name, axis_val), GRAPH_SUCCESS);
+  EXPECT_EQ(axis_val, 0);
+}
+
+// Attr(name, empty_value)：value.impl == nullptr 时不添加
+TEST_F(IrRecoverableNodeBuilderTest, BuildWithAttrEmptyValue_Skipped) {
+  Graph graph("test_graph");
+  AscendString error_msg;
+
+  AttrValue empty_val;  // impl 为 nullptr
+
+  auto node = IrRecoverableNodeBuilder(graph)
+      .Type("TestAddForIRBuilder")
+      .Name("node")
+      .AddInput("x1")
+      .AddInput("x2")
+      .AddOutput("y")
+      .Attr("axis", empty_val)
+      .Build(error_msg);
+
+  ASSERT_NE(node, nullptr);
+  // Attr 未被设置，axis 应保留默认值 0
+  int64_t axis_val = -1;
+  AscendString axis_name("axis");
+  EXPECT_EQ(node->GetAttr(axis_name, axis_val), GRAPH_SUCCESS);
+  EXPECT_EQ(axis_val, 0);
+}
+
+// 带描述的 AddOutput(name, desc) 路径
+TEST_F(IrRecoverableNodeBuilderTest, BuildWithOutputTensorDesc) {
+  Graph graph("test_graph");
+  AscendString error_msg;
+
+  TensorDesc y_desc(Shape({3, 4}), FORMAT_ND, DT_FLOAT);
+
+  auto node = IrRecoverableNodeBuilder(graph)
+      .Type("TestAddForIRBuilder")
+      .Name("add_node")
+      .AddInput("x1")
+      .AddInput("x2")
+      .AddOutput("y", y_desc)
+      .Build(error_msg);
+
+  ASSERT_NE(node, nullptr);
+
+  OpDescChecker(*node)
+      .CheckOutputSize(1U)
+      .CheckOutputDesc(0U, DT_FLOAT, FORMAT_ND, {3, 4});
+}
+
+// 动态输入只添加一个实例
+TEST_F(IrRecoverableNodeBuilderTest, BuildDynamicInputSingle) {
+  Graph graph("test_graph");
+  AscendString error_msg;
+
+  auto node = IrRecoverableNodeBuilder(graph)
+      .Type("TestDynamicForIRBuilder")
+      .Name("dynamic_node")
+      .AddInput("x0")
+      .AddOutput("y0")
+      .Build(error_msg);
+
+  ASSERT_NE(node, nullptr) << "Build failed: " << (error_msg.GetString() != nullptr ? error_msg.GetString() : "");
+
+  OpDescChecker(*node)
+      .CheckInputSize(1U, 1U)
+      .CheckOutputSize(1U)
+      .CheckIrInputs({{"x", kIrInputDynamic}})
+      .CheckIrOutputs({{"y", kIrOutputDynamic}});
+}
+
+// 无名称构建（name_ 为空）
+TEST_F(IrRecoverableNodeBuilderTest, BuildWithoutName_Succeeds) {
+  Graph graph("test_graph");
+  AscendString error_msg;
+
+  auto node = IrRecoverableNodeBuilder(graph)
+      .Type("TestAddForIRBuilder")
+      .AddInput("x1")
+      .AddInput("x2")
+      .AddOutput("y")
+      .Build(error_msg);
+
+  ASSERT_NE(node, nullptr);
+}
+
 }  // namespace ge
