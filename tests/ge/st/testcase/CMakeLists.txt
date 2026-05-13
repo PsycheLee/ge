@@ -191,6 +191,7 @@ add_executable(graph_engine_compile_test
         "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/pass/decompose_pass_unittest.cc"
         "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/pass/reg_pass_unittest.cc"
         "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/pass/fusion_pass_executor_unittest.cc"
+        "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/pass/python_pass_bridge_loader_detail_unittest.cc"
         "${AIR_CODE_DIR}/tests/ge/st/testcase/test_autofuse_offline.cc"
         "${AIR_CODE_DIR}/tests/ge/st/testcase/test_v1_loop.cc"
         "${AIR_CODE_DIR}/tests/ge/st/testcase/test_deleted_op.cc"

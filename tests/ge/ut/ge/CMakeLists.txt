@@ -917,6 +917,7 @@ set_tests_properties(ut_libge_others_utest PROPERTIES LABELS "ut;ge_common;ut_li
 add_executable(ut_fusion_pass_executor_utest
     ${COMMON_TEST_FILES}
     "fusion/pass/fusion_pass_executor_unittest.cc"
+    "fusion/pass/python_pass_bridge_loader_detail_unittest.cc"
 )
 
 add_dependencies(ut_fusion_pass_executor_utest

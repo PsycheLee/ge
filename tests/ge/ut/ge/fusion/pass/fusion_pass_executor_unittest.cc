@@ -662,11 +662,63 @@ TEST_F(UtestFusionPassExecutor, ArtifactSelector_FullSelectionPath) {
       true);
   chmod((unreadable.dir_path + "/manifest.json").c_str(), 0000);
 
+  // 12. 匹配 tag/platform/abi 但 bridge 是假文件（非有效 .so）
+  //     → 覆盖 TryLoadCandidate 中 dlopen 失败分支（real_path 有效但 dlopen 失败）
+  //     放在根目录级别的 manifest，会被 AppendManifestCandidatesFromRoot 首先扫描到
+  //     测试结束时手动清理根目录 manifest 和假文件
+  const std::string root_manifest = artifact_root + "/manifest.json";
+  WriteTextFile(root_manifest,
+      R"({"python_tag": "cp313", "platform": "linux-x86_64", "bridge_abi": 1,)"
+      R"( "artifacts": {"bridge": "fake_bridge.so", "native": "fake_native.so"}})");
+  WriteTextFile(artifact_root + "/fake_bridge.so", "not a real shared library");
+  WriteTextFile(artifact_root + "/fake_native.so", "not a real native module");
+  chmod((artifact_root + "/fake_bridge.so").c_str(), 0755);
+  chmod((artifact_root + "/fake_native.so").c_str(), 0755);
+
+  // 13. 临时移走真 bridge.so，使 EnsureLoaded 所有候选失败
+  //     → 覆盖 TryLoadCandidate 的 dlopen 失败（行 188,190），
+  //       EnsureLoaded 返回 FAILED（行 228,229），
+  //       Register 返回失败（行 105）
+  Dl_info dl_info{};
+  const bool has_dladdr = (dladdr(reinterpret_cast<void *>(RegisterPythonPassesFromPlugin), &dl_info) != 0)
+                          && (dl_info.dli_fname != nullptr);
+  std::string real_bridge_path;
+  std::string hidden_bridge_path;
+  std::string artifact_bridge_path;
+  std::string artifact_bridge_hidden;
+  if (has_dladdr) {
+    const std::string lib_dir = TestDirName(dl_info.dli_fname);
+    real_bridge_path = lib_dir + "/libge_python_pass_bridge.so";
+    hidden_bridge_path = real_bridge_path + ".ut_hidden";
+    // 重命名 compiler 目录中的真 bridge.so
+    (void)rename(real_bridge_path.c_str(), hidden_bridge_path.c_str());
+    // 同时重命名 artifact 目录中的真 bridge.so（被 add_custom_command 复制到 manifest 目录）
+    artifact_bridge_path = artifact_root + "/cp313-linux-x86_64/libge_python_pass_bridge.so";
+    artifact_bridge_hidden = artifact_bridge_path + ".ut_hidden";
+    (void)rename(artifact_bridge_path.c_str(), artifact_bridge_hidden.c_str());
+  }
+
+  // 第一次注册：所有候选失败（假 .so dlopen 失败，真 .so 被移走）
+  const auto ret1 = RegisterPythonPassesFromPlugin();
+  EXPECT_EQ(ret1, FAILED);
+
+  // 恢复真 bridge.so
+  if (!hidden_bridge_path.empty()) {
+    (void)rename(hidden_bridge_path.c_str(), real_bridge_path.c_str());
+  }
+  if (!artifact_bridge_hidden.empty()) {
+    (void)rename(artifact_bridge_hidden.c_str(), artifact_bridge_path.c_str());
+  }
+
+  // 第二次注册：真 bridge.so 恢复后成功加载
   const auto ret = RegisterPythonPassesFromPlugin();
   EXPECT_EQ(ret, SUCCESS);
-}
 
-// api_ 已加载，Register 复用 singleton 直接返回 SUCCESS。
+  // 清理根目录的假 manifest 和假文件
+  (void)unlink(root_manifest.c_str());
+  (void)unlink((artifact_root + "/fake_bridge.so").c_str());
+  (void)unlink((artifact_root + "/fake_native.so").c_str());
+}
 TEST_F(UtestFusionPassExecutor, ArtifactSelector_RegisterWithLoadedBridge) {
   const auto ret = RegisterPythonPassesFromPlugin();
   EXPECT_EQ(ret, SUCCESS);

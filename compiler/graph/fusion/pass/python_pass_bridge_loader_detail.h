@@ -1,0 +1,426 @@
+/**
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * CANN Open Software License License Version 2.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
+
+#ifndef GE_COMPILER_GRAPH_FUSION_PASS_PYTHON_PASS_BRIDGE_LOADER_DETAIL_H_
+#define GE_COMPILER_GRAPH_FUSION_PASS_PYTHON_PASS_BRIDGE_LOADER_DETAIL_H_
+
+#include <cstdint>
+#include <cstdio>
+#include <dirent.h>
+#include <fstream>
+#include <iterator>
+#include <sstream>
+#include <string>
+#include <sys/utsname.h>
+#include <vector>
+
+#include "nlohmann/json.hpp"
+#include "graph_metadef/graph/utils/file_utils.h"
+#include "framework/common/debug/ge_log.h"
+
+namespace ge {
+namespace fusion {
+namespace detail {
+
+struct PythonRuntimeKey {
+  bool has_python_symbols{false};
+  bool is_initialized{false};
+  std::string python_tag;
+  std::string version;
+  std::string source;
+
+  std::string ToString() const {
+    if (python_tag.empty() && version.empty()) {
+      return source.empty() ? "unresolved" : source;
+    }
+    return "source[" + (source.empty() ? "unknown" : source) + "], python_tag[" +
+           (python_tag.empty() ? "unknown" : python_tag) + "], initialized[" +
+           (is_initialized ? "1" : "0") + "], version[" + version + "]";
+  }
+};
+
+struct PythonPassArtifactSet {
+  std::string root;
+  std::string manifest_path;
+  std::string python_tag;
+  std::string platform;
+  uint32_t bridge_abi{0U};
+  std::string bridge_path;
+  std::string native_module_path;
+};
+
+inline bool ParseLeadingNumber(const char *&cursor, int &value) {
+  if ((cursor == nullptr) || (std::isdigit(static_cast<unsigned char>(*cursor)) == 0)) {
+    return false;
+  }
+  int result = 0;
+  while (std::isdigit(static_cast<unsigned char>(*cursor)) != 0) {
+    result = (result * 10) + (*cursor - '0');
+    ++cursor;
+  }
+  value = result;
+  return true;
+}
+
+inline std::string ParsePythonTag(const char *version) {
+  if (version == nullptr) {
+    return "";
+  }
+  const char *cursor = version;
+  int major = 0;
+  int minor = 0;
+  if (!ParseLeadingNumber(cursor, major) || (*cursor != '.')) {
+    return "";
+  }
+  ++cursor;
+  if (!ParseLeadingNumber(cursor, minor)) {
+    return "";
+  }
+  return "cp" + std::to_string(major) + std::to_string(minor);
+}
+
+inline std::string FirstLine(const std::string &content) {
+  const auto pos = content.find('\n');
+  return (pos == std::string::npos) ? content : content.substr(0U, pos);
+}
+
+inline std::string SecondLine(const std::string &content) {
+  const auto first_end = content.find('\n');
+  if (first_end == std::string::npos) {
+    return "";
+  }
+  const auto second_end = content.find('\n', first_end + 1U);
+  if (second_end == std::string::npos) {
+    return content.substr(first_end + 1U);
+  }
+  return content.substr(first_end + 1U, second_end - first_end - 1U);
+}
+
+inline bool ReadCommandOutput(const std::string &command, std::string &output) {
+  FILE *fp = popen(command.c_str(), "r");
+  if (fp == nullptr) {
+    return false;
+  }
+  char buffer[256] = {0};
+  while (fgets(buffer, sizeof(buffer), fp) != nullptr) {
+    output += buffer;
+  }
+  const auto ret = pclose(fp);
+  return (ret == 0) && (!output.empty());
+}
+
+constexpr const char *kPyIsInitializedSymbol = "Py_IsInitialized";
+constexpr const char *kPyGetVersionSymbol = "Py_GetVersion";
+constexpr const char *kPythonRuntimeProbeScript =
+    " -c \"import sys; print('cp%d%d' % sys.version_info[:2]); print(sys.version.split()[0])\" 2>/dev/null";
+
+inline PythonRuntimeKey ResolveLoadedPythonRuntimeKey() {
+  using PyIsInitializedFn = int (*)();
+  using PyGetVersionFn = const char *(*)();
+  auto *py_is_initialized = reinterpret_cast<PyIsInitializedFn>(dlsym(RTLD_DEFAULT, kPyIsInitializedSymbol));
+  auto *py_get_version = reinterpret_cast<PyGetVersionFn>(dlsym(RTLD_DEFAULT, kPyGetVersionSymbol));
+  PythonRuntimeKey runtime_key;
+  runtime_key.has_python_symbols = (py_is_initialized != nullptr) && (py_get_version != nullptr);
+  if (!runtime_key.has_python_symbols) {
+    runtime_key.source = "unresolved(no loaded Py_* symbols)";
+    return runtime_key;
+  }
+  runtime_key.source = "loaded Py_* symbols";
+  runtime_key.is_initialized = (py_is_initialized() != 0);
+  const char *version = py_get_version();
+  runtime_key.version = (version == nullptr) ? "" : version;
+  runtime_key.python_tag = ParsePythonTag(version);
+  return runtime_key;
+}
+
+inline bool ProbePythonRuntimeFromCommand(const char *python_command, PythonRuntimeKey &runtime_key) {
+  std::string output;
+  if (!ReadCommandOutput(std::string(python_command) + kPythonRuntimeProbeScript, output)) {
+    return false;
+  }
+  const auto python_tag = FirstLine(output);
+  if (python_tag.empty()) {
+    return false;
+  }
+  runtime_key = PythonRuntimeKey{};
+  runtime_key.python_tag = python_tag;
+  runtime_key.version = SecondLine(output);
+  runtime_key.source = std::string("PATH command[") + python_command + "]";
+  return true;
+}
+
+inline PythonRuntimeKey ResolveTargetPythonRuntimeKey() {
+  auto runtime_key = ResolveLoadedPythonRuntimeKey();
+  if (!runtime_key.python_tag.empty()) {
+    return runtime_key;
+  }
+  PythonRuntimeKey probed_key;
+  if (ProbePythonRuntimeFromCommand("python3", probed_key) || ProbePythonRuntimeFromCommand("python", probed_key)) {
+    return probed_key;
+  }
+  return runtime_key;
+}
+
+constexpr const char *kPythonFusionPassBridgeLibName = "libge_python_pass_bridge.so";
+constexpr uint32_t kPythonFusionPassBridgeAbiVersionForTest = 1U;  // keep in sync with python_pass_bridge_c_api.h
+
+inline bool CheckLoadedPythonRuntimeKey(const PythonRuntimeKey &expected_key, const std::string &bridge_path) {
+  const auto loaded_key = ResolveLoadedPythonRuntimeKey();
+  GELOGI("Python pass runtime key after loading bridge candidate[%s]: %s.",
+         bridge_path.c_str(), loaded_key.ToString().c_str());
+  if (expected_key.python_tag.empty() || loaded_key.python_tag.empty()) {
+    return true;
+  }
+  if (loaded_key.python_tag == expected_key.python_tag) {
+    return true;
+  }
+  GELOGW("Loaded python pass bridge[%s] resolved python tag[%s], but expected[%s].",
+         bridge_path.c_str(), loaded_key.python_tag.c_str(), expected_key.python_tag.c_str());
+  return false;
+}
+
+inline std::string DirName(const std::string &path) {
+  const auto pos = path.find_last_of('/');
+  if (pos == std::string::npos) {
+    return ".";
+  }
+  if (pos == 0U) {
+    return "/";
+  }
+  return path.substr(0U, pos);
+}
+
+inline std::string BaseName(const std::string &path) {
+  const auto pos = path.find_last_of('/');
+  if (pos == std::string::npos) {
+    return path;
+  }
+  return path.substr(pos + 1U);
+}
+
+inline std::string JoinPath(const std::string &dir, const std::string &name) {
+  if (dir.empty()) {
+    return name;
+  }
+  if (dir.back() == '/') {
+    return dir + name;
+  }
+  return dir + "/" + name;
+}
+
+inline std::string CurrentPlatformTag() {
+  struct utsname uts {};
+  if ((uname(&uts) != 0) || (uts.machine[0] == '\0')) {
+    return "linux-unknown";
+  }
+  return "linux-" + std::string(uts.machine);
+}
+
+inline bool ReadTextFile(const std::string &file_path, std::string &content) {
+  const auto real_path = RealPath(file_path.c_str());
+  if (real_path.empty()) {
+    return false;
+  }
+  std::ifstream input(real_path);
+  if (!input.is_open()) {
+    return false;
+  }
+  content.assign(std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
+  return true;
+}
+
+inline bool GetJsonString(const nlohmann::json &json_obj, const char *field_name, std::string &value) {
+  const auto iter = json_obj.find(field_name);
+  if ((iter == json_obj.end()) || (!iter->is_string())) {
+    return false;
+  }
+  value = iter->get<std::string>();
+  return !value.empty();
+}
+
+inline bool GetJsonUint32(const nlohmann::json &json_obj, const char *field_name, uint32_t &value) {
+  const auto iter = json_obj.find(field_name);
+  if ((iter == json_obj.end()) || (!iter->is_number_unsigned())) {
+    return false;
+  }
+  value = iter->get<uint32_t>();
+  return true;
+}
+
+constexpr const char *kArtifactManifestName = "manifest.json";
+constexpr const char *kGePackageRelativePath = "python/site-packages/ge";
+constexpr const char *kPythonPassArtifactsRelativePath = "passes/python_pass_artifacts";
+
+inline bool LoadArtifactManifest(const std::string &manifest_path, PythonPassArtifactSet &artifact) {
+  std::string manifest_content;
+  if (!ReadTextFile(manifest_path, manifest_content)) {
+    GELOGI("Skip python pass artifact manifest[%s] because it cannot be read.", manifest_path.c_str());
+    return false;
+  }
+
+  nlohmann::json manifest;
+  try {
+    manifest = nlohmann::json::parse(manifest_content);
+  } catch (const nlohmann::json::exception &err) {
+    GELOGW("Skip python pass artifact manifest[%s] because json parse failed: %s",
+           manifest_path.c_str(), err.what());
+    return false;
+  }
+
+  const auto real_manifest_path = RealPath(manifest_path.c_str());
+  artifact = PythonPassArtifactSet{};
+  artifact.manifest_path = real_manifest_path;
+  artifact.root = DirName(real_manifest_path);
+  std::string bridge_rel_path;
+  std::string native_rel_path;
+  if (!GetJsonString(manifest, "python_tag", artifact.python_tag) ||
+      !GetJsonString(manifest, "platform", artifact.platform) ||
+      !GetJsonUint32(manifest, "bridge_abi", artifact.bridge_abi)) {
+    GELOGW("Skip python pass artifact manifest[%s] because required fields are missing.", manifest_path.c_str());
+    return false;
+  }
+  const auto artifact_iter = manifest.find("artifacts");
+  if ((artifact_iter == manifest.end()) || (!artifact_iter->is_object()) ||
+      !GetJsonString(*artifact_iter, "bridge", bridge_rel_path) ||
+      !GetJsonString(*artifact_iter, "native", native_rel_path)) {
+    GELOGW("Skip python pass artifact manifest[%s] because artifact paths are invalid.", manifest_path.c_str());
+    return false;
+  }
+
+  artifact.bridge_path = RealPath(JoinPath(artifact.root, bridge_rel_path).c_str());
+  artifact.native_module_path = RealPath(JoinPath(artifact.root, native_rel_path).c_str());
+  if (artifact.bridge_path.empty() || artifact.native_module_path.empty()) {
+    GELOGW("Skip python pass artifact manifest[%s] because bridge or native artifact is missing.",
+           manifest_path.c_str());
+    return false;
+  }
+  return true;
+}
+
+inline void AppendManifestCandidatesFromRoot(const std::string &root_path, std::vector<std::string> &manifest_paths) {
+  const auto real_root = RealPath(root_path.c_str());
+  if (real_root.empty()) {
+    GELOGI("Skip python pass artifact path[%s] because real path is invalid.", root_path.c_str());
+    return;
+  }
+
+  const auto root_manifest_path = JoinPath(real_root, kArtifactManifestName);
+  if (!RealPath(root_manifest_path.c_str()).empty()) {
+    manifest_paths.emplace_back(root_manifest_path);
+  }
+
+  DIR *dir = opendir(real_root.c_str());
+  if (dir == nullptr) {
+    return;
+  }
+  while (true) {
+    const auto *entry = readdir(dir);
+    if (entry == nullptr) {
+      break;
+    }
+    const std::string name = entry->d_name;
+    if ((name == ".") || (name == "..")) {
+      continue;
+    }
+    const auto child_manifest_path = JoinPath(JoinPath(real_root, name), kArtifactManifestName);
+    if (!RealPath(child_manifest_path.c_str()).empty()) {
+      manifest_paths.emplace_back(child_manifest_path);
+    }
+  }
+  (void)closedir(dir);
+}
+
+inline void AppendUniquePath(const std::string &path, std::vector<std::string> &paths) {
+  const auto real_path = RealPath(path.c_str());
+  if (real_path.empty()) {
+    return;
+  }
+  for (const auto &existing_path : paths) {
+    if (existing_path == real_path) {
+      return;
+    }
+  }
+  paths.emplace_back(real_path);
+}
+
+inline std::string GetLoaderLibraryPathBySymbol(const void *symbol_addr) {
+  Dl_info dl_info{};
+  if ((dladdr(const_cast<void *>(symbol_addr), &dl_info) == 0) ||
+      (dl_info.dli_fname == nullptr) || (dl_info.dli_fname[0] == '\0')) {
+    return "";
+  }
+  const auto real_path = RealPath(dl_info.dli_fname);
+  return real_path.empty() ? std::string(dl_info.dli_fname) : real_path;
+}
+
+struct BridgeLibraryCandidate {
+  std::string bridge_path;
+  std::string artifact_root;
+  std::string native_module_path;
+};
+
+inline std::vector<std::string> BuildGePackageDirCandidates(const std::string &loader_library_path) {
+  std::vector<std::string> ge_package_dirs;
+  if (loader_library_path.empty()) {
+    return ge_package_dirs;
+  }
+
+  const auto lib_dir = DirName(loader_library_path);
+  const auto install_root = DirName(lib_dir);
+  AppendUniquePath(JoinPath(install_root, kGePackageRelativePath), ge_package_dirs);
+  if (BaseName(lib_dir) == "_capi") {
+    AppendUniquePath(DirName(lib_dir), ge_package_dirs);
+  }
+  if (BaseName(lib_dir) == "ge") {
+    AppendUniquePath(lib_dir, ge_package_dirs);
+  }
+  return ge_package_dirs;
+}
+
+inline std::vector<std::string> BuildArtifactManifestCandidates(const std::string &loader_library_path) {
+  std::vector<std::string> manifest_paths;
+  for (const auto &ge_package_dir : BuildGePackageDirCandidates(loader_library_path)) {
+    AppendManifestCandidatesFromRoot(JoinPath(ge_package_dir, kPythonPassArtifactsRelativePath), manifest_paths);
+  }
+  return manifest_paths;
+}
+
+inline void AppendMatchedArtifactCandidate(const PythonRuntimeKey &runtime_key, const PythonPassArtifactSet &artifact,
+                                           const std::string &platform_tag,
+                                           std::vector<BridgeLibraryCandidate> &candidates) {
+  if (artifact.python_tag != runtime_key.python_tag) {
+    GELOGI("Skip python pass artifact[%s] because python tag[%s] does not match runtime[%s].",
+           artifact.root.c_str(), artifact.python_tag.c_str(), runtime_key.python_tag.c_str());
+    return;
+  }
+  if (artifact.platform != platform_tag) {
+    GELOGI("Skip python pass artifact[%s] because platform[%s] does not match runtime[%s].",
+           artifact.root.c_str(), artifact.platform.c_str(), platform_tag.c_str());
+    return;
+  }
+  if (artifact.bridge_abi != kPythonFusionPassBridgeAbiVersionForTest) {
+    GELOGI("Skip python pass artifact[%s] because bridge abi[%u] does not match runtime[%u].",
+           artifact.root.c_str(), artifact.bridge_abi, kPythonFusionPassBridgeAbiVersionForTest);
+    return;
+  }
+  candidates.push_back(BridgeLibraryCandidate{
+      artifact.bridge_path,
+      artifact.root,
+      artifact.native_module_path,
+  });
+  GELOGI("Found matching python pass artifact set root[%s], bridge[%s], native[%s].",
+         artifact.root.c_str(), artifact.bridge_path.c_str(), artifact.native_module_path.c_str());
+}
+
+}  // namespace detail
+}  // namespace fusion
+}  // namespace ge
+
+#endif  // GE_COMPILER_GRAPH_FUSION_PASS_PYTHON_PASS_BRIDGE_LOADER_DETAIL_H_
