@@ -498,7 +498,7 @@ checkopts() {
         ;;
       -h | --help)
         usage
-        exit 1
+        exit 0
         ;;
       -j)
         THREAD_NUM=$2
@@ -634,6 +634,7 @@ build_acl() {
               -DCMAKE_INSTALL_PREFIX=${OUTPUT_PATH} \
               -DASCEND_INSTALL_PATH=${ASCEND_INSTALL_PATH} \
               -DCANN_3RD_LIB_PATH=${CANN_3RD_LIB_PATH} \
+              -DENABLE_TEST=True \
               -DENABLE_ACL_COV=${ENABLE_ACL_COV} \
               -DENABLE_ACL_UT=${ENABLE_ACL_UT} \
               -DENABLE_C_COV=${ENABLE_C_COV} \
@@ -676,11 +677,21 @@ run_ut_acl() {
   rm -rf ${BASEPATH}/cov
   mkdir ${BASEPATH}/cov
   source ${BASEPATH}/scripts/support_multiple_versions_of_lcov.sh
-  lcov -c -d ${BUILD_RELATIVE_PATH}/tests/acl_ut/ut/acl -o cov/tmp.info
+
+  # Use version-appropriate lcov parameters
+  local lcov_params=""
+  local lcov_remove_params=""
+
+  if [ "$(get_lcov_major_version)" -ge 2 ]; then
+    lcov_params="--ignore-errors mismatch,unused,negative --rc geninfo_unexecuted_blocks=1"
+    lcov_remove_params="--ignore-errors mismatch,unused,negative"
+  fi
+
+  lcov -c -d ${BUILD_RELATIVE_PATH}/tests/acl_ut/ut/acl ${lcov_params} -o cov/tmp.info
   lcov -r cov/tmp.info '*/output/*' "*/${BUILD_RELATIVE_PATH}/opensrc/*" "*/${BUILD_RELATIVE_PATH}/proto/*" \
       '*/third_party/*' '*/tests/*' '/usr/local/*' '/usr/include/*' \
       "${ASCEND_INSTALL_PATH}/*" "${CANN_3RD_LIB_PATH}/*" \
-      -o cov/coverage.info $(add_lcov_ops_by_major_version 2 "--ignore-errors unused")
+      -o cov/coverage.info ${lcov_remove_params}
   cd ${BASEPATH}/cov
   genhtml coverage.info -o cov/html
 }

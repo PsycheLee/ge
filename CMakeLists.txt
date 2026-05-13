@@ -9,17 +9,32 @@
 # -----------------------------------------------------------------------------------------------------------
 
 cmake_minimum_required(VERSION 3.16)
+include(cmake/fetch_cann_cmake.cmake)
 project(CANN-GRAPH-ENGINE)
 
-set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+init_cann_project()
+
 set(BASE_DIR ${CMAKE_CURRENT_LIST_DIR})
 
-find_program(CCACHE_PROGRAM ccache)
-if(CCACHE_PROGRAM)
-    set(CMAKE_C_COMPILER_LAUNCHER ${CCACHE_PROGRAM})
-    set(CMAKE_CXX_COMPILER_LAUNCHER ${CCACHE_PROGRAM})
-endif(CCACHE_PROGRAM)
+# init_cann_project() redefines __FILE__ to filename-only via $(notdir), which breaks
+# tests that derive source directory paths from __FILE__ and fails on filenames with spaces.
+# In test mode, restore default compile commands to preserve __FILE__ full path.
+if(ENABLE_TEST OR ENABLE_GE_UT OR ENABLE_RT2_UT OR RUN_TEST)
+    set(CMAKE_CXX_COMPILE_OBJECT "<CMAKE_CXX_COMPILER> <DEFINES> <INCLUDES> <FLAGS> -o <OBJECT> -c <SOURCE>")
+    set(CMAKE_C_COMPILE_OBJECT "<CMAKE_C_COMPILER> <DEFINES> <INCLUDES> <FLAGS> -o <OBJECT> -c <SOURCE>")
+endif()
 
+set(SUPPORTED_COMPONENTS "ge-compiler;ge-executor;dflow-executor")
+if(DEFINED CANN_PACKAGES)
+    set(BUILD_COMPONENT "")
+    foreach(cann_pkg IN LISTS CANN_PACKAGES)
+        if("${cann_pkg}" IN_LIST SUPPORTED_COMPONENTS)
+            list(APPEND BUILD_COMPONENT "${cann_pkg}")
+        endif()
+    endforeach()
+elseif(NOT ENABLE_TEST AND (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC))
+    set(BUILD_COMPONENT "${SUPPORTED_COMPONENTS}")
+endif()
 if(DEFINED BUILD_COMPONENT)
     message(STATUS "Build pkgs in divided mode")
     option(BUILD_PKG_COMPONENT "Build pkgs in divided mode" TRUE)
@@ -200,10 +215,16 @@ else ()
 endif ()
 
 include(version.cmake)
-if(BUILD_COMPONENT)
-    check_pkg_build_deps(${BUILD_COMPONENT})
+if("ge-compiler" IN_LIST BUILD_COMPONENT)
+    check_cann_pkg_build_deps(ge-compiler)
 endif()
-add_version_info_targets()
+if("ge-executor" IN_LIST BUILD_COMPONENT)
+    check_cann_pkg_build_deps(ge-executor)
+endif()
+if("dflow-executor" IN_LIST BUILD_COMPONENT)
+    check_cann_pkg_build_deps(dflow-executor)
+endif()
+add_cann_version_info_targets()
 
 if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
     if (NOT DEFINED HI_PYTHON)
@@ -247,7 +268,7 @@ add_subdirectory(compiler)
 add_subdirectory(parser)
 add_subdirectory(dflow)
 
-if(DEFINED BUILD_COMPONENT)
+if(BUILD_COMPONENT)
     add_subdirectory(api/acl/acl_model)
     add_subdirectory(api/acl/acl_op_executor)
     add_subdirectory(api/acl/acl_cblas)
@@ -414,7 +435,7 @@ else ()
         add_dependencies(select_targets graph graph_base register exe_graph lowering rt2_registry_static)
     endif()
 
-    add_dependencies(select_targets fmk_parser parser_common _caffe_parser fmk_onnx_parser)
+    add_dependencies(select_targets fmk_parser parser_common _caffe_parser fmk_onnx_parser func2graph)
 
     if(MINDSPORE_MODE)
         add_dependencies(select_targets ge_common ge_common_base graph graph_base)
@@ -426,7 +447,7 @@ if (NOT BUILD_OPEN_PROJECT)
     if (ENABLE_OPEN_SRC)
         install(TARGETS gert ge_common ge_common_base ge_executor_shared davinci_executor hybrid_executor ge_runner
                 ge_runner_v2 dflow_runner data_flow_base
-                ge_compiler slice air_headers _caffe_parser fmk_onnx_parser fmk_parser parser_common
+                ge_compiler slice air_headers _caffe_parser fmk_onnx_parser fmk_parser parser_common func2graph
                 EXPORT air-targets
                 LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR} ${INSTALL_OPTIONAL} COMPONENT opensdk
                 ARCHIVE DESTINATION ${INSTALL_LIBRARY_DIR} ${INSTALL_OPTIONAL} COMPONENT opensdk
@@ -503,14 +524,14 @@ endif()
 
 if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
     message(STATUS "In test mode, skip installing")
-else ((BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC))
-    if(BUILD_PKG_COMPONENT)
+elseif (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
+    if(BUILD_COMPONENT)
         if (NOT MDC_COMPILE_RUNTIME)
             add_custom_target(ge-compiler)
             add_dependencies(ge-compiler parser_common aicore_utils fusion_pass op_compile_adapter aicpu_engine_common fmk_parser ge_compiler
                     fmk_onnx_parser opskernel ge_runner slice aicpu_const_folding llm_engine jit_exe _caffe_parser flow_graph aihac_autofusion
                     dflow_runner eager_style_graph_builder_base eager_style_graph_builder_base_static gen_esb aihac_ir aihac_ir_register
-                    aihac_symbolizer pyautofuse ge_python llm_datadist_python_v1 dataflow_python ge_python_pass_bridge)
+                    aihac_symbolizer pyautofuse ge_python llm_datadist_python_v1 dataflow_python ge_python_pass_bridge func2graph)
             add_dependencies(ge-compiler hcom_gradient_split_tune hcom_graph_adaptor hcom_opskernel_builder hcom_gradtune_opskernel_builder)
             add_dependencies(ge-compiler aicpu_ascend_engine aicpu_tf_engine dvpp_engine fe ffts ge_local_engine ge_local_opskernel_builder
                     host_cpu_opskernel_builder host_cpu_engine engine)
@@ -545,26 +566,24 @@ else ((BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC))
         add_dependencies(ge-compiler version_ge-compiler_info)
         add_dependencies(ge-executor version_ge-executor_info)
 
-        add_custom_target(dflow-executor)	 
-        add_dependencies(dflow-executor deployer_daemon npu_executor_main host_cpu_executor_main udf_dump	 
-                reader_writer udf_profiling flow_func built_in_flowfunc udf_executor) 
+        add_custom_target(dflow-executor)
+        add_dependencies(dflow-executor deployer_daemon npu_executor_main host_cpu_executor_main udf_dump
+                reader_writer udf_profiling flow_func built_in_flowfunc udf_executor)
         add_dependencies(dflow-executor version_dflow-executor_info)
-        if (DEFINED ENV{TOOLCHAIN_DIR} AND ENABLE_BUILD_DEVICE)
-            message(STATUS $ENV{TOOLCHAIN_DIR})
-            set(TOOLCHAIN_DIR $ENV{TOOLCHAIN_DIR})
+        if (ENABLE_BUILD_DEVICE)
             set(CHILD_INSTALL_DIR ${CMAKE_BINARY_DIR}/device_install)
-            cmake_print_variables(TOOLCHAIN_DIR ENABLE_SIGN CUSTOM_SIGN_SCRIPT)
+            cmake_print_variables(ENABLE_SIGN CUSTOM_SIGN_SCRIPT)
             if (NOT DEFINED TOP_DIR)
                 set(TOP_DIR ${CMAKE_SOURCE_DIR})
                 message(STATUS "TOP_DIR is not exists, set it to ${CMAKE_SOURCE_DIR}")
             endif ()
             include(ExternalProject)
             ExternalProject_Add(udf_device
-                    SOURCE_DIR ${CMAKE_SOURCE_DIR}/dflow/udf/cmake/device
+                    SOURCE_DIR ${CMAKE_SOURCE_DIR}/cmake/device
                     BINARY_DIR ${CMAKE_BINARY_DIR}/device_build
                     CMAKE_ARGS
                     -DTOP_DIR=${TOP_DIR}
-                    -DTOOLCHAIN_DIR=${TOOLCHAIN_DIR}
+                    -DTOOLCHAIN_DIR=${ASCEND_INSTALL_PATH}/toolkit/toolchain/hcc
                     -DCMAKE_INSTALL_PREFIX=${CHILD_INSTALL_DIR}
                     -DCMAKE_TOOLCHAIN_FILE=${CMAKE_SOURCE_DIR}/dflow/udf/cmake/aarch64-hcc-toolchain.cmake
                     -DCANN_3RD_LIB_PATH=${CANN_3RD_LIB_PATH}
@@ -579,10 +598,7 @@ else ((BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC))
                     -DVERSION_INFO=${VERSION_INFO}
                     BUILD_ALWAYS TRUE)
             add_dependencies(dflow-executor udf_device)
-        else ()
-            message(WARNING "ENV TOOLCHAIN_DIR is not defined, can't build udf device pkg!!!")
         endif ()
-        
-        include(cmake/package.cmake)
     endif()
+    include(cmake/package.cmake)
 endif()

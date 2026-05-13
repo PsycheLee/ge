@@ -21,6 +21,7 @@
 #include <memory>
 #include <mutex>
 #include "graph/utils/tensor_utils.h"
+#include "graph/utils/tensor_utils_ex.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/node_utils.h"
 #include "graph/utils/graph_utils.h"
@@ -431,10 +432,16 @@ HcclResult HcomOpsKernelBuilder::SetSuperKernelScopeAttr(ge::Node &node) {
   
   // 用于判断是否走 Aiv 的参数准备
   CHK_RET(PrepareSelectAivParam(node, sCollectiveType, hcomComm, sGroup, rankSize,
-          count, counts, dataType, opType, reduction, aivCoreLimit));
+          count, counts, dataType, opType, reduction, aivCoreLimit)); 
   void *countsPtr = counts.data();
-  CHK_RET(HcomSelectAlg(hcomComm, sGroup.c_str(), count, countsPtr, dataType, reduction, opType, aivCoreLimit, ifAiv,
-                          algName)); 
+  #ifdef HCOM_SELECT_ALG_POINTER_MODE
+    CHK_RET(HcomSelectAlg(hcomComm, sGroup.c_str(), count, countsPtr, dataType, reduction, opType, aivCoreLimit, &ifAiv,
+                          algName));
+  #else
+    // 默认模式：使用旧接口（传引用）
+    CHK_RET(HcomSelectAlg(hcomComm, sGroup.c_str(), count, countsPtr, dataType, reduction, opType, aivCoreLimit, ifAiv,
+                          algName));
+  #endif 
   
   if (!ifAiv) {
     HCCL_INFO("no support aiv, del superKernelScope attr");
@@ -711,6 +718,9 @@ HcclResult HcomOpsKernelBuilder::TaskDefSetNumBlocks(const ge::Node &node, domi:
       HCCL_ERROR("[Get][TaskDefSetNumBlocks]op[%s]: get data type failed. ret[%d]", sCollectiveType.c_str(), ret), ret);
 
   CHK_RET(GetCommFromOpDesc(opDescPtr, comm, group));
+  if (group.empty()) {
+    CHK_RET(HcomOpUtils::GetGroupFromOpDesc(opDescPtr, group));
+  }
   // 获取rankSize，用于计算数据量
   u32 rankSize = 0;
   CHK_RET(HcomGetRankSize(group.c_str(), &rankSize));
@@ -726,9 +736,13 @@ HcclResult HcomOpsKernelBuilder::TaskDefSetNumBlocks(const ge::Node &node, domi:
 
   std::vector<int64_t> counts;
   CHK_RET(GetCountsFromOpDesc(node, counts, opType));
-
   void *countsPtr = counts.data();
-  CHK_RET(HcomSelectAlg(comm, group.c_str(), count, countsPtr, dataType, reduction, opType, aivCoreLimit, ifAiv, algName));
+  #ifdef HCOM_SELECT_ALG_POINTER_MODE
+    CHK_RET(HcomSelectAlg(comm, group.c_str(), count, countsPtr, dataType, reduction, opType, aivCoreLimit, &ifAiv, algName));
+  #else
+    // 默认模式：使用旧接口（传引用）
+    CHK_RET(HcomSelectAlg(comm, group.c_str(), count, countsPtr, dataType, reduction, opType, aivCoreLimit, ifAiv, algName));
+  #endif
 
   // 非AIV算法不设置核数
   if (!ifAiv) {
@@ -822,7 +836,7 @@ HcclResult HcomOpsKernelBuilder::CalcOpRunningResources(const ge::Node &node, st
     
     // 设置Op参数
     CHK_RET(SetHcclOpParam(node, &hcomOpParam, opParamPtr, sCollectiveType, sendCounts,
-                         sendDispls, recvCounts, recvDispls, sGroup.c_str()));
+                         sendDispls, recvCounts, recvDispls));
     HCCL_INFO("[HcomCalcOpRunningParam] enter opensource produce");
     if (IsOfflineCompilation() || hcomOpParam.groupListSize != 0) {
       CHK_RET(HcceCalcOpResOfflineGraphMode(opParamPtr, &opMemSize, &streamNum, &taskNum, &aivCoreNum));
@@ -980,8 +994,14 @@ HcclResult HcomOpsKernelBuilder::JudgeIsAivMode(ge::Node &node, const std::strin
   DevType devType = HcomGetDeviceType();
   if (devType != DevType::DEV_TYPE_950) {
     void *countsPtr = counts.data();
-    CHK_RET(HcomSelectAlg(hcomComm, sGroup.c_str(), count, countsPtr, dataType, reduction, opType, aivCoreLimit, ifAiv,
+    #ifdef HCOM_SELECT_ALG_POINTER_MODE
+      CHK_RET(HcomSelectAlg(hcomComm, sGroup.c_str(), count, countsPtr, dataType, reduction, opType, aivCoreLimit, &ifAiv,
                           algName));
+    #else
+      // 默认模式：使用旧接口（传引用）
+      CHK_RET(HcomSelectAlg(hcomComm, sGroup.c_str(), count, countsPtr, dataType, reduction, opType, aivCoreLimit, ifAiv,
+                          algName));
+    #endif
   } else {
     // 950按照原先流程，如果是 SuperKernel 那就肯定是 Aiv 模式了
     std::string superKernel{};
@@ -1061,7 +1081,7 @@ HcclResult HcomOpsKernelBuilder::GetCrackParamsInfo([[maybe_unused]] const ge::N
     // 获取padding_size
     ge::GeTensorDesc inputTensor = op->GetInputDesc(i);
     int64_t tensorSizeTemp = 0;
-    CHK_PRT_RET((ge::TensorUtils::GetTensorMemorySizeInBytesWithAutoPadding(inputTensor, tensorSizeTemp) != ge::GRAPH_SUCCESS),
+    CHK_PRT_RET((ge::TensorUtilsEx::GetTensorMemorySizeInBytesWithAutoPadding(inputTensor, tensorSizeTemp) != ge::GRAPH_SUCCESS),
       HCCL_ERROR("[HcomOpsKernelBuilder][GetCrackParamsInfo]Get tensorSize failed"), HCCL_E_PARA);
     // crackOffset基于LoadTask的inputaddr偏移，而不是基于基地址偏移
     crackOffset[i] = tensorOffset[i] + tensorSize[i] - tensorOffset[0];
@@ -1286,7 +1306,8 @@ HcclResult HcomOpsKernelBuilder::SetOpMemAttr(ge::Node &node, const std::string 
   // 板卡推理不需要设置申请内存为p2p
   u32 memType = 0;
   u32 p2pMemType = RT_MEMORY_P2P_DDR;
-  CHK_RET(HcomGetMemType(sGroup.c_str(), socVersion.c_str(), false, &memType, nullptr, withoutImplCompile));
+  bool isTsMem = false;
+  CHK_RET(HcomGetMemType(sGroup.c_str(), socVersion.c_str(), false, &memType, &isTsMem, withoutImplCompile));
   if (memType == p2pMemType) {
     vector<int64_t> memTypeInput(node.GetOpDesc()->GetInputsSize(), p2pMemType);
     vector<int64_t> memTypeOutput(node.GetOpDesc()->GetOutputsSize(), p2pMemType);
@@ -1861,7 +1882,7 @@ HcclResult HcomOpsKernelBuilder::SetHcomOpParam(const ge::Node &node, HcomOpPara
 
 HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, HcomOpParam *hcomOpParam, OpParamGraphModePtr opParamPtr, std::string &sCollectiveType,
                                                 std::vector<int64_t> &sendCounts, std::vector<int64_t> &sendDispls,
-                                                std::vector<int64_t> &recvCounts, std::vector<int64_t> &recvDispls, const char* group) {
+                                                std::vector<int64_t> &recvCounts, std::vector<int64_t> &recvDispls) {
   HCCL_INFO("[Calc][SetHcclOpParam] with [%s].", sCollectiveType.c_str());
   HcclResult ret;
   sCollectiveType = node.GetOpDesc()->GetType();
@@ -1872,17 +1893,13 @@ HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, HcomOpPara
       HCCL_E_NOT_SUPPORT);
   // 补充参数
   u64 count = 0;
-  void* counts = nullptr;
   HcclDataType dataType = HCCL_DATA_TYPE_RESERVED;
-  HcclReduceOp reduction = HcclReduceOp::HCCL_REDUCE_SUM;
-  HcclCMDType opTypeAiv = HcclCMDType::HCCL_CMD_INVALID;
   u32 aivCoreLimit = 0;
-  bool ifAiv = false;
   
   // 计算Aiv参数
- 	CHK_RET(GetAivParam(node, sCollectiveType, group, count, dataType, reduction, opTypeAiv, aivCoreLimit, ifAiv));
+ 	CHK_RET(GetAivParam(node, sCollectiveType, aivCoreLimit));
   // 设置aiv参数
-  ret = HcceSetAivSelectOpParamGraphMode(opParamPtr, group, count, counts, dataType, reduction, opTypeAiv, aivCoreLimit, ifAiv);
+  ret = HcceSetAivSelectOpParamGraphMode(opParamPtr, aivCoreLimit);
   CHK_PRT_RET(
       ret != HCCL_SUCCESS,
       HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set aivParam failed.", HCOM_ERROR_CODE(ret)),
@@ -2023,36 +2040,8 @@ HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, HcomOpPara
   return HCCL_SUCCESS;
 }
 
-HcclResult HcomOpsKernelBuilder::GetAivParam(const ge::Node &node, std::string &sCollectiveType, const char* group,
-                                          u64 &count, HcclDataType &dataType, HcclReduceOp &reduction, HcclCMDType &opType,
-                                          u32 &aivCoreLimit, bool ifAiv) {
+HcclResult HcomOpsKernelBuilder::GetAivParam(const ge::Node &node, std::string &sCollectiveType, u32 &aivCoreLimit) {
   CHK_RET(HcomOpUtils::GetAivCoreLimit(node.GetOpDesc(), sCollectiveType, aivCoreLimit));
-  (void)ifAiv;
-  HcclResult ret;
-  u32 rankSize = 0;
-  CHK_RET(HcomGetRankSize(group, &rankSize));
-
-  ret = HcomOpUtils::ConversionOpDataType(node.GetOpDesc(), sCollectiveType, dataType);
-  CHK_PRT_RET(
-      ret != HCCL_SUCCESS,
-      HCCL_ERROR("[Get][SetSuperKernelScopeAttr]op[%s]: get data type failed. ret[%d]", sCollectiveType.c_str(), ret),
-      ret);
-
-  ret = HcomOpUtils::GetCountFromOpDescSuperkernel(node.GetOpDesc(), sCollectiveType, dataType, count, rankSize);
-  CHK_PRT_RET(
-      ret != HCCL_SUCCESS,
-      HCCL_ERROR("[Get][SetSuperKernelScopeAttr]op[%s]: get count failed. ret[%d]", sCollectiveType.c_str(), ret),
-      ret);
-
-  auto iter = HCCL_OPTYPE_NAME_MAP.find(sCollectiveType);
-  if (iter != HCCL_OPTYPE_NAME_MAP.end()) {
-    opType = iter->second;
-  }
-
-  if (opType == HcclCMDType::HCCL_CMD_ALLREDUCE || opType == HcclCMDType::HCCL_CMD_REDUCE_SCATTER) {
-    CHK_RET(HcomOpUtils::GetReduction(node.GetOpDesc(), reduction));
-  }
-
   return HCCL_SUCCESS;
 }
 

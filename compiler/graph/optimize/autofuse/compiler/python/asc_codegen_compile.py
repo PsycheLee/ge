@@ -87,6 +87,7 @@ def generate_cmake_lists(asc_graph_name, kernel_name, host_build_dir, is_last_co
     source += f"    {ASCEND_PATH}/include/base\n"
     source += f"    {ASCEND_PATH}/include/experiment\n"
     source += f"    {ASCEND_PATH}/{machine}-linux/include\n"
+    source += f"    {ASCEND_PATH}/{machine}-linux/pkg_inc/base\n"
     source += f"    {ASCEND_PATH}/{machine}-linux/ascendc/include/highlevel_api/tiling/platform\n"
     source += f"    {ASCEND_PATH}/{machine}-linux/ascendc/include/highlevel_api\n"
     if is_cube:
@@ -603,20 +604,32 @@ def check_dir_permissions(path):
     import stat
     # 检查是否为软链接
     if path.is_symlink():
-        raise Exception(f"Warning: {path} is a symbolic link")
+        raise Exception(f"Warning: {path} is a symbolic link. Please configure --replace_kernel to a real directory.")
 
     # 检查目录是否存在
     if not path.exists():
-        raise FileNotFoundError(f"Directory {path} does not exist")
+        raise FileNotFoundError(
+            f"Directory {path} does not exist. "
+            f"Please configure --replace_kernel to an existing directory via AUTOFUSE_DFX_FLAGS."
+        )
 
     # 检查读写执行权限
     mode = path.stat().st_mode
     if not (mode & stat.S_IRUSR):
-        raise PermissionError(f"No read permission for {path}")
+        raise PermissionError(
+            f"No read permission for {path}. "
+            f"Please check the directory permissions configured by --replace_kernel in AUTOFUSE_DFX_FLAGS."
+        )
     if not (mode & stat.S_IWUSR):
-        raise PermissionError(f"No write permission for {path}")
+        raise PermissionError(
+            f"No write permission for {path}. "
+            f"Please check the directory permissions configured by --replace_kernel in AUTOFUSE_DFX_FLAGS."
+        )
     if not (mode & stat.S_IXUSR):
-        raise PermissionError(f"No execute permission for {path}")
+        raise PermissionError(
+            f"No execute permission for {path}. "
+            f"Please check the directory permissions configured by --replace_kernel in AUTOFUSE_DFX_FLAGS."
+        )
 
 
 def get_replace_kernel_root():
@@ -761,6 +774,7 @@ def build_pgo_compile_command(source_file, output_file, mspti_dir, mspti_link_fl
         f"-I{ASCEND_PATH}/include/experiment/runtime",
         f"-I{ASCEND_PATH}/include/experiment/msprof",
         f"-I{ASCEND_PATH}/{machine}-linux/include/toolchain",
+        f"-I{ASCEND_PATH}/{machine}-linux/pkg_inc/base",
         f"-I{mspti_dir}/include"
     ]
     libs = [
